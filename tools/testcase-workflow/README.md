@@ -42,7 +42,8 @@ tools/testcase-workflow/
 
 `tcworkflow.registry.loader.load_cases(path)` accepts a single JSON catalogue or
 a directory of `*.json` files read in filename order, rejecting duplicate IDs
-across files. The default registry contains 14 API, 42 screen and 1 viewpoint
+across files. Empty registries and directories without case JSON are rejected;
+invalid catalogue paths return a concise CLI error. The default registry contains 14 API, 42 screen and 1 viewpoint
 cases. Sync retains its established API/viewpoint/screen JSON output ordering.
 Git history reads support both the old `config/cases.json` and split catalogues,
 including staged and untracked local registry changes.

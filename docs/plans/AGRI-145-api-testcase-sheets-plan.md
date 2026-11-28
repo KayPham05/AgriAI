@@ -1,6 +1,6 @@
 # AGRI-145 — Kế hoạch bổ sung API testcase lên Sheets
 
-- **Trạng thái (2026-11-28 22:41 +07:00):** Code và finding F1–F4 đã được rà soát/sửa tiếp; **139/139** workflow tests, **3 lượt API mới × 294/294** pass, runner xuất **13** bản ghi. Còn CI PR, review/merge và publish CI trên main; chưa ghi live Sheets. Các đường dẫn phẳng bên dưới mô tả thiết kế ban đầu, cấu trúc hiện hành là `tcworkflow/`, `tests/`, `config/cases/`.
+- **Trạng thái (2026-11-28 22:49 +07:00):** Finding/code đã được rà soát và sửa bổ sung; **141/141** workflow tests trên Windows và Linux/Python 3.12, **3 lượt API mới × 294/294**, runner **13/13** bản ghi Passed. Người dùng yêu cầu giữ commit local; chưa push/PR/CI GitHub/merge/publish Sheets. Cấu trúc hiện hành: `tcworkflow/`, `tests/`, `config/cases/`.
 - **Phạm vi:** Thêm 10 ca API tự động có ưu tiên vào registry và Sheets, tái sử dụng `AgriVision.ApiTests`; bảo toàn Manual E2E.
 - **Báo cáo:** [AGRI-145](../reports/AGRI-145/README.md). **Task log:** [AGRI-145-testcase-workflow.md](../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
 - **Giới hạn lượt rà soát:** Chỉ đọc Sheets bằng scope `spreadsheets.readonly`. Không ghi Sheet, chạy workflow, chạy lại test ứng dụng, commit hoặc push.

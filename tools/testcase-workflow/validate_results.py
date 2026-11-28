@@ -22,7 +22,7 @@ def main() -> int:
         if args.expected_cases:
             expected.update(str(case["id"]) for case in load_cases(args.expected_cases) if case.get("runner"))
         summary = validate_results(args.root, expected if args.expected_cases else expected or None)
-    except ValueError as error:
+    except (ValueError, OSError) as error:
         parser.error(str(error))
     print(json.dumps({"valid": not summary["failed_cases"], "case_count": summary["case_count"], "failed_cases": summary["failed_cases"]}))
     return 1 if summary["failed_cases"] else 0

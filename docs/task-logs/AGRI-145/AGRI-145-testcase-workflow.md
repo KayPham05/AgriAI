@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Branch:** `AGRI-145-api-expansion-verified` (from `origin/main` at `8def669`) | **Pull request:** pending.
+- **Branch:** `AGRI-145-api-expansion-verified` (from `origin/main` at `8def669`) | **Pull request:** not opened; user requested local-only commits.
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [api_expansion_review.md](../../reports/AGRI-145/api_expansion_review.md) · [tools_structure_assessment.md](../../reports/AGRI-145/tools_structure_assessment.md) | **Status:** In Progress.
-- **Next / Blocker:** Fresh API/runner passed; complete PR CI, independent review, merge and protected main publication, then read back Sheets.
+- **Next / Blocker:** Local code/tests/API acceptance done; GitHub CI/review/merge/publish remain unrun because user chose to keep commits local. No Sheet write.
 
 ## Log
 
@@ -213,8 +213,14 @@
 ### [2026-11-28 22:41 +07:00] Rà soát sâu F1–F4 và chạy mới API/Testcontainers
 
 - **Changed:** Sửa fallback DisplayName khi TRX có metadata thiếu (F1), invalidate locale cache theo field mask/exception (F3), siết observer Manual/Report sheetId 0 và nested properties (F4); giữ F2 sau đối chiếu source; tạo nhánh mới từ main và cập nhật link/report theo package mới.
-- **Verified:** Full workflow **139/139**; **3 lượt API độc lập × 294/294**, 0 skipped, runner tạo **13/13** bản ghi Passed; fresh TRX khớp **12/12** selector và cardinality 3/1/1/1/2/1/2/1/1/3/1/1. Readonly Sheets baseline: snapshot **47**, pending **0**, API **4** trên **2** tab, Manual **10**, gid **145100**, Report row **16**, formula errors **0** trong vùng đã đọc; fixture **28 GET/lượt**. [Bằng chứng chi tiết](../../reports/AGRI-145/api_expansion_review.md#6-rà-soát-sâu-và-nghiệm-thu-api-mới).
+- **Verified:** Full workflow **139/139**; **3 lượt API độc lập × 294/294**, 0 skipped, runner tạo **13/13** bản ghi Passed; fresh TRX khớp **12/12** selector và cardinality 3/1/1/1/2/1/2/1/1/3/1/1. Readonly Sheets baseline: snapshot **47**, pending **0**, API **4** trên **2** tab, Manual **10**, gid **145100**, Report row **16**, formula errors **0** trong vùng đã đọc; fixture **28 GET/lượt**. [Bằng chứng chi tiết](../../reports/AGRI-145/api_expansion_review.md#deep-finding-recheck).
 - **Remaining:** Commit/PR CI cho thay đổi đã kiểm chứng, review độc lập, merge/publish CI main và đọc lại Sheets; chưa có Sheet write.
+
+### [2026-11-28 22:49 +07:00] Nghiệm thu local Linux/Windows và giữ commit theo yêu cầu
+
+- **Changed:** Chặn catalogue rỗng (file/thư mục) và bắt lỗi I/O tại validator; thêm regression + subprocess `-S` guard toàn bộ registry; cập nhật report/plan trạng thái local-only sau khi người dùng chọn “Giữ commit ở local”. Không sửa file review độc lập phát sinh từ công việc khác.
+- **Verified:** Windows **141/141** (**7.819s**) và Linux/Python 3.12 **141/141** (**0.998s**), 0 fail/error/skip; Linux dry-run **57** ca, 0 deprecated, stdlib/credential-ignore pass; Windows stdout nguyên baseline **47 unchanged / 10 add / 0 deprecated**. **44** Python / **7** JSON, max **438/854** dòng. Ba lượt API mới **294/294** mỗi lượt, artifact runner **13/13**; commit `e5d492b` đã qua Gitleaks/commitlint, remote branch chưa tồn tại. [Bằng chứng](../../reports/AGRI-145/api_expansion_review.md#local-acceptance).
+- **Remaining:** GitHub CI, review/merge và publish/readback Sheets theo Plan §6 vẫn chưa làm do quyết định local-only; không push/PR/dispatch/Sheet write, không thay bằng local sync để vượt quy trình.
 
 ## Còn lại
 

@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái (2026-11-28 22:41 +07:00)** — Rà soát sâu F1–F4 và sửa thêm TRX metadata/locale cache/Manual observer: **139/139** workflow tests; **3 lượt API mới × 294/294**, runner **13/13** bản ghi Passed. Nhánh mới `AGRI-145-api-expansion-verified`; baseline Sheets được đọc lại, còn CI PR/review/merge/publish main.
+- **Trạng thái (2026-11-28 22:49 +07:00)** — Đã rà soát/sửa F1–F4 và gate catalogue: **141/141** tests trên Windows + Linux/Python 3.12; **3 lượt API mới × 294/294**, runner **13/13** Passed. Người dùng chọn giữ commit local; chưa push/PR/CI GitHub/merge/publish Sheets. Chi tiết tại [api_expansion_review.md](api_expansion_review.md#local-acceptance).
 - **Bằng chứng** — [Review độc lập sau triển khai](tools_structure_review.md) · [Nghiệm thu cấu trúc 4 giai đoạn](tools_structure_verification.md) · [Đánh giá/thiết kế](tools_structure_assessment.md) · [Review mở rộng 10 API](api_expansion_review.md) · [Kết quả R1–R7 trước đó](pr64_fixes.md).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
 

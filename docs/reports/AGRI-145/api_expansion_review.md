@@ -3,7 +3,7 @@
 - **Ngày review:** 2026-11-28, 13:56 +07:00
 - **Phạm vi đối chiếu:** Diff working tree trên nhánh `AGRI-145-testcase-design-demo` (base `3a3d7c5`, đã merge vào `main` ở `8def669`) so với [Kế hoạch bổ sung API testcase lên Sheets](../../plans/AGRI-145-api-testcase-sheets-plan.md).
 - **Giới hạn lượt review:** Đọc mã nguồn, cấu hình, bộ test và đối chiếu kết quả kiểm tra cục bộ đã chạy trước đó; không sửa code, không ghi Google Sheets, không commit/push và không chạy lại `AgriVision.ApiTests` trên Docker (Docker Desktop daemon chưa bật).
-- **Cập nhật xử lý (2026-11-28 22:41 +07:00):** Rà soát sâu F1–F4 phát hiện và sửa thêm nhánh TRX thiếu metadata, cache locale và lỗ hổng quan sát mutation Manual. **139/139** unittest pass; **3 lượt API độc lập, mỗi lượt 294/294, 0 skip**, runner xuất đủ **13** bản ghi. Nhánh mới `AGRI-145-api-expansion-verified` từ `origin/main`; baseline Sheets đọc lại, chưa ghi. Còn CI PR, review/merge và publish CI trên main.
+- **Cập nhật xử lý (2026-11-28 22:49 +07:00):** F1–F4 đã được rà soát sâu/sửa bổ sung; **141/141** workflow tests pass trên Windows/Python 3.15 và Linux/Python 3.12; **3 lượt API độc lập × 294/294**, runner **13/13** bản ghi Passed. Commit `e5d492b` giữ local theo yêu cầu người dùng; không push/PR/CI GitHub/merge/publish Sheets.
 
 ---
 
@@ -100,6 +100,8 @@
 - **Nhánh Git & PR (chưa thực hiện):** Working tree hiện vẫn đang ở trên nhánh đã merge `AGRI-145-testcase-design-demo` (PR #64). Cần tách nhánh mới từ `origin/main` theo quy ước `AGRI-145-...` trước khi commit, mở PR, để CI kiểm đủ `backend-tests` + `test-result-summary` (**59** bản ghi), review và merge vào `main` rồi publish qua `sheets-sync`.
 - **Ghi chú nhỏ không chặn merge:** `SheetsClient.batch_requests` hiện chưa invalidate `_locale_cache` khi nhận `updateSpreadsheetProperties` (luồng sync không sử dụng request này).
 
+<a id="deep-finding-recheck"></a>
+
 ## 6. Rà soát sâu và nghiệm thu API mới [2026-11-28 22:41 +07:00]
 
 Các đường dẫn liên kết đã được cập nhật theo cấu trúc `tcworkflow/`, `tests/` và `config/cases/`; số liệu tại Mục 1–5 giữ nguyên bối cảnh lịch sử. Tại lượt này chỉ các kết quả dưới đây là bằng chứng mới.
@@ -127,3 +129,18 @@ Các đường dẫn liên kết đã được cập nhật theo cấu trúc `tc
 Docker Desktop đã được khởi động từ bản cài per-user. CLI trong sandbox không truy cập được named pipe; các lượt API chạy ngoài sandbox với PostgreSQL Testcontainers tự tạo/tự dọn, fake AI/storage theo fixture hiện có. Không dùng TRX cache cũ làm fresh evidence, không chạy RealCheckpoint/RealR2.
 
 Nhánh mới: `AGRI-145-api-expansion-verified`, base `origin/main` tại `8def6692b4c6102366d097febc6df683a885f24d`. Các file source/config/doc liên quan từ working tree cũ được giữ. Còn phải chạy CI cho chính commit mới, review độc lập, merge và publish qua CI trên main rồi đọc lại Sheets theo Plan §6. Chưa ghi Sheets trong các bước trên.
+
+<a id="local-acceptance"></a>
+
+## 7. Nghiệm thu local cuối và giữ commit tại máy [2026-11-28 22:49 +07:00]
+
+Sau rà soát bổ sung, đã chặn thêm hai trường hợp gate suy yếu: catalogue là thư mục không có JSON hoặc catalogue có `cases=[]` trả Passed giả. `load_cases()` nay báo ValueError cho cả hai. `validate_results.py` bắt OSError để file thiếu/lỗi I/O trả argparse exit **2**, không traceback; JSONDecodeError vốn là ValueError và đã được bắt. Test hồi quy mới `tests/test_validator_catalogue_errors.py` tái hiện các lỗi trước sửa rồi pass sau sửa; đồng thời chạy `-S` với import guard cho **loader/results/state** cùng lúc.
+
+- **Windows/Python 3.15:** full discovery **141/141**, **7.819s**, không fail/error/skip; compileall pass.
+- **Linux/Python 3.12:** bản tương đương workflow-smoke local **141/141**, **0.998s**; dry-run **57** ca / **0** deprecated; stdlib registry và credential-ignore pass. Docker image pin `python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`, dùng archive chỉ gồm file đã commit và overlay đúng ba file sửa gate; không mount credentials hoặc cache/state, không truyền token. Container elapsed **17.014s**. Đây là kiểm chứng local, **không phải GitHub Actions success**.
+- **Số liệu nguồn hiện tại:** **44** Python / **7** JSON; max Python **438**, max JSON **854** dòng; CLI workflow **68**, validator **32**, loader **81**, reports **393**, Sheets client **410**, fixture **202**; tất cả trong hard budget.
+- **Bất biến:** dry-run Windows vẫn khớp nguyên văn baseline **47 unchanged / 10 add / 0 deprecated**; không thay bất kỳ dữ liệu testcase trong 57 bản ghi. Kết quả 3 lượt API mới tại Mục 6 vẫn là bằng chứng API thực; không rerun backend cho thay đổi gate Python đơn thuần.
+
+**Quyết định phát hành:** Lệnh push bị automatic approval review chặn trước khi thực thi vì repository public chưa có quyền công khai payload đủ rõ. Sau khi được hỏi về commit cụ thể `e5d492b` (56 file đã qua test/Gitleaks), người dùng chọn **“Giữ commit ở local”**. Không thử đường vòng; không push, mở PR, yêu cầu review, merge, dispatch CI hay ghi Sheets. Nhánh remote `AGRI-145-api-expansion-verified` được kiểm tra là chưa tồn tại. Các bước release của Plan §6 vẫn **chưa hoàn tất / chờ người dùng cho phép lại**, không được coi Linux smoke local là đã chạy CI/publish.
+
+Source/tests/report và tasklog được lưu ở local. File review phát sinh từ công việc khác `docs/reports/AGRI-145/tools_structure_review.md` được giữ nguyên, không stage hoặc commit trong lượt này. Raw evidence mới ở `.cache/api_expansion_recheck_20261128/` (ignored), gồm Windows/Linux logs, fresh TRX, artifact API 13 bản ghi và baseline Sheets chỉ đọc.

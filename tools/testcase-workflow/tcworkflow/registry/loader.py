@@ -66,7 +66,12 @@ def normalize_cases(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def load_cases(path: Path | None = None) -> list[dict[str, Any]]:
     source = path if path is not None else CONFIG / "cases"
     paths = sorted(source.glob("*.json")) if source.is_dir() else [source]
-    return normalize_cases([case for file in paths for case in read_json(file)["cases"]])
+    if not paths:
+        raise ValueError(f"no case JSON files found under {source}")
+    cases = normalize_cases([case for file in paths for case in read_json(file)["cases"]])
+    if not cases:
+        raise ValueError(f"case registry must contain at least one case: {source}")
+    return cases
 
 
 def load_sheets() -> dict[str, dict[str, Any]]:
