@@ -1,6 +1,6 @@
 # Directory Structure Rules
 
-This document defines how to organize files and directories under `ai/`, `frontend/` and `docs/`.
+This document defines how to organize files and directories under `ai/`, `frontend/`, `tools/` and `docs/`.
 Read it before creating any new file, directory, or report.
 
 ---
@@ -21,6 +21,12 @@ AgriAI/
 │   ├── train.py
 │   ├── evaluate.py
 │   └── predict.py
+├── tools/
+│   └── testcase-workflow/
+│       ├── workflow.py          # Thin CLI; validate_results.py and verify_publish_revision.py alongside
+│       ├── tcworkflow/          # registry/, runners/, sheets/ runtime packages
+│       ├── config/cases/        # Tracked API, screen and viewpoint registries
+│       └── tests/               # Centralized suites and helpers/
 ├── docs/
 │   ├── task-logs/         # Mandatory Jira completion reports
 │   ├── reports/
@@ -149,10 +155,52 @@ User-approved centralized layout on 2026-10-17 supersedes colocated test files.
 
 ---
 
-## 5. Pre-commit checklist
+## 5. Rules for `tools/`
 
-1. New Python file: classified under runtime/offline source or the centralized test layout in Section 2.
-2. New task/test directory: required package markers created; tests live under `ai/tests/`.
+### 5.1. Placement and dependencies
+
+- A tool root contains thin CLI entrypoints, `README.md`, dependency manifests,
+  `config/`, its runtime package and `tests/`. Put all `test_*.py` under `tests/`
+  with package markers so the existing unittest discovery command still recurses.
+- Shared test fakes, parsers and fixture builders belong in `tests/helpers/`.
+  Move a fake/harness there when it exceeds 60 lines or similar logic exists in
+  two test files; short scenario-specific overrides can remain local.
+- Keep generated state, reports and caches out of `config/`; use ignored
+  `.cache/<tool-name>/`. `config/` contains tracked source configuration only.
+- Imports flow from CLI to runtime packages to shared registry. Runtime must
+  never import CLI or tests. For testcase-workflow, `tcworkflow/__init__.py` and
+  all `tcworkflow/registry/*` use only Python stdlib plus registry modules: the
+  CI result-summary validator runs without installing optional dependencies.
+- Preserve disjoint automated and manual E2E IDs across documentation, source,
+  registry and group configuration (`overlap = 0`). Manual-preservation fixtures
+  may simulate Manual E2E tabs but must never enroll their IDs into automation.
+
+### 5.2. Size budgets and split triggers
+
+| File kind | Soft target (lines) | Hard limit (lines) | Split by |
+|---|---:|---:|---|
+| CLI entrypoint | 150 | 200 | Move business logic into the runtime package |
+| Runtime module | 350 | 450 | Parsing, orchestration, reads or writes |
+| `tests/test_*.py` | 400 | 550 | Tested concern or shared scaffolding |
+| `tests/helpers/*.py` | 350 | 450 | Fixture domain; `fake_sheets.py` stays <=350 |
+| `config/cases/*.json` | 600 | 1,000 | Domain or functional module |
+
+Split before the hard limit when a fake/harness exceeds 60 lines or repeats in
+two files, fixture setup exceeds 40% of a test file, or unrelated changes require
+editing the same test file. Soft targets guide review; hard limits require a split.
+
+### 5.3. Automated enforcement
+
+`tools/testcase-workflow/tests/test_config_contracts.py` enforces no root test
+files and Python size budgets in the existing `workflow-smoke` discovery run.
+Its temporary negative fixtures verify each budget and root-layout failure and
+clean up automatically. Temporary exceptions require an explicit allowlist with
+a reason and confirmed Jira key; no exceptions are currently configured.
+
+## 6. Pre-commit checklist
+
+1. New Python file: classified under runtime/offline source or centralized tests per Sections 2 and 5.
+2. New task/test directory: required package markers created; tests live under the owning `tests/` directory.
 3. New documentation file: directory chosen per Section 3.1, name follows Section 3.3.
 4. New task report: `docs/reports/AGRI-XXX/README.md` created before adding detail files.
 5. All tests pass: `unittest discover` runs clean with no failures.

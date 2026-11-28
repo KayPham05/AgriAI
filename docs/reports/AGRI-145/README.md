@@ -1,7 +1,7 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái (2026-11-22)** — Đã sửa các finding trên head `f1892da` của PR #64 trong working tree.
-- **Bằng chứng** — [Kết quả kiểm tra R1–R7](pr64_fixes.md) và [review lại các đường lỗi](pr64_fixes.md#review-lại-các-đường-lỗi-sau-vòng-sửa-tiếp-theo).
+- **Trạng thái (2026-11-28 22:41 +07:00)** — Rà soát sâu F1–F4 và sửa thêm TRX metadata/locale cache/Manual observer: **139/139** workflow tests; **3 lượt API mới × 294/294**, runner **13/13** bản ghi Passed. Nhánh mới `AGRI-145-api-expansion-verified`; baseline Sheets được đọc lại, còn CI PR/review/merge/publish main.
+- **Bằng chứng** — [Review độc lập sau triển khai](tools_structure_review.md) · [Nghiệm thu cấu trúc 4 giai đoạn](tools_structure_verification.md) · [Đánh giá/thiết kế](tools_structure_assessment.md) · [Review mở rộng 10 API](api_expansion_review.md) · [Kết quả R1–R7 trước đó](pr64_fixes.md).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
 
 ## Phạm vi
@@ -227,3 +227,80 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - Đặc tả ma trận E2E Frontend: [frontend_e2e_test_specification.md](frontend_e2e_test_specification.md)
 - Checklist chạy tay cho các luồng cần hệ thống thật: [manual_e2e_test_cases.md](manual_e2e_test_cases.md)
 - Hướng dẫn thao tác từng bước (Runbook) cho 10 ca Manual E2E: [manual_e2e_execution_guide.md](manual_e2e_execution_guide.md)
+
+## Manual E2E trên Google Sheets
+
+### [2026-11-27 10:26 +07:00] Bổ sung checklist Manual E2E
+
+- **Changed** — Thêm tab `Manual E2E` trong Testcase Screen với 10 ca từ [checklist](manual_e2e_test_cases.md#3-ma-trận--checklist-10-ca-manual-e2e). Tab này được quản lý độc lập với registry đồng bộ của CI. [Tab Manual E2E](https://docs.google.com/spreadsheets/d/1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ/edit#gid=145100)
+- **Verified** — Đọc lại qua Google Sheets API, đối chiếu đủ **10/10 ID**, **100/100 ô dữ liệu** và **10/10 bằng chứng**. Trạng thái `Passed` lấy từ lượt chạy tay ngày 17–18/11/2026 trên commit `89c40dd`. Job `sheets-sync` của lượt chạy trên `main` hoàn tất thành công trước lần ghi tab Manual. [Lượt chạy CI](https://github.com/KayPham05/AgriAI/actions/runs/45933645589/job/140293040351)
+- **Remaining** — Đã hoàn tất việc bổ sung 10 ca lên Sheet.
+
+### [2026-11-27 10:35 +07:00] Chuẩn bị vùng nhập ca Manual E2E mới
+
+- **Changed** — Chuẩn bị vùng `A14:J100` với bộ lọc, dropdown ưu tiên và trạng thái. Nhập ID sẽ tự điền `Not run` và `Manual`. ID trùng được tô màu. [Vùng nhập ca](https://docs.google.com/spreadsheets/d/1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ/edit#gid=145100&range=A14)
+- **Verified** — Đọc lại đủ **87/87 dòng** đã chuẩn bị và đối chiếu **10/10 ca** hiện có. Kiểm tra trực tiếp hai dòng tạm, xác nhận giá trị mặc định, cảnh báo ID trùng và cập nhật trạng thái. Đã xóa dữ liệu thử và khôi phục công thức mặc định.
+- **Remaining** — Vùng nhập đã chuẩn bị đến dòng 100.
+
+## Dữ liệu mẫu bán hàng
+
+### [2026-11-27 14:25 +07:00] Gỡ tab mẫu khỏi ba bảng tính
+
+- **Changed** — Sau khi người dùng xác nhận đã sao lưu, gỡ ba tab Voucher, KhachHang, UpdateSanPham khỏi API và năm tab `SR_001`–`SR_005` khỏi mỗi bảng tính Screen và Viewpoint. Cập nhật số thứ tự và công thức tổng theo các dòng còn lại.
+- **Verified** — Đọc lại qua Google Sheets API. Dữ liệu và công thức trên mọi tab chi tiết giữ lại khớp bản đọc trước khi gỡ. Ba tab tổng quan không có lỗi công thức, đủ 13 liên kết và lần lượt có 4 ca API, 42 ca Screen và 1 mục Viewpoint. Tab Manual E2E vẫn chứa đủ 10 ca.
+- **Remaining** — Đã hoàn tất phạm vi gỡ dữ liệu mẫu.
+
+### [2026-11-27 15:18 +07:00] Chuẩn hóa Manual E2E và tổng hợp vào Report
+
+- **Changed** — Tab `Manual E2E` dùng bố cục của `WEB-E2E-SYSTEM`: thống kê kết quả/execution/type, bảng chi tiết từ dòng 15, dropdown và màu trạng thái; giữ ưu tiên tại cột L, cảnh báo ID trùng và mặc định cho dòng 25–100. Report thêm dòng liên kết Manual E2E và cập nhật tổng/tỷ lệ. [Report trực tiếp](https://docs.google.com/spreadsheets/d/1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ/edit#gid=0&range=A16:Q18)
+- **Verified** — Google Sheets API đọc lại đủ **10/10 ca**, giữ nguyên ID, nội dung kịch bản, ưu tiên, trạng thái và bằng chứng; tab mẫu không đổi, không có lỗi công thức trong vùng kiểm tra. Report có **52 total / 52 Passed / 42 Auto / 10 Manual**, loại **14 UI / 29 Function / 9 Validate**; phân loại Manual được bổ sung theo nội dung ca. Kiểm tra thêm ca tạm: mặc định `Not run`/`Manual`, tổng tăng lên 53, Manual lên 11, trạng thái chuyển `Testing`; đã xóa ca tạm và xác nhận tổng trở lại 52. Đã xem bố cục Manual và dòng tổng Report trên Edge. [Snapshot và yêu cầu API cục bộ](../../../.cache/manual_sheet_20261127/after.json)
+- **Remaining** — Hoàn tất phạm vi định dạng/tổng hợp Sheet. Không chạy lại ứng dụng hoặc 10 ca Manual; kết quả Manual vẫn thuộc ngày 17–18/11/2026, commit `89c40dd`. Registry tự động không thay đổi; dòng Manual được giữ theo cơ chế bảo toàn dòng ngoài registry của `tools/testcase-workflow/sheets_summary.py`.
+
+### [2026-11-27 15:24 +07:00] Đọc lại Sheets và cập nhật kế hoạch mở rộng API
+
+- **Changed** — Lưu [kế hoạch API](../../plans/AGRI-145-api-testcase-sheets-plan.md) sau phản biện, bổ sung baseline Manual A:L từ dòng 15, vùng nhập 25–100, bảo toàn Report và bằng chứng lịch sử. Ghi nhận filter hiện chỉ phủ I14:J100 và điều kiện đếm ca cần cả ID/Sub Category để kiểm trên fixture.
+- **Verified** — Chỉ dùng scope `spreadsheets.readonly` và GET để đọc ba bảng tính lúc 15:21 +07:00; xác nhận API 4, Screen 52 = 42 Auto + 10 Manual, Manual 10 ID duy nhất/overlap registry 0, snapshot 47 ID/pending 0, không lỗi công thức trong A1:Q110 đã đọc. [Baseline cục bộ](../../../.cache/api_sheet_plan_review_20261127/baseline.json). Kiểm mã nguồn `sheets_summary.py`/`sheets_sync.py` về bảo toàn dòng ngoài registry; không thực thi sync.
+- **Remaining** — Chưa triển khai 10 ca API, min_trx_matches hoặc fixture; chưa chạy lại suite hay publish. Không sửa dữ liệu/cấu trúc Google Sheets, không kiểm thao tác sort hoặc nhập thử trên Sheets thật.
+
+### [2026-11-27 16:13 +07:00] Bổ sung bốn điểm kỹ thuật cho kế hoạch API
+
+- **Changed** — Cập nhật [kế hoạch API](../../plans/AGRI-145-api-testcase-sheets-plan.md): tối ưu GET bằng cache metadata/A:Z, guard selector so khớp FQN, đặt min TRX cho PRED-01 Theory, chốt `summary_name` và trường nội dung đủ cho 10 ca.
+- **Verified** — Đối chiếu `sheets_sync.py`, `sheets_rows.py`, `test_workflow.py`, fixture `test_case_runners.py` và `cases.json`; xác nhận hiện có selector `~`, guard chỉ đối chiếu method cuối, schema đọc header riêng và fixture PRED-01 có hai dòng TRX.
+- **Remaining** — Chưa sửa workflow/parser/fixture hay đo GET bằng fake client; mốc 54/69/34 GET và quota 60 reads/phút là ước tính trong yêu cầu, cần xác nhận khi triển khai. Sheets vẫn không bị ghi.
+
+### [2026-11-27 17:04 +07:00] Triển khai mở rộng 10 ca API và tối ưu GET Sheets
+
+- **Changed** — Bổ sung 10 ca API ưu tiên (`API-PRED-03/04`, `API-AUTH-01/02`, `API-ADMIN-01/02`, `API-GUEST-SAVE-01/02`, `API-HIST-01/02`) vào `tools/testcase-workflow/config/cases.json` (tổng 57 ID = 14 API + 42 Screen + 1 Viewpoint) và `groups.api.case_ids` trong `test-groups.json` (12 ID `.NET`); chuẩn hóa toàn bộ 12 selector `.NET` sang `FullyQualifiedName=AgriVision.ApiTests.Controllers.<Class>.<Method>`, chốt `summary_name` (`Login`, `GetMe`, `AdminAuthorization`, `GuestSave`, `PredictionHistory`, `CreatePrediction`) và đặt `min_trx_matches` (`API-PRED-01`: 3, `API-AUTH-01`: 2, `API-ADMIN-01`: 2, `API-GUEST-SAVE-02`: 3). Cập nhật `registry_state.py`, `runner_reports.py` (ưu tiên `Failed` > `Blocked` > `Passed` cho cả `run_group` và `run_case`), `sheets_client.py` (cache `sheet_metadata`/`spreadsheet_locale` theo spreadsheet ID và cập nhật/invalidate an toàn khi tạo tab hoặc lỗi ghi), `sheets_rows.py`/`sheets_sync.py` (dùng chung buffer `A:Z` cho `validate_detail_schema`), cùng bộ test/fixture tại `test_workflow.py`, `test_case_runners.py`, `test_sheets_client.py`, `test_sheets_rows.py`, `test_sheets_sync.py`.
+- **Verified** — `python -m compileall -q tools/testcase-workflow` pass; `python -m unittest discover -s tools/testcase-workflow -p 'test_*.py' -q` pass **114/114 tests** (`3.650s`), bao gồm guard FQN đầy đủ (`=`/`~`), `set(groups.api.case_ids) == 12` ID `.NET`, parser Theory/`min_trx_matches` (`Failed`/`Blocked`/`Passed`/`NotExecuted`/thiếu dòng/vừa thiếu vừa lỗi), fixture 57 ca xác nhận **1 metadata GET mỗi spreadsheet** và `0` header GET dư (tổng `<= 34 GET/lượt`, dưới quota 60/phút), chạy sync 2 lần idempotent không trùng tab/ID/Deprecated, và bảo toàn nguyên vẹn tab `Manual E2E` (`A15:L24`, `A25:L100`, ca thứ 11 thành `53 = 42 Auto + 11 Manual`, dòng nháp nhập dở không bị ghi đè, biên dòng 100). `workflow.py sync --dry-run` xuất **57** ca (`10` `add`, `0` `deprecated`); đối chiếu parser trên TRX cũ trong cache `.cache/agri145-final/api-verified/api-results.trx` (294/294) khớp đủ **12/12** ID `.NET` với `trx_matches` = `3/1/1/1/2/1/2/1/1/3/1/1`. `git check-ignore -v angelic-tracer-477405-b6-4e7d814654bf.json` và `git diff --check` pass.
+- **Remaining** — `AgriVision.ApiTests` chạy mới trên Docker/Testcontainers **Blocked** cục bộ do Docker Desktop daemon chưa chạy (`npipe:////./pipe/dockerDesktopLinuxEngine` không sẵn sàng); cần chạy lại suite API với Docker hoặc trên CI PR, review, merge vào `main` rồi publish một lượt qua CI `sheets-sync` và đọc lại Sheets sau publish. Không ghi live Google Sheets, commit hay push trong lượt này.
+
+### [2026-11-28 13:56 +07:00] Tạo báo cáo review triển khai mở rộng 10 ca API
+
+- **Changed** — Tạo báo cáo review chi tiết tại [api_expansion_review.md](api_expansion_review.md), đối chiếu toàn bộ diff working tree với [plan API](../../plans/AGRI-145-api-testcase-sheets-plan.md).
+- **Verified** — Rà soát tĩnh từng module (`runner_reports.py`, `sheets_client.py`, `sheets_sync.py`, `test_workflow.py`, `test_sheets_sync.py`, `.github/workflows/testcase-workflow.yml`) và trạng thái Docker/Git; ghi nhận **0 lỗi P0/P1**, **3 finding P2** (`FullyQualifiedName=` còn khớp `test_name`, guard FQN chưa giới hạn trong thân `public class`, `batch_requests` chưa invalidate `_metadata_cache` trên `deleteSheet`/`updateSheetProperties` + `viewpoint` gọi thừa 1 `GET` locale), **1 finding P3** (fixture Manual thiếu kiểm lệch `execution`, tra động dòng Report và biên dòng 100/101) cùng lưu ý tách file `test_sheets_sync.py` (`988` dòng) và tách nhánh mới từ `main`. Không chạy lại test hay ghi Sheets trong lượt tạo báo cáo.
+- **Remaining** — Quyết định và xử lý các finding F1–F4, tách `test_api_expansion_sync.py`, chạy fresh `AgriVision.ApiTests` trên Docker/CI và mở PR từ `main` để publish.
+
+### [2026-11-28 14:25 +07:00] Xử lý finding F1–F4, tách file test & kiểm chứng kết hợp
+
+- **Changed** — Khắc phục **4/4 finding (F1–F4)** và cập nhật [api_expansion_review.md](api_expansion_review.md): **F1** (`runner_reports.py`, `test_case_runners.py` — nhánh `FullyQualifiedName=` chỉ so `full_method_name == target`, giữ fallback khi thiếu `<TestDefinitions>`); **F2** (`test_workflow.py` — `_validate_dotnet_selector_in_source` bỏ comment/chuỗi C#, trích phạm vi namespace và thân `public [sealed|partial] class` cân bằng, bắt buộc method `public` có `[Fact]`/`[Theory]`); **F3** (`sheets_client.py`, `sheets_sync.py`, `test_sheets_client.py` — invalidate `_metadata_cache` trong `batch_requests` cho 7 lệnh cấu trúc, giữ cập nhật tại chỗ cho `ensure_sheet`/`save_sync_snapshot`, bỏ gọi `_resolve_formula_separator` thừa trên `viewpoint`); **F4 & tách file** (`test_sheets_sync.py` `988` → `577` dòng, tách fixture API + `Manual E2E` sang `test_api_expansion_sync.py` `800` dòng kèm kiểm drift `execution != Manual`, tra động dòng `Report`/`Total` khi dịch hàng, đánh giá công thức mặc định `I25`/`J25` cho ca thứ 11 và biên dòng `100`/`101`).
+- **Verified** — **Passed:** `compileall` (exit `0`), `unittest discover` **121/121** (`2.056s`), `sync --dry-run` (**57** ca: `10` `add`, `47` `unchanged`, `0` `deprecated`), fixture 57 ca **28 GET/lượt** giống nhau ở `run1`/`run2` (`api` `11`, `viewpoint` `3` với **`0` locale GET**, `screen` `14`; **`0`** header GET dư), `git diff --check` và `git check-ignore` (`.gitignore:147`). **Cached:** parse TRX `.cache/agri145-final/api-verified/api-results.trx` (`294/294`) khớp **12/12** ID `.NET` Passed (`trx_matches` = `3/1/1/1/2/1/2/1/1/3/1/1`; không thay thế fresh run). **Blocked:** fresh Docker/Testcontainers `workflow.py run api` (Docker Desktop daemon tắt). **Unrun:** GitHub Actions CI & publish live Google Sheets. Chi tiết tại [api_expansion_review.md](api_expansion_review.md).
+- **Remaining** — Tách nhánh mới từ `origin/main` (working tree hiện ở nhánh đã merge `AGRI-145-testcase-design-demo`), chạy fresh `AgriVision.ApiTests` trên Docker/CI, mở PR kiểm đủ `59` bản ghi rồi merge và publish qua `sheets-sync`. Ghi chú nhỏ không chặn merge: `SheetsClient.batch_requests` chưa invalidate `_locale_cache` cho `updateSpreadsheetProperties` (luồng sync không dùng).
+
+### [2026-11-28 14:46 +07:00] Lập báo cáo đánh giá cấu trúc `tools/` và lộ trình chống phình file
+
+- **Changed** — Tạo báo cáo [tools_structure_assessment.md](tools_structure_assessment.md) khảo sát toàn bộ `tools/testcase-workflow/` (12 file runtime `3,141` dòng, 10 file test `4,543` dòng, 6 file trong `config/`), phân tích 4 nguyên nhân gốc gây phình file (cấu trúc phẳng chưa có `tests/`+`helpers/`, lặp 4 bộ giả lập Sheets với `20` class fake, `test_workflow.py` `908` dòng gộp 4 trục trách nhiệm, `cases.json` `1,260` dòng và `state.json` nằm chung `config/`), đề xuất cấu trúc đích, lộ trình 4 giai đoạn và bộ quy tắc chống phình file kèm guardrail tự động.
+- **Verified** — Số liệu đo trực tiếp bằng phân tích Python AST và thống kê file trên `tools/testcase-workflow/*.py` + `config/*`, đối chiếu với `.agents/rules/directory_structure.md` và `.github/workflows/testcase-workflow.yml`. Không thay đổi code/test, không chạy lại suite hay ghi Google Sheets.
+- **Remaining** — Triển khai theo lộ trình 4 giai đoạn (ưu tiên GĐ 1: tách `tests/` + `tests/helpers/` + chia `test_workflow.py` & `test_case_runners.py`) trong nhánh/PR refactor độc lập sau khi hoàn tất merge phần mở rộng API của `AGRI-145`.
+
+## Nghiệm thu refactor cấu trúc tools (2026-11-28)
+
+Đã thực hiện tuần tự GĐ 1 (tests/helpers), GĐ 2 (`tcworkflow/registry`, `sheets`, `runners`), GĐ 3 (`config/cases/`, state trong `.cache/`) và GĐ 4 (quy tắc/guardrail). Nhật ký được thêm sau từng giai đoạn. Chi tiết lệnh, giới hạn và toàn bộ thống kê dòng: [tools_structure_verification.md](tools_structure_verification.md).
+
+| Kết quả | Baseline | GĐ 1 | GĐ 2 | GĐ 3 | GĐ 4 |
+|---|---:|---:|---:|---:|---:|
+| File Python | 22 | 33 | 39 | 40 | 40 |
+| Python dài nhất (dòng) | 908 | 438 | 438 | 438 | 438 |
+| Unittest pass | 120/121¹ | 121/121 | 121/121 | 128/128 | 131/131 |
+| Dry-run nguyên văn | Baseline | Khớp | Khớp | Khớp | Khớp |
+
+¹ Fixture Git ban đầu lỗi môi trường Windows, đã cô lập và kiểm chứng lại; không giảm/skip test. Baseline thật có 10 API case chưa publish; đã kiểm riêng snapshot tạm để xác nhận thay đổi cấu trúc không tạo add/update/deprecated. Các bằng chứng Docker/CI/live Sheets ở những mục trước thuộc các lần chạy lịch sử.

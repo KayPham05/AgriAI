@@ -13,11 +13,11 @@ from pathlib import Path
 from stat import S_ISREG
 from typing import Any
 
-import registry_state
-import sheets_sync
-from http_checks import check_guest_prediction, check_health
-from registry_state import CaseResult
-from runner_reports import (
+from tcworkflow.registry import loader as registry_loader, state as registry_state
+import tcworkflow.sheets.sync as sheets_sync
+from tcworkflow.runners.http_checks import check_guest_prediction, check_health
+from tcworkflow.registry.state import CaseResult
+from tcworkflow.runners.reports import (
     REPORT_READ_ERRORS,
     PlaywrightCoverageError,
     parse_playwright_group,
@@ -56,7 +56,7 @@ def _emit_report_failure(
 
 def _load_group_cases(case_ids: list[str]) -> list[dict[str, Any]]:
     wanted = set(case_ids)
-    by_id = {case["id"]: case for case in registry_state.load_cases() if case["id"] in wanted}
+    by_id = {case["id"]: case for case in registry_loader.load_cases() if case["id"] in wanted}
     return [by_id[cid] for cid in case_ids if cid in by_id]
 
 
@@ -145,12 +145,12 @@ def _run_group_report(
 
 
 def run_group(group_name: str) -> bool:
-    group = registry_state.read_json(registry_state.CONFIG / "test-groups.json")["groups"][group_name]
+    group = registry_loader.read_json(registry_loader.CONFIG / "test-groups.json")["groups"][group_name]
     executable = group["command"]
     if executable == "pnpm.cmd" and os.name != "nt":
         executable = "pnpm"
     command = [executable, *group["args"]]
-    working_dir = registry_state.ROOT / group["working_directory"]
+    working_dir = registry_loader.ROOT / group["working_directory"]
     timeout = group.get("timeout_seconds", 600)
     case_ids = group.get("case_ids", [])
     expected_ids = set(case_ids)
@@ -224,20 +224,20 @@ def run_group(group_name: str) -> bool:
 
 
 def run_case(case_id: str, health_url: str | None = None, guest_url: str | None = None, guest_image: str | None = None) -> bool:
-    case = next((item for item in registry_state.load_cases() if item["id"] == case_id), None)
+    case = next((item for item in registry_loader.load_cases() if item["id"] == case_id), None)
     if case is None:
         raise ValueError(f"unknown testcase ID: {case_id}")
     runner = case.get("runner")
     if runner == "health":
-        return check_health(health_url or registry_state.read_json(registry_state.CONFIG / "runtime.json")["health_url"])
+        return check_health(health_url or registry_loader.read_json(registry_loader.CONFIG / "runtime.json")["health_url"])
     if runner == "guest_prediction":
-        runtime = registry_state.read_json(registry_state.CONFIG / "runtime.json")
+        runtime = registry_loader.read_json(registry_loader.CONFIG / "runtime.json")
         image = guest_image or runtime["guest_fixture"]
         return check_guest_prediction(guest_url or runtime["guest_prediction_url"], image)
     if runner == "dotnet":
         group = "api"
         command = ["dotnet", "test", "tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj", "--no-restore", "--filter", case["selector"], "--logger", "console;verbosity=minimal"]
-        cwd = registry_state.ROOT / "backend"
+        cwd = registry_loader.ROOT / "backend"
     elif runner == "vitest":
         group = "screen"
         source_path = Path(case["source_path"])
@@ -245,11 +245,11 @@ def run_case(case_id: str, health_url: str | None = None, guest_url: str | None 
             source_path = Path(*source_path.parts[1:])
         pnpm_exec = "pnpm.cmd" if os.name == "nt" else "pnpm"
         command = [pnpm_exec, "exec", "vitest", "run", str(source_path), "-t", case["selector"]]
-        cwd = registry_state.ROOT / "frontend"
+        cwd = registry_loader.ROOT / "frontend"
     elif runner == "playwright":
         group = "playwright"
         command = ["python", "tests/browser/e2e/run_suite.py", "--case", case["id"]]
-        cwd = registry_state.ROOT / "frontend"
+        cwd = registry_loader.ROOT / "frontend"
     else:
         raise RuntimeError(f"case {case_id} has no explicit runner adapter; group exit cannot mark it Passed")
     started = datetime.now(timezone.utc).isoformat()
@@ -302,11 +302,11 @@ def run_case(case_id: str, health_url: str | None = None, guest_url: str | None 
 def run_all(write_sheets: bool, guest_image: str | None = None, health_url: str = "http://localhost:5080/api/health", guest_url: str = "http://localhost:5080/api/predictions") -> None:
     group_results = [run_group(group_name) for group_name in ("api", "screen", "playwright")]
     success = all(group_results)
-    groups = registry_state.read_json(registry_state.CONFIG / "test-groups.json")["groups"]
+    groups = registry_loader.read_json(registry_loader.CONFIG / "test-groups.json")["groups"]
     grouped_ids = {cid for group in groups.values() for cid in group.get("case_ids", [])}
-    runtime = registry_state.read_json(registry_state.CONFIG / "runtime.json")
+    runtime = registry_loader.read_json(registry_loader.CONFIG / "runtime.json")
     fixture = guest_image or runtime["guest_fixture"]
-    for case in registry_state.load_cases():
+    for case in registry_loader.load_cases():
         if case.get("runner") == "health":
             success = run_case(case["id"], health_url=health_url) and success
         elif case.get("runner") == "guest_prediction":

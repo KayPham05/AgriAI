@@ -22,8 +22,20 @@ def quote_sheet_name(tab_name: str) -> str:
 
 
 class SheetsClient:
+    _METADATA_MUTATING_REQUESTS = frozenset({
+        "addSheet",
+        "deleteSheet",
+        "duplicateSheet",
+        "updateSheetProperties",
+        "appendDimension",
+        "insertDimension",
+        "deleteDimension",
+    })
+
     def __init__(self, service_account_file: str | None = None, access_token: str | None = None) -> None:
         self.access_token = self._load_access_token(service_account_file, access_token)
+        self._metadata_cache: dict[str, list[dict]] = {}
+        self._locale_cache: dict[str, str] = {}
 
     @staticmethod
     def _load_access_token(service_account_file: str | None, access_token: str | None) -> str:
@@ -111,8 +123,13 @@ class SheetsClient:
         return self.request("POST", url, {"values": [row]}, replay_safe=False)
 
     def sheet_metadata(self, spreadsheet_id: str) -> list[dict]:
+        cached = self._metadata_cache.get(spreadsheet_id)
+        if cached is not None:
+            return [dict(item) for item in cached]
         url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}?fields=sheets.properties"
-        return [sheet.get("properties", {}) for sheet in self.request("GET", url).get("sheets", [])]
+        properties = [sheet.get("properties", {}) for sheet in self.request("GET", url).get("sheets", [])]
+        self._metadata_cache[spreadsheet_id] = [dict(item) for item in properties]
+        return [dict(item) for item in properties]
 
     def load_sync_snapshot(self, spreadsheet_id: str) -> dict | None:
         tab = SYNC_SNAPSHOT_TAB
@@ -140,13 +157,15 @@ class SheetsClient:
         metadata = self.sheet_metadata(spreadsheet_id)
         existing = next((item for item in metadata if item.get("title") == tab), None)
         requests = []
+        created_props: dict[str, Any] | None = None
         if existing is None:
             used_ids = {item["sheetId"] for item in metadata}
             sheet_id = next(i for i in range(len(used_ids) + 1) if i not in used_ids)
-            requests.append({"addSheet": {"properties": {
+            created_props = {
                 "sheetId": sheet_id, "title": tab, "hidden": True,
                 "gridProperties": {"rowCount": len(rows), "columnCount": 1},
-            }}})
+            }
+            requests.append({"addSheet": {"properties": created_props}})
         else:
             if not existing.get("hidden"):
                 raise RuntimeError(f"Sync snapshot tab {tab!r} must be hidden")
@@ -159,11 +178,40 @@ class SheetsClient:
             "rows": [{"values": [{"userEnteredValue": {"stringValue": row}}]} for row in rows],
             "fields": "userEnteredValue",
         }})
-        self.batch_requests(spreadsheet_id, requests)
+        cached_metadata = self._metadata_cache.get(spreadsheet_id)
+        try:
+            self.batch_requests(spreadsheet_id, requests)
+        except Exception:
+            self._metadata_cache.pop(spreadsheet_id, None)
+            raise
+        if cached_metadata is not None:
+            if created_props is not None:
+                self._metadata_cache[spreadsheet_id] = [
+                    *cached_metadata,
+                    {**created_props, "gridProperties": dict(created_props["gridProperties"])},
+                ]
+            elif existing is not None:
+                self._metadata_cache[spreadsheet_id] = [
+                    {
+                        **item,
+                        "gridProperties": {
+                            **item["gridProperties"],
+                            "rowCount": max(int(item["gridProperties"].get("rowCount", 0)), len(rows)),
+                        },
+                    }
+                    if item.get("title") == tab and isinstance(item.get("gridProperties"), dict)
+                    else item
+                    for item in cached_metadata
+                ]
 
     def spreadsheet_locale(self, spreadsheet_id: str) -> str:
+        cached = self._locale_cache.get(spreadsheet_id)
+        if cached is not None:
+            return cached
         url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}?fields=properties.locale"
-        return str(self.request("GET", url).get("properties", {}).get("locale", ""))
+        locale = str(self.request("GET", url).get("properties", {}).get("locale", ""))
+        self._locale_cache[spreadsheet_id] = locale
+        return locale
 
     def conditional_formats(self, spreadsheet_id: str) -> dict[int, list[dict]]:
         url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}?fields=sheets(properties(sheetId,title),conditionalFormats)"
@@ -189,8 +237,7 @@ class SheetsClient:
         sheets = self.sheet_metadata(spreadsheet_id)
         existing = next((sheet for sheet in sheets if sheet.get("title") == tab_name), None)
         if existing:
-            existing["created"] = False
-            return existing
+            return {**existing, "created": False}
         template = None
         if template_tab:
             template = next(
@@ -233,11 +280,20 @@ class SheetsClient:
                         },
                         "fields": "userEnteredValue",
                     }})
-        response = self.batch_requests(spreadsheet_id, requests)
-        reply = response.get("replies", [{}])[0]
+        cached_metadata = self._metadata_cache.get(spreadsheet_id)
+        try:
+            response = self.batch_requests(spreadsheet_id, requests)
+        except Exception:
+            self._metadata_cache.pop(spreadsheet_id, None)
+            raise
+        reply = (response.get("replies") or [{}])[0]
         properties = reply.get("duplicateSheet", {}).get("properties") or reply.get("addSheet", {}).get("properties", {})
-        properties["created"] = True
-        return properties
+        if cached_metadata is not None:
+            if properties:
+                self._metadata_cache[spreadsheet_id] = [*cached_metadata, dict(properties)]
+            else:
+                self._metadata_cache.pop(spreadsheet_id, None)
+        return {**properties, "created": True}
 
     def insert_row(self, spreadsheet_id: str, sheet_id: int, row_number: int) -> dict:
         body = {"requests": [{"insertDimension": {"range": {"sheetId": sheet_id, "dimension": "ROWS", "startIndex": row_number - 1, "endIndex": row_number}, "inheritFromBefore": True}}]}
@@ -248,10 +304,21 @@ class SheetsClient:
             return {}
         repeatable = {"updateCells", "repeatCell", "copyPaste", "setDataValidation"}
         replay_safe = all(request.keys() <= repeatable for request in requests)
-        return self.request(
-            "POST", f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}:batchUpdate",
-            {"requests": requests}, replay_safe=replay_safe,
+        mutates_metadata = any(request.keys() & self._METADATA_MUTATING_REQUESTS for request in requests)
+        mutates_locale = any(
+            {"locale", "*"} & {field.strip() for field in request["updateSpreadsheetProperties"].get("fields", "").split(",")}
+            for request in requests if "updateSpreadsheetProperties" in request
         )
+        try:
+            return self.request(
+                "POST", f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}:batchUpdate",
+                {"requests": requests}, replay_safe=replay_safe,
+            )
+        finally:
+            if mutates_metadata:
+                self._metadata_cache.pop(spreadsheet_id, None)
+            if mutates_locale:
+                self._locale_cache.pop(spreadsheet_id, None)
 
     @staticmethod
     def copy_row_style_requests(

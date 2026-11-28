@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-import registry_state
-from registry_state import CaseResult
+from tcworkflow.registry import loader as registry_loader, state as registry_state
+from tcworkflow.registry.state import CaseResult
 
 REPORT_READ_ERRORS = (OSError, ValueError, TypeError, OverflowError, LookupError, ElementTree.ParseError)
 
@@ -24,7 +24,7 @@ def report_error_reason(group: str, error: Exception) -> str:
 
 
 def _json_report(report_path: Path) -> dict[str, Any]:
-    payload = registry_state.read_json(report_path)
+    payload = registry_loader.read_json(report_path)
     if not isinstance(payload, dict):
         raise ValueError("Expected a JSON object")
     return payload
@@ -127,13 +127,27 @@ def _parse_trx_duration(raw: str) -> float:
 
 
 def _match_dotnet_selector(selector: str, full_method_name: str, test_name: str) -> bool:
-    if not selector:
+    clean = str(selector or "").strip()
+    if not clean:
         return False
-    if selector.startswith("FullyQualifiedName="):
-        target = selector.split("=", 1)[1]
-        return full_method_name == target or test_name == target
-    target = selector.split("~", 1)[1] if selector.startswith("FullyQualifiedName~") else selector
+    if clean.startswith("FullyQualifiedName="):
+        target = clean.split("=", 1)[1].strip()
+        if not target:
+            return False
+        return full_method_name == target
+    target = clean.split("~", 1)[1].strip() if clean.startswith("FullyQualifiedName~") else clean
+    if not target:
+        return False
     return target in full_method_name or target in test_name
+
+
+def _resolve_min_trx_matches(case: dict[str, Any]) -> int:
+    raw = case.get("min_trx_matches", 1)
+    if raw is None:
+        return 1
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
+        raise ValueError(f"invalid min_trx_matches for {case.get('id')!r}: {raw!r}")
+    return raw
 
 
 def _build_parsed_case_result(
@@ -149,8 +163,11 @@ def _build_parsed_case_result(
     duration_seconds: float,
     failed_states: set[str],
     passed_state: str,
+    min_matches: int = 1,
 ) -> CaseResult:
     """Aggregate matched test entries (status, message) into a single per-case CaseResult."""
+    if isinstance(min_matches, bool) or not isinstance(min_matches, int) or min_matches < 1:
+        raise ValueError(f"min_matches must be an integer >= 1, got {min_matches!r}")
     if not matches:
         return CaseResult(
             id=case_id,
@@ -206,6 +223,23 @@ def _build_parsed_case_result(
             duration_seconds=duration_seconds,
             selector=selector,
         )
+    if len(matches) < min_matches:
+        return CaseResult(
+            id=case_id,
+            status="Blocked",
+            execution="Auto",
+            actual=f"{case_id} matched {len(matches)}/{min_matches} required {runner_label} tests for {selector}",
+            command=command,
+            evidence=evidence,
+            blocker=f"Expected at least {min_matches} {runner_label} matches, got {len(matches)}",
+            run_at=run_at,
+            run_id=run_id,
+            evidence_kind="per_case",
+            group=group_name,
+            exit_code=1,
+            duration_seconds=duration_seconds,
+            selector=selector,
+        )
     return CaseResult(
         id=case_id,
         status="Passed",
@@ -234,20 +268,20 @@ def parse_trx_case_results(
     root = ElementTree.parse(trx_path).getroot()
     if root.tag.rsplit("}", 1)[-1] != "TestRun":
         raise ValueError("Expected a TRX TestRun element")
+    has_definitions = root.find("./{*}TestDefinitions") is not None
     method_by_id: dict[str, str] = {}
     for unit_test in root.findall(".//{*}UnitTest"):
         test_id = unit_test.get("id", "")
         test_method = unit_test.find(".//{*}TestMethod")
         if test_method is not None and test_method.get("className") and test_method.get("name"):
             method_by_id[test_id] = f"{test_method.get('className')}.{test_method.get('name')}"
-        elif test_id:
-            method_by_id[test_id] = unit_test.get("name", "")
 
     entries: list[tuple[str, str, str, float, str]] = []
     for result_node in root.findall(".//{*}UnitTestResult"):
         test_id = result_node.get("testId", "")
         test_name = result_node.get("testName", "")
-        full_method = method_by_id.get(test_id, test_name)
+        # DisplayName is a compatibility fallback only for TRX without definitions.
+        full_method = method_by_id.get(test_id, "" if has_definitions else test_name)
         outcome = result_node.get("outcome", "")
         duration = _parse_trx_duration(result_node.get("duration", ""))
         err_node = result_node.find(".//{*}ErrorInfo/{*}Message")
@@ -264,6 +298,7 @@ def parse_trx_case_results(
     results = []
     for case in cases:
         selector = str(case.get("selector", "")).strip()
+        min_matches = _resolve_min_trx_matches(case)
         matches = [item for item in entries if _match_dotnet_selector(selector, item[0], item[1])]
         results.append(_build_parsed_case_result(
             case_id=case["id"],
@@ -278,6 +313,7 @@ def parse_trx_case_results(
             duration_seconds=round(sum(item[3] for item in matches), 3),
             failed_states={"Failed", "Error", "Timeout", "Aborted"},
             passed_state="Passed",
+            min_matches=min_matches,
         ))
     return results, counts
 

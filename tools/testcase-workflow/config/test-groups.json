@@ -16,7 +16,17 @@
       ],
       "case_ids": [
         "API-PRED-01",
-        "API-PRED-02"
+        "API-PRED-02",
+        "API-PRED-03",
+        "API-PRED-04",
+        "API-AUTH-01",
+        "API-AUTH-02",
+        "API-ADMIN-01",
+        "API-ADMIN-02",
+        "API-GUEST-SAVE-01",
+        "API-GUEST-SAVE-02",
+        "API-HIST-01",
+        "API-HIST-02"
       ],
       "prerequisites": [
         "write_access",

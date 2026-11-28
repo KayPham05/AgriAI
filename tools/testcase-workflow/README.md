@@ -16,7 +16,53 @@ python tools/testcase-workflow/workflow.py check-health --url http://localhost:5
 python tools/testcase-workflow/workflow.py check-guest-prediction --url http://localhost:5080/api/predictions --file "frontend/src/assets/Bệnh lá/Ớt/ớt khỏe mạnh.jpg"
 ```
 
-The workflow uses stable IDs and preserves summary, template, and legacy tabs. The local state file is generated only after a non-dry-run sync and is ignored by Git. Google Sheets writing is isolated behind explicit per-kind mappings: API -> `Report bug`, Screen -> `Report`, Viewpoint -> `Overview`.
+The workflow uses stable IDs and preserves summary, template, and legacy tabs. Local state is stored in `.cache/testcase-workflow/state.json`, resolved from `config/runtime.json` against the repository root, and ignored by Git. State writers and locks create missing parent directories. Google Sheets writing is isolated behind explicit per-kind mappings: API -> `Report bug`, Screen -> `Report`, Viewpoint -> `Overview`.
+
+## Source layout and local checks
+
+```text
+tools/testcase-workflow/
+├── workflow.py                  # Main CLI; existing command paths stay stable
+├── validate_results.py          # Artifact validation CLI (stdlib only)
+├── verify_publish_revision.py   # Current-main publication gate
+├── tcworkflow/
+│   ├── registry/                # loader.py, state.py, results.py; stdlib only
+│   ├── runners/                 # executors.py, reports.py, http_checks.py
+│   └── sheets/                  # client.py, formulas.py, rows.py, summary.py, sync.py
+├── config/
+│   ├── cases/                   # api.json, screen.json, viewpoint.json
+│   ├── runtime.json
+│   ├── sheets.json
+│   ├── test-groups.json
+│   └── naming-rules.json
+└── tests/
+    ├── test_*.py                # All workflow regression and contract suites
+    └── helpers/                 # C# selector parser, Sheets engine and fixtures
+```
+
+`tcworkflow.registry.loader.load_cases(path)` accepts a single JSON catalogue or
+a directory of `*.json` files read in filename order, rejecting duplicate IDs
+across files. The default registry contains 14 API, 42 screen and 1 viewpoint
+cases. Sync retains its established API/viewpoint/screen JSON output ordering.
+Git history reads support both the old `config/cases.json` and split catalogues,
+including staged and untracked local registry changes.
+
+```powershell
+python -m compileall -q tools/testcase-workflow
+python -m unittest discover -s tools/testcase-workflow -p 'test_*.py' -v
+python tools/testcase-workflow/workflow.py sync --dry-run
+python -S tools/testcase-workflow/validate_results.py <artifact-directory> --expected-cases tools/testcase-workflow/config/cases
+git diff --check
+```
+
+Registry imports and the validation CLI work without third-party packages; keep
+`tcworkflow/__init__.py` free of Sheets/runner imports. The existing CI discovery
+command runs all suites, including root-layout and line-budget guardrails and
+their temporary negative fixtures. Hard limits: CLI 200, runtime/helper 450,
+test suite 550 lines; the shared Sheets engine stays within 350 lines. Case JSON
+files stay within 1,000 lines. See the repository directory rules and the
+[2026-11-28 acceptance report](../../docs/reports/AGRI-145/tools_structure_verification.md)
+for phase-by-phase measurements and the unpublished local baseline caveat.
 
 The workflow is repository-owned: team members clone the repository, install the existing project dependencies, and run the same commands. Browser coverage uses the existing Python Playwright CLI-style scripts under `frontend/tests/browser/`; it requires a running frontend and a locally installed Playwright browser.
 

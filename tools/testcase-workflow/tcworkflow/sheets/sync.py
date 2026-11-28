@@ -6,10 +6,10 @@ import json
 import os
 from typing import Any
 
-import registry_state
-from sheets_client import SYNC_SNAPSHOT_TAB, SheetsClient
-from sheets_formulas import _resolve_formula_separator, build_detail_summary_updates
-from sheets_rows import (
+from tcworkflow.registry import loader as registry_loader, state as registry_state
+from tcworkflow.sheets.client import SYNC_SNAPSHOT_TAB, SheetsClient
+from tcworkflow.sheets.formulas import _resolve_formula_separator, build_detail_summary_updates
+from tcworkflow.sheets.rows import (
     DEPRECATED_CASE_NOTICE,
     DEPRECATED_CASE_PREFIX,
     MOVED_CASE_PREFIX,
@@ -18,7 +18,7 @@ from sheets_rows import (
     upsert_row,
     validate_detail_schema,
 )
-from sheets_summary import update_summary_dashboard, update_summary_list
+from tcworkflow.sheets.summary import update_summary_dashboard, update_summary_list
 
 
 def _contiguous_row_spans(rows: list[int]) -> list[tuple[int, int]]:
@@ -66,8 +66,8 @@ def _archive_obsolete_rows(
         key = (sid, tab)
         rows = tab_values_cache.get(key)
         if rows is None:
-            validate_detail_schema(client, sid, tab, sheet["detail_mode"])
             rows = [list(row) for row in client.values(sid, tab, "A:Z", formulas=True)]
+            validate_detail_schema(client, sid, tab, sheet["detail_mode"], rows=rows)
             tab_values_cache[key] = rows
         column = sheet["detail_mapping"]["id"]
         index = column_number(column) - 1
@@ -117,10 +117,12 @@ def sync(dry_run: bool, write_sheets: bool) -> None:
 
 
 def _sync(dry_run: bool, write_sheets: bool) -> None:
-    cases = registry_state.load_cases()
+    # Keep the existing CLI JSON ordering while the loader reads files alphabetically.
+    kind_order = {"api": 0, "viewpoint": 1, "screen": 2}
+    cases = sorted(registry_loader.load_cases(), key=lambda case: kind_order[case["kind"]])
     if any(case["detail_tab"] == SYNC_SNAPSHOT_TAB for case in cases):
         raise ValueError(f"Testcases cannot use the reserved snapshot tab {SYNC_SNAPSHOT_TAB!r}")
-    sheets = registry_state.load_sheets()
+    sheets = registry_loader.load_sheets()
     state = registry_state.load_state()
     effective_latest = dict(state.get("latest_results", {}))
     client = None
@@ -186,10 +188,10 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
     for case_id in active_ids:
         if effective_latest.get(case_id, {}).get("status") == "Deprecated":
             del effective_latest[case_id]
-    grouped = {kind: [case for case in cases if case["kind"] == kind] for kind in registry_state.KINDS}
-    pending_updates: dict[str, list[tuple[str, str, list[list[str]]]]] = {kind: [] for kind in registry_state.KINDS}
+    grouped = {kind: [case for case in cases if case["kind"] == kind] for kind in registry_loader.KINDS}
+    pending_updates: dict[str, list[tuple[str, str, list[list[str]]]]] = {kind: [] for kind in registry_loader.KINDS}
     viewpoint_updates: list[tuple[str, str, list[list[Any]]]] = []
-    detail_style_requests: dict[str, list[dict[str, Any]]] = {kind: [] for kind in registry_state.KINDS}
+    detail_style_requests: dict[str, list[dict[str, Any]]] = {kind: [] for kind in registry_loader.KINDS}
     prepared_tabs: dict[tuple[str, str], int] = {}
     tab_config: dict[tuple[str, str], tuple[str, int, int]] = {}
     added_rows_by_tab: dict[tuple[str, str], list[int]] = {}
@@ -208,21 +210,34 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
                 sheet.get("template_tab"),
                 clear_from_row=start_row,
             )
-            validate_detail_schema(client, sheet["id"], case["detail_tab"], sheet.get("detail_mode", "table"))
-            tab_values_cache[tab_key] = [list(r) for r in client.values(sheet["id"], case["detail_tab"], "A:Z", formulas=True)]
+            detail_rows = [list(r) for r in client.values(sheet["id"], case["detail_tab"], "A:Z", formulas=True)]
+            validate_detail_schema(
+                client,
+                sheet["id"],
+                case["detail_tab"],
+                sheet.get("detail_mode", "table"),
+                rows=detail_rows,
+            )
+            tab_values_cache[tab_key] = detail_rows
             prepared_tabs[tab_key] = int(detail_meta["sheetId"])
             tab_config[tab_key] = (case["kind"], start_row, end_col_count)
-            if case["kind"] not in formula_sep_by_kind:
-                formula_sep_by_kind[case["kind"]] = _resolve_formula_separator(client, sheet["id"], sheet)
-            summary_label = case.get("summary_name") or case["detail_tab"]
-            pending_updates[case["kind"]].extend(
-                build_detail_summary_updates(
-                    case["detail_tab"],
-                    summary_label,
-                    sheet,
-                    formula_sep_by_kind[case["kind"]],
+            needs_detail_formulas = bool(sheet.get("detail_formula_metrics"))
+            if needs_detail_formulas or sheet.get("detail_header"):
+                if needs_detail_formulas:
+                    if case["kind"] not in formula_sep_by_kind:
+                        formula_sep_by_kind[case["kind"]] = _resolve_formula_separator(client, sheet["id"], sheet)
+                    formula_sep = formula_sep_by_kind[case["kind"]]
+                else:
+                    formula_sep = ";"
+                summary_label = case.get("summary_name") or case["detail_tab"]
+                pending_updates[case["kind"]].extend(
+                    build_detail_summary_updates(
+                        case["detail_tab"],
+                        summary_label,
+                        sheet,
+                        formula_sep,
+                    )
                 )
-            )
         location = _case_location(case)
         is_viewpoint = case["kind"] == "viewpoint"
         upserted = upsert_row(
