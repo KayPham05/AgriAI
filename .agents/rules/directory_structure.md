@@ -168,7 +168,9 @@ User-approved centralized layout on 2026-10-17 supersedes colocated test files.
 - Keep generated state, reports and caches out of `config/`; use ignored
   `.cache/<tool-name>/`. `config/` contains tracked source configuration only.
 - Imports flow from CLI to runtime packages to shared registry. Runtime must
-  never import CLI or tests. For testcase-workflow, `tcworkflow/__init__.py` and
+  never import CLI or tests. Keep runners and Sheets as sibling packages; the
+  CLI coordinates `run-all` execution followed by sync. For testcase-workflow,
+  `tcworkflow/__init__.py` and
   all `tcworkflow/registry/*` use only Python stdlib plus registry modules: the
   CI result-summary validator runs without installing optional dependencies.
 - Preserve disjoint automated and manual E2E IDs across documentation, source,
@@ -192,9 +194,10 @@ editing the same test file. Soft targets guide review; hard limits require a spl
 ### 5.3. Automated enforcement
 
 `tools/testcase-workflow/tests/test_config_contracts.py` enforces no root test
-files and Python size budgets in the existing `workflow-smoke` discovery run.
-Its temporary negative fixtures verify each budget and root-layout failure and
-clean up automatically. Temporary exceptions require an explicit allowlist with
+files, Python size budgets and the 1,000-line case JSON limit in the existing
+`workflow-smoke` discovery run. Its temporary fixtures accept exact limits,
+reject one line over each budget and verify root-layout failures. They clean up
+automatically. Temporary exceptions require an explicit allowlist with
 a reason and confirmed Jira key; no exceptions are currently configured.
 
 ## 6. Pre-commit checklist

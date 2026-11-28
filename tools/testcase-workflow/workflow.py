@@ -48,7 +48,10 @@ def main() -> None:
                 if not run_group(args.group):
                     raise SystemExit(1)
             elif args.command == "run-all":
-                run_all(args.sheets, args.guest_image, args.health_url, args.guest_url)
+                success = run_all(args.guest_image, args.health_url, args.guest_url)
+                sync(False, args.sheets)
+                if not success:
+                    raise SystemExit(1)
             elif args.command == "run-case":
                 if not run_case(args.case_id, args.health_url, args.guest_url, args.guest_image):
                     raise SystemExit(1)

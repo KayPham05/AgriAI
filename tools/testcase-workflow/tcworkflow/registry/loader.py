@@ -26,6 +26,11 @@ def normalize_tab_name(value: str) -> str:
 
 
 def normalize_case(case: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(case, dict):
+        raise ValueError("testcase must be an object")
+    case_id = case.get("id")
+    if not isinstance(case_id, str) or not case_id.strip():
+        raise ValueError("testcase id must be a non-empty string")
     kind = str(case.get("kind", "")).strip().lower()
     if kind not in KINDS:
         raise ValueError(f"unsupported testcase kind: {kind!r}")
@@ -50,8 +55,7 @@ def normalize_case(case: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def normalize_cases(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    cases = [normalize_case(case) for case in items]
+def _check_duplicate_case_ids(cases: list[dict[str, Any]]) -> None:
     seen: set[str] = set()
     duplicates: list[str] = []
     for case in cases:
@@ -60,6 +64,11 @@ def normalize_cases(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         seen.add(case["id"])
     if duplicates:
         raise ValueError(f"duplicate case IDs: {', '.join(duplicates)}")
+
+
+def normalize_cases(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    cases = [normalize_case(case) for case in items]
+    _check_duplicate_case_ids(cases)
     return cases
 
 
@@ -68,7 +77,17 @@ def load_cases(path: Path | None = None) -> list[dict[str, Any]]:
     paths = sorted(source.glob("*.json")) if source.is_dir() else [source]
     if not paths:
         raise ValueError(f"no case JSON files found under {source}")
-    cases = normalize_cases([case for file in paths for case in read_json(file)["cases"]])
+    cases = []
+    for file in paths:
+        payload = read_json(file)
+        if not isinstance(payload, dict) or not isinstance(payload.get("cases"), list):
+            raise ValueError(f"{file}: catalogue must contain a cases list")
+        for index, case in enumerate(payload["cases"], start=1):
+            try:
+                cases.append(normalize_case(case))
+            except ValueError as error:
+                raise ValueError(f"{file}: cases[{index}]: {error}") from error
+    _check_duplicate_case_ids(cases)
     if not cases:
         raise ValueError(f"case registry must contain at least one case: {source}")
     return cases

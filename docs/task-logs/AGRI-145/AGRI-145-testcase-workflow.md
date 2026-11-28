@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-145-api-expansion-verified` (from `origin/main` at `8def669`) | **Pull request:** not opened; user requested local-only commits.
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [api_expansion_review.md](../../reports/AGRI-145/api_expansion_review.md) · [tools_structure_assessment.md](../../reports/AGRI-145/tools_structure_assessment.md) | **Status:** In Progress.
-- **Next / Blocker:** Local code/tests/API acceptance done; GitHub CI/review/merge/publish remain unrun because user chose to keep commits local. No Sheet write.
+- **Next / Blocker:** Local acceptance complete; user authorized local commit of the review fixes. Push/PR/CI/review/merge/publish remain held; no Sheets writes.
 
 ## Log
 
@@ -221,6 +221,30 @@
 - **Changed:** Chặn catalogue rỗng (file/thư mục) và bắt lỗi I/O tại validator; thêm regression + subprocess `-S` guard toàn bộ registry; cập nhật report/plan trạng thái local-only sau khi người dùng chọn “Giữ commit ở local”. Không sửa file review độc lập phát sinh từ công việc khác.
 - **Verified:** Windows **141/141** (**7.819s**) và Linux/Python 3.12 **141/141** (**0.998s**), 0 fail/error/skip; Linux dry-run **57** ca, 0 deprecated, stdlib/credential-ignore pass; Windows stdout nguyên baseline **47 unchanged / 10 add / 0 deprecated**. **44** Python / **7** JSON, max **438/854** dòng. Ba lượt API mới **294/294** mỗi lượt, artifact runner **13/13**; commit `e5d492b` đã qua Gitleaks/commitlint, remote branch chưa tồn tại. [Bằng chứng](../../reports/AGRI-145/api_expansion_review.md#local-acceptance).
 - **Remaining:** GitHub CI, review/merge và publish/readback Sheets theo Plan §6 vẫn chưa làm do quyết định local-only; không push/PR/dispatch/Sheet write, không thay bằng local sync để vượt quy trình.
+
+### [2026-11-28 23:03 +07:00] Xử lý nốt P2/P3 cấu trúc và guard JSON
+
+- **Changed:** Tách sync của run-all lên CLI; runners trả bool và không import Sheets; cập nhật caller/tests để giữ sync sau chạy và exit 1 khi fail. Dọn sys.path thừa; thêm guard JSON 1000 dòng và negative/exact-boundary proof; cập nhật quy tắc, README và [review](../../reports/AGRI-145/tools_structure_review.md#p2-p3-resolution), ghi rõ compatibility/release hold.
+- **Verified:** Compile exit 0; Windows **146/146** (**8.663s**), Linux/Python 3.12 **146/146** (**1.101s**), 0 fail/error/skip; subprocess runners cấm Sheets import pass, CLI success/fail × sheets flag và aggregation đủ nhóm/case pass; guard JSON 1000 pass/1001 fail, vô hiệu hóa guard khiến test âm fail. Đủ **141** method cũ; 57 case và stdout giữ nguyên **47 unchanged / 10 add / 0 deprecated**, overlap **0**; **45** Python/**7** JSON, max **438/854** dòng, CLI **71**. Registry stdlib guard gồm loader/results/state pass; source Linux khớp **52** Python/JSON files.
+- **Remaining:** Không còn hạng mục P2/P3 code cần sửa trong review này; compatibility deprecation giữ nguyên. Bản sửa mới chỉ ở working tree local, không stage/commit/push/Sheet write; CI GitHub/review/merge/publish vẫn giữ lại theo lựa chọn người dùng.
+
+### [2026-11-28 23:12 +07:00] Đóng checklist F1–F3 và nghiệm thu lại đúng vị trí test
+
+- **Changed:** Ghi rõ OSError/JSONDecodeError/ValueError tại CLI; đưa nguyên test catalogue lỗi và stdlib về `tests/test_registry_loader.py`, thêm test loader không có JSON và literal `import tcworkflow.registry.state` trong subprocess `-S`. Xác nhận F2 sync ở CLI, F3 dọn sys.path và guard JSON đã đúng; cập nhật [đóng F1–F3](../../reports/AGRI-145/tools_structure_review.md#f1-f3-closure).
+- **Verified:** Fresh `compileall` exit **0**; discovery nguyên lệnh `-v` **147/147** (**7.188s**), 0 fail/error/skip, giữ đủ **146** method cũ; dry-run khớp toàn bộ baseline **57** ca (**47 unchanged / 10 add / 0 deprecated**); `python -S` loader/results/state pass; `git diff --check` exit **0**. **44** Python/**7** JSON, max **438/854** dòng; registry suite **188**. Owning file DEPRECATED_CASE_NOTICE, byte state local và HEAD giữ nguyên.
+- **Remaining:** Không còn hạng mục F1–F3 code/test trong checklist; chỉ working tree local, không ghi Sheets, không stage/commit/push. CI/review/merge/publish vẫn giữ lại theo quyết định người dùng, không thuộc nghiệm thu lượt này.
+
+### [2026-11-28 23:50 +07:00] Chặn catalogue sai cấu trúc và nghiệm thu lại trước commit
+
+- **Changed:** Loader kiểm object gốc/cases list/entry object/ID chuỗi không rỗng, bổ sung file và vị trí case vào lỗi; dùng chung duplicate check, thêm hai regression và cập nhật README/[report](../../reports/AGRI-145/tools_structure_review.md#catalogue-shape-validation). Không đổi testcase hay metadata đã chốt.
+- **Verified:** Red trước sửa **52 failures/1 error**; sau sửa registry **12/12**, full Windows **149/149** (**15.227s**), Linux/Python 3.12 **149/149** (**2.816s**), 0 fail/error/skip. Compile/stdlib pass; Linux khớp hash **51** Python/JSON files; Windows dry-run khớp baseline **57** ca (**47 unchanged/10 add/0 deprecated**); đủ **147** test cũ, budgets và diff check pass. Chi tiết/raw logs tại report.
+- **Remaining:** Các điểm bảo trì (hàm Sheets dài, globals, state nhiều trách nhiệm) được ghi rõ; không có lỗi đang tái hiện còn mở trong phạm vi sửa này. Chưa stage/commit/push/Sheet write; CI/review/merge/publish giữ lại theo quyết định local-only.
+
+### [2026-11-29 00:00 +07:00] Nghiệm thu và chuẩn bị commit local theo yêu cầu
+
+- **Changed:** Chuẩn bị commit `fix(testcase): AGRI-145 close workflow review gaps` cho các finding cấu trúc/validation, regression và docs liên quan; cập nhật status và [bằng chứng trước commit](../../reports/AGRI-145/tools_structure_review.md#local-commit-verification). Người dùng chỉ yêu cầu commit local.
+- **Verified:** Fresh Windows **149/149** (**15.213s**), 0 fail/error/skip; compile và dry-run pass, stdout nguyên baseline **57** ca (**47 unchanged/10 add/0 deprecated**); hash **51** Python/JSON files khớp bản Linux **149/149** ngày 28/11. Không rerun backend hay trình bày kết quả Linux trước đó như lượt mới.
+- **Remaining:** Giữ bật hooks khi commit; push/PR/CI/review/merge/publish chưa được yêu cầu, không ghi Sheets. Nợ bảo trì đã được ghi rõ trong report, không đổi source trong bước chuẩn bị commit.
 
 ## Còn lại
 

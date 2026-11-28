@@ -165,10 +165,11 @@ class CliWorkflowTests(unittest.TestCase):
         def run_fixture(*_args):
             emit_result(CaseResult("A", "Passed", "Auto", run_id="subgroup1"))
             emit_result(CaseResult("B", "Passed", "Auto", run_id="subgroup2"))
+            return True
 
         with tempfile.TemporaryDirectory() as tmp, patch("tcworkflow.registry.state.record_result"), patch.dict(
             "os.environ", {"AGRIVISION_RESULT_DIR": tmp}, clear=True
-        ), patch.object(sys, "argv", ["workflow.py", "run-all"]):
+        ), patch.object(sys, "argv", ["workflow.py", "run-all"]), patch("workflow.sync"):
             path = Path(tmp) / "results.json"
             with patch("workflow.run_all", side_effect=run_fixture):
                 main()

@@ -1,7 +1,7 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái (2026-11-28 22:49 +07:00)** — Đã rà soát/sửa F1–F4 và gate catalogue: **141/141** tests trên Windows + Linux/Python 3.12; **3 lượt API mới × 294/294**, runner **13/13** Passed. Người dùng chọn giữ commit local; chưa push/PR/CI GitHub/merge/publish Sheets. Chi tiết tại [api_expansion_review.md](api_expansion_review.md#local-acceptance).
-- **Bằng chứng** — [Review độc lập sau triển khai](tools_structure_review.md) · [Nghiệm thu cấu trúc 4 giai đoạn](tools_structure_verification.md) · [Đánh giá/thiết kế](tools_structure_assessment.md) · [Review mở rộng 10 API](api_expansion_review.md) · [Kết quả R1–R7 trước đó](pr64_fixes.md).
+- **Trạng thái (2026-11-29 00:00 +07:00)** — Người dùng yêu cầu commit local các bản sửa review và validation catalogue. Nghiệm thu lại Windows **149/149**; source Python/JSON khớp bản Linux/Python 3.12 **149/149** ngày 28/11. Compile/dry-run pass, giữ nguyên 57 ca và chuỗi deprecation. Push/PR/CI/review/merge/publish chưa thực hiện; không ghi Sheets.
+- **Bằng chứng** — [Nghiệm thu trước commit](tools_structure_review.md#local-commit-verification) · [Validation JSON](tools_structure_review.md#catalogue-shape-validation) · [Đóng F1–F3](tools_structure_review.md#f1-f3-closure) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
 
 ## Phạm vi

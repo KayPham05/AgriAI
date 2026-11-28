@@ -42,11 +42,19 @@ tools/testcase-workflow/
 
 `tcworkflow.registry.loader.load_cases(path)` accepts a single JSON catalogue or
 a directory of `*.json` files read in filename order, rejecting duplicate IDs
-across files. Empty registries and directories without case JSON are rejected;
-invalid catalogue paths return a concise CLI error. The default registry contains 14 API, 42 screen and 1 viewpoint
+across files. Each catalogue must contain a `cases` list of objects with non-empty
+string IDs and a supported kind. Invalid entries report their source file and
+one-based case position. Empty registries and directories without case JSON are
+rejected; invalid catalogues return a concise validation CLI error (exit 2).
+The default registry contains 14 API, 42 screen and 1 viewpoint
 cases. Sync retains its established API/viewpoint/screen JSON output ordering.
 Git history reads support both the old `config/cases.json` and split catalogues,
 including staged and untracked local registry changes.
+
+Runners and Sheets are independent sibling packages. `run_all()` runs every
+configured group and live case and returns success; the CLI then syncs and
+propagates a failed run as exit code 1. The CLI keeps the existing `--sheets`
+opt-in and sync ordering, including when a group or case fails.
 
 ```powershell
 python -m compileall -q tools/testcase-workflow
@@ -58,7 +66,7 @@ git diff --check
 
 Registry imports and the validation CLI work without third-party packages; keep
 `tcworkflow/__init__.py` free of Sheets/runner imports. The existing CI discovery
-command runs all suites, including root-layout and line-budget guardrails and
+command runs all suites, including root-layout and Python/JSON line-budget guardrails and
 their temporary negative fixtures. Hard limits: CLI 200, runtime/helper 450,
 test suite 550 lines; the shared Sheets engine stays within 350 lines. Case JSON
 files stay within 1,000 lines. See the repository directory rules and the

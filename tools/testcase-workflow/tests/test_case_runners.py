@@ -88,10 +88,9 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertEqual((case.status, summary.status), ("Failed", "Failed"))
 
     def test_run_all_executes_api_screen_and_playwright_groups(self):
-        with patch("tcworkflow.runners.executors.run_group", return_value=True) as run_group_mock, patch("tcworkflow.registry.loader.load_cases", return_value=[]), patch("tcworkflow.sheets.sync.sync") as sync_mock:
-            run_all(False)
+        with patch("tcworkflow.runners.executors.run_group", return_value=True) as run_group_mock, patch("tcworkflow.registry.loader.load_cases", return_value=[]):
+            self.assertTrue(run_all())
         self.assertEqual([call.args[0] for call in run_group_mock.call_args_list], ["api", "screen", "playwright"])
-        sync_mock.assert_called_once_with(False, False)
 
     def test_run_case_vitest_uses_platform_appropriate_pnpm_executable(self):
         fake_case = {
@@ -285,8 +284,7 @@ class CaseRunnerTests(unittest.TestCase):
             patch("tcworkflow.runners.executors.run_group", return_value=True),
             patch("tcworkflow.registry.loader.load_cases", return_value=cases),
             patch("tcworkflow.runners.executors.run_case", return_value=True) as run_case_mock,
-            patch("tcworkflow.sheets.sync.sync"),
         ):
-            run_all(False)
+            self.assertTrue(run_all())
         called_ids = [call.args[0] for call in run_case_mock.call_args_list]
         self.assertEqual(called_ids, ["API-UNGROUPED", "API-HEALTH-01"])

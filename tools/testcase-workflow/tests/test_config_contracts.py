@@ -1,19 +1,14 @@
-from tcworkflow.registry.loader import load_cases
 import json
 import re
-import sys
 import unittest
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from tests.helpers import REPO_ROOT as ROOT
-from tests.helpers import WORKFLOW_DIR
-WORKFLOW = ROOT / "tools" / "testcase-workflow" / "workflow.py"
-sys.path.insert(0, str(WORKFLOW.parent))
-
-
+from tcworkflow.registry.loader import load_cases
+from tests.helpers import REPO_ROOT as ROOT, WORKFLOW_DIR
 from tests.helpers.csharp_selector import _validate_dotnet_selector_in_source
+
 
 class ConfigContractTests(unittest.TestCase):
     def test_tools_layout_has_no_root_test_files(self):
@@ -31,6 +26,21 @@ class ConfigContractTests(unittest.TestCase):
                 budget = 550
             lines = len(path.read_text(encoding="utf-8").splitlines())
             self.assertLessEqual(lines, budget, f"{relative}: {lines} lines exceeds {budget}")
+
+    def test_json_case_files_stay_within_size_budget(self):
+        for path in sorted((WORKFLOW_DIR / "config/cases").glob("*.json")):
+            lines = len(path.read_text(encoding="utf-8").splitlines())
+            self.assertLessEqual(lines, 1000, f"{path.name}: {lines} lines exceeds 1000")
+
+    def test_json_budget_guard_accepts_limit_and_rejects_one_line_over(self):
+        with tempfile.TemporaryDirectory() as tmp, patch(f"{__name__}.WORKFLOW_DIR", Path(tmp)):
+            source = Path(tmp) / "config/cases/budget_probe.json"
+            source.parent.mkdir(parents=True)
+            source.write_text('{"cases": []}\n' + "\n" * 999, encoding="utf-8")
+            self.test_json_case_files_stay_within_size_budget()
+            source.write_text(source.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(AssertionError, "budget_probe.json: 1001 lines exceeds 1000"):
+                self.test_json_case_files_stay_within_size_budget()
 
     def test_layout_guards_reject_temporary_violations(self):
         with tempfile.TemporaryDirectory() as tmp, patch(f"{__name__}.WORKFLOW_DIR", Path(tmp)):

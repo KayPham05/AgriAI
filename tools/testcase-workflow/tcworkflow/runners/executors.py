@@ -14,7 +14,6 @@ from stat import S_ISREG
 from typing import Any
 
 from tcworkflow.registry import loader as registry_loader, state as registry_state
-import tcworkflow.sheets.sync as sheets_sync
 from tcworkflow.runners.http_checks import check_guest_prediction, check_health
 from tcworkflow.registry.state import CaseResult
 from tcworkflow.runners.reports import (
@@ -299,7 +298,7 @@ def run_case(case_id: str, health_url: str | None = None, guest_url: str | None 
     return result.status == "Passed"
 
 
-def run_all(write_sheets: bool, guest_image: str | None = None, health_url: str = "http://localhost:5080/api/health", guest_url: str = "http://localhost:5080/api/predictions") -> None:
+def run_all(guest_image: str | None = None, health_url: str = "http://localhost:5080/api/health", guest_url: str = "http://localhost:5080/api/predictions") -> bool:
     group_results = [run_group(group_name) for group_name in ("api", "screen", "playwright")]
     success = all(group_results)
     groups = registry_loader.read_json(registry_loader.CONFIG / "test-groups.json")["groups"]
@@ -313,6 +312,4 @@ def run_all(write_sheets: bool, guest_image: str | None = None, health_url: str 
             success = run_case(case["id"], guest_url=guest_url, guest_image=fixture) and success
         elif case.get("runner") in {"dotnet", "vitest"} and case["id"] not in grouped_ids:
             success = run_case(case["id"]) and success
-    sheets_sync.sync(False, write_sheets)
-    if not success:
-        raise SystemExit(1)
+    return success

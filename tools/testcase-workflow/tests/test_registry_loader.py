@@ -44,6 +44,13 @@ class RegistryLayoutTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate case IDs: DUP"):
                 loader.load_cases(directory)
 
+    def test_load_cases_rejects_a_directory_without_case_json_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / "notes.txt").write_text("not a case catalogue", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no case JSON files found"):
+                loader.load_cases(directory)
+
     def test_atomic_write_creates_missing_cache_parents(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / ".cache/testcase-workflow/state.json"
@@ -137,3 +144,93 @@ class RegistryLayoutTests(unittest.TestCase):
                 previous = state.load_previous_cases_from_git()
                 self.assertEqual(len(previous), 58)
                 self.assertIn("NEW", previous)
+
+
+class ValidatorCatalogueErrorTests(unittest.TestCase):
+    def test_cli_rejects_invalid_catalogue_shapes_with_source_context(self):
+        valid_case = {"id": "API-1", "kind": "api", "runner": "dotnet"}
+        invalid_payloads = [
+            (None, None), ([], None), ("catalogue", None), ({}, None),
+            ({"cases": None}, None), ({"cases": {}}, None),
+            ({"cases": "API-1"}, None), ({"cases": 1}, None),
+        ]
+        invalid_cases = [None, [], "API-2", 1, {"kind": "api"}]
+        invalid_cases.extend({"id": value, "kind": "api"}
+                             for value in (None, 1, True, [], {}, "", " \t"))
+        invalid_cases.extend([
+            {"id": "API-2"}, {"id": "API-2", "kind": "unknown"},
+            {"id": "API-2", "kind": "api", "min_trx_matches": 0},
+        ])
+        invalid_payloads.extend(({"cases": [valid_case, case]}, "cases[2]")
+                                for case in invalid_cases)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            catalogue = root / "catalogue"
+            catalogue.mkdir()
+            source = catalogue / "invalid.json"
+            (root / "results.json").write_text(json.dumps({"cases": [
+                {"id": "API-1", "status": "Passed", "execution": "Auto"},
+            ]}), encoding="utf-8")
+            for payload, location in invalid_payloads:
+                source.write_text(json.dumps(payload), encoding="utf-8")
+                for expected in (source, catalogue):
+                    with self.subTest(payload=payload, expected=expected.name):
+                        result = subprocess.run([
+                            sys.executable, "-S", str(WORKFLOW_DIR / "validate_results.py"),
+                            str(root), "--expected-cases", str(expected),
+                        ], capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                        self.assertEqual(result.stdout, "")
+                        self.assertIn("error:", result.stderr)
+                        self.assertIn(str(source), result.stderr)
+                        if location:
+                            self.assertIn(location, result.stderr)
+                        self.assertNotIn("Traceback", result.stderr)
+
+    def test_normalize_case_rejects_missing_empty_and_nonstring_ids(self):
+        for case in [{"kind": "api"}] + [
+            {"id": value, "kind": "api"}
+            for value in (None, 1, True, [], {}, "", " \t")
+        ]:
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, "id"):
+                loader.normalize_case(case)
+
+    def test_cli_rejects_empty_missing_and_malformed_catalogues_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "results.json").write_text(json.dumps({"cases": [
+                {"id": "SOME-RESULT", "status": "Passed", "execution": "Auto"},
+            ]}), encoding="utf-8")
+            empty_directory = root / "empty"
+            empty_directory.mkdir()
+            empty_file = root / "empty.json"
+            empty_file.write_text('{"cases": []}', encoding="utf-8")
+            malformed_file = root / "malformed.json"
+            malformed_file.write_text("{broken", encoding="utf-8")
+            for source in (empty_directory, empty_file, root / "missing.json", malformed_file):
+                with self.subTest(source=source.name):
+                    result = subprocess.run([
+                        sys.executable, "-S", str(WORKFLOW_DIR / "validate_results.py"),
+                        str(root), "--expected-cases", str(source),
+                    ], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertIn("error:", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertEqual(result.stdout, "")
+
+    def test_registry_modules_cannot_eager_import_services_or_third_party_packages(self):
+        script = '''
+import sys, importlib.abc
+class Guard(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.startswith(("tcworkflow.sheets", "tcworkflow.runners")) or fullname.split(".")[0] not in sys.stdlib_module_names | {"tcworkflow"}:
+            raise ImportError("forbidden registry dependency: " + fullname)
+sys.meta_path.insert(0, Guard())
+from tcworkflow.registry import loader, results
+import tcworkflow.registry.state
+print("registry-stdlib-ok")
+'''
+        result = subprocess.run([sys.executable, "-S", "-c", script], cwd=WORKFLOW_DIR,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "registry-stdlib-ok")
