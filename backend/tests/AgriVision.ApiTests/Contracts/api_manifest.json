@@ -854,5 +854,10 @@
     "cases": [
       "auth.two_factor.lifecycle"
     ]
-  }
+  },
+  {"method": "GET", "route": "/api/users/account-deletion", "cases": ["user.deletion.capability", "user.deletion.disabled"]},
+  {"method": "POST", "route": "/api/users/account-deletion/code", "cases": ["user.deletion.confirm", "user.deletion.validation", "user.deletion.inflight", "user.deletion.disabled", "user.deletion.authorization", "user.deletion.receipt-configuration"]},
+  {"method": "POST", "route": "/api/users/account-deletion/code/resend", "cases": ["user.deletion.resend", "user.deletion.replacement"]},
+  {"method": "POST", "route": "/api/users/account-deletion", "cases": ["user.deletion.confirm", "user.deletion.validation", "user.deletion.inflight", "user.deletion.storage-failure", "user.deletion.legacy-image", "user.deletion.upload-race", "user.deletion.image-ownership", "user.deletion.retired-image"]},
+  {"method": "GET", "route": "/api/users/account-deletion/{requestId:guid}", "cases": ["user.deletion.receipt", "user.deletion.receipt-security", "user.deletion.malformed-proof"]}
 ]
