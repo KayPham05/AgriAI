@@ -16,3 +16,17 @@
 Only source, required SDK manifest/lockfile entries, assets, tests and task documentation belong in these commits. Exclude installed packages, caches, generated coverage/builds, native APKs/keys, env files, uploads, backups, checkpoints and unrelated root-checkout work. No hook bypass, Git config change, history rewrite, push, PR creation, project migration or deletion activation is authorized by this delivery.
 
 Target mobile PRs at `AGRI-199-initial-mobile-app`. Existing auth/recovery commits are inherited; compare with the actual remote base before describing the complete PR diff. iOS runtime and full large-font acceptance remain Not run. GitHub Actions, unchanged web/Python jobs and real checkpoint inference are not established by these local checks. Account deletion remains disabled by default and requires reviewed backend/migration deployment before project activation.
+
+## Created commits and integration preview
+
+The requested implementation commits were created locally: `fab1b0c` — `feat(api): AGRI-182 add verified account deletion`; `ab152d1` — `feat(mobile): AGRI-177 implement account and security flows`. Staged diff checks and staged Gitleaks scans passed for each; installed libraries, generated artifacts and local configuration were excluded. No push.
+
+Fetched the actual mobile integration tip **26aaedba8b76ed11c75bb604bc932c6908db5aa3** (PR #82 / AGRI-176). That base already includes the inherited authentication/recovery work; only the two implementation commits are new relative to it. A read-only `git merge-tree --write-tree --name-only` preview found five conflicts:
+
+- `reactNative/src/app/login.tsx`
+- `reactNative/src/components/ui/ActionButton.tsx`
+- `reactNative/src/features/account/screens/AccountScreen.tsx` (add/add)
+- `reactNative/src/theme/tokens.ts`
+- `reactNative/tests/component/AuthSessionFlow.test.tsx`
+
+The preview did not merge, rebase or change the working branch/index. These integration conflicts remain unresolved and must be addressed and re-tested before merge. The branch-local passing checks above do not establish passing tests for a future merge result. Required lead review and GitHub Actions remain pending; the PR must not claim ready-to-merge or all-platform completion.

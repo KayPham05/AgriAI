@@ -88,3 +88,5 @@ The related AGRI-182 backend/mobile implementation now exists locally with anony
 ## Local commit preparation — 2026-11-29
 
 [Fresh CI-equivalent verification and delivery limits](commit-verification.md): 84 mobile unit, 108 Jest, 233 backend unit, 82 integration and 316 API cases passed; merged backend branches 80.34% passed the 70% gate. Prepare separate backend AGRI-182 and mobile AGRI-177 commits; no push.
+
+Delivery update: implementation commits `fab1b0c` and `ab152d1` were created locally. Updated mobile base `26aaedb` includes inherited auth/recovery work; the merge preview found five conflicts. [Exact paths and acceptance limits](commit-verification.md#created-commits-and-integration-preview). No merge/rebase or push; integration is not ready to merge until conflicts are resolved and the result is tested.

@@ -25,4 +25,6 @@ Final QA handoff: 76 unit, 87 component/router and 5 real API cases passed; thre
 
 Final 401 regression: revoked deletion-session clears private navigation and retains Guest receipt recovery. Full 108 Jest cases/16 suites, typecheck/lint and Android/iOS exports passed. Whole Jest branch coverage 78.18% remains below the overall target. [Final record](../../reports/AGRI-182/account-deletion-implementation.md). No staging/commit/push.
 
+Local delivery: created `fab1b0c` (AGRI-182 backend) and `ab152d1` (AGRI-177 mobile). Fresh CI-equivalent checks passed; no push. Read-only merge preview against updated mobile base `26aaedb` found five integration conflicts; no merge/rebase was performed. [Commit evidence and exact remaining conflicts](../../reports/AGRI-177/commit-verification.md). Re-test the resolved integration result before merge; lead review/GitHub CI remain pending.
+
 2026-11-29 commit preparation: user authorized local commits only. Fresh 84 mobile unit, 108 Jest, 233 backend unit, 82 integration and 316 API cases passed; merged backend coverage 80.34% passed CI floor 70%. [Delivery checks and remaining limits](../../reports/AGRI-177/commit-verification.md). No push or project-DB activation.
