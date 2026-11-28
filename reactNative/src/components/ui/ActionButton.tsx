@@ -5,7 +5,7 @@ import { theme } from '@/theme/tokens';
 interface ActionButtonProps {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'ghost';
   accessibilityHint?: string;
   busy?: boolean;
 }
@@ -18,6 +18,7 @@ export function ActionButton({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled, busy }}
       accessibilityHint={accessibilityHint}
       disabled={disabled}
@@ -32,6 +33,7 @@ export function ActionButton({
       <Text style={[
         styles.label,
         variant === 'primary' ? styles.primaryLabel : styles.secondaryLabel,
+        variant === 'ghost' && styles.ghostLabel,
         muted && styles.disabledLabel,
       ]}>
         {label}
@@ -52,6 +54,8 @@ const styles = StyleSheet.create({
   },
   primary: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   secondary: { backgroundColor: theme.colors.secondary, borderColor: theme.colors.secondary },
+  ghost: { borderColor: 'transparent' },
+  ghostLabel: { color: theme.colors.primary },
   primaryPressed: { backgroundColor: theme.colors.primaryPressed },
   secondaryPressed: { backgroundColor: theme.colors.surfaceMuted },
   disabled: { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },

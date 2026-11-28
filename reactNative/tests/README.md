@@ -1,5 +1,7 @@
 # Mobile tests
 
+Account/settings on the user-approved combined AGRI-177 branch: `pnpm.ps1 test:account`, `test:account-settings`, `test:account:integration`, and `test:account-settings:integration`. The integration commands use disposable API/PostgreSQL/SMTP resources on loopback port 15066; do not point them at project/production data. Run one fixture process at a time, with dependency installation finished. `AccountSettings.test.tsx` covers partial name/avatar outcomes, server-owned 2FA, cancellation, cleanup failures and unavailable deletion. `AccountSettingsSession.test.tsx` exercises the real session provider and native picker/File boundaries with controlled network responses. `AccountNavigation.test.tsx` uses the actual protected router. These are distinct from physical-device/iOS acceptance; current evidence is under root reports AGRI-177–182.
+
 Jest Expo 58 + Jest 30 + React Native Testing Library 14 chạy component native bằng Test Renderer, không dùng DOM. Tests nằm trong `tests/{unit,component,integration,e2e}`; các thư mục chưa có case không được tính là coverage nghiệp vụ.
 
 Từ `reactNative/`:
@@ -91,3 +93,17 @@ Login lockout regression: adapter tests preserve the server-provided wait durati
 `pnpm.ps1 test:password-reset` covers request/verify/reset contracts, exact payloads, local validation, cancellation and errors. `pnpm.ps1 test:coverage` covers code entry, resend, pending controls, expiry during password entry, confirmation and the complete route wiring without session creation.
 
 `pnpm.ps1 test:password-recovery:integration` runs the source-matching real API image with disposable PostgreSQL and a captured STARTTLS inbox. It checks password replacement, single-use code consumption, old-session revocation and explicit login with the new password. See [setup and isolation limits](../docs/agri164-forgot-password.md). Generated credentials, certificates, inbox and reports remain ignored.
+
+## Account/profile/security QA (AGRI-177–181)
+
+`python -X utf8 tests/integration/run_password_recovery.py settings` runs real account settings against fresh disposable PostgreSQL and captured SMTP. `account` covers profile/session boundaries. Opt-in `avatar-storage` additionally requires `AGRI_REAL_AVATAR_STORAGE=1`; it is restricted to the private development bucket and removes only owned synthetic objects through the QA database journal. Cleanup failure preserves that fixture for reconciliation.
+
+For the authorized USB phone, keep the main preview at 8094, then run `python -X utf8 tests/e2e/prepare_account_qa.py`. Start the returned project with the existing launcher: `pnpm.ps1 exec expo start <returned-path> --go --localhost --port 8095`, with process-only `EXPO_OFFLINE=1` and `EXPO_PUBLIC_API_URL=http://127.0.0.1:15066`. The generated slug gives QA its own SecureStore scope; the native test checks both manifests before any input and restores the main preview afterward.
+
+`python -X utf8 tests/e2e/build_android_tree.py` optionally builds a uniquely named, test-only Accessibility snapshot APK with the installed JDK/Android SDK, without downloads. Explicitly install its `tree.apk` on the authorized device using ADB `install -t`, and set `AGRI_NATIVE_TREE_PACKAGE` to its generated package name. This avoids stock UiAutomator's failing global idle precondition; it only reads UI, omits password text, and neither replaces app code nor bypasses authentication. Remove that exact generated package after testing.
+
+Set `AGRI_NATIVE_SERIAL=11046644BW001504` and run `python -X utf8 tests/integration/run_password_recovery.py native-settings`. The phone must remain idle, with floating video windows hidden. Uses only generated QA accounts and captured OTP email; all mutations target the disposable API. `AGRI_NATIVE_CHECK_PICKER=1` opts into picker open/cancel only; it never selects personal media. Changing a real account's password/2FA is not part of this suite. [Dated results and limitations](../../docs/reports/AGRI-177/account-functional-verification.md).
+
+For AGRI-182, build the matching backend image first and select it with process-only `AGRI_RECOVERY_IMAGE`. `deletion-storage` uses the same explicit `AGRI_REAL_AVATAR_STORAGE=1` dev-bucket restriction and owned-object cleanup as `avatar-storage`; it tests real deletion, revocation and anonymous receipt status using a generated account/PNG only. Never point these fixtures at the project database.
+
+`native-deletion` enables deletion only in the disposable API. With the same authorized-phone/isolated-experience guards, `AGRI_NATIVE_CHECK_DELETION=1` adds deletion after the account flow; `AGRI_NATIVE_DELETION_ONLY=1` checks login/deletion only. Both restore the main experience afterward. Do not use a stale Metro file map after a disconnected drive; verify/restart the QA server before testing. See [deletion contract, commands and dated results](../../docs/reports/AGRI-182/account-deletion-implementation.md).

@@ -20,8 +20,13 @@ function SessionStack() {
       <Stack.Protected guard={session.status === 'guest'} redirectTo={signedIn ? '/home' : '/'}>
         <Stack.Screen name="login" />
       </Stack.Protected>
+      <Stack.Protected guard={session.status === 'guest' || signedIn} redirectTo="/">
+        <Stack.Screen name="account" />
+        <Stack.Screen name="account-deletion" />
+      </Stack.Protected>
       <Stack.Protected guard={signedIn} redirectTo="/">
         <Stack.Screen name="home" />
+        <Stack.Screen name="account-settings" />
       </Stack.Protected>
     </Stack>
   );

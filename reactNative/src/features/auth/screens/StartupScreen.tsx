@@ -12,7 +12,7 @@ export function StartupScreen() {
   const router = useRouter();
 
   if (session.status === 'guest') {
-    return <WelcomeScreen availableIntents={['login']} onNavigate={() => router.push('/login')} />;
+    return <WelcomeScreen availableIntents={['login','account']} onNavigate={intent=>router.push(intent==='account'?'/account':'/login')} />;
   }
   if (session.status === 'user') return null;
   const kind = session.status === 'retry' ? session.reason : session.status;

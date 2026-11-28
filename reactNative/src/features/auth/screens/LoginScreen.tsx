@@ -47,6 +47,8 @@ function createCaptchaCode() {
 }
 
 type Props = {
+  notice?: string;
+  initialMode?: AuthMode;
   onBack: () => void;
   recoveryActions?: PasswordRecoveryActions;
   onRequestPasswordReset?: (email: string, signal: AbortSignal) => Promise<PasswordResetRequestResult>;
@@ -57,8 +59,8 @@ type Props = {
   otp?: LoginOtpActions;
 };
 
-export function LoginScreen({ onBack, onSubmit, onRegister, onAuthenticated, onOtpRequired, onRequestPasswordReset, recoveryActions, otp }: Props) {
-  const [mode, setMode] = useState<AuthMode>('login');
+export function LoginScreen({ initialMode='login', notice, onBack, onSubmit, onRegister, onAuthenticated, onOtpRequired, onRequestPasswordReset, recoveryActions, otp }: Props) {
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [recovering, setRecovering] = useState(false);
   const closeRecovery = useCallback(() => setRecovering(false), []);
   const { panelStyle, fieldsStyle } = useAuthMotion(mode);
@@ -233,6 +235,7 @@ export function LoginScreen({ onBack, onSubmit, onRegister, onAuthenticated, onO
               <View style={styles.header}>
                 <Image source={require('../../../../assets/agrivision-leaf-mark.png')} accessible={false} resizeMode="contain" style={styles.mark} />
                 <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
+                {notice&&<Text accessibilityLiveRegion="polite" style={styles.message}>{notice}</Text>}
                 {!completion && (
                   <Text style={styles.message}>
                     {registering ? 'Lưu kết quả phân loại để tiện đối chiếu về sau.' : 'Đăng nhập để xem lại các mẫu lá đã lưu.'}

@@ -1,5 +1,5 @@
 import { fetch } from 'expo/fetch';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { LoginScreen } from '@/features/auth/screens/LoginScreen';
 import { useStartupSession } from '@/features/auth/StartupSession';
@@ -8,7 +8,10 @@ import { sessionToken } from '@/lib/storage/sessionToken';
 
 export default function LoginRoute() {
   const router = useRouter();
-  const { startAuthenticatedSession } = useStartupSession();
+  const params=useLocalSearchParams();
+  const destination=params.returnTo==='account'?'/account':'/home';
+  const initialMode=params.mode==='register'?'register':'login';
+  const { startAuthenticatedSession, guestNotice } = useStartupSession();
 
   const auth = {
     request: fetch,
@@ -19,10 +22,13 @@ export default function LoginRoute() {
 
   return (
     <LoginScreen
+      key={`${initialMode}:${destination}`}
+      initialMode={initialMode}
+      notice={guestNotice==='password-changed'?'Mật khẩu đã đổi. Vui lòng đăng nhập lại.':undefined}
       onBack={() => router.canGoBack() ? router.back() : router.replace('/')}
       onSubmit={(credentials, signal) => submitLogin(credentials, { ...auth, signal })}
       onRegister={(credentials, signal) => submitRegistration(credentials, { ...auth, signal })}
-      onAuthenticated={startAuthenticatedSession}
+      onAuthenticated={user=>{startAuthenticatedSession(user);router.replace(destination);}}
       onRequestPasswordReset={(email, signal) => requestPasswordReset(email, {
         request: fetch, apiOrigin: auth.apiOrigin, allowHttp: auth.allowHttp, signal,
       })}
