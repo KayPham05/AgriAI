@@ -16,10 +16,10 @@ function SessionStack() {
       headerShown: false,
       contentStyle: { backgroundColor: theme.colors.background },
     }}>
-      <Stack.Protected guard={!signedIn} redirectTo="/home">
+      <Stack.Protected guard={!signedIn} redirectTo="/(tabs)/home">
         <Stack.Screen name="index" />
       </Stack.Protected>
-      <Stack.Protected guard={session.status === 'guest'} redirectTo={signedIn ? '/home' : '/'}>
+      <Stack.Protected guard={session.status === 'guest'} redirectTo={signedIn ? '/(tabs)/home' : '/'}>
         <Stack.Screen name="login" />
       </Stack.Protected>
       <Stack.Protected guard={session.status === 'guest' || signedIn} redirectTo="/">

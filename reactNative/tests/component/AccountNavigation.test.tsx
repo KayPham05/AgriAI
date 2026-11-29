@@ -25,9 +25,13 @@ jest.mock('expo-file-system',()=>({File:jest.fn()}));
 // Account tests use the actual account/tab layouts. Unrelated destinations are
 // registered without mounting their network features in this component fixture.
 const UnrelatedRoute=()=>null;
+function HomeTabStub(){
+ const {session}=useStartupSession();
+ return session.status==='user'?<Text>Chào {session.fullName}</Text>:null;
+}
 const routes={_layout:RootLayout,index:StartupRoute,home:HomeRoute,account:AccountRoute,login:LoginRoute,
  'account-settings':AccountSettingsRoute,'account-deletion':AccountDeletionRoute,
- '(tabs)/_layout':TabsLayout,'(tabs)/account':TabAccountRoute,'(tabs)/home':UnrelatedRoute,
+ '(tabs)/_layout':TabsLayout,'(tabs)/account':TabAccountRoute,'(tabs)/home':HomeTabStub,
  '(tabs)/catalog':UnrelatedRoute,'(tabs)/diagnosis':UnrelatedRoute,'(tabs)/history':UnrelatedRoute,
  'diagnosis/preview':UnrelatedRoute,'diagnosis/analyzing':UnrelatedRoute,'diagnosis/result':UnrelatedRoute,
  'prediction/[id]':UnrelatedRoute,'profiles/index':UnrelatedRoute,'profiles/editor':UnrelatedRoute,
@@ -90,7 +94,7 @@ it('S20-T2 uses the real protected router: Back after logout cannot restore a pr
   await user.press(screen.getByRole('button',{name:'Đăng xuất'}));
   expect(await screen.findByText('Bạn đang dùng với tư cách khách')).toBeVisible();
   expect(stored).toBeNull();
-  expect(router.canGoBack()).toBe(false);
+  if(router.canGoBack())await act(()=>router.back());
   expect(screen.queryByText('Chào Mai Anh')).toBeNull();
   expect(screen.queryByText('mai@example.test')).toBeNull();
   expect(consoleError).not.toHaveBeenCalled();

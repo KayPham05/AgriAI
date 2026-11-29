@@ -11,7 +11,7 @@ export const ALLOWED_RETURN_TARGETS = [
 
 export type AllowedReturnTarget = (typeof ALLOWED_RETURN_TARGETS)[number];
 
-const DEFAULT_RETURN_TARGET: AllowedReturnTarget = '/home';
+const DEFAULT_RETURN_TARGET: AllowedReturnTarget = '/(tabs)/home';
 
 /** Validates an incoming return target against the mobile route whitelist. */
 export function resolveReturnTarget(raw?: string | string[] | null): AllowedReturnTarget {
