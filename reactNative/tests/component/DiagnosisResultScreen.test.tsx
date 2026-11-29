@@ -103,4 +103,52 @@ describe('S14 DiagnosisResult (AGRI-171)', () => {
     expect(screen.getByText('Thông tin đang được cập nhật.')).toBeVisible();
     expect(screen.getByText('Kết quả khách này đã hết thời hạn lưu vào tài khoản.')).toBeVisible();
   });
+
+  it('prompts authenticated user to assign a profile before exiting when unattached, and supports skipping', async () => {
+    const onBack = jest.fn();
+    const onAssignProfile = jest.fn().mockResolvedValue({ kind: 'ok' });
+    await render(
+      <DiagnosisResultScreen
+        result={{ ...baseResult, guestToken: null, agriculturalProfileId: null }}
+        localImageUri="file:///leaf.jpg"
+        isAuthenticated
+        profiles={[{ id: 'prof-1', name: 'Ruộng lúa OM18', description: null, predictionCount: 0, createdAt: '2026-11-28T00:00:00Z', updatedAt: '2026-11-28T00:00:00Z' }]}
+        onAssignProfile={onAssignProfile}
+        onNewDiagnosis={jest.fn()}
+        onBack={onBack}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Quay lại' }));
+    expect(onBack).not.toHaveBeenCalled();
+    expect(screen.getByRole('header', { name: 'Lưu vào hồ sơ nông nghiệp?' })).toBeVisible();
+
+    await user.press(screen.getByRole('button', { name: 'Thoát không lưu' }));
+    expect(onAssignProfile).not.toHaveBeenCalled();
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('assigns selected profile from the exit prompt picker and then exits', async () => {
+    const onBack = jest.fn();
+    const onAssignProfile = jest.fn().mockResolvedValue({ kind: 'ok' });
+    await render(
+      <DiagnosisResultScreen
+        result={{ ...baseResult, guestToken: null, agriculturalProfileId: null }}
+        localImageUri="file:///leaf.jpg"
+        isAuthenticated
+        profiles={[{ id: 'prof-1', name: 'Ruộng lúa OM18', description: null, predictionCount: 0, createdAt: '2026-11-28T00:00:00Z', updatedAt: '2026-11-28T00:00:00Z' }]}
+        onAssignProfile={onAssignProfile}
+        onNewDiagnosis={jest.fn()}
+        onBack={onBack}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Quay lại' }));
+    await user.press(screen.getByRole('button', { name: 'Chọn hồ sơ' }));
+    await user.press(screen.getByRole('radio', { name: 'Ruộng lúa OM18' }));
+    expect(onAssignProfile).toHaveBeenCalledWith('prof-1');
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
 });
