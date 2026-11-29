@@ -6,6 +6,7 @@ import type { PredictionResult } from '@/features/diagnosis/submitPrediction';
 import {
   assignPredictionProfile,
   deletePrediction,
+  fetchAuthorizedPredictionImage,
   fetchPredictionDetail,
   removePredictionProfile,
 } from '@/features/history/predictionDetailApi';
@@ -17,6 +18,7 @@ export default function PredictionDetailRoute() {
   const params = useLocalSearchParams<{ id?: string }>();
   const id = typeof params.id === 'string' ? params.id : '';
   const [detail, setDetail] = useState<PredictionResult | null>(null);
+  const [loadedImage, setLoadedImage] = useState<{ key: string; uri: string | null } | null>(null);
   const [profiles, setProfiles] = useState<AgriculturalProfileItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -55,12 +57,42 @@ export default function PredictionDetailRoute() {
     return () => controller.abort();
   }, [id, reloadTick, deps]);
 
+  const activeImageId = detail?.images.find((img) => !img.isExpired)?.id;
+  const detailId = detail?.id;
+  const imageKey = detailId && activeImageId ? `${detailId}:${activeImageId}` : null;
+
+  useEffect(() => {
+    if (!detailId || !activeImageId || !imageKey) return;
+    const controller = new AbortController();
+    void fetchAuthorizedPredictionImage(detailId, activeImageId, {
+      readToken: sessionToken.readToken,
+      request: fetch,
+      apiOrigin: process.env.EXPO_PUBLIC_API_URL,
+      allowHttp: __DEV__,
+      signal: controller.signal,
+    }).then((uri) => {
+      if (!controller.signal.aborted) setLoadedImage({ key: imageKey, uri });
+    });
+    return () => controller.abort();
+  }, [detailId, activeImageId, imageKey]);
+
+  const imageDataUri = imageKey && loadedImage?.key === imageKey ? (loadedImage.uri ?? undefined) : undefined;
+  const imageStatus = !imageKey
+    ? 'error'
+    : loadedImage?.key !== imageKey
+      ? 'loading'
+      : imageDataUri
+        ? 'ready'
+        : 'error';
+
   return (
     <PredictionDetailScreen
       detail={detail}
       loading={loading}
       notFound={notFound}
       error={error}
+      imageUrl={imageDataUri}
+      imageStatus={imageStatus}
       profiles={profiles}
       onRetry={() => {
         setLoading(true);

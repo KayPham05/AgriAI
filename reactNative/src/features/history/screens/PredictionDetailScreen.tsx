@@ -1,14 +1,19 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ui/ActionButton';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { MediaPreview } from '@/components/ui/MediaPreview';
 import { ProfilePickerSheet } from '@/components/ui/ProfilePickerSheet';
-import { ResultSummary } from '@/components/ui/ResultSummary';
+import { formatConfidencePercent, ResultSummary } from '@/components/ui/ResultSummary';
 import { StatePanel } from '@/components/ui/StatePanel';
-import type { PredictionResult } from '@/features/diagnosis/submitPrediction';
+import {
+  formatPredictionTimestamp,
+  resolveMedicineInfo,
+  resolvePlantDiseaseInfo,
+  type PredictionResult,
+} from '@/features/diagnosis/submitPrediction';
 import type { MutationResult } from '@/features/history/predictionDetailApi';
 import type { AgriculturalProfileItem } from '@/features/profiles/fetchAgriculturalProfiles';
 import { theme } from '@/theme/tokens';
@@ -19,7 +24,8 @@ export interface PredictionDetailScreenProps {
   notFound?: boolean;
   error?: string;
   imageUrl?: string;
-  imageStatus?: 'ready' | 'expired' | 'error';
+  imageSource?: ImageSourcePropType;
+  imageStatus?: 'ready' | 'loading' | 'expired' | 'error';
   profiles?: readonly AgriculturalProfileItem[];
   onRetry?: () => void;
   onAssignProfile?: (profileId: string | null) => Promise<MutationResult>;
@@ -35,6 +41,7 @@ export function PredictionDetailScreen({
   notFound = false,
   error,
   imageUrl,
+  imageSource,
   imageStatus,
   profiles = [],
   onRetry,
@@ -50,6 +57,10 @@ export function PredictionDetailScreen({
   const [profileBusy, setProfileBusy] = useState(false);
 
   const attachedProfile = profiles.find((p) => p.id === detail?.agriculturalProfileId);
+  const pd = detail ? resolvePlantDiseaseInfo(detail.predictedPlantDisease) : null;
+  const allowMedicines = Boolean(
+    detail && detail.confidence > 0.8 && !detail.warning && detail.recommendedMedicines.length > 0,
+  );
   const isExpired =
     imageStatus === 'expired' ||
     Boolean(detail?.images.length && detail.images.every((img) => img.isExpired));
@@ -117,20 +128,64 @@ export function PredictionDetailScreen({
           ) : (
             <>
               <MediaPreview
-                status={isExpired ? 'expired' : imageStatus ?? (imageUrl ? 'ready' : 'error')}
+                status={isExpired ? 'expired' : imageStatus ?? (imageUrl || imageSource ? 'ready' : 'error')}
                 uri={imageUrl}
-                accessibilityLabel={`Ảnh lịch sử: ${detail.predictedPlantDisease.diseaseVietnameseName ?? detail.predictedPlantDisease.diseaseName}`}
+                source={imageSource}
+                accessibilityLabel={`Ảnh lịch sử: ${pd?.diseaseName ?? ''}`}
               />
 
               <ResultSummary
-                plantName={detail.predictedPlantDisease.plantVietnameseName?.trim() || detail.predictedPlantDisease.plantName}
-                conditionName={detail.predictedPlantDisease.diseaseVietnameseName?.trim() || detail.predictedPlantDisease.diseaseName}
+                plantName={pd?.plantName ?? ''}
+                conditionName={pd?.diseaseName ?? ''}
                 confidence={detail.confidence}
                 lowConfidenceWarning={detail.confidence <= 0.8 || Boolean(detail.warning)}
-                timestamp={detail.createdAt}
+                timestamp={formatPredictionTimestamp(detail.createdAt)}
                 snapshotLabel={detail.hasHistoricalSnapshot ? 'Bản lưu lịch sử (snapshot)' : undefined}
                 informationPending={detail.informationPending}
               />
+
+              {detail.predictionDetails.length > 0 && (
+                <View style={styles.card}>
+                  <Text accessibilityRole="header" style={styles.cardTitle}>Top-K nhận diện</Text>
+                  {detail.predictionDetails.map((item, idx) => {
+                    const itemInfo = resolvePlantDiseaseInfo(item.plantDisease);
+                    const label = itemInfo.diseaseName || item.className;
+                    return (
+                      <Text key={`${item.classIndex}-${idx}`} style={styles.bodyText}>
+                        {`${idx + 1}. ${label} (${formatConfidencePercent(item.confidence)})`}
+                      </Text>
+                    );
+                  })}
+                </View>
+              )}
+
+              {(pd?.description || pd?.symptoms || pd?.careInstructions || pd?.prevention) && (
+                <View style={styles.card}>
+                  <Text accessibilityRole="header" style={styles.cardTitle}>Thông tin & Hướng chăm sóc</Text>
+                  {pd.description && <Text style={styles.bodyText}>{pd.description}</Text>}
+                  {pd.symptoms && <Text style={styles.bodyText}>{`Triệu chứng: ${pd.symptoms}`}</Text>}
+                  {pd.careInstructions && <Text style={styles.bodyText}>{`Chăm sóc: ${pd.careInstructions}`}</Text>}
+                  {pd.prevention && <Text style={styles.bodyText}>{`Phòng ngừa: ${pd.prevention}`}</Text>}
+                </View>
+              )}
+
+              {allowMedicines && (
+                <View style={styles.card}>
+                  <Text accessibilityRole="header" style={styles.cardTitle}>Thuốc tham khảo</Text>
+                  {detail.recommendedMedicines.map((item, idx) => {
+                    const med = resolveMedicineInfo(item, idx);
+                    return (
+                      <View key={med.key} style={styles.medItem}>
+                        <Text style={styles.medName}>{med.name}</Text>
+                        {med.activeIngredient && <Text style={styles.caption}>{`Hoạt chất: ${med.activeIngredient}`}</Text>}
+                        {med.usageInstructions && <Text style={styles.bodyText}>{med.usageInstructions}</Text>}
+                        {med.warnings && <Text style={styles.caption}>{`Lưu ý: ${med.warnings}`}</Text>}
+                        {med.source && <Text style={styles.caption}>{`Nguồn: ${med.source}`}</Text>}
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
 
               <View style={styles.card}>
                 <Text accessibilityRole="header" style={styles.cardTitle}>Hồ sơ nông nghiệp gắn kèm</Text>
@@ -182,13 +237,13 @@ export function PredictionDetailScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.xs,
     paddingHorizontal: theme.spacing.gutter, paddingVertical: theme.spacing.sm,
   },
-  backBtn: { minHeight: theme.layout.touchMin, justifyContent: 'center' },
+  backBtn: { minWidth: 72, minHeight: theme.layout.touchMin, justifyContent: 'center' },
   backText: { ...theme.typography.label, color: theme.colors.text },
-  headerTitle: { ...theme.typography.subtitle, color: theme.colors.text },
-  deleteBtn: { minWidth: theme.layout.touchMin, minHeight: theme.layout.touchMin, justifyContent: 'center', alignItems: 'flex-end' },
+  headerTitle: { ...theme.typography.subtitle, color: theme.colors.text, flex: 1, textAlign: 'center' },
+  deleteBtn: { minWidth: 72, minHeight: theme.layout.touchMin, justifyContent: 'center', alignItems: 'flex-end' },
   deleteText: { ...theme.typography.label, color: theme.colors.error },
   scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.gutter, paddingBottom: theme.spacing.xl },
   content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.md },
@@ -198,4 +253,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: { ...theme.typography.subtitle, color: theme.colors.text },
   bodyText: { ...theme.typography.body, color: theme.colors.text },
+  caption: { ...theme.typography.caption, color: theme.colors.textMuted },
+  medItem: { gap: theme.spacing.xs, paddingTop: theme.spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border },
+  medName: { ...theme.typography.bodyStrong, color: theme.colors.text },
 });

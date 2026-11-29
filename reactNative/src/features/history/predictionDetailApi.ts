@@ -143,3 +143,62 @@ export async function deletePrediction(predictionId: string, deps: PredictionApi
     await runAuthorized(`${base}/${encodeURIComponent(predictionId)}`, 'DELETE', deps),
   );
 }
+
+const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i];
+    const hasB1 = i + 1 < bytes.length;
+    const hasB2 = i + 2 < bytes.length;
+    const b1 = hasB1 ? bytes[i + 1] : 0;
+    const b2 = hasB2 ? bytes[i + 2] : 0;
+    const triplet = (b0 << 16) | (b1 << 8) | b2;
+    out += BASE64_CHARS[(triplet >> 18) & 0x3f];
+    out += BASE64_CHARS[(triplet >> 12) & 0x3f];
+    out += hasB1 ? BASE64_CHARS[(triplet >> 6) & 0x3f] : '=';
+    out += hasB2 ? BASE64_CHARS[triplet & 0x3f] : '=';
+  }
+  return out;
+}
+
+export interface BinaryFetchDeps {
+  readToken: () => Promise<string | null>;
+  request: (url: string, init: RequestInit) => Promise<Pick<Response, 'status' | 'headers' | 'arrayBuffer'>>;
+  apiOrigin: string | undefined;
+  allowHttp?: boolean;
+  signal?: AbortSignal;
+}
+
+/** Downloads a protected prediction image with Bearer auth and returns a data URI for React Native <Image>. */
+export async function fetchAuthorizedPredictionImage(
+  predictionId: string,
+  imageId: string,
+  deps: BinaryFetchDeps,
+): Promise<string | null> {
+  const base = predictionBase(deps.apiOrigin, deps.allowHttp === true);
+  if (!base || deps.signal?.aborted) return null;
+  const token = await deps.readToken();
+  if (!token || deps.signal?.aborted) return null;
+
+  try {
+    const response = await deps.request(
+      `${base}/${encodeURIComponent(predictionId)}/images/${encodeURIComponent(imageId)}`,
+      {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'omit',
+        redirect: 'error',
+        signal: deps.signal,
+      },
+    );
+    if (response.status !== 200 || deps.signal?.aborted) return null;
+    const contentType = response.headers.get('content-type')?.split(';')[0]?.trim() || 'image/jpeg';
+    const buffer = await response.arrayBuffer();
+    if (deps.signal?.aborted || buffer.byteLength === 0) return null;
+    return `data:${contentType};base64,${bytesToBase64(new Uint8Array(buffer))}`;
+  } catch {
+    return null;
+  }
+}
