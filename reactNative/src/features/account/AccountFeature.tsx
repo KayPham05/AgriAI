@@ -6,7 +6,7 @@ import { AccountScreen } from '@/features/account/screens/AccountScreen';
 import { useStartupSession } from '@/features/auth/StartupSession';
 import { sessionToken } from '@/lib/storage/sessionToken';
 
-function MemberAccount({userId}:{userId:string}) {
+function MemberAccount({userId,embedded}:{userId:string;embedded:boolean}) {
   const router=useRouter();
   const {clearSession,signOut,isEndingSession,signOutError}=useStartupSession();
   const [state,setState]=useState<AccountResult|{kind:'loading'}>({kind:'loading'});
@@ -33,18 +33,19 @@ function MemberAccount({userId}:{userId:string}) {
   const logout=async()=>{if(await signOut())router.replace('/account');};
   return <AccountScreen guest={false} state={state} notice={null} onRetry={()=>{refresh();}}
     onLogout={()=>void logout()} busy={isEndingSession} logoutError={signOutError}
-    onHome={()=>router.replace('/home')} onLogin={()=>{}} onRegister={()=>{}}
-    availableDestinations={['edit-account','security']}
-    onOpenDestination={destination=>router.push({pathname:'/account-settings',params:{section:destination==='edit-account'?'edit':'security'}})}/>;
+    onHome={embedded?undefined:()=>router.replace('/home')} onLogin={()=>{}} onRegister={()=>{}}
+    availableDestinations={['edit-account','security','profiles']}
+    onOpenDestination={destination=>destination==='profiles'?router.push('/profiles'):
+      router.push({pathname:'/account-settings',params:{section:destination==='edit-account'?'edit':'security'}})}/>;
 }
 
-export function AccountFeature() {
+export function AccountFeature({embedded=false}:{embedded?:boolean} = {}) {
   const router=useRouter();
   const {session,guestNotice}=useStartupSession();
-  if(session.status==='user')return <MemberAccount key={session.userId} userId={session.userId}/>;
+  if(session.status==='user')return <MemberAccount key={session.userId} userId={session.userId} embedded={embedded}/>;
   if(session.status!=='guest')return null;
-  const authenticate=(mode:'login'|'register')=>router.push({pathname:'/login',params:{returnTo:'account',mode}});
-  return <AccountScreen guest notice={guestNotice} onHome={()=>router.replace('/')}
+  const authenticate=(mode:'login'|'register')=>router.push({pathname:'/login',params:{returnTo:embedded?'/(tabs)/account':'account',mode}});
+  return <AccountScreen guest notice={guestNotice} onHome={embedded?undefined:()=>router.replace('/')}
     onDeletionStatus={()=>router.push('/account-deletion')}
     onLogin={()=>authenticate('login')} onRegister={()=>authenticate('register')}/>;
 }

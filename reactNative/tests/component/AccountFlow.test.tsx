@@ -2,6 +2,7 @@ import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { fetch } from 'expo/fetch';
 import { deleteItemAsync, getItemAsync } from 'expo-secure-store';
 import AccountRoute from '@/app/account';
+import TabAccountRoute from '@/app/(tabs)/account';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
 
@@ -49,7 +50,18 @@ it('shows the server profile and read-only email, with retry after a failed load
  expect(screen.getByRole('button',{name:'Thông tin cá nhân'})).toBeEnabled();
  await userEvent.setup().press(screen.getByRole('button',{name:'Thông tin cá nhân'}));
  expect(mockRouter.push).toHaveBeenLastCalledWith({pathname:'/account-settings',params:{section:'edit'}});
- expect(screen.getByRole('button',{name:'Hồ sơ nông nghiệp'})).toBeDisabled();
+ expect(screen.getByRole('button',{name:'Hồ sơ nông nghiệp'})).toBeEnabled();
+ await userEvent.setup().press(screen.getByRole('button',{name:'Hồ sơ nông nghiệp'}));
+ expect(mockRouter.push).toHaveBeenLastCalledWith('/profiles');
+});
+
+it('tab Account loads the authenticated profile without adding a second tab bar',async()=>{
+ jest.mocked(getItemAsync).mockResolvedValue('session-a');
+ jest.mocked(fetch).mockResolvedValueOnce(reply(200,account)).mockResolvedValueOnce(reply(200,account));
+ await render(<StartupSessionProvider><TabAccountRoute/></StartupSessionProvider>);
+ expect(await screen.findByText('mai@example.test')).toBeVisible();
+ expect(screen.queryAllByRole('tab')).toHaveLength(0);
+ expect(screen.getByRole('button',{name:'Đăng xuất'})).toBeEnabled();
 });
 
 it('S20-T2: confirmed logout removes private content, secret and navigation history',async()=>{

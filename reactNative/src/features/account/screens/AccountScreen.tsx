@@ -28,8 +28,9 @@ const notices:Record<GuestNotice,string>={
 const errors={network:'Không kết nối được. Kiểm tra mạng rồi thử lại.',timeout:'Kết nối quá thời gian chờ. Bạn có thể thử lại.',
   service:'Không thể tải tài khoản. Vui lòng thử lại.',storage:'Không thể xóa phiên trên thiết bị. Vui lòng thử lại.'};
 type Props={
-  state?:AccountResult|{kind:'loading'}; guest:boolean; notice:GuestNotice|null;
-  onLogin:()=>void;onRegister:()=>void;onHome:()=>void;
+  state?:AccountResult|{kind:'loading'}; guest?:boolean; notice?:GuestNotice|null;
+  onLogin?:()=>void;onRegister?:()=>void;onHome?:()=>void;
+  onSettings?:()=>void;onHelp?:()=>void;
   onRetry?:()=>void;onLogout?:()=>void;busy?:boolean;logoutError?:boolean;
   onOpenDestination?:(destination:AccountDestination)=>void;
   onDeletionStatus?:()=>void;
@@ -54,10 +55,16 @@ function Avatar({profile}:{profile:AccountProfile}) {
   </>;
 }
 
-export function AccountScreen({state,guest,notice,onLogin,onRegister,onHome,onRetry,onLogout,busy=false,logoutError=false,onOpenDestination,availableDestinations,onDeletionStatus}:Props) {
+export function AccountScreen({state,guest=true,notice=null,onLogin,onRegister,onHome,onRetry,onLogout,busy=false,logoutError=false,onOpenDestination,availableDestinations,onDeletionStatus,onSettings,onHelp}:Props = {}) {
   const loaded=state?.kind==='loaded'?state.profile:null;
   const loading=!guest&&(state?.kind==='loading'||busy);
   const error=state?.kind==='error'?errors[state.error]:undefined;
+  const destinationAction=(destination:AccountDestination)=>{
+    if(destination==='settings'&&onSettings)return onSettings;
+    if(destination==='help'&&onHelp)return onHelp;
+    return onOpenDestination&&(!availableDestinations||availableDestinations.includes(destination))
+      ?()=>onOpenDestination(destination):undefined;
+  };
   return <SafeAreaView edges={['top','left','right']} style={styles.screen}>
     <StatusBar style="dark"/>
     <View style={styles.header}><Text accessibilityRole="header" style={styles.title}>Tài khoản</Text></View>
@@ -86,10 +93,10 @@ export function AccountScreen({state,guest,notice,onLogin,onRegister,onHome,onRe
         {(guest||loaded)&&!busy&&<View>
           {destinations.filter(item=>!guest||item.public).map(item=><Pressable key={item.id}
             accessibilityRole="button" accessibilityLabel={item.title}
-            accessibilityHint={onOpenDestination&&(!availableDestinations||availableDestinations.includes(item.id))?item.subtitle:'Chức năng chưa sẵn sàng.'}
-            accessibilityState={{disabled:!onOpenDestination||Boolean(availableDestinations&&!availableDestinations.includes(item.id))}}
-            disabled={!onOpenDestination||Boolean(availableDestinations&&!availableDestinations.includes(item.id))}
-            onPress={()=>onOpenDestination?.(item.id)}
+            accessibilityHint={destinationAction(item.id)?item.subtitle:'Chức năng chưa sẵn sàng.'}
+            accessibilityState={{disabled:!destinationAction(item.id)}}
+            disabled={!destinationAction(item.id)}
+            onPress={destinationAction(item.id)}
             style={({pressed})=>[styles.row,pressed&&styles.rowPressed]}>
             <View style={styles.rowText}><Text style={styles.rowTitle}>{item.title}</Text><Text style={styles.caption}>{item.subtitle}</Text></View>
             <Image source={require('../../../../assets/account/chevron.png')} accessible={false} style={styles.smallIcon}/>
@@ -99,7 +106,7 @@ export function AccountScreen({state,guest,notice,onLogin,onRegister,onHome,onRe
         {!guest&&(!loaded||busy)&&<ActionButton label="Đăng xuất" variant="ghost" onPress={onLogout} busy={busy}/>}
       </View>
     </ScrollView>
-    <AppTabs selected="account" onHome={onHome} busy={busy}/>
+    {onHome&&<AppTabs selected="account" onHome={onHome} busy={busy}/>}
   </SafeAreaView>;
 }
 

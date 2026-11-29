@@ -19,7 +19,10 @@ it('opens registration when selected from the Guest account screen',async()=>{
  expect(await screen.findByLabelText('Họ và tên')).toBeVisible();
 });
 
-it.each(['account','https://evil.example','/admin',['account'],undefined])('whitelists the post-login destination for %p',async returnTo=>{
+it.each([
+ ['account','/account'],['https://evil.example','/home'],['/admin','/home'],[['account'],'/home'],[undefined,'/home'],
+ ['/(tabs)/account','/(tabs)/account'],['/(tabs)/history','/(tabs)/history'],['/diagnosis/result','/diagnosis/result'],
+])('whitelists the post-login destination for %p',async(returnTo,destination)=>{
  mockParams={returnTo};
  jest.mocked(fetch).mockResolvedValueOnce({status:200,json:async()=>({token:'fixture-session',user:{id:'user-a',fullName:'Mai Anh',role:'User'}})} as Awaited<ReturnType<typeof fetch>>);
  await render(<StartupSessionProvider><LoginRoute/></StartupSessionProvider>);
@@ -27,5 +30,5 @@ it.each(['account','https://evil.example','/admin',['account'],undefined])('whit
  await fireEvent.changeText(screen.getByLabelText('Mật khẩu'),'fixture-password');
  await fillCaptcha();
  await userEvent.setup().press(screen.getByRole('button',{name:'Đăng nhập'}));
- expect(mockRouter.replace).toHaveBeenLastCalledWith(returnTo==='account'?'/account':'/home');
+ expect(mockRouter.replace).toHaveBeenLastCalledWith(destination);
 });

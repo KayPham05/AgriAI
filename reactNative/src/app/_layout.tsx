@@ -1,8 +1,10 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useState } from 'react';
 
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
+import { DiagnosisDraftProvider } from '@/features/diagnosis/diagnosisDraft';
 import { theme } from '@/theme/tokens';
 
 function SessionStack() {
@@ -28,8 +30,30 @@ function SessionStack() {
         <Stack.Screen name="home" />
         <Stack.Screen name="account-settings" />
       </Stack.Protected>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="diagnosis/preview" />
+      <Stack.Screen name="diagnosis/analyzing" />
+      <Stack.Screen name="diagnosis/result" />
+      <Stack.Screen name="prediction/[id]" />
+      <Stack.Screen name="profiles/index" />
+      <Stack.Screen name="profiles/editor" />
+      <Stack.Screen name="profiles/[id]" />
+      <Stack.Screen name="gallery" />
     </Stack>
   );
+}
+
+function SessionExperience() {
+  const { session } = useStartupSession();
+  const owner = session.status === 'user' ? session.userId : null;
+  const [scope, setScope] = useState({ owner, generation: 0 });
+  if (scope.owner !== owner) {
+    // Preserve the Guest result through login-to-save. Leaving/changing an
+    // authenticated owner resets both private navigation and diagnosis memory
+    // before the next owner can render the previous owner's data.
+    setScope({ owner, generation: scope.generation + (scope.owner === null ? 0 : 1) });
+  }
+  return <DiagnosisDraftProvider key={scope.generation}><SessionStack /></DiagnosisDraftProvider>;
 }
 
 export default function RootLayout() {
@@ -37,7 +61,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <StartupSessionProvider>
-        <SessionStack />
+        <SessionExperience />
       </StartupSessionProvider>
     </SafeAreaProvider>
   );

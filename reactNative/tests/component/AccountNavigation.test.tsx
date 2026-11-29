@@ -10,11 +10,66 @@ import StartupRoute from '@/app/index';
 import LoginRoute from '@/app/login';
 import AccountSettingsRoute from '@/app/account-settings';
 import AccountDeletionRoute from '@/app/account-deletion';
+import TabsLayout from '@/app/(tabs)/_layout';
+import TabAccountRoute from '@/app/(tabs)/account';
+import { Text } from 'react-native';
+import { ActionButton } from '@/components/ui/ActionButton';
+import { useStartupSession } from '@/features/auth/StartupSession';
+import { useDiagnosisDraft } from '@/features/diagnosis/diagnosisDraft';
 
 jest.mock('expo/fetch',()=>({fetch:jest.fn()}));
 jest.mock('expo-secure-store',()=>({getItemAsync:jest.fn(),deleteItemAsync:jest.fn(),setItemAsync:jest.fn()}));
 jest.mock('expo-image-picker',()=>({launchImageLibraryAsync:jest.fn()}));
 jest.mock('expo-file-system',()=>({File:jest.fn()}));
+
+// Account tests use the actual account/tab layouts. Unrelated destinations are
+// registered without mounting their network features in this component fixture.
+const UnrelatedRoute=()=>null;
+const routes={_layout:RootLayout,index:StartupRoute,home:HomeRoute,account:AccountRoute,login:LoginRoute,
+ 'account-settings':AccountSettingsRoute,'account-deletion':AccountDeletionRoute,
+ '(tabs)/_layout':TabsLayout,'(tabs)/account':TabAccountRoute,'(tabs)/home':UnrelatedRoute,
+ '(tabs)/catalog':UnrelatedRoute,'(tabs)/diagnosis':UnrelatedRoute,'(tabs)/history':UnrelatedRoute,
+ 'diagnosis/preview':UnrelatedRoute,'diagnosis/analyzing':UnrelatedRoute,'diagnosis/result':UnrelatedRoute,
+ 'prediction/[id]':UnrelatedRoute,'profiles/index':UnrelatedRoute,'profiles/editor':UnrelatedRoute,
+ 'profiles/[id]':UnrelatedRoute,gallery:UnrelatedRoute};
+
+function DraftProbe(){
+ const {draft,setDraft}=useDiagnosisDraft();
+ const {session,startAuthenticatedSession,clearSession}=useStartupSession();
+ return <><Text>{draft?.uri??'No draft'}</Text><Text>{session.status}</Text>
+  <ActionButton label="Select QA draft" onPress={()=>setDraft({uri:'file:///qa-leaf.jpg',fileName:'qa.jpg',mimeType:'image/jpeg'})}/>
+  <ActionButton label="Adopt QA session" onPress={()=>startAuthenticatedSession({userId:'user-a',fullName:'QA'})}/>
+  <ActionButton label="Expire QA session" onPress={()=>{if(session.status==='user')void clearSession(session.userId,'expired');}}/>
+ </>;
+}
+
+it('the base tab Account exposes the verified member with exactly one tab bar',async()=>{
+ process.env.EXPO_PUBLIC_API_URL='https://api.example.test';
+ jest.mocked(getItemAsync).mockResolvedValue('session');
+ jest.mocked(deleteItemAsync).mockResolvedValue(undefined);
+ const profile={id:'user-a',fullName:'Mai Anh',email:'mai@example.test',role:'User',isActive:true,avatarUrl:null};
+ jest.mocked(fetch).mockResolvedValue({status:200,json:async()=>profile} as Awaited<ReturnType<typeof fetch>>);
+ try{
+  await renderRouter(routes,{initialUrl:'/'});
+  await screen.findByText('Chào Mai Anh');await act(()=>router.replace('/(tabs)/account'));
+  expect(await screen.findByText('mai@example.test')).toBeVisible();
+  expect(screen.getAllByRole('tab')).toHaveLength(5);
+ }finally{delete process.env.EXPO_PUBLIC_API_URL;}
+});
+
+it('session revocation clears the new diagnosis memory while Guest login preserves its return-to-save draft',async()=>{
+ jest.mocked(getItemAsync).mockResolvedValue(null);
+ jest.mocked(deleteItemAsync).mockResolvedValue(undefined);
+ await renderRouter({...routes,gallery:DraftProbe},{initialUrl:'/gallery'});
+ await screen.findByText('guest');const user=userEvent.setup();
+ await user.press(screen.getByRole('button',{name:'Select QA draft'}));
+ await user.press(screen.getByRole('button',{name:'Adopt QA session'}));
+ await screen.findByText('user');expect(screen.getByText('file:///qa-leaf.jpg')).toBeVisible();
+ await user.press(screen.getByRole('button',{name:'Expire QA session'}));
+ await act(()=>router.replace('/gallery'));
+ await screen.findByText('guest');expect(screen.queryByText('file:///qa-leaf.jpg')).toBeNull();
+ expect(screen.getByText('No draft')).toBeVisible();
+});
 
 it('S20-T2 uses the real protected router: Back after logout cannot restore a private screen',async()=>{
  process.env.EXPO_PUBLIC_API_URL='https://api.example.test';
@@ -27,7 +82,7 @@ it('S20-T2 uses the real protected router: Back after logout cannot restore a pr
   .mockResolvedValueOnce({status:204} as Awaited<ReturnType<typeof fetch>>);
  const consoleError=jest.spyOn(console,'error');
  try {
-  await renderRouter({_layout:RootLayout,index:StartupRoute,home:HomeRoute,account:AccountRoute,login:LoginRoute,'account-settings':AccountSettingsRoute,'account-deletion':AccountDeletionRoute},{initialUrl:'/'});
+  await renderRouter(routes,{initialUrl:'/'});
   await screen.findByText('Chào Mai Anh');
   const user=userEvent.setup();
   await user.press(screen.getByRole('tab',{name:'Tài khoản'}));
@@ -53,7 +108,7 @@ it('S23-T1 uses the protected router: changed password opens Login and Back cann
   .mockResolvedValueOnce(reply(200,{challengeId:'password-only'})).mockResolvedValueOnce(reply(204));
  const consoleError=jest.spyOn(console,'error');
  try {
-  await renderRouter({_layout:RootLayout,index:StartupRoute,home:HomeRoute,account:AccountRoute,login:LoginRoute,'account-settings':AccountSettingsRoute,'account-deletion':AccountDeletionRoute},{initialUrl:'/'});
+  await renderRouter(routes,{initialUrl:'/'});
   await screen.findByText('Chào Mai Anh');const user=userEvent.setup();
   await user.press(screen.getByRole('tab',{name:'Tài khoản'}));await screen.findByText('mai@example.test');
   await user.press(screen.getByRole('button',{name:'Bảo mật'}));await screen.findByText('Đang tắt');
@@ -79,7 +134,7 @@ it('S22 re-reads the actual 2FA status when returning to the cached Security scr
   .mockResolvedValueOnce(reply(200,{challengeId:'setup'})).mockResolvedValueOnce(reply(204))
   .mockResolvedValueOnce(reply(200,{enabled:true})).mockResolvedValueOnce(reply(200,{enabled:true}));
  try {
-  await renderRouter({_layout:RootLayout,index:StartupRoute,home:HomeRoute,account:AccountRoute,login:LoginRoute,'account-settings':AccountSettingsRoute,'account-deletion':AccountDeletionRoute},{initialUrl:'/'});
+  await renderRouter(routes,{initialUrl:'/'});
   await screen.findByText('Chào Mai Anh');const user=userEvent.setup();await user.press(screen.getByRole('tab',{name:'Tài khoản'}));await screen.findByText('mai@example.test');
   await user.press(screen.getByRole('button',{name:'Bảo mật'}));await screen.findByText('Đang tắt');await user.press(screen.getByRole('button',{name:'Bật 2FA'}));
   await screen.findByText('Đang tắt');await user.press(screen.getByRole('button',{name:'Gửi mã xác minh'}));
@@ -103,8 +158,7 @@ it('S25 confirmed deletion clears SecureStore and protected history through the 
   .mockResolvedValueOnce(reply(200,{requestId:id,challengeId:id,statusToken:'a'.repeat(64),retentionPolicy:'anonymized-history'}))
   .mockResolvedValueOnce(reply(204));
  try{
-  await renderRouter({_layout:RootLayout,index:StartupRoute,home:HomeRoute,account:AccountRoute,login:LoginRoute,
-   'account-settings':AccountSettingsRoute,'account-deletion':AccountDeletionRoute},{initialUrl:'/'});
+  await renderRouter(routes,{initialUrl:'/'});
   await screen.findByText('Chào Mai Anh');await act(()=>router.push('/account-deletion'));
   const user=userEvent.setup();await screen.findByText('Gửi mã xóa tài khoản');
   await user.press(screen.getByRole('checkbox'));await user.press(screen.getByRole('button',{name:'Gửi mã xóa tài khoản'}));
@@ -126,8 +180,7 @@ it('S25 Guest can recover completion after app restart without a session or anot
  jest.mocked(deleteItemAsync).mockImplementation(async key=>{values.delete(key);});
  jest.mocked(fetch).mockResolvedValue({status:200,json:async()=>({state:'completed',retentionPolicy:'anonymized-history'})} as Awaited<ReturnType<typeof fetch>>);
  try{
-  await renderRouter({_layout:RootLayout,index:StartupRoute,home:HomeRoute,account:AccountRoute,login:LoginRoute,
-   'account-settings':AccountSettingsRoute,'account-deletion':AccountDeletionRoute},{initialUrl:'/'});
+  await renderRouter(routes,{initialUrl:'/'});
   await screen.findByRole('button',{name:'Đăng nhập'});
   await act(()=>router.replace('/account'));
   const user=userEvent.setup();await user.press(await screen.findByRole('button',{name:'Kiểm tra yêu cầu xóa tài khoản'}));
@@ -152,8 +205,7 @@ it('S25 a revoked session clears private history but retains proof for Guest rec
  jest.mocked(fetch).mockResolvedValueOnce(reply(200,profile))
   .mockResolvedValueOnce(reply(503)).mockResolvedValueOnce(reply(401));
  try{
-  await renderRouter({_layout:RootLayout,index:StartupRoute,home:HomeRoute,account:AccountRoute,login:LoginRoute,
-   'account-settings':AccountSettingsRoute,'account-deletion':AccountDeletionRoute},{initialUrl:'/'});
+  await renderRouter(routes,{initialUrl:'/'});
   await screen.findByText('Chào Mai Anh');await act(()=>router.push('/account-deletion'));
   expect(await screen.findByText('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')).toBeVisible();
   expect(values.has('agrivision.session.access-token')).toBe(false);

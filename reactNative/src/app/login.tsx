@@ -1,6 +1,7 @@
 import { fetch } from 'expo/fetch';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
+import { resolveReturnTarget } from '@/features/auth/returnTarget';
 import { LoginScreen } from '@/features/auth/screens/LoginScreen';
 import { useStartupSession } from '@/features/auth/StartupSession';
 import { requestPasswordReset, resetPassword, verifyPasswordResetCode, resendLoginOtp, submitLogin, submitRegistration, verifyLoginOtp } from '@/features/auth/submitLogin';
@@ -9,7 +10,7 @@ import { sessionToken } from '@/lib/storage/sessionToken';
 export default function LoginRoute() {
   const router = useRouter();
   const params=useLocalSearchParams();
-  const destination=params.returnTo==='account'?'/account':'/home';
+  const destination=resolveReturnTarget(params.returnTo==='account'?'/account':params.returnTo);
   const initialMode=params.mode==='register'?'register':'login';
   const { startAuthenticatedSession, guestNotice } = useStartupSession();
 
