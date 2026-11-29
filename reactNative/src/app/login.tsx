@@ -9,15 +9,10 @@ import { sessionToken } from '@/lib/storage/sessionToken';
 
 export default function LoginRoute() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
-  const { startAuthenticatedSession } = useStartupSession();
-
-  function handleAuthenticated(user: { userId: string; fullName: string }) {
-    startAuthenticatedSession(user);
-    if (params.returnTo !== undefined) {
-      router.replace(resolveReturnTarget(params.returnTo));
-    }
-  }
+  const params=useLocalSearchParams();
+  const destination=resolveReturnTarget(params.returnTo==='account'?'/account':params.returnTo);
+  const initialMode=params.mode==='register'?'register':'login';
+  const { startAuthenticatedSession, guestNotice } = useStartupSession();
 
   const auth = {
     request: fetch,
@@ -28,10 +23,13 @@ export default function LoginRoute() {
 
   return (
     <LoginScreen
+      key={`${initialMode}:${destination}`}
+      initialMode={initialMode}
+      notice={guestNotice==='password-changed'?'Mật khẩu đã đổi. Vui lòng đăng nhập lại.':undefined}
       onBack={() => router.canGoBack() ? router.back() : router.replace('/')}
       onSubmit={(credentials, signal) => submitLogin(credentials, { ...auth, signal })}
       onRegister={(credentials, signal) => submitRegistration(credentials, { ...auth, signal })}
-      onAuthenticated={handleAuthenticated}
+      onAuthenticated={user=>{startAuthenticatedSession(user);router.replace(destination);}}
       onRequestPasswordReset={(email, signal) => requestPasswordReset(email, {
         request: fetch, apiOrigin: auth.apiOrigin, allowHttp: auth.allowHttp, signal,
       })}

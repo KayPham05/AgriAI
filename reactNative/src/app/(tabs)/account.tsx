@@ -1,11 +1,5 @@
-import { router } from 'expo-router';
-
-import { AccountScreen } from '@/features/account/screens/AccountScreen';
+import { AccountFeature } from '@/features/account/AccountFeature';
 
 export default function AccountRoute() {
-  return (
-    <AccountScreen
-      onLogin={() => router.push({ pathname: '/login', params: { returnTo: '/(tabs)/account' } })}
-    />
-  );
+  return <AccountFeature embedded/>;
 }

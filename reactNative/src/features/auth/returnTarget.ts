@@ -6,6 +6,7 @@ export const ALLOWED_RETURN_TARGETS = [
   '/(tabs)/account',
   '/diagnosis/result',
   '/home',
+  '/account',
 ] as const;
 
 export type AllowedReturnTarget = (typeof ALLOWED_RETURN_TARGETS)[number];

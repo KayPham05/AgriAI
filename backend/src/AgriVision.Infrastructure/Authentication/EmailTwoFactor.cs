@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using AgriVision.Application.Common.Interfaces.Authentication;
 using AgriVision.Domain.Entities;
 using AgriVision.Infrastructure.Persistence;
@@ -27,6 +26,7 @@ public sealed class EmailTwoFactor(
             "TwoFactorDisable" => "tắt xác thực hai lớp",
             "TwoFactorLogin" => "đăng nhập",
             "PasswordChange" => "đổi mật khẩu",
+            "AccountDeletion" => "xóa tài khoản",
             _ => throw new ArgumentOutOfRangeException(nameof(purpose))
         };
 
@@ -155,7 +155,6 @@ public sealed class EmailTwoFactor(
 
     private string Hash(Guid challengeId, string code)
     {
-        var key = Encoding.UTF8.GetBytes(configuration["JwtSettings:Secret"]!);
-        return Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes($"{challengeId:N}:{code}")));
+        return EmailChallengeHash.Create(configuration["JwtSettings:Secret"]!, challengeId, code);
     }
 }
