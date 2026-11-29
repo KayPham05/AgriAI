@@ -21,6 +21,7 @@ export interface FilterSheetProps {
   applyLabel?: string;
   resetLabel?: string;
   cancelLabel?: string;
+  selectionMode?: 'single' | 'multiple';
 }
 
 function FilterSheetContent({
@@ -33,10 +34,12 @@ function FilterSheetContent({
   applyLabel,
   resetLabel,
   cancelLabel,
+  selectionMode = 'multiple',
 }: Omit<FilterSheetProps, 'visible'> & { applyLabel: string; resetLabel: string; cancelLabel: string }) {
   const [draft, setDraft] = useState<string[]>(() => [...selectedValues]);
 
   function toggle(value: string) {
+    if (selectionMode === 'single') { setDraft([value]); return; }
     setDraft((prev) =>
       prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value],
     );
@@ -68,7 +71,7 @@ function FilterSheetContent({
             return (
               <Pressable
                 key={option.value}
-                accessibilityRole="checkbox"
+                accessibilityRole={selectionMode === 'single' ? 'radio' : 'checkbox'}
                 accessibilityLabel={option.label}
                 accessibilityState={{ checked: selected }}
                 onPress={() => toggle(option.value)}
