@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 
 import { ActionButton } from '@/components/ui/ActionButton';
@@ -27,27 +28,38 @@ export function MediaPreview({
   onRemove,
   removeLabel = 'Gỡ ảnh',
 }: MediaPreviewProps) {
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   const imageSource = source ?? (uri ? { uri } : undefined);
-  const showImage = status === 'ready' && Boolean(imageSource);
+  const imageKey =
+    uri ??
+    (imageSource && typeof imageSource === 'object' && !Array.isArray(imageSource) && 'uri' in imageSource
+      ? imageSource.uri
+      : undefined) ??
+    null;
+  const loadFailed = imageKey !== null && failedUri === imageKey;
+  const effectiveStatus = status === 'ready' && loadFailed ? 'error' : status;
+  const showImage = effectiveStatus === 'ready' && Boolean(imageSource);
 
   return (
     <View style={styles.container}>
       <View style={styles.frame}>
         {showImage && imageSource ? (
           <Image
+            key={imageKey ?? 'static'}
             source={imageSource}
             accessible
             accessibilityRole="image"
             accessibilityLabel={accessibilityLabel}
             resizeMode="contain"
+            onError={() => setFailedUri(imageKey)}
             style={styles.image}
           />
-        ) : status === 'loading' ? (
+        ) : effectiveStatus === 'loading' ? (
           <View style={styles.placeholder} accessibilityLiveRegion="polite">
             <ActivityIndicator size="large" color={theme.colors.primary} />
             <Text style={styles.placeholderText}>Đang chuẩn bị ảnh...</Text>
           </View>
-        ) : status === 'expired' ? (
+        ) : effectiveStatus === 'expired' ? (
           <View style={styles.placeholder}>
             <Text style={styles.placeholderTitle}>Ảnh gốc đã hết thời hạn lưu</Text>
             <Text style={styles.placeholderText}>Kết quả và thông tin chẩn đoán vẫn được giữ lại.</Text>
