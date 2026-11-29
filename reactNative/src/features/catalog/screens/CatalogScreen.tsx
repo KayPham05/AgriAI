@@ -5,8 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { ListRow } from '@/components/ui/ListRow';
 import { theme } from '@/theme/tokens';
+import type { CatalogCategory } from '../catalogApi';
 
-export type CatalogCategory = 'plants' | 'diseases' | 'medicines' | 'documents';
+export type { CatalogCategory } from '../catalogApi';
 
 const categories: readonly {
   id: CatalogCategory;
@@ -20,9 +21,7 @@ const categories: readonly {
   { id: 'documents', title: 'Tài liệu', subtitle: 'Đọc hướng dẫn và kiến thức', icon: require('../../../../assets/shell/file-text.png') },
 ];
 
-export function CatalogScreen({ onSelectCategory }: { onSelectCategory?: (category: CatalogCategory) => void } = {}) {
-  const unavailableHint = 'Chức năng đang được chuẩn bị.';
-
+export function CatalogScreen({ onSelectCategory }: { onSelectCategory: (category: CatalogCategory) => void }) {
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
       <AppHeader title="Tra cứu" />
@@ -37,15 +36,11 @@ export function CatalogScreen({ onSelectCategory }: { onSelectCategory?: (catego
                   title={item.title}
                   subtitle={item.subtitle}
                   icon={item.icon}
-                  onPress={onSelectCategory ? () => onSelectCategory(item.id) : undefined}
-                  accessibilityHint={onSelectCategory ? undefined : unavailableHint}
+                  onPress={() => onSelectCategory(item.id)}
                 />
               </Fragment>
             ))}
           </View>
-          {!onSelectCategory && (
-            <Text style={styles.note}>Danh mục chi tiết đang được kết nối dữ liệu.</Text>
-          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -64,5 +59,4 @@ const styles = StyleSheet.create({
   intro: { ...theme.typography.body, color: theme.colors.textMuted },
   list: { width: '100%' },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
-  note: { ...theme.typography.caption, color: theme.colors.textMuted },
 });

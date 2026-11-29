@@ -68,8 +68,27 @@ Dùng nhánh này làm gốc/target tích hợp mobile, hạn chế tiếp xúc 
 
 Khi có token, app gọi `GET /api/auth/me` của ASP.NET. Đặt origin thiết bị truy cập được qua `EXPO_PUBLIC_API_URL` theo `.env.example`. Release yêu cầu HTTPS. Chỉ đặt cấu hình công khai trong `EXPO_PUBLIC_*`.
 
+### Android qua USB: nối cả Metro và backend
+
+Nếu chạy preview AGRI-183 tại cổng 8096 và backend tại 5080, sau mỗi lần rút/cắm lại cáp hoặc khởi động lại ADB, chạy lại:
+
+```powershell
+$adbTool = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adbTool -d reverse tcp:8096 tcp:8096
+& $adbTool -d reverse tcp:5080 tcp:5080
+& $adbTool -d reverse --list
+```
+
+Đổi các cổng cho khớp tiến trình đang chạy. `EXPO_PUBLIC_API_URL=http://127.0.0.1:5080` trên điện thoại chỉ đến được backend máy tính khi mapping 5080 tồn tại. Việc Expo còn mở hoặc ảnh minh họa vẫn hiện không chứng minh API còn kết nối. Khi mất mapping, nối lại rồi bấm **Thử lại** trên màn lỗi.
+
 Guest/User, một ảnh/lượt, không admin. Xác minh email đăng ký/self-delete phụ thuộc contract/backend, không làm giả trong scaffold. Xem [architecture](docs/architecture.md), [development](docs/development.md).
 
 ## Kiểm tra cách ly runtime
 
 Chạy `.\tests\tooling\LocalRuntime.Tests.ps1` bằng PowerShell: kiểm Node24/npm local, exit code của lệnh lỗi, khôi phục PATH/cache/thư mục và giữ nguyên Node/npm mặc định cùng User/Machine PATH. Đây là test tooling thực thi tiến trình, chưa phải test nghiệp vụ hay native-device acceptance.
+
+## Kiểm thử danh mục có dữ liệu QA
+
+Helper `tests/integration/catalog_qa_environment.py start` tạo backend/DB PostgreSQL dùng tạm, xuất đường dẫn `state.json` vào `dist/catalog-qa/`. Chạy qua `pnpm.ps1 exec python`; cần Docker và image backend project đã có. Không seed DB project. Đặt `AGRI_CATALOG_QA_STATE` bằng đường dẫn đã xuất rồi chạy hai suite `catalogPublicApi.test.mjs` và `catalogPopulatedApi.test.mjs` bằng Node test runner, với `AGRI_CATALOG_API_URL` bằng origin QA đã xuất.
+
+Luôn kết thúc bằng `pnpm.ps1 exec python tests/integration/catalog_qa_environment.py stop --state <state.json>` để dọn đúng container/network của lượt đó. Native helper `tests/e2e/catalog_native_qa.py` chỉ dùng sau khi người dùng dành riêng điện thoại; yêu cầu `--allow-physical-device`, preview riêng cổng 8097 và reverse cổng API QA. Helper khôi phục cỡ chữ và trả về preview project cổng 8096. [Phạm vi và bằng chứng kiểm thử](../docs/reports/AGRI-183/populated-native-qa.md).

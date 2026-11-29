@@ -58,7 +58,6 @@ export function ShellTabBar({ state, descriptors, navigation }: ShellTabBarProps
                 {icon && <Image source={icon} accessible={false} style={styles.icon} />}
               </View>
               <Text
-                numberOfLines={1}
                 style={[styles.label, (focused || isDiagnosis) ? styles.selectedLabel : styles.idleLabel]}
               >
                 {label}
@@ -80,7 +79,7 @@ const styles = StyleSheet.create({
   },
   bar: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
     backgroundColor: theme.colors.primaryPressed,
     borderRadius: theme.radius.media,
     paddingVertical: theme.spacing.xs,
@@ -90,7 +89,7 @@ const styles = StyleSheet.create({
     minWidth: theme.layout.touchMin,
     minHeight: theme.shell.tabMinHeight,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     gap: theme.spacing.xs,
   },
   tabPressed: { opacity: 0.84 },
@@ -112,11 +111,13 @@ const styles = StyleSheet.create({
   },
   label: {
     ...theme.typography.label,
+    width: '100%',
     textAlign: 'center',
   },
   selectedLabel: { color: theme.colors.onPrimary },
   idleLabel: { color: theme.colors.secondary },
   indicator: {
+    marginTop: 'auto',
     width: theme.shell.indicatorWidth,
     height: theme.shell.indicatorHeight,
     borderRadius: 1,

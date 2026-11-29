@@ -29,6 +29,7 @@ export const theme = {
     indicatorWidth: 12, indicatorHeight: 2,
   },
   welcome: { photoAspectRatio: 390 / 218, photoMaxHeight: 360, markWidth: 18, markHeight: 26 },
+  catalog: { detailPhotoHeight: 220 },
   startup: { cardMaxWidth: 340, iconSize: 24, bodyLineHeight: 25 },
   account: { avatarSize:64,editAvatarSize:88,rowMinHeight:72,tabMinHeight:68,tabIconWidth:40,tabIconHeight:34,tabIconSize:22,
     markerHeight:2,markerRadius:1,disabledOpacity:0.65,pressedOpacity:0.8 },
