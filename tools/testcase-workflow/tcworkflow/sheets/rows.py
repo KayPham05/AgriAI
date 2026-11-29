@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-import registry_state
-from sheets_client import SheetsClient
+from tcworkflow.registry import loader as registry_loader, state as registry_state
+from tcworkflow.sheets.client import SheetsClient
 
 
 MOVED_CASE_PREFIX = "[Moved] "
@@ -322,27 +322,34 @@ def upsert_row(
     return {"action": "add", "tab": tab_name, "row": target_row}
 
 
-def validate_detail_schema(client: SheetsClient, spreadsheet_id: str, tab_name: str, mode: str) -> None:
+def validate_detail_schema(
+    client: SheetsClient,
+    spreadsheet_id: str,
+    tab_name: str,
+    mode: str,
+    *,
+    rows: list[list[Any]] | None = None,
+) -> None:
     layouts = {
-        "api_table": ("A13:M14", (
+        "api_table": ("A13:M14", 13, 14, (
             "id", "item", "testcase name", "precondition test case|precondition", "test data",
             "params", "body", "status code", "body", "expected database|db",
             "result", "excution|execution", "note|remarks",
         )),
-        "screen_table": ("A13:K14", (
+        "screen_table": ("A13:K14", 13, 14, (
             "no.|id", "main category", "sub category", "type", "pre-conditions",
             "test descriptions", "steps", "expected result", "testing result",
             "excution|execution", "remarks",
         )),
-        "viewpoint_table": ("A1:G2", (
+        "viewpoint_table": ("A1:G2", 1, 2, (
             "no.", "tên bộ phận/ tên hệ thống chức năng", "mục lớn", "mục trung",
             "mục nhỏ", "mục xác nhận", "ghi chú",
         )),
     }
     if mode not in layouts:
         return
-    a1, columns = layouts[mode]
-    values = client.values(spreadsheet_id, tab_name, a1)
+    a1, start_row, end_row, columns = layouts[mode]
+    values = rows[start_row - 1:end_row] if rows is not None else client.values(spreadsheet_id, tab_name, a1)
     for index, allowed in enumerate(columns):
         labels = {str(row[index]).strip().casefold() for row in values if index < len(row)}
         if not labels.intersection(allowed.split("|")):

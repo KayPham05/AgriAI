@@ -1,8 +1,9 @@
+from tests.helpers.fake_sheets import RowClientFixture
 import json
 import unittest
 
-from registry_state import CONFIG
-from sheets_rows import build_sheet_row, upsert_row, validate_detail_schema
+from tcworkflow.registry.loader import CONFIG
+from tcworkflow.sheets.rows import build_sheet_row, upsert_row, validate_detail_schema
 
 
 class SheetsRowsTests(unittest.TestCase):
@@ -35,6 +36,17 @@ class SheetsRowsTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "schema drift at D"):
                     validate_detail_schema(client, "sheet", "Case", mode)
 
+                preloaded = ([] if mode == "viewpoint_table" else [[] for _ in range(12)]) + headers
+                unused_client = Mock()
+                validate_detail_schema(unused_client, "sheet", "Case", mode, rows=preloaded)
+                unused_client.values.assert_not_called()
+                drifted = ([] if mode == "viewpoint_table" else [[] for _ in range(12)]) + [
+                    row[:3] + ["Reviewer notes"] + row[3:] for row in headers
+                ]
+                with self.assertRaisesRegex(RuntimeError, "schema drift at D"):
+                    validate_detail_schema(unused_client, "sheet", "Case", mode, rows=drifted)
+                unused_client.values.assert_not_called()
+
     def test_new_cases_skip_note_and_formula_rows_without_ids(self):
         rows = [["ID", "Evidence"], ["", "Reviewer draft"], ["", '=IF(TRUE,"","Reviewer note")'], []]
         for mode in ("api_table", "screen_table", "viewpoint_table"):
@@ -48,17 +60,10 @@ class SheetsRowsTests(unittest.TestCase):
                 self.assertEqual(original[:3], rows[:3])
 
     def test_upsert_is_idempotent_by_stable_case_id(self):
-        class FakeClient:
-            def __init__(self):
-                self.values_calls = 0
-                self.writes = []
+        class FakeClient(RowClientFixture):
             def values(self, *_args, **_kwargs):
                 self.values_calls += 1
                 return [["ID"], ["API-X-01"]]
-            def update(self, *args):
-                self.writes.append(("update", args))
-            def append(self, *args):
-                self.writes.append(("append", args))
         client = FakeClient()
         case = {"id": "API-X-01", "detail_tab": "API-X-01 GET /api/x", "kind": "api", "expected_result": "ok"}
         result = upsert_row(client, "sheet", case["detail_tab"], case, {"id": "A", "detail_tab": "B", "expected_result": "C"})
@@ -66,14 +71,13 @@ class SheetsRowsTests(unittest.TestCase):
         self.assertEqual(len(client.writes), 1)
 
     def test_upsert_preserves_manual_business_columns(self):
-        class FakeClient:
+        class FakeClient(RowClientFixture):
             def __init__(self):
+                super().__init__()
                 self.calls = 0
             def values(self, *_args, **_kwargs):
                 self.calls += 1
                 return [["ID"], ["API-X-01"]] if self.calls == 1 else [["API-X-01", "001", "=Reviewer!A1", "Not run", "QA note"]]
-            def update(self, *args):
-                self.updated = args
             def append(self, *_args):
                 raise AssertionError("append should not be called")
         client = FakeClient()
@@ -89,7 +93,7 @@ class SheetsRowsTests(unittest.TestCase):
         self.assertEqual(row[:5], ["API-X-01", "API-X-01 GET /api/x", "Passed", "Auto", "ok"])
 
     def test_upsert_multiple_new_cases_in_same_tab_assigns_distinct_rows(self):
-        class FakeClient:
+        class FakeClient(RowClientFixture):
             def __init__(self):
                 self.values_calls = 0
 
@@ -121,7 +125,7 @@ class SheetsRowsTests(unittest.TestCase):
         self.assertEqual(client.values_calls, 2)
 
     def test_upsert_appends_below_latest_occupied_row_skipping_earlier_gaps(self):
-        class FakeClient:
+        class FakeClient(RowClientFixture):
             def values(self, *_args, **_kwargs):
                 return [["ID"]] + [[""] for _ in range(14)] + [["", "", ""], ["CASE-1", "Item", "Passed"]]
 
@@ -168,7 +172,7 @@ class SheetsRowsTests(unittest.TestCase):
             rows.append([])
         rows.append(["Other"])  # Row 67 footer section header
 
-        class FakeClient:
+        class FakeClient(RowClientFixture):
             def values(self, _sid, _tab, a1="A:Z", **kwargs):
                 if a1 == "A16:M16":
                     return [rows[15]]
@@ -232,7 +236,7 @@ class SheetsRowsTests(unittest.TestCase):
         self.assertEqual(res_add["row"], 17)
 
     def test_upsert_preserves_existing_manual_status_when_not_in_latest_results_and_defaults_new_rows(self):
-        class FakeClient:
+        class FakeClient(RowClientFixture):
             def values(self, _sid, _tab, a1="A:Z", **kwargs):
                 if a1 == "A16:M16":
                     return [["API-PRED-01", "Prediction upload", "Reject", "Pre", "Data", "None", "Body", "400", "Err", "No DB", "Passed", "Manual", "QA checked manually"]]
@@ -255,7 +259,7 @@ class SheetsRowsTests(unittest.TestCase):
     def test_upsert_places_columns_by_mapping_index_regardless_of_key_order_or_gaps(self):
         rows = [["ID", "KeepB", "Item", "Status"]] + [[""] for _ in range(14)] + [["CASE-1", "ManualB", "OldItem", "Not run"]]
 
-        class FakeClient:
+        class FakeClient(RowClientFixture):
             def values(self, _sid, _tab, a1="A:Z", **kwargs):
                 if a1 == "A16:D16":
                     return [rows[15]]
@@ -336,7 +340,7 @@ class SheetsRowsTests(unittest.TestCase):
             ["2", "Agri", "Pred", "Upload", "B", "Confirm B", "VP-API-02; check timeout"],
         ]
 
-        class FakeClient:
+        class FakeClient(RowClientFixture):
             def values(self, _sid, _tab, a1="A:Z", **kwargs):
                 if a1 == "G:G":
                     return [[r[6]] for r in table]
@@ -361,7 +365,7 @@ class SheetsRowsTests(unittest.TestCase):
         self.assertEqual(res_01["row"], 5)
 
     def test_upsert_append_updates_tab_values_cache_when_pending_updates_none(self):
-        class FakeClient:
+        class FakeClient(RowClientFixture):
             def __init__(self):
                 self.appended = []
             def values(self, *_args, **_kwargs):

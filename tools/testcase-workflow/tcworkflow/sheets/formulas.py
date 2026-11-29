@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sheets_rows import DEPRECATED_CASE_PREFIX, MOVED_CASE_PREFIX
+from tcworkflow.sheets.rows import DEPRECATED_CASE_PREFIX, MOVED_CASE_PREFIX
 
 
 _COMMA_DECIMAL_LOCALES = ("en", "ja", "ko", "zh", "th", "hi", "ms")

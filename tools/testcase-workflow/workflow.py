@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command line entrypoint and compatibility imports for the testcase workflow."""
+"""Command line entrypoint for the testcase workflow."""
 
 from __future__ import annotations
 
@@ -7,103 +7,10 @@ import argparse
 from contextlib import nullcontext
 from pathlib import Path
 
-from case_runners import (
-    run_all,
-    run_case,
-    run_group,
-)
-from http_checks import check_guest_prediction, check_health
-from registry_state import (
-    CONFIG,
-    CaseResult,
-    artifact_execution,
-    KINDS,
-    ROOT,
-    STATE,
-    deprecated_case_ids,
-    emit_result,
-    import_results,
-    load_cases,
-    load_previous_cases_from_git,
-    load_sheets,
-    normalize_case,
-    normalize_tab_name,
-    read_json,
-    record_result,
-    redact_sensitive,
-    state_lock,
-    write_json_atomic,
-)
-from runner_reports import parse_trx_case_results, parse_vitest_case_results
-from sheets_client import quote_sheet_name
-from sheets_formulas import (
-    build_detail_summary_updates,
-    calculate_summary_counts,
-    formula_separator_for_locale,
-)
-from sheets_rows import (
-    build_sheet_row,
-    clear_template_case_rows,
-    column_name,
-    column_number,
-    normalize_execution_label,
-    normalize_sheet_status,
-    upsert_row,
-    validate_detail_schema,
-)
-from sheets_summary import (
-    aggregate_viewpoint_status,
-    map_viewpoint_overview_status,
-    update_summary_dashboard,
-    update_summary_list,
-)
-from sheets_sync import sync
-
-__all__ = [
-    "CONFIG",
-    "CaseResult",
-    "KINDS",
-    "ROOT",
-    "STATE",
-    "aggregate_viewpoint_status",
-    "build_detail_summary_updates",
-    "build_sheet_row",
-    "calculate_summary_counts",
-    "check_guest_prediction",
-    "check_health",
-    "clear_template_case_rows",
-    "column_name",
-    "column_number",
-    "deprecated_case_ids",
-    "emit_result",
-    "formula_separator_for_locale",
-    "import_results",
-    "load_cases",
-    "load_previous_cases_from_git",
-    "load_sheets",
-    "main",
-    "map_viewpoint_overview_status",
-    "normalize_case",
-    "normalize_execution_label",
-    "normalize_sheet_status",
-    "normalize_tab_name",
-    "parse_trx_case_results",
-    "parse_vitest_case_results",
-    "quote_sheet_name",
-    "read_json",
-    "record_result",
-    "redact_sensitive",
-    "run_all",
-    "run_case",
-    "run_group",
-    "state_lock",
-    "sync",
-    "update_summary_dashboard",
-    "update_summary_list",
-    "upsert_row",
-    "validate_detail_schema",
-    "write_json_atomic",
-]
+from tcworkflow.registry.state import artifact_execution, import_results
+from tcworkflow.runners.executors import run_all, run_case, run_group
+from tcworkflow.runners.http_checks import check_guest_prediction, check_health
+from tcworkflow.sheets.sync import sync
 
 
 def main() -> None:
@@ -141,7 +48,10 @@ def main() -> None:
                 if not run_group(args.group):
                     raise SystemExit(1)
             elif args.command == "run-all":
-                run_all(args.sheets, args.guest_image, args.health_url, args.guest_url)
+                success = run_all(args.guest_image, args.health_url, args.guest_url)
+                sync(False, args.sheets)
+                if not success:
+                    raise SystemExit(1)
             elif args.command == "run-case":
                 if not run_case(args.case_id, args.health_url, args.guest_url, args.guest_image):
                     raise SystemExit(1)

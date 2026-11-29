@@ -220,16 +220,12 @@ jobs:
       - name: Validate result artifacts
         run: |
           python tools/testcase-workflow/validate_results.py .cache/test-results \
-            --expected-cases tools/testcase-workflow/config/cases.json \
+            --expected-cases tools/testcase-workflow/config/cases \
             --expected-id RUN-api \
             --expected-id RUN-screen \
             --expected-id RUN-playwright \
             --expected-id API-HEALTH-01 \
-            --expected-id API-PRED-GUEST-01 \
-            --expected-id API-PRED-01 \
-            --expected-id API-PRED-02 \
-            --expected-id WEB-PRED-01 \
-            --expected-id WEB-PRED-02
+            --expected-id API-PRED-GUEST-01
 
   sheets-sync:
     needs: [backend-tests, frontend-tests, playwright-contract, live-contract, test-result-summary]

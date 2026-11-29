@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from http_checks import check_guest_prediction, check_health
+from tcworkflow.runners.http_checks import check_guest_prediction, check_health
 
 
 class HttpResponse(io.BytesIO):
@@ -22,8 +22,8 @@ class HttpCheckTests(unittest.TestCase):
         for payload, expected_status in responses:
             with (
                 self.subTest(payload=payload),
-                patch("http_checks.urlopen", return_value=HttpResponse(payload)),
-                patch("registry_state.emit_result") as emit,
+                patch("tcworkflow.runners.http_checks.urlopen", return_value=HttpResponse(payload)),
+                patch("tcworkflow.registry.state.emit_result") as emit,
             ):
                 self.assertEqual(check_health("http://fixture/api/health"), expected_status == "Passed")
                 self.assertEqual(emit.call_args.args[0].status, expected_status)
@@ -47,8 +47,8 @@ class HttpCheckTests(unittest.TestCase):
             ):
                 with (
                     self.subTest(payload=payload),
-                    patch("http_checks.urlopen", return_value=HttpResponse(json.dumps(payload).encode())),
-                    patch("registry_state.emit_result") as emit,
+                    patch("tcworkflow.runners.http_checks.urlopen", return_value=HttpResponse(json.dumps(payload).encode())),
+                    patch("tcworkflow.registry.state.emit_result") as emit,
                 ):
                     try:
                         self.assertEqual(check_guest_prediction("http://fixture/api/predictions", str(image)), expected_status == "Passed")
@@ -61,8 +61,8 @@ class HttpCheckTests(unittest.TestCase):
     def test_guest_prediction_missing_fixture_emits_blocked_result(self):
         with (
             tempfile.TemporaryDirectory() as directory,
-            patch("http_checks.urlopen") as request,
-            patch("registry_state.emit_result") as emit,
+            patch("tcworkflow.runners.http_checks.urlopen") as request,
+            patch("tcworkflow.registry.state.emit_result") as emit,
         ):
             image = Path(directory) / "missing.jpg"
             try:

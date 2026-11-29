@@ -1,3 +1,8 @@
+from tests.helpers.sync_fixtures import (
+    make_local_sync_preserves_prior_auto_row_until_sheets_sync_succeeds,
+    make_sync_reconstructs_previous_cases_from_git_when_state_empty_and_marks_deprecated_rows,
+)
+from tests.helpers.sync_fixtures import make_style_sync_client
 import json
 import re
 import tempfile
@@ -5,19 +10,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from registry_state import CONFIG, normalize_case
-from sheets_rows import build_sheet_row
-from sheets_sync import sync
+from tcworkflow.registry.loader import CONFIG, normalize_case
+from tcworkflow.sheets.rows import build_sheet_row
+from tcworkflow.sheets.sync import sync
 
 
-class SyncSnapshotFixture:
-    snapshot = None
-
-    def load_sync_snapshot(self, _sid):
-        return self.snapshot
-
-    def save_sync_snapshot(self, _sid, snapshot):
-        self.snapshot = snapshot
+from tests.helpers.fake_sheets import SyncSnapshotFixture
 
 
 class SheetsSyncTests(unittest.TestCase):
@@ -57,97 +55,14 @@ class SheetsSyncTests(unittest.TestCase):
             sheets_cfg = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]
             test_sheets = {"api": sheets_cfg["api"], "screen": sheets_cfg["screen"]}
 
-            class FakeSyncClient(SyncSnapshotFixture):
-                def __init__(self):
-                    self.requests_by_sid = {}
-                    self.updates_by_sid = {}
 
-                def ensure_sheet(self, _sid, tab_name, _tpl=None, *, clear_from_row=None):
-                    ids = {"WEB-DIAG-01 Diagnosis": 101, "API-HEALTH-01 GET /api/health": 201}
-                    return {"sheetId": ids[tab_name], "title": tab_name, "created": False}
-
-                def values(self, _sid, tab_name, a1="A:Z", **kwargs):
-                    if tab_name == "WEB-DIAG-01 Diagnosis":
-                        if a1 == "A13:K14":
-                            return [
-                                ["No.", "Main Category", "Sub Category", "Type", "Pre-Conditions", "Test Descriptions", "Steps", "Expected Result", "Testing result", "", "Remarks"],
-                                ["", "", "", "", "", "", "", "", "Chrome", "Excution"],
-                            ]
-                        rows = [[""] for _ in range(14)]
-                        rows.append(["WEB-PRED-01", "Prediction", "Diagnosis", "Function", "Ready", "Desc 1", "1. Open", "Exp 1", "Passed", "Auto", "ev1"])
-                        return rows
-                    if tab_name == "API-HEALTH-01 GET /api/health":
-                        if a1 == "A13:M14":
-                            return [
-                                ["ID", "Item", "Testcase Name", "Precondition", "Test data", "Request", "", "Expected", "", "DB", "Result", "Excution", "Note"],
-                                ["", "", "", "", "", "params", "body", "Status code", "Body"],
-                            ]
-                        rows = [[""] for _ in range(15)]
-                        rows.append(["API-HEALTH-01", "Health check", "Health check", "Ready", "GET", "None", "None", "200 OK", "Healthy", "", "Passed", "Auto", "ev3"])
-                        return rows
-                    if tab_name == "Report":
-                        return [
-                            ["", "Sheet Name", "Name", "Total Testcase", "Passed", "Failed", "Blocked", "Not run", "Auto", "Manual", "N/A", "UI", "Function", "Validate", "Status Testing", "Progress", "Remarks"],
-                            [], [], [], [],
-                            ["1", "WEB-DIAG-01 Diagnosis", "Diag", "2", "2", "0", "0", "0", "2", "0", "0"],
-                            ["", "", "Total", "2", "2", "0", "0", "0", "2", "0", "0"],
-                        ]
-                    if tab_name == "Report bug":
-                        return [
-                            ["No.", "Sheet name", "API name", "Total Testcase", "Passed", "Failed", "Blocked", "Not run", "Automation", "Manual", "N/A", "Status Testing", "Progress", "Remarks"],
-                            [], [], [],
-                            ["1", "API-HEALTH-01 GET /api/health", "GetHealth", "1", "1", "0", "0", "0", "1", "0", "0"],
-                            ["", "", "Total", "1", "1", "0", "0", "0", "1", "0", "0"],
-                        ]
-                    return []
-
-                def sheet_metadata(self, sid):
-                    if sid == sheets_cfg["screen"]["id"]:
-                        return [{"title": "Report", "sheetId": 0}, {"title": "WEB-DIAG-01 Diagnosis", "sheetId": 101}]
-                    return [{"title": "Report bug", "sheetId": 0}, {"title": "API-HEALTH-01 GET /api/health", "sheetId": 201}]
-
-                def conditional_formats(self, sid):
-                    if sid == sheets_cfg["screen"]["id"]:
-                        return {
-                            101: [
-                                {"ranges": [{"sheetId": 101, "startRowIndex": 14, "endRowIndex": 16, "startColumnIndex": 8, "endColumnIndex": 9}]},
-                                {"ranges": [{"sheetId": 101, "startRowIndex": 7, "endRowIndex": 8, "startColumnIndex": 8, "endColumnIndex": 9}]},
-                            ]
-                        }
-                    return {}
-
-                @staticmethod
-                def delete_conditional_format_request(sheet_id, index):
-                    return {"deleteConditionalFormatRule": {"sheetId": sheet_id, "index": index}}
-
-                @staticmethod
-                def copy_row_style_requests(sheet_id, src, start, end, end_col, include_validation=True):
-                    return [{"copyPaste": {"sheetId": sheet_id, "src": src, "start": start, "end": end, "end_col": end_col, "include_validation": include_validation}}]
-
-                @staticmethod
-                def set_hyperlink_request(sheet_id, row_number, col_index, uri):
-                    return {"hyperlink": {"sheetId": sheet_id, "row": row_number, "uri": uri}}
-
-                @staticmethod
-                def clear_validation_request(*_args):
-                    return {"clearValidation": True}
-
-                def clear(self, *_args):
-                    pass
-
-                def batch_requests(self, sid, reqs):
-                    self.requests_by_sid.setdefault(sid, []).extend(reqs)
-
-                def batch_update(self, sid, writes):
-                    self.updates_by_sid.setdefault(sid, []).extend(writes)
-
-            fake_client = FakeSyncClient()
+            fake_client = make_style_sync_client(sheets_cfg)
             with (
-                patch("registry_state.STATE", tmp_state),
-                patch("registry_state.load_cases", return_value=test_cases),
-                patch("registry_state.load_sheets", return_value=test_sheets),
-                patch("registry_state.KINDS", {"api", "screen"}),
-                patch("sheets_sync.SheetsClient", return_value=fake_client),
+                patch("tcworkflow.registry.state.STATE", tmp_state),
+                patch("tcworkflow.registry.loader.load_cases", return_value=test_cases),
+                patch("tcworkflow.registry.loader.load_sheets", return_value=test_sheets),
+                patch("tcworkflow.registry.loader.KINDS", {"api", "screen"}),
+                patch("tcworkflow.sheets.sync.SheetsClient", return_value=fake_client),
                 patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}),
             ):
                 sync(dry_run=False, write_sheets=True)
@@ -209,47 +124,15 @@ class SheetsSyncTests(unittest.TestCase):
             sheets_cfg = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]
             test_sheets = {"api": sheets_cfg["api"]}
 
-            class FakeSyncClient(SyncSnapshotFixture):
-                def __init__(self):
-                    self.updates = []
-                def ensure_sheet(self, _sid, tab_name, _tpl=None, *, clear_from_row=None):
-                    return {"sheetId": 201, "title": tab_name, "created": False}
-                def values(self, _sid, tab_name, a1="A:Z", **kwargs):
-                    if tab_name == "API-X-01 GET /api/x":
-                        if a1 == "A13:M14":
-                            return [["ID", "Item", "Testcase Name", "Precondition", "Test data", "Request", "", "Expected", "", "DB", "Result", "Excution", "Note"],
-                                    ["", "", "", "", "", "params", "body", "Status code", "Body"]]
-                        rows = [[""] for _ in range(15)]
-                        rows.append(["API-X-01", "Health", "Old auto name", "Old pre", "GET", "None", "None", "200 OK", "Old expected", "", "Passed", "Manual", "manual note"])
-                        return rows
-                    if tab_name == "Report bug":
-                        return [
-                            ["No.", "Sheet name", "API name", "Total Testcase", "Passed", "Failed", "Blocked", "Not run", "Automation", "Manual", "N/A", "Status Testing", "Progress", "Remarks"],
-                            [], [], [],
-                            ["1", "API-X-01 GET /api/x", "GetX", "1", "1", "0", "0", "0", "0", "1", "0"],
-                            ["", "", "Total", "1", "1", "0", "0", "0", "0", "1", "0"],
-                        ]
-                    return []
-                def sheet_metadata(self, _sid):
-                    return [{"title": "Report bug", "sheetId": 0}, {"title": "API-X-01 GET /api/x", "sheetId": 201}]
-                def conditional_formats(self, _sid):
-                    raise AssertionError("conditional_formats must not be queried when no screen tab is synced")
-                def delete_conditional_format_request(self, *_args): return {}
-                def copy_row_style_requests(self, *_args, **_kwargs): return []
-                def set_hyperlink_request(self, *_args): return {"hyperlink": True}
-                def clear_validation_request(self, *_args): return {"clearValidation": True}
-                def clear(self, *_args): pass
-                def batch_requests(self, *_args): pass
-                def batch_update(self, _sid, writes):
-                    self.updates.extend(writes)
+            FakeSyncClient = make_local_sync_preserves_prior_auto_row_until_sheets_sync_succeeds()
 
             with (
-                patch("registry_state.STATE", tmp_state),
-                patch("registry_state.load_cases", return_value=[new_case]),
-                patch("registry_state.load_sheets", return_value=test_sheets),
-                patch("registry_state.KINDS", {"api"}),
+                patch("tcworkflow.registry.state.STATE", tmp_state),
+                patch("tcworkflow.registry.loader.load_cases", return_value=[new_case]),
+                patch("tcworkflow.registry.loader.load_sheets", return_value=test_sheets),
+                patch("tcworkflow.registry.loader.KINDS", {"api"}),
             ):
-                with patch("sheets_sync.SheetsClient", side_effect=AssertionError("dry_run must not open SheetsClient")):
+                with patch("tcworkflow.sheets.sync.SheetsClient", side_effect=AssertionError("dry_run must not open SheetsClient")):
                     sync(dry_run=True, write_sheets=True)
                 after_dry = json.loads(tmp_state.read_text(encoding="utf-8"))
                 self.assertEqual(after_dry["cases"]["API-X-01"]["name"], "Old auto name")
@@ -262,14 +145,14 @@ class SheetsSyncTests(unittest.TestCase):
                 def fail_batch(_sid, _writes):
                     raise RuntimeError("boom")
                 failing_client.batch_update = fail_batch
-                with patch("sheets_sync.SheetsClient", return_value=failing_client), patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}):
+                with patch("tcworkflow.sheets.sync.SheetsClient", return_value=failing_client), patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}):
                     with self.assertRaises(RuntimeError):
                         sync(dry_run=False, write_sheets=True)
                 after_fail = json.loads(tmp_state.read_text(encoding="utf-8"))
                 self.assertEqual(after_fail["cases"]["API-X-01"]["name"], "Old auto name")
 
                 fake_client = FakeSyncClient()
-                with patch("sheets_sync.SheetsClient", return_value=fake_client), patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}):
+                with patch("tcworkflow.sheets.sync.SheetsClient", return_value=fake_client), patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}):
                     sync(dry_run=False, write_sheets=True)
 
             row_write = next(rows[0] for tab, rng, rows in fake_client.updates if tab == "API-X-01 GET /api/x" and rng == "A16:M16")
@@ -306,74 +189,17 @@ class SheetsSyncTests(unittest.TestCase):
             sheets_cfg = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]
             test_sheets = {"api": sheets_cfg["api"]}
 
-            class FakeSyncClient(SyncSnapshotFixture):
-                def __init__(self):
-                    self.updates = []
-
-                def ensure_sheet(self, _sid, tab_name, _tpl=None, *, clear_from_row=None):
-                    return {"sheetId": 201, "title": tab_name, "created": False}
-
-                def values(self, _sid, tab_name, a1="A:Z", **kwargs):
-                    if tab_name in {"API-HEALTH-01 GET /api/health", "API-OLD-01 GET /api/old"}:
-                        if a1 == "A13:M14":
-                            return [["ID", "Item", "Testcase Name", "Precondition", "Test data", "Request", "", "Expected", "", "DB", "Result", "Excution", "Note"],
-                                    ["", "", "", "", "", "params", "body", "Status code", "Body"]]
-                        rows = [[""] for _ in range(15)]
-                        cid = "API-HEALTH-01" if "health" in tab_name else "API-OLD-01"
-                        evidence = "001\nReviewer evidence" if cid == "API-OLD-01" else "old"
-                        rows.append([cid, "Health", cid, "Ready", "GET", "None", "None", "200 OK", "Healthy", "", "Passed", "Auto", evidence])
-                        for written_tab, cell, values in self.updates:
-                            if written_tab == tab_name and cell == "L16:L16":
-                                rows[-1][11] = values[0][0]
-                            elif written_tab == tab_name and cell == "M16:M16":
-                                rows[-1][12] = values[0][0]
-                        return rows
-                    if tab_name == "Report bug":
-                        return [
-                            ["No.", "Sheet name", "API name", "Total Testcase", "Passed", "Failed", "Blocked", "Not run", "Automation", "Manual", "N/A", "Status Testing", "Progress", "Remarks"],
-                            [], [], [],
-                            ["1", "API-HEALTH-01 GET /api/health", "GetHealth", "1", "1", "0", "0", "0", "1", "0", "0"],
-                            ["", "", "Total", "1", "1", "0", "0", "0", "1", "0", "0"],
-                        ]
-                    return []
-
-                def sheet_metadata(self, _sid):
-                    return [
-                        {"title": "Report bug", "sheetId": 0},
-                        {"title": "API-HEALTH-01 GET /api/health", "sheetId": 201},
-                        {"title": "API-OLD-01 GET /api/old", "sheetId": 202},
-                    ]
-
-                def insert_row(self, *_args):
-                    pass
-
-                def copy_row_style_requests(self, *_args, **_kwargs):
-                    return []
-
-                def set_hyperlink_request(self, *_args):
-                    return {"hyperlink": True}
-
-                def clear_validation_request(self, *_args):
-                    return {"clearValidation": True}
-
-                def clear(self, *_args):
-                    pass
-
-                def batch_requests(self, *_args):
-                    pass
-
-                def batch_update(self, _sid, writes):
-                    self.updates.extend(writes)
+            FakeSyncClient = make_sync_reconstructs_previous_cases_from_git_when_state_empty_and_marks_deprecated_rows()
 
             fake_client = FakeSyncClient()
             git_prev = {"API-OLD-01": old_case, "API-HEALTH-01": active_case}
             with (
-                patch("registry_state.STATE", tmp_state),
-                patch("registry_state.load_cases", return_value=[active_case]) as load_cases,
-                patch("registry_state.load_sheets", return_value=test_sheets),
-                patch("registry_state.KINDS", {"api"}),
-                patch("registry_state.load_previous_cases_from_git", return_value=git_prev),
-                patch("sheets_sync.SheetsClient", return_value=fake_client),
+                patch("tcworkflow.registry.state.STATE", tmp_state),
+                patch("tcworkflow.registry.loader.load_cases", return_value=[active_case]) as load_cases,
+                patch("tcworkflow.registry.loader.load_sheets", return_value=test_sheets),
+                patch("tcworkflow.registry.loader.KINDS", {"api"}),
+                patch("tcworkflow.registry.state.load_previous_cases_from_git", return_value=git_prev),
+                patch("tcworkflow.sheets.sync.SheetsClient", return_value=fake_client),
                 patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}),
             ):
                 sync(dry_run=False, write_sheets=True)
@@ -411,17 +237,17 @@ class SheetsSyncTests(unittest.TestCase):
         mapping = config["viewpoint"]["detail_mapping"]
         cells = [[], [], build_sheet_row(case, mapping, detail_mode="viewpoint_table")]
         cells[2][4] = "=Reviewer!A1"
-        from registry_state import CaseResult, record_result
+        from tcworkflow.registry.state import CaseResult, record_result
 
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch("registry_state.STATE", Path(tmp) / "state.json"),
-            patch("registry_state.load_sheets", return_value=config),
-            patch("registry_state.KINDS", {"viewpoint"}),
-            patch("registry_state.load_cases", return_value=[current]),
-            patch("sheets_sync.SheetsClient") as factory,
-            patch("sheets_sync.validate_detail_schema"),
-            patch("sheets_sync.update_summary_list") as summary,
+            patch("tcworkflow.registry.state.STATE", Path(tmp) / "state.json"),
+            patch("tcworkflow.registry.loader.load_sheets", return_value=config),
+            patch("tcworkflow.registry.loader.KINDS", {"viewpoint"}),
+            patch("tcworkflow.registry.loader.load_cases", return_value=[current]),
+            patch("tcworkflow.sheets.sync.SheetsClient") as factory,
+            patch("tcworkflow.sheets.sync.validate_detail_schema"),
+            patch("tcworkflow.sheets.sync.update_summary_list") as summary,
             patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}),
         ):
             client = factory.return_value
@@ -471,13 +297,13 @@ class SheetsSyncTests(unittest.TestCase):
 
         with (
             tempfile.TemporaryDirectory() as tmpdir,
-            patch("registry_state.STATE", Path(tmpdir) / "state.json"),
-            patch("registry_state.load_sheets", return_value={"api": config}),
-            patch("registry_state.KINDS", ["api"]),
-            patch("registry_state.load_previous_cases_from_git", return_value={moved["id"]: moved}),
-            patch("sheets_sync.SheetsClient") as factory,
-            patch("sheets_sync.validate_detail_schema"),
-            patch("sheets_sync.update_summary_dashboard") as dashboard,
+            patch("tcworkflow.registry.state.STATE", Path(tmpdir) / "state.json"),
+            patch("tcworkflow.registry.loader.load_sheets", return_value={"api": config}),
+            patch("tcworkflow.registry.loader.KINDS", ["api"]),
+            patch("tcworkflow.registry.state.load_previous_cases_from_git", return_value={moved["id"]: moved}),
+            patch("tcworkflow.sheets.sync.SheetsClient") as factory,
+            patch("tcworkflow.sheets.sync.validate_detail_schema"),
+            patch("tcworkflow.sheets.sync.update_summary_dashboard") as dashboard,
             patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}),
         ):
             client = factory.return_value
@@ -489,7 +315,7 @@ class SheetsSyncTests(unittest.TestCase):
             client.values.side_effect = lambda _sid, tab, _a1, **_kwargs: tabs[tab]
             client.batch_update.side_effect = write_rows
             dashboard.side_effect = RuntimeError("interrupted after row writes")
-            with patch("registry_state.load_cases", return_value=[moved]), self.assertRaisesRegex(RuntimeError, "interrupted"):
+            with patch("tcworkflow.registry.loader.load_cases", return_value=[moved]), self.assertRaisesRegex(RuntimeError, "interrupted"):
                 sync(False, True)
             client.ensure_sheet.assert_called_once_with(
                 config["id"], "API-NEW", config["template_tab"], clear_from_row=16,
@@ -501,7 +327,7 @@ class SheetsSyncTests(unittest.TestCase):
             self.assertEqual(snapshot["pending"], [moved])
 
             dashboard.side_effect = None
-            with patch("registry_state.load_cases", return_value=[original, removed]):
+            with patch("tcworkflow.registry.loader.load_cases", return_value=[original, removed]):
                 sync(False, True)
             self.assertEqual(tabs["API-NEW"][15][0], "[Moved] API-MOVE-01")
             self.assertEqual(tabs["API-OLD"][15][0], "API-MOVE-01")
@@ -534,13 +360,13 @@ class SheetsSyncTests(unittest.TestCase):
 
         with (
             tempfile.TemporaryDirectory() as tmpdir,
-            patch("registry_state.STATE", Path(tmpdir) / "state.json"),
-            patch("registry_state.load_sheets", return_value={"api": config}),
-            patch("registry_state.KINDS", ["api"]),
-            patch("registry_state.load_previous_cases_from_git", return_value={original["id"]: original}),
-            patch("sheets_sync.SheetsClient") as factory,
-            patch("sheets_sync.validate_detail_schema"),
-            patch("sheets_sync.update_summary_dashboard"),
+            patch("tcworkflow.registry.state.STATE", Path(tmpdir) / "state.json"),
+            patch("tcworkflow.registry.loader.load_sheets", return_value={"api": config}),
+            patch("tcworkflow.registry.loader.KINDS", ["api"]),
+            patch("tcworkflow.registry.state.load_previous_cases_from_git", return_value={original["id"]: original}),
+            patch("tcworkflow.sheets.sync.SheetsClient") as factory,
+            patch("tcworkflow.sheets.sync.validate_detail_schema"),
+            patch("tcworkflow.sheets.sync.update_summary_dashboard"),
             patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}),
         ):
             client = factory.return_value
@@ -552,7 +378,7 @@ class SheetsSyncTests(unittest.TestCase):
             client.spreadsheet_locale.return_value = "vi_VN"
             client.values.side_effect = lambda _sid, tab, _a1, **_kwargs: tabs[tab]
             client.batch_update.side_effect = apply_values
-            with patch("registry_state.load_cases", return_value=[moved]):
+            with patch("tcworkflow.registry.loader.load_cases", return_value=[moved]):
                 sync(False, True)
                 sync(False, True)
             self.assertEqual(tabs[original_tab][15][0], "[Moved] API-MOVE-01")
@@ -562,7 +388,7 @@ class SheetsSyncTests(unittest.TestCase):
             self.assertIn('"<>[Moved]*"', archive_summary[0][0])
             self.assertIn('"<>[Moved]*"', archive_summary[-1][0])
 
-            with patch("registry_state.load_cases", return_value=[original]):
+            with patch("tcworkflow.registry.loader.load_cases", return_value=[original]):
                 sync(False, True)
             self.assertEqual([r[0] for r in tabs[original_tab] if r], ["API-MOVE-01"])
             self.assertEqual(tabs[original_tab][15][10:13], ["Passed", "Manual", "Historical evidence"])

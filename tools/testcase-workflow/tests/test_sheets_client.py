@@ -1,14 +1,14 @@
+from tests.helpers import WORKFLOW_DIR
 import io
 import json
 import sys
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sheets_client import SheetsClient
+sys.path.insert(0, str(WORKFLOW_DIR))
+from tcworkflow.sheets.client import SheetsClient
 
 
 class SheetsClientRetryTests(unittest.TestCase):
@@ -83,14 +83,14 @@ class SheetsClientRetryTests(unittest.TestCase):
             def read(self): return json.dumps({"ok": True}).encode()
 
         client = SheetsClient(access_token="test")
-        with patch("sheets_client.urlopen", side_effect=[URLError("temporary"), Response()]), patch("sheets_client.time.sleep") as sleep:
+        with patch("tcworkflow.sheets.client.urlopen", side_effect=[URLError("temporary"), Response()]), patch("tcworkflow.sheets.client.time.sleep") as sleep:
             self.assertEqual(client.request("GET", "https://example.test"), {"ok": True})
             sleep.assert_called_once_with(1)
 
     def test_retries_rate_limit_four_times_then_fails(self):
         error = URLError("temporary")
         client = SheetsClient(access_token="test")
-        with patch("sheets_client.urlopen", side_effect=error), patch("sheets_client.time.sleep") as sleep:
+        with patch("tcworkflow.sheets.client.urlopen", side_effect=error), patch("tcworkflow.sheets.client.time.sleep") as sleep:
             with self.assertRaises(RuntimeError):
                 client.request("GET", "https://example.test")
             self.assertEqual(sleep.call_count, 3)
@@ -269,13 +269,13 @@ class SheetsClientRetryTests(unittest.TestCase):
 
         err_429 = HTTPError("https://example.test", 429, "Too Many Requests", hdrs=None, fp=io.BytesIO(b"quota"))
         err_503 = HTTPError("https://example.test", 503, "Unavailable", hdrs=None, fp=io.BytesIO(b"busy"))
-        with patch("sheets_client.urlopen", side_effect=[err_429, err_503, Response()]), patch("sheets_client.time.sleep") as sleep:
+        with patch("tcworkflow.sheets.client.urlopen", side_effect=[err_429, err_503, Response()]), patch("tcworkflow.sheets.client.time.sleep") as sleep:
             res = client.batch_requests("sid", [{"updateCells": {"fields": "userEnteredValue"}}])
         self.assertEqual(res, {"replies": [{}]})
         self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 2])
 
         err_400 = HTTPError("https://example.test", 400, "Bad Request", hdrs=None, fp=io.BytesIO(b"invalid"))
-        with patch("sheets_client.urlopen", side_effect=err_400), patch("sheets_client.time.sleep") as sleep:
+        with patch("tcworkflow.sheets.client.urlopen", side_effect=err_400), patch("tcworkflow.sheets.client.time.sleep") as sleep:
             with self.assertRaises(RuntimeError) as ctx:
                 client.batch_requests("sid", [{"deleteSheet": {"sheetId": 123}}])
         self.assertIn("Google Sheets API 400: invalid", str(ctx.exception))
@@ -293,8 +293,8 @@ class SheetsClientRetryTests(unittest.TestCase):
                           HTTPError("https://example.test", 503, "Unavailable", None, io.BytesIO(b"busy"))):
                 with (
                     self.subTest(mutation=mutate, error=type(error).__name__),
-                    patch("sheets_client.urlopen", side_effect=error) as send,
-                    patch("sheets_client.time.sleep") as sleep,
+                    patch("tcworkflow.sheets.client.urlopen", side_effect=error) as send,
+                    patch("tcworkflow.sheets.client.time.sleep") as sleep,
                 ):
                     with self.assertRaisesRegex(RuntimeError, "write may have applied"):
                         mutate()
@@ -308,7 +308,7 @@ class SheetsClientRetryTests(unittest.TestCase):
 
         response = MagicMock()
         response.__enter__.return_value.read.return_value = b'{"replies":[{}]}'
-        with patch("sheets_client.urlopen", side_effect=[quota, response]) as send, patch("sheets_client.time.sleep"):
+        with patch("tcworkflow.sheets.client.urlopen", side_effect=[quota, response]) as send, patch("tcworkflow.sheets.client.time.sleep"):
             self.assertEqual(client.insert_row("fixture", 5, 60), {"replies": [{}]})
         self.assertEqual(send.call_count, 2)
 
@@ -316,7 +316,120 @@ class SheetsClientRetryTests(unittest.TestCase):
         client = SheetsClient(access_token="test")
         with patch.object(client, "request", return_value={"properties": {"locale": "en_US"}}) as req:
             self.assertEqual(client.spreadsheet_locale("sid"), "en_US")
+            self.assertEqual(client.spreadsheet_locale("sid"), "en_US")
         req.assert_called_once_with("GET", "https://sheets.googleapis.com/v4/spreadsheets/sid?fields=properties.locale")
+
+    def test_sheet_metadata_caches_per_spreadsheet_updates_on_mutations_and_invalidates_on_error(self):
+        client = SheetsClient(access_token="test")
+        responses = [
+            {"sheets": [{"properties": {"sheetId": 0, "title": "Report bug"}}, {"properties": {"sheetId": 10, "title": "Template", "gridProperties": {"rowCount": 55, "columnCount": 14}}}]},
+            {"replies": [{"duplicateSheet": {"properties": {"sheetId": 1, "title": "API-AUTH-01 POST /api/auth/login", "gridProperties": {"rowCount": 55, "columnCount": 14}}}}]},
+            {"replies": [{}]},
+        ]
+        with patch.object(client, "request", side_effect=responses) as req:
+            first = client.sheet_metadata("api-sid")
+            second = client.sheet_metadata("api-sid")
+            created = client.ensure_sheet("api-sid", "API-AUTH-01 POST /api/auth/login", "Template", clear_from_row=16)
+            reused = client.ensure_sheet("api-sid", "API-AUTH-01 POST /api/auth/login", "Template", clear_from_row=16)
+            client.save_sync_snapshot("api-sid", {"cases": {}, "pending": []})
+            after = client.sheet_metadata("api-sid")
+
+        self.assertEqual(first, second)
+        self.assertTrue(created["created"])
+        self.assertFalse(reused["created"])
+        self.assertEqual(reused["sheetId"], 1)
+        self.assertIn("API-AUTH-01 POST /api/auth/login", {item["title"] for item in after})
+        self.assertIn("_AgriVision Sync State", {item["title"] for item in after})
+        get_calls = [call for call in req.call_args_list if call.args[0] == "GET"]
+        self.assertEqual(len(get_calls), 1)
+
+        with patch.object(client, "batch_requests", side_effect=RuntimeError("network lost")):
+            with self.assertRaisesRegex(RuntimeError, "network lost"):
+                client.ensure_sheet("api-sid", "API-NEW", "Template", clear_from_row=16)
+        self.assertNotIn("api-sid", client._metadata_cache)
+
+    def test_direct_structural_batch_requests_invalidate_metadata_cache(self):
+        initial_meta = {"sheets": [{"properties": {"sheetId": 0, "title": "Report bug"}}, {"properties": {"sheetId": 10, "title": "OldTab"}}]}
+        refreshed_meta = {"sheets": [{"properties": {"sheetId": 0, "title": "Report bug"}}, {"properties": {"sheetId": 10, "title": "UpdatedTab"}}]}
+        structural_batches = (
+            ("deleteSheet", [{"deleteSheet": {"sheetId": 10}}]),
+            ("updateSheetProperties", [{"updateSheetProperties": {"properties": {"sheetId": 10, "title": "UpdatedTab"}, "fields": "title"}}]),
+            ("addSheet", [{"addSheet": {"properties": {"sheetId": 11, "title": "NewTab"}}}]),
+            ("duplicateSheet", [{"duplicateSheet": {"sourceSheetId": 10, "newSheetName": "CopyTab"}}]),
+            ("mixed_batch", [{"updateCells": {"fields": "userEnteredValue"}}, {"deleteSheet": {"sheetId": 10}}]),
+        )
+        for label, batch in structural_batches:
+            with self.subTest(batch=label):
+                client = SheetsClient(access_token="test")
+                with patch.object(client, "request", side_effect=[initial_meta, {"replies": [{}]}, refreshed_meta]) as req:
+                    first = client.sheet_metadata("sid")
+                    self.assertIn("sid", client._metadata_cache)
+                    client.batch_requests("sid", batch)
+                    self.assertNotIn("sid", client._metadata_cache)
+                    second = client.sheet_metadata("sid")
+                self.assertEqual([item["title"] for item in first], ["Report bug", "OldTab"])
+                self.assertEqual([item["title"] for item in second], ["Report bug", "UpdatedTab"])
+                get_calls = [call for call in req.call_args_list if call.args[0] == "GET"]
+                self.assertEqual(len(get_calls), 2)
+
+        # Structural batch error must also invalidate cache because the write may have committed.
+        client = SheetsClient(access_token="test")
+        with patch.object(client, "request", side_effect=[initial_meta, RuntimeError("timeout after commit")]):
+            client.sheet_metadata("sid")
+            with self.assertRaisesRegex(RuntimeError, "timeout after commit"):
+                client.batch_requests("sid", [{"deleteSheet": {"sheetId": 10}}])
+        self.assertNotIn("sid", client._metadata_cache)
+
+    def test_non_structural_batch_requests_keep_metadata_cache_warm(self):
+        client = SheetsClient(access_token="test")
+        initial_meta = {"sheets": [{"properties": {"sheetId": 0, "title": "Report bug"}}, {"properties": {"sheetId": 10, "title": "API-HEALTH-01"}}]}
+        non_structural_batches = [
+            [],
+            [{"updateCells": {"fields": "userEnteredValue"}}],
+            [{"repeatCell": {"fields": "userEnteredFormat"}}],
+            [{"copyPaste": {"pasteType": "PASTE_FORMAT"}}],
+            [{"setDataValidation": {"rule": None}}, {"deleteConditionalFormatRule": {"sheetId": 10, "index": 0}}],
+        ]
+        with patch.object(client, "request", side_effect=[initial_meta, *({"replies": [{}]} for _ in non_structural_batches[1:])]) as req:
+            first = client.sheet_metadata("sid")
+            for batch in non_structural_batches:
+                client.batch_requests("sid", batch)
+            self.assertIn("sid", client._metadata_cache)
+            second = client.sheet_metadata("sid")
+        self.assertEqual(first, second)
+        get_calls = [call for call in req.call_args_list if call.args[0] == "GET"]
+        self.assertEqual(len(get_calls), 1)
+
+    def test_save_sync_snapshot_growth_and_ensure_sheet_keep_single_metadata_get(self):
+        client = SheetsClient(access_token="test")
+        initial_meta = {
+            "sheets": [
+                {"properties": {"sheetId": 0, "title": "Report bug"}},
+                {"properties": {"sheetId": 10, "title": "Template", "gridProperties": {"rowCount": 55, "columnCount": 14}}},
+                {"properties": {"sheetId": 1, "title": "_AgriVision Sync State", "hidden": True, "gridProperties": {"rowCount": 2, "columnCount": 1}}},
+            ]
+        }
+        large_snapshot = {"cases": {"API-01": {"expected": "x" * 45_000}}, "pending": []}
+        responses = [
+            initial_meta,
+            {"replies": [{"duplicateSheet": {"properties": {"sheetId": 2, "title": "API-NEW", "gridProperties": {"rowCount": 55, "columnCount": 14}}}}]},
+            {"replies": [{}, {}]},
+        ]
+        with patch.object(client, "request", side_effect=responses) as req:
+            created = client.ensure_sheet("api-sid", "API-NEW", "Template", clear_from_row=16)
+            client.save_sync_snapshot("api-sid", large_snapshot)
+            after = client.sheet_metadata("api-sid")
+        self.assertTrue(created["created"])
+        self.assertIn("API-NEW", {item["title"] for item in after})
+        snapshot_meta = next(item for item in after if item["title"] == "_AgriVision Sync State")
+        self.assertGreater(snapshot_meta["gridProperties"]["rowCount"], 2)
+        get_calls = [call for call in req.call_args_list if call.args[0] == "GET"]
+        self.assertEqual(len(get_calls), 1)
+
+        # Empty ensure_sheet reply must invalidate instead of keeping stale metadata.
+        with patch.object(client, "request", return_value={"replies": [{}]}):
+            client.ensure_sheet("api-sid", "API-MISSING-PROPS", "Template")
+        self.assertNotIn("api-sid", client._metadata_cache)
 
 
 if __name__ == "__main__":

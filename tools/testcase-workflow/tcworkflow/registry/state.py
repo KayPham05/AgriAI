@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import errno
-import hashlib
 import json
 import os
 import re
@@ -15,12 +14,11 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from validate_results import validate_results
+from .results import validate_results
+from . import loader
+from .loader import ROOT, CONFIG
 
-ROOT = Path(__file__).resolve().parents[2]
-CONFIG = ROOT / "tools" / "testcase-workflow" / "config"
-STATE = CONFIG / "state.json"
-KINDS = {"api", "screen", "viewpoint"}
+STATE = ROOT / loader.read_json(CONFIG / "runtime.json")["state_file"]
 SENSITIVE_PATTERNS = (
     (re.compile(r"(?i)(authorization\s*:\s*bearer\s+)[^\s;]+"), r"\1[REDACTED]"),
     (re.compile(r"(?i)(guestToken\s*[=:]\s*)[^;\s]+"), r"\1[REDACTED]"),
@@ -47,12 +45,8 @@ class CaseResult:
     selector: str = ""
 
 
-def read_json(path: Path) -> dict[str, Any]:
-    with path.open(encoding="utf-8") as handle:
-        return json.load(handle)
-
-
 def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
     temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(temporary, path)
@@ -60,7 +54,9 @@ def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
 
 @contextmanager
 def state_lock(path: Path | None = None, *, wait: bool = False):
-    lock_path = (path or STATE).with_suffix(".lock")
+    path = path or STATE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_suffix(".lock")
     # The kernel releases the lock on exit, including when the process is killed.
     # Keep the lock file so other processes always open the same inode.
     with lock_path.open("a+b") as handle:
@@ -81,53 +77,11 @@ def state_lock(path: Path | None = None, *, wait: bool = False):
         yield
 
 
-def normalize_tab_name(value: str) -> str:
-    clean = " ".join(str(value).strip().split())
-    if len(clean) <= 100:
-        return clean
-    suffix = hashlib.sha1(clean.encode("utf-8")).hexdigest()[:8]
-    return f"{clean[:91]}-{suffix}"
-
-
 def redact_sensitive(value: str) -> str:
     redacted = str(value)
     for pattern, replacement in SENSITIVE_PATTERNS:
         redacted = pattern.sub(replacement, redacted)
     return redacted
-
-
-def normalize_case(case: dict[str, Any]) -> dict[str, Any]:
-    kind = str(case.get("kind", "")).strip().lower()
-    if kind not in KINDS:
-        raise ValueError(f"unsupported testcase kind: {kind!r}")
-    detail_tab = case.get("detail_tab", case.get("tab"))
-    expected = case.get("expected_result", case.get("expected", ""))
-    normalized = dict(case)
-    normalized.update({
-        "kind": kind,
-        "detail_tab": normalize_tab_name(detail_tab or case["id"]),
-        "expected_result": str(expected),
-        "requirement_refs": case.get("requirement_refs", case.get("requirement", [])),
-        "viewpoint_refs": case.get("viewpoint_refs", case.get("viewpoint", [])),
-        "source_path": case.get("source_path", case.get("source_test", "")),
-        "api_case_keys": case.get("api_case_keys", []),
-    })
-    normalized["tab"] = normalized["detail_tab"]
-    normalized["expected"] = normalized["expected_result"]
-    return normalized
-
-
-def load_cases() -> list[dict[str, Any]]:
-    cases = [normalize_case(case) for case in read_json(CONFIG / "cases.json")["cases"]]
-    seen: set[str] = set()
-    duplicates: list[str] = []
-    for case in cases:
-        if case["id"] in seen:
-            duplicates.append(case["id"])
-        seen.add(case["id"])
-    if duplicates:
-        raise ValueError(f"duplicate case IDs: {', '.join(duplicates)}")
-    return cases
 
 
 def deprecated_case_ids(previous_cases: dict[str, Any], current_cases: list[dict[str, Any]]) -> list[str]:
@@ -136,8 +90,9 @@ def deprecated_case_ids(previous_cases: dict[str, Any], current_cases: list[dict
 
 
 def load_previous_cases_from_git() -> dict[str, dict[str, Any]]:
-    """Reconstruct previous cases.json snapshot from Git when local state.json lacks cases."""
-    rel_path = "tools/testcase-workflow/config/cases.json"
+    """Read either historical registry layout when local state lacks a snapshot."""
+    rel_dir = "tools/testcase-workflow/config/cases"
+    legacy_path = rel_dir + ".json"
     before_push = os.getenv("AGRIVISION_CASES_BEFORE_SHA", "").strip()
     if before_push:
         if not re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", before_push):
@@ -155,43 +110,42 @@ def load_previous_cases_from_git() -> dict[str, dict[str, Any]]:
             raise RuntimeError(f"Cannot read previous push commit {ref} from local Git history")
     else:
         dirty = subprocess.run(
-            ["git", "diff", "--quiet", "--", rel_path],
+            ["git", "diff", "--quiet", "HEAD", "--", legacy_path, rel_dir],
             cwd=ROOT,
             capture_output=True,
             text=True,
             check=False,
         )
-        ref = "HEAD" if dirty.returncode == 1 else "HEAD^1"
-    show = subprocess.run(
-        ["git", "show", f"{ref}:{rel_path}"],
+        untracked = subprocess.run(
+            ["git", "ls-files", "--others", "--exclude-standard", "--", legacy_path, rel_dir],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        has_untracked = any(name.endswith(".json") for name in untracked.stdout.splitlines())
+        ref = "HEAD" if dirty.returncode == 1 or has_untracked else "HEAD^1"
+    listing = subprocess.run(
+        ["git", "ls-tree", "-r", "--name-only", ref, "--", rel_dir],
         cwd=ROOT,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
+        capture_output=True, text=True, encoding="utf-8", check=False,
     )
-    if show.returncode != 0 or not show.stdout.strip():
-        return {}
-    try:
-        payload = json.loads(show.stdout)
-    except json.JSONDecodeError:
-        return {}
-    return {
-        normalized["id"]: normalized
-        for item in payload.get("cases", [])
-        for normalized in [normalize_case(item)]
-    }
-
-
-def load_sheets() -> dict[str, dict[str, Any]]:
-    sheets = read_json(CONFIG / "sheets.json")["spreadsheets"]
-    if set(sheets) != KINDS:
-        raise ValueError(f"sheets.json must contain exactly {sorted(KINDS)}")
-    return sheets
+    paths = sorted(name for name in listing.stdout.splitlines()
+                   if Path(name).parent.as_posix() == rel_dir and name.endswith(".json"))
+    items = []
+    for rel_path in paths or [legacy_path]:
+        show = subprocess.run(
+            ["git", "show", f"{ref}:{rel_path}"], cwd=ROOT,
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )
+        if show.returncode != 0 or not show.stdout.strip():
+            return {}
+        try:
+            items.extend(json.loads(show.stdout).get("cases", []))
+        except json.JSONDecodeError:
+            return {}
+    return {case["id"]: case for case in loader.normalize_cases(items)}
 
 
 def load_state() -> dict[str, Any]:
-    return read_json(STATE) if STATE.exists() else {"schema_version": 2, "cases": {}, "runs": []}
+    return loader.read_json(STATE) if STATE.exists() else {"schema_version": 2, "cases": {}, "runs": []}
 
 
 def import_results(root: Path) -> None:
@@ -230,7 +184,7 @@ def _artifact_header(fallback: str) -> dict[str, Any]:
 def _current_artifact(path: Path, fallback: str) -> dict[str, Any]:
     header = _artifact_header(fallback)
     if path.exists():
-        existing = read_json(path)
+        existing = loader.read_json(path)
         if all(existing.get(k) == v for k, v in header.items()):
             return existing
     return {**header, "cases": []}

@@ -1,3 +1,4 @@
+from tests.helpers import REPO_ROOT
 """Cross the JSON boundary with real runners and the workflow parser."""
 
 import io
@@ -9,10 +10,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from registry_state import CaseResult
-from runner_reports import parse_playwright_group, read_playwright_report
+from tcworkflow.registry.state import CaseResult
+from tcworkflow.runners.reports import parse_playwright_group, read_playwright_report
 
-BROWSER = Path(__file__).resolve().parents[2] / "frontend/tests/browser"
+BROWSER = REPO_ROOT / "frontend/tests/browser"
 sys.path.insert(0, str(BROWSER))
 from e2e import run_live_suite
 from e2e.live_resources import created_resource

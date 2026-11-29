@@ -11,8 +11,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-import registry_state
-from registry_state import CaseResult
+from tcworkflow.registry import loader as registry_loader, state as registry_state
+from tcworkflow.registry.state import CaseResult
 
 
 def check_health(url: str) -> bool:
