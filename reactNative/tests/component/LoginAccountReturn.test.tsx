@@ -20,7 +20,7 @@ it('opens registration when selected from the Guest account screen',async()=>{
 });
 
 it.each([
- ['account','/account'],['https://evil.example','/home'],['/admin','/home'],[['account'],'/home'],[undefined,'/home'],
+ ['account','/account'],['https://evil.example','/(tabs)/home'],['/admin','/(tabs)/home'],[['account'],'/(tabs)/home'],[undefined,'/(tabs)/home'],
  ['/(tabs)/account','/(tabs)/account'],['/(tabs)/history','/(tabs)/history'],['/diagnosis/result','/diagnosis/result'],
 ])('whitelists the post-login destination for %p',async(returnTo,destination)=>{
  mockParams={returnTo};
