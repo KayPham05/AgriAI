@@ -10,6 +10,7 @@ from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+from shutil import copyfile
 from stat import S_ISREG
 from typing import Any
 
@@ -27,16 +28,24 @@ from tcworkflow.runners.reports import (
 )
 
 
+def _emit_result(result: CaseResult, trx_reference: str) -> None:
+    if trx_reference:
+        evidence = result.evidence or f"run_id={result.run_id}"
+        result = replace(result, evidence=f"{evidence}; trx={trx_reference}")
+    registry_state.emit_result(result)
+
+
 def _emit_report_failure(
     group_cases: list[dict[str, Any]],
     run: CaseResult,
     report_command: list[str],
     case_status: str = "Blocked",
+    trx_reference: str = "",
 ) -> bool:
     command_text = " ".join(report_command)
     for case in group_cases:
         selector = str(case.get("selector", ""))
-        registry_state.emit_result(replace(
+        result = replace(
             run,
             id=case["id"],
             status=case_status,
@@ -48,8 +57,9 @@ def _emit_report_failure(
             exit_code=1,
             duration_seconds=None,
             selector=selector,
-        ))
-    registry_state.emit_result(run)
+        )
+        _emit_result(result, trx_reference)
+    _emit_result(run, trx_reference)
     return False
 
 
@@ -76,6 +86,22 @@ def _find_runner_report(report: Path, group: str) -> Path | None:
     if group == "api":
         return next(report.parent.rglob("*.trx"), None)
     return None
+
+
+def _preserve_api_trx(report: Path, run_id: str) -> str:
+    result_dir = os.getenv("AGRIVISION_RESULT_DIR")
+    if not result_dir:
+        return ""
+    relative = Path("trx") / run_id / "api-results.trx"
+    destination = Path(result_dir) / relative
+    destination.parent.mkdir(parents=True)
+    temporary = destination.with_suffix(".partial")
+    try:
+        copyfile(report, temporary)
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return relative.as_posix()
 
 
 def _playwright_report_path(command: list[str], working_dir: Path) -> Path | None:
@@ -108,6 +134,7 @@ def _run_group_report(
     group = run.group
     report_status = "Blocked" if completed.returncode == 0 else "Failed"
     failed_run = replace(run, status=report_status, exit_code=completed.returncode or 1)
+    trx_reference = ""
     try:
         if group == "playwright":
             report_mtime = _report_mtime(report)
@@ -120,6 +147,8 @@ def _run_group_report(
         elif group == "playwright":
             results, summary = parse_playwright_group(actual_report, expected_ids, run, completed.returncode)
         else:
+            if group == "api":
+                trx_reference = _preserve_api_trx(actual_report, run.run_id)
             parser = parse_trx_case_results if group == "api" else parse_vitest_case_results
             results, counts = parser(actual_report, group_cases, run.run_id, run.run_at, group)
             passed = completed.returncode == 0 and bool(results) and all(item.status == "Passed" for item in results)
@@ -134,12 +163,12 @@ def _run_group_report(
         return _emit_report_failure(group_cases, replace(failed_run, status="Failed", blocker=str(error)), command)
     except REPORT_READ_ERRORS as error:
         invalid = replace(failed_run, blocker=report_error_reason(group, error))
-        return _emit_report_failure(group_cases, invalid, command)
+        return _emit_report_failure(group_cases, invalid, command, trx_reference=trx_reference)
     if actual_report is None:
         return _emit_report_failure(group_cases, missing, command, case_status=report_status)
     for item in results:
-        registry_state.emit_result(item)
-    registry_state.emit_result(summary)
+        _emit_result(item, trx_reference)
+    _emit_result(summary, trx_reference)
     return summary.status == "Passed"
 
 
@@ -194,12 +223,19 @@ def run_group(group_name: str) -> bool:
                 reason = f"timeout after {timeout} seconds"
                 stdout = str(error.stdout or "")
                 actual = " ".join(stdout.splitlines())[-500:] if group_name == "playwright" else stdout[-4000:]
+            trx_reference = ""
+            if group_name == "api" and report is not None:
+                try:
+                    if actual_report := _find_runner_report(report, group_name):
+                        trx_reference = _preserve_api_trx(actual_report, run.run_id)
+                except OSError as report_error:
+                    reason += f". {report_error_reason(group_name, report_error)}"
             blocked = replace(
                 run, blocker=registry_state.redact_sensitive(reason), actual=registry_state.redact_sensitive(actual),
                 command=" ".join(full_command), duration_seconds=(datetime.now(timezone.utc) - started).total_seconds(),
                 exit_code=1,
             )
-            return _emit_report_failure(group_cases if needs_report else [], blocked, full_command)
+            return _emit_report_failure(group_cases if needs_report else [], blocked, full_command, trx_reference=trx_reference)
 
         stdout = registry_state.redact_sensitive((completed.stdout or "")[-4000:])
         stderr = registry_state.redact_sensitive((completed.stderr or "")[-4000:])

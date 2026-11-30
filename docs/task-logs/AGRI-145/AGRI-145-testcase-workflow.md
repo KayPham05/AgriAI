@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Branch:** `AGRI-145-api-expansion-verified` (from `origin/main` at `8def669`) | **Pull request:** not opened; user requested local-only commits.
-- **Report:** [README.md](../../reports/AGRI-145/README.md) · [api_expansion_review.md](../../reports/AGRI-145/api_expansion_review.md) · [tools_structure_assessment.md](../../reports/AGRI-145/tools_structure_assessment.md) | **Status:** In Progress.
-- **Next / Blocker:** Local acceptance complete; user authorized local commit of the review fixes. Push/PR/CI/review/merge/publish remain held; no Sheets writes.
+- **Branch:** `AGRI-145-api-expansion-verified` | **Pull request:** [#83 baseline đã merge](https://github.com/KayPham05/AgriAI/pull/83), đợt 30 ca chờ người dùng mở PR.
+- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** Ready for PR.
+- **Next / Blocker** — Người dùng mở PR vào `main`, sau đó đối chiếu PR CI và lượt publish/readback trên Sheets.
 
 ## Log
 
@@ -245,6 +245,30 @@
 - **Changed:** Chuẩn bị commit `fix(testcase): AGRI-145 close workflow review gaps` cho các finding cấu trúc/validation, regression và docs liên quan; cập nhật status và [bằng chứng trước commit](../../reports/AGRI-145/tools_structure_review.md#local-commit-verification). Người dùng chỉ yêu cầu commit local.
 - **Verified:** Fresh Windows **149/149** (**15.213s**), 0 fail/error/skip; compile và dry-run pass, stdout nguyên baseline **57** ca (**47 unchanged/10 add/0 deprecated**); hash **51** Python/JSON files khớp bản Linux **149/149** ngày 28/11. Không rerun backend hay trình bày kết quả Linux trước đó như lượt mới.
 - **Remaining:** Giữ bật hooks khi commit; push/PR/CI/review/merge/publish chưa được yêu cầu, không ghi Sheets. Nợ bảo trì đã được ghi rõ trong report, không đổi source trong bước chuẩn bị commit.
+
+### [2026-11-29 00:17 +07:00] Push remote và mở PR #83 theo yêu cầu
+
+- **Changed:** Push ba commit local, mở [PR #83](https://github.com/KayPham05/AgriAI/pull/83) từ nhánh hiện tại vào main với nội dung preview đã cập nhật CI; bổ sung liên kết PR và trạng thái trong [report](../../reports/AGRI-145/README.md). Follow-up commit chỉ cập nhật hai tài liệu này.
+- **Verified:** Remote SHA khớp `35a5e55`; [run push 46168748043](https://github.com/KayPham05/AgriAI/actions/runs/46168748043): **6 jobs success**, `sheets-sync` skipped. Gitleaks quét **3** commit không có secret; local **149/149** trước đó giữ nguyên phạm vi, không rerun hay coi CI của SHA cũ là CI của head tài liệu mới.
+- **Remaining:** Chờ PR CI cho head cuối và reviewer domain; không tự approve, merge hoặc publish/readback Sheets. Các quyết định local-only ở mục lịch sử đã được thay bằng yêu cầu push/tạo PR hiện tại, không cấp phép release.
+
+### [2026-11-30 10:54 +07:00] Rà soát kế hoạch nghiệm thu API P0/P1
+
+- **Changed** — Chốt [ma trận 30 ca và điều kiện nghiệm thu](../../plans/AGRI-145-api-contract-acceptance-plan.md), xử lý trùng ID, mapping route và bằng chứng TRX.
+- **Verified** — Đối chiếu tĩnh 30 ID mới, 29 method hiện có và 1 method cần viết. PR #83 đã merge và [job publish](https://github.com/KayPham05/AgriAI/actions/runs/46239301686/job/141273087782) thành công.
+- **Remaining** — Đọc lại baseline, triển khai, chạy suite và nghiệm thu CI/Sheets cho đợt 30 ca.
+
+### [2026-11-30 17:10 +07:00] Nghiệm thu local 30 ca contract API
+
+- **Changed** — Hoàn tất 30 ID mới, assertion/manifest backend, TRX theo run ID và fixture Sheets hai lượt cho cả hai baseline. [Ma trận nghiệm thu](../../reports/AGRI-145/api_contract_acceptance.md).
+- **Verified** — 296/296 API xUnit, 57/57 biến thể của 30 ca mới, 154/154 workflow, 9/9 Vitest, 40/40 Playwright, 2/2 live adapter và 89/89 artifact Passed. Snapshot trước publish có 14 API active, không có xung đột ở 14 ô thiết kế sẽ cập nhật.
+- **Remaining** — Chờ người dùng review working tree và cho phép commit/push. PR CI, domain review, merge và publish/readback Sheets cho đợt này chưa chạy.
+
+### [2026-11-30 17:40 +07:00] Kiểm chứng trước commit và bàn giao preview PR
+
+- **Changed** — Chốt commit cho thay đổi contract API và workflow đã nghiệm thu, theo yêu cầu commit/push.
+- **Verified** — Fresh **296/296** API xUnit, **57/57** biến thể của 30 ID mới và **154/154** workflow, 0 fail/skip. [Run ID và TRX](../../reports/AGRI-145/api_contract_acceptance.md#kiểm-chứng-trước-commit).
+- **Remaining** — Người dùng mở PR vào `main`. Chờ CI, domain review, merge và publish/readback 44 ca API.
 
 ## Còn lại
 

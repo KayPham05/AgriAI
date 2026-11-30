@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -14,17 +15,49 @@ from tcworkflow.sheets.rows import DEPRECATED_CASE_PREFIX, MOVED_CASE_PREFIX
 from tcworkflow.registry.results import validate_results
 
 from tests.helpers.manual_fixtures import MANUAL_GID, MANUAL_TAB_NAME, MANUAL_TEMPLATE_ROW_LIMIT, MANUAL_IDS, evaluate_manual_default_formula, evaluate_manual_tab_summary, detect_manual_execution_drift, find_report_row_by_tab, find_report_total_row, validation_rules_for_row, extend_manual_row_from_boundary
-from tests.helpers.fixtures import ApiExpansionHarness
+from tests.helpers.fixtures import ApiExpansionHarness, PUBLISHED_API_SUMMARY
+
+ACCEPTANCE_API_SUMMARY = {
+    **PUBLISHED_API_SUMMARY,
+    "API-HEALTH-03 GET /api/health/deps": "DependencyHealth",
+    "API-RESET-01 POST /api/auth/reset-password": "ResetPassword",
+    "API-IMAGE-01 GET /api/predictions/{id}/images/{imageId}": "PrivateImage",
+    "API-HIST-05 DELETE /api/predictions/{id}": "DeletePrediction",
+    "API-CATALOG-01 DELETE /api/admin/catalog/{kind}/{id}": "DeleteCatalog",
+    "API-PROFILE-01 POST /api/agricultural-profiles": "CreateProfile",
+    "API-PROFILE-02 GET /api/agricultural-profiles/{id}": "ProfileAccess",
+    "API-KNOW-01 GET /api/knowledge-documents/{id}": "PublicKnowledge",
+}
+ACCEPTANCE_ID_SUFFIXES = {
+    "CreatePrediction": {"PRED-01", "PRED-02", "PRED-03", "PRED-04", "PRED-GUEST-01",
+                         "PRED-06", "PRED-07", "PRED-08", "PRED-09", "PRED-10", "PRED-11"},
+    "GetHealth": {"HEALTH-01", "HEALTH-02"},
+    "Login": {"AUTH-01", "AUTH-03", "AUTH-04", "AUTH-05", "AUTH-06"},
+    "GetMe": {"AUTH-02"},
+    "AdminAuthorization": {"ADMIN-01", "ADMIN-02", "ADMIN-03", "ADMIN-04", "ADMIN-05"},
+    "GuestSave": {"GUEST-SAVE-01", "GUEST-SAVE-02", "GUEST-SAVE-03"},
+    "PredictionHistory": {"HIST-01", "HIST-02", "HIST-03", "HIST-04"},
+    "DependencyHealth": {"HEALTH-03"},
+    "ResetPassword": {"RESET-01", "RESET-02", "RESET-03"},
+    "PrivateImage": {"IMAGE-01"},
+    "DeletePrediction": {"HIST-05"},
+    "DeleteCatalog": {"CATALOG-01", "CATALOG-02"},
+    "CreateProfile": {"PROFILE-01", "PROFILE-04"},
+    "ProfileAccess": {"PROFILE-02", "PROFILE-03"},
+    "PublicKnowledge": {"KNOW-01"},
+}
+
 
 class ApiExpansionSyncTests(unittest.TestCase):
-    def _init_workspace(self, tmp_root: Path, harness: ApiExpansionHarness) -> tuple[Path, dict[str, Any]]:
+    def _init_workspace(self, tmp_root: Path, harness: ApiExpansionHarness,
+                        expected_count: int = 59) -> tuple[Path, dict[str, Any]]:
         ci_cases = harness.build_ci_cases()
-        self.assertEqual(len(ci_cases), 59)
+        self.assertEqual(len(ci_cases), expected_count)
         artifact_dir = tmp_root / "artifacts"
         artifact_dir.mkdir()
         (artifact_dir / "results.json").write_text(json.dumps({"cases": ci_cases}), encoding="utf-8")
         expected_ids = {c["id"] for c in harness.all_cases if c.get("runner")} | {"RUN-api", "RUN-screen", "RUN-playwright"}
-        validated = validate_results(artifact_dir, expected_ids)
+        validated = validate_results(artifact_dir, expected_ids, exact_ids=True)
         tmp_state = tmp_root / "state.json"
         tmp_state.write_text(json.dumps({
             "schema_version": 2, "cases": {}, "latest_results": {c["id"]: c for c in ci_cases}, "runs": [],
@@ -115,6 +148,105 @@ class ApiExpansionSyncTests(unittest.TestCase):
             self.assertEqual(harness.manual_merges, manual_before["merges"])
             self.assertEqual(screen_report[total_row_after - 1][3], f"=SUM(D6:D{total_row_after - 1})")
             self.assertEqual(detect_manual_execution_drift(harness.books[harness.screen_sid][MANUAL_TAB_NAME]), [])
+
+    def test_four_and_fourteen_api_baselines_publish_all_contract_cases_twice(self):
+        for baseline in (4, 14):
+            with self.subTest(baseline=baseline), tempfile.TemporaryDirectory() as tmp_dir:
+                self._verify_contract_promotion(baseline, Path(tmp_dir))
+
+    def _verify_contract_promotion(self, baseline: int, tmp_root: Path):
+        harness = ApiExpansionHarness(prior_api_count=baseline, accept_contract_expansion=True)
+        api_book = harness.books[harness.api_sid]
+        pred_tab = "API-PRED-01 POST /api/predictions"
+        pred_row = next(row for row in api_book[pred_tab][15:] if row[0] == "API-PRED-01")
+        old_design = pred_row[7:9]
+        self.assertEqual(old_design[0], "400 Bad Request (4xx contract)")
+        manually_edited_precondition = "Verified by reviewer on the upload form"
+        pred_row[3] = manually_edited_precondition
+        pred_row[10] = "Failed"
+
+        report = api_book["Report bug"]
+        original_total = find_report_total_row(report, data_start_row=5)
+        baseline_overview = dict(row[1:3] for row in report[4:original_total - 1])
+        self.assertEqual(len(baseline_overview), {4: 2, 14: 7}[baseline])
+        self.assertEqual(sum(len(api_book[tab][15:]) for tab in baseline_overview), baseline)
+        before_sheets = {meta["title"]: meta["sheetId"] for meta in harness.metadata[harness.api_sid]}
+        manual_before = deepcopy(harness.books[harness.screen_sid][MANUAL_TAB_NAME])
+        screen_report_before = harness.books[harness.screen_sid]["Report"]
+        manual_row_before = list(screen_report_before[find_report_row_by_tab(screen_report_before, MANUAL_TAB_NAME) - 1])
+
+        state_path, validated = self._init_workspace(tmp_root, harness, expected_count=89)
+        self.assertEqual((validated["case_count"], validated["failed_cases"]), (89, []))
+        registry = {case["id"]: case for case in harness.all_cases}
+        ci_by_id = {case["id"]: case for case in validated["cases"]}
+        self.assertEqual(set(MANUAL_IDS) & (registry.keys() | ci_by_id.keys()), set())
+
+        read_counts = Counter()
+        published_api_rows = None
+        for run in (1, 2):
+            with self.subTest(sync_run=run):
+                gets = harness.run_sync(state_path)
+                reads = Counter(sid for sid, _, _ in gets)
+                self.assertEqual(set(reads), {harness.api_sid, harness.vp_sid, harness.screen_sid})
+                self.assertLessEqual(sum(reads.values()), 30, dict(reads))
+                self.assertEqual(Counter(sid for sid, kind, _ in gets if kind == "metadata"),
+                                 {harness.api_sid: 1, harness.vp_sid: 1, harness.screen_sid: 1})
+                read_counts.update(reads)
+
+                current_api_rows = self._verify_contract_sheet(harness, ACCEPTANCE_API_SUMMARY, registry, ci_by_id)
+                fixed = current_api_rows["API-PRED-01"]
+                self.assertNotEqual(fixed[7:9], old_design)
+                self.assertEqual(fixed[3], manually_edited_precondition)
+                if published_api_rows is not None:
+                    self.assertEqual(current_api_rows, published_api_rows)
+                published_api_rows = deepcopy(current_api_rows)
+                self.assertEqual(dict(row[1:3] for row in report[4:original_total - 1]), baseline_overview)
+
+                snapshot = harness.make_client().load_sync_snapshot(harness.api_sid)
+                self.assertEqual(snapshot, {"cases": registry, "pending": []})
+                self.assertEqual(set(MANUAL_IDS) & snapshot["cases"].keys(), set())
+                self.assertEqual(harness.books[harness.screen_sid][MANUAL_TAB_NAME], manual_before)
+                screen_report = harness.books[harness.screen_sid]["Report"]
+                manual_index = find_report_row_by_tab(screen_report, MANUAL_TAB_NAME)
+                self.assertEqual(screen_report[manual_index - 1], manual_row_before)
+                self.assertEqual(harness.hyperlinks[("Report", manual_index, 1)], f"#gid={MANUAL_GID}")
+                self.assertEqual(harness.manual_touched, [])
+                for meta in harness.metadata[harness.api_sid]:
+                    if meta["title"] in before_sheets:
+                        self.assertEqual(meta["sheetId"], before_sheets[meta["title"]])
+
+        self.assertLess(sum(read_counts.values()), 60, dict(read_counts))
+
+    def _verify_contract_sheet(self, harness, expected_summary, registry, ci_by_id):
+        api_book = harness.books[harness.api_sid]
+        tabs = {meta["title"]: meta["sheetId"] for meta in harness.metadata[harness.api_sid]
+                if meta["title"].startswith("API-")}
+        self.assertEqual(set(tabs), set(expected_summary))
+        report = api_book["Report bug"]
+        total = find_report_total_row(report, data_start_row=5)
+        entries = report[4:total - 1]
+        self.assertEqual(len(entries), 15)
+        self.assertEqual(dict(row[1:3] for row in entries), expected_summary)
+        self.assertEqual(report[total - 1][2:4], ["Total", f"=SUM(D5:D{total - 1})"])
+
+        all_rows = {}
+        for num, overview_row in enumerate(entries, start=5):
+            tab, name = overview_row[1:3]
+            self.assertEqual(harness.hyperlinks[("Report bug", num, 1)], f"#gid={tabs[tab]}")
+            self.assertEqual(overview_row[3:5], [f"='{tab}'!C11", f"='{tab}'!C5"])
+            active = [row for row in api_book[tab][15:] if row and row[0]]
+            self.assertCountEqual([row[0] for row in active], [f"API-{suffix}" for suffix in ACCEPTANCE_ID_SUFFIXES[name]])
+            for row in active:
+                cid = row[0]
+                self.assertNotIn(cid, all_rows)
+                case = registry[cid]
+                self.assertEqual(row[7:13], [case["expected_status"], case["expected_body"],
+                                             case["expected_database"], "Passed", "Auto", ci_by_id[cid]["evidence"]], cid)
+                all_rows[cid] = row
+
+        self.assertEqual(set(all_rows), {cid for cid, case in registry.items() if case["kind"] == "api"})
+        self.assertEqual(len(all_rows), 44)
+        return all_rows
 
     def test_manual_execution_drift_is_reported_and_never_enrolled_into_automation(self):
         harness = ApiExpansionHarness()

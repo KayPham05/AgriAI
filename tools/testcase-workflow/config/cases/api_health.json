@@ -1,0 +1,51 @@
+{
+  "cases": [
+    {
+      "id": "API-HEALTH-02",
+      "kind": "api",
+      "tab": "API-HEALTH-01 GET /api/health",
+      "priority": "P0",
+      "source_test": "backend/tests/AgriVision.ApiTests/Controllers/HealthContractTests.cs",
+      "test_selector": "GET /api/health",
+      "name": "Redact the database connection error when health degrades",
+      "precondition": "Test host with disposable PostgreSQL and a database connection interceptor that simulates a failure",
+      "item": "GetHealth",
+      "test_data": "Request database liveness while PostgreSQL is unreachable.",
+      "params": "None",
+      "request_body": "None",
+      "expected_status": "GET /api/health → 503 Service Unavailable",
+      "expected_body": "JSON status=Degraded and checks.database=Unhealthy. Connection and exception details are absent.",
+      "expected_database": "No business write. The intercepted database connection fails.",
+      "expected": "JSON status=Degraded and checks.database=Unhealthy. Connection and exception details are absent. The intercepted database connection fails.",
+      "status": "Not run",
+      "execution": "Auto",
+      "runner": "dotnet",
+      "selector": "FullyQualifiedName=AgriVision.ApiTests.Controllers.HealthContractTests.Database_Unavailable_ReturnsDegradedWithoutExposingConnectionError",
+      "summary_name": "GetHealth"
+    },
+    {
+      "id": "API-HEALTH-03",
+      "kind": "api",
+      "tab": "API-HEALTH-03 GET /api/health/deps",
+      "priority": "P1",
+      "source_test": "backend/tests/AgriVision.ApiTests/Controllers/HealthContractTests.cs",
+      "test_selector": "GET /api/health/deps with upstream 200\nGET /api/health/deps with upstream 503\nGET /api/health/deps with transport failure\nGET /api/health in each variant",
+      "name": "Report AI dependency failures without changing database liveness",
+      "precondition": "Disposable PostgreSQL is reachable and the AI health transport is controlled",
+      "item": "DependencyHealth",
+      "test_data": "AI health returns 200, returns 503, or throws a transport exception. Call database health in each variant.",
+      "params": "None",
+      "request_body": "None",
+      "expected_status": "GET /api/health/deps with upstream 200 → 200 OK\nGET /api/health/deps with upstream 503 → 503 Service Unavailable\nGET /api/health/deps with transport failure → 503 Service Unavailable\nGET /api/health in each variant → 200 OK",
+      "expected_body": "Dependency JSON reports Healthy/Healthy or Degraded/Unreachable. Database health JSON reports Healthy/Healthy.",
+      "expected_database": "No business write. PostgreSQL remains reachable in all variants.",
+      "expected": "Dependency JSON reports Healthy/Healthy or Degraded/Unreachable. Database health JSON reports Healthy/Healthy. No business write. PostgreSQL remains reachable in all variants.",
+      "status": "Not run",
+      "execution": "Auto",
+      "runner": "dotnet",
+      "selector": "FullyQualifiedName=AgriVision.ApiTests.Controllers.HealthContractTests.Dependencies_ReportsHttpAndTransportFailureWithoutChangingDbHealth",
+      "min_trx_matches": 3,
+      "summary_name": "DependencyHealth"
+    }
+  ]
+}

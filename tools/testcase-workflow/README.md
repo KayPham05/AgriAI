@@ -30,7 +30,7 @@ tools/testcase-workflow/
 │   ├── runners/                 # executors.py, reports.py, http_checks.py
 │   └── sheets/                  # client.py, formulas.py, rows.py, summary.py, sync.py
 ├── config/
-│   ├── cases/                   # api.json, screen.json, viewpoint.json
+│   ├── cases/                   # API catalogues by domain, screen.json, viewpoint.json
 │   ├── runtime.json
 │   ├── sheets.json
 │   ├── test-groups.json
@@ -46,7 +46,7 @@ across files. Each catalogue must contain a `cases` list of objects with non-emp
 string IDs and a supported kind. Invalid entries report their source file and
 one-based case position. Empty registries and directories without case JSON are
 rejected; invalid catalogues return a concise validation CLI error (exit 2).
-The default registry contains 14 API, 42 screen and 1 viewpoint
+The default registry contains 44 API, 42 screen and 1 viewpoint
 cases. Sync retains its established API/viewpoint/screen JSON output ordering.
 Git history reads support both the old `config/cases.json` and split catalogues,
 including staged and untracked local registry changes.
@@ -60,7 +60,7 @@ opt-in and sync ordering, including when a group or case fails.
 python -m compileall -q tools/testcase-workflow
 python -m unittest discover -s tools/testcase-workflow -p 'test_*.py' -v
 python tools/testcase-workflow/workflow.py sync --dry-run
-python -S tools/testcase-workflow/validate_results.py <artifact-directory> --expected-cases tools/testcase-workflow/config/cases
+python -S tools/testcase-workflow/validate_results.py <artifact-directory> --expected-cases tools/testcase-workflow/config/cases --expected-id RUN-api --expected-id RUN-screen --expected-id RUN-playwright
 git diff --check
 ```
 
@@ -84,5 +84,9 @@ The CI write job requires successful test jobs and result validation. For runs o
 Run one explicit live case with `python tools/testcase-workflow/workflow.py run-case API-HEALTH-01` or `run-case API-PRED-GUEST-01`; use `run-all --guest-image <fixture> --sheets` only on a trusted environment. Group commands store `RUN-*` evidence and cannot mark an individual case Passed without a per-case adapter.
 
 When `AGRIVISION_RESULT_DIR` is set, each local CLI invocation starts a fresh `results.json`. To collect multiple invocations into one artifact, set the same `AGRIVISION_EXECUTION_ID` for each invocation. In Actions, the run ID, attempt, SHA and job identify the artifact. Repeating a testcase in that execution replaces its own entry. Use a separate directory per concurrent execution.
+
+For `run api`, each result's `run_id` and `trx` evidence point to `trx/<run_id>/api-results.trx` inside `AGRIVISION_RESULT_DIR`. The runner retains the original TRX bytes for that invocation, including a failed suite that produced a report. A missing report blocks acceptance for that invocation.
+
+With `--expected-cases`, `validate_results.py` requires an exact set of passed runner-backed IDs and any explicit `--expected-id` values. When invoked with only individual `--expected-id` values, it checks that those IDs are present and passed.
 
 The browser registry uses `E2E-*` IDs. The live report uses `LIVE-*` IDs and the same Playwright outcome schema. CI still imports the browser report and checks the real health and guest prediction adapters.

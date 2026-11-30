@@ -5,8 +5,10 @@ using System.Text;
 using System.Text.RegularExpressions;
 using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.DTOs.Auth;
+using AgriVision.Infrastructure.Persistence;
 using AgriVision.TestSupport;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 
 namespace AgriVision.ApiTests.Controllers;
 
@@ -147,8 +149,29 @@ public class UserAuthContractTests(AgriVisionFactory factory) : IClassFixture<Ag
     public async Task Login_InvalidFields_ReturnsBadRequest(string email, string password)
     {
         using var client = factory.CreateClient();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var sessions = await db.UserSessions.CountAsync();
         using var response = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password));
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+        var body = await ApiTestClient.Json(response);
+        body.GetProperty("statusCode").GetInt32().Should().Be(400);
+        body.GetProperty("message").GetString().Should().Be("Validation failed");
+        body.TryGetProperty("token", out _).Should().BeFalse();
+        (await db.UserSessions.CountAsync()).Should().Be(sessions);
+        var errors = body.GetProperty("errors").EnumerateArray().ToArray();
+        if (email == "")
+        {
+            errors.Should().OnlyContain(error => error.GetProperty("field").GetString() == "Email");
+            errors.Should().Contain(error => error.GetProperty("error").GetString() == "Email is required.");
+        }
+        else
+        {
+            var error = errors.Should().ContainSingle().Which;
+            error.GetProperty("field").GetString().Should().Be(password == "" ? "Password" : "Email");
+            error.GetProperty("error").GetString().Should().Be(password == "" ? "Password is required." : "A valid email address is required.");
+        }
     }
 
     [Fact]

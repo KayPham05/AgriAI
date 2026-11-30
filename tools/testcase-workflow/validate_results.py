@@ -19,9 +19,10 @@ def main() -> int:
     args = parser.parse_args()
     try:
         expected = set(args.expected_id)
-        if args.expected_cases:
+        exact = args.expected_cases is not None
+        if exact:
             expected.update(str(case["id"]) for case in load_cases(args.expected_cases) if case.get("runner"))
-        summary = validate_results(args.root, expected if args.expected_cases else expected or None)
+        summary = validate_results(args.root, expected if exact else expected or None, exact_ids=exact)
     except (OSError, json.JSONDecodeError, ValueError) as error:
         parser.error(str(error))
     print(json.dumps({"valid": not summary["failed_cases"], "case_count": summary["case_count"], "failed_cases": summary["failed_cases"]}))

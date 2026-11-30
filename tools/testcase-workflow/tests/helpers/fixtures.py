@@ -13,14 +13,48 @@ from tcworkflow.sheets.client import SYNC_SNAPSHOT_TAB
 from tcworkflow.sheets.rows import build_sheet_row, column_number
 from tcworkflow.sheets.sync import sync
 
-from tests.helpers.manual_fixtures import build_manual_tab, build_manual_validations, evaluate_manual_tab_summary, find_report_row_by_tab, NEW_API_IDS, MANUAL_TAB_NAME, MANUAL_GID, MANUAL_TEMPLATE_ROW_LIMIT, MANUAL_EVIDENCE, API_HEADERS, SCREEN_HEADERS, VP_HEADERS
+from tests.helpers.manual_fixtures import (
+    API_HEADERS, MANUAL_EVIDENCE, MANUAL_GID, MANUAL_TAB_NAME, MANUAL_TEMPLATE_ROW_LIMIT,
+    SCREEN_HEADERS, VP_HEADERS, build_manual_tab, build_manual_validations,
+    evaluate_manual_tab_summary, find_report_row_by_tab,
+)
 from tests.helpers.fake_sheets import InMemorySheetsClient
 
+INITIAL_API_IDS = {"API-HEALTH-01", "API-PRED-01", "API-PRED-02", "API-PRED-GUEST-01"}
+PUBLISHED_API_IDS = INITIAL_API_IDS | {
+    "API-PRED-03", "API-PRED-04", "API-AUTH-01", "API-AUTH-02", "API-ADMIN-01",
+    "API-ADMIN-02", "API-GUEST-SAVE-01", "API-GUEST-SAVE-02", "API-HIST-01", "API-HIST-02",
+}
+PUBLISHED_API_SUMMARY = {
+    "API-PRED-01 POST /api/predictions": "CreatePrediction",
+    "API-HEALTH-01 GET /api/health": "GetHealth",
+    "API-AUTH-01 POST /api/auth/login": "Login",
+    "API-AUTH-02 GET /api/auth/me": "GetMe",
+    "API-ADMIN-01 PUT /api/admin/users/{id}/role": "AdminAuthorization",
+    "API-GUEST-SAVE-01 POST /api/predictions/guest/save": "GuestSave",
+    "API-HIST-01 GET /api/predictions": "PredictionHistory",
+}
+
+
 class ApiExpansionHarness(InMemorySheetsClient):
-    def __init__(self, *, extra_report_rows_before_manual: list[list[str]] | None = None) -> None:
+    def __init__(self, *, extra_report_rows_before_manual: list[list[str]] | None = None,
+                 prior_api_count: int = 4, accept_contract_expansion: bool = False) -> None:
         self.sheets_cfg = registry_loader.load_sheets()
-        self.all_cases = registry_loader.load_cases()
-        self.prior_cases = [case for case in self.all_cases if case["id"] not in NEW_API_IDS]
+        self.all_cases = [
+            case for case in registry_loader.load_cases()
+            if accept_contract_expansion or case["kind"] != "api" or case["id"] in PUBLISHED_API_IDS
+        ]
+        baseline_ids = {4: INITIAL_API_IDS, 14: PUBLISHED_API_IDS}[prior_api_count]
+        self.prior_cases = [
+            case for case in self.all_cases if case["kind"] != "api" or case["id"] in baseline_ids
+        ]
+        if accept_contract_expansion:
+            self.prior_cases = [
+                {**case, "expected_status": "400 Bad Request (4xx contract)",
+                 "expected_body": "Validation error response; no prediction payload returned",
+                 "expected_database": "No storage upload, no AI call, no DB prediction"}
+                if case["id"] == "API-PRED-01" else case for case in self.prior_cases
+            ]
         self.api_sid = self.sheets_cfg["api"]["id"]
         self.vp_sid = self.sheets_cfg["viewpoint"]["id"]
         self.screen_sid = self.sheets_cfg["screen"]["id"]
@@ -51,27 +85,34 @@ class ApiExpansionHarness(InMemorySheetsClient):
         ])
 
         snap_payload = json.dumps({"cases": {c["id"]: c for c in self.prior_cases}, "pending": []}, ensure_ascii=False, separators=(",", ":"))
+        chunks = [snap_payload[i:i + 20_000] for i in range(0, len(snap_payload), 20_000)]
         old_res = {"status": "Passed", "execution": "Auto", "evidence": "old-ev"}
         api_map, scr_map = self.sheets_cfg["api"]["detail_mapping"], self.sheets_cfg["screen"]["detail_mapping"]
+        api_detail_header = [[""] * 13 for _ in range(12)] + API_HEADERS + [["Validate"]]
+        api_detail_rows = {
+            tab: [build_sheet_row(c, api_map, old_res, detail_mode="api_table")
+                  for c in self.prior_cases if c["detail_tab"] == tab]
+            for tab in PUBLISHED_API_SUMMARY
+        }
+        api_detail_rows = {tab: rows for tab, rows in api_detail_rows.items() if rows}
+        api_report_rows = []
+        for idx, (tab, rows) in enumerate(api_detail_rows.items(), start=1):
+            cnt = str(len(rows))
+            api_report_rows.append([str(idx), tab, PUBLISHED_API_SUMMARY[tab], cnt, cnt, "0", "0", "0", cnt,
+                                    "0", "0", "Test Done", "100%", ""])
         self.books: dict[str, dict[str, list[list[str]]]] = {
             self.api_sid: {
                 "Report bug": [
                     ["TEST REPORT"], [],
                     ["No.", "Sheet name", "API name", "Total Testcase", "Result", "", "", "", "Excution", "", "", "Status Testing", "Progress", "Remarks"],
                     ["", "", "", "", "Passed", "Failed", "Blocked", "Not run", "Automation", "Manual", "N/A"],
-                    ["1", "API-PRED-01 POST /api/predictions", "CreatePrediction", "3", "3", "0", "0", "0", "3", "0", "0", "Test Done", "100%", ""],
-                    ["2", "API-HEALTH-01 GET /api/health", "GetHealth", "1", "1", "0", "0", "0", "1", "0", "0", "Test Done", "100%", ""],
-                    ["", "", "Total", "4", "4", "0", "0", "0", "4", "0", "0", "", "100%", ""],
+                    *api_report_rows,
+                    ["", "", "Total", str(prior_api_count), str(prior_api_count), "0", "0", "0",
+                     str(prior_api_count), "0", "0", "", "100%", ""],
                 ],
-                "Template": [[""] * 13 for _ in range(12)] + API_HEADERS + [["Validate"]] + [[""] * 13 for _ in range(40)],
-                "API-HEALTH-01 GET /api/health": [[""] * 13 for _ in range(12)] + API_HEADERS + [["Validate"]] + [
-                    build_sheet_row(next(c for c in self.prior_cases if c["id"] == "API-HEALTH-01"), api_map, old_res, detail_mode="api_table")
-                ],
-                "API-PRED-01 POST /api/predictions": [[""] * 13 for _ in range(12)] + API_HEADERS + [["Validate"]] + [
-                    build_sheet_row(c, api_map, old_res, detail_mode="api_table")
-                    for c in self.prior_cases if c["detail_tab"] == "API-PRED-01 POST /api/predictions"
-                ],
-                SYNC_SNAPSHOT_TAB: [["v1:1"], [snap_payload]],
+                "Template": deepcopy(api_detail_header) + [[""] * 13 for _ in range(40)],
+                **{tab: deepcopy(api_detail_header) + rows for tab, rows in api_detail_rows.items()},
+                SYNC_SNAPSHOT_TAB: [[f"v1:{len(chunks)}"], *[[chunk] for chunk in chunks]],
             },
             self.vp_sid: {
                 "Overview": [["No.", "Sheet name", "Screen", "Status", "Remarks"], ["1", "VP-API-01 Prediction Upload", "Màn hình chẩn đoán bệnh cây", "Done", "ok"]],
@@ -94,9 +135,10 @@ class ApiExpansionHarness(InMemorySheetsClient):
             self.api_sid: [
                 {"sheetId": 0, "title": "Report bug", "gridProperties": {"rowCount": 200, "columnCount": 15}},
                 {"sheetId": 984, "title": "Template", "gridProperties": {"rowCount": 55, "columnCount": 14}},
-                {"sheetId": 187, "title": "API-HEALTH-01 GET /api/health", "gridProperties": {"rowCount": 54, "columnCount": 14}},
-                {"sheetId": 993, "title": "API-PRED-01 POST /api/predictions", "gridProperties": {"rowCount": 55, "columnCount": 14}},
-                {"sheetId": 1, "title": SYNC_SNAPSHOT_TAB, "hidden": True, "gridProperties": {"rowCount": 5, "columnCount": 1}},
+                *[{"sheetId": 2000 + idx, "title": tab, "gridProperties": {"rowCount": 55, "columnCount": 14}}
+                  for idx, tab in enumerate(api_detail_rows, start=1)],
+                {"sheetId": 1, "title": SYNC_SNAPSHOT_TAB, "hidden": True,
+                 "gridProperties": {"rowCount": len(chunks) + 1, "columnCount": 1}},
             ],
             self.vp_sid: [
                 {"sheetId": 0, "title": "Overview", "gridProperties": {"rowCount": 100, "columnCount": 10}},
@@ -174,7 +216,8 @@ class ApiExpansionHarness(InMemorySheetsClient):
              "evidence": f"run_id=ci-run-new; selector={c.get('selector', c['id'])}"}
             for c in self.all_cases if c.get("runner")
         ] + [
-            {"id": "RUN-api", "status": "Passed", "execution": "Auto", "evidence": "run_id=ci-run-new; per_case_count=12"},
+            {"id": "RUN-api", "status": "Passed", "execution": "Auto",
+             "evidence": f"run_id=ci-run-new; per_case_count={sum(c.get('runner') == 'dotnet' for c in self.all_cases)}"},
             {"id": "RUN-screen", "status": "Passed", "execution": "Auto", "evidence": "run_id=ci-run-new; per_case_count=2"},
             {"id": "RUN-playwright", "status": "Passed", "execution": "Auto", "evidence": "run_id=ci-run-new; per_case_count=40"},
         ]
@@ -184,6 +227,7 @@ class ApiExpansionHarness(InMemorySheetsClient):
         self.get_log.clear()
         with (
             patch("tcworkflow.registry.state.STATE", tmp_state),
+            patch("tcworkflow.registry.loader.load_cases", return_value=self.all_cases),
             patch("tcworkflow.sheets.sync.SheetsClient", side_effect=self.make_client),
             patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}),
         ):

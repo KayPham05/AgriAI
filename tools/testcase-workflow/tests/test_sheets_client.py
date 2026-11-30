@@ -5,7 +5,7 @@ import sys
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlsplit
 
 sys.path.insert(0, str(WORKFLOW_DIR))
 from tcworkflow.sheets.client import SheetsClient
@@ -49,6 +49,26 @@ class SheetsClientRetryTests(unittest.TestCase):
         self.assertEqual(result["totalUpdatedRanges"], 2)
         request.assert_called_once()
         self.assertEqual(len(request.call_args.args[2]["data"]), 2)
+
+    def test_api_detail_batch_reads_quoted_tabs_and_keeps_empty_range(self):
+        client = SheetsClient(access_token="test")
+        tabs = ["QA's cases", "Health & Dependencies"]
+        response = {"valueRanges": [{"values": [["=C11"]]}, {}]}
+        with patch.object(client, "request", return_value=response) as request:
+            rows = client.batch_tab_values("sheet", tabs, formulas=True)
+        self.assertEqual(rows, {tabs[0]: [["=C11"]], tabs[1]: []})
+        request.assert_called_once()
+        method, url = request.call_args.args
+        self.assertEqual(method, "GET")
+        self.assertTrue(urlsplit(url).path.endswith("/values:batchGet"))
+        self.assertEqual(parse_qs(urlsplit(url).query), {
+            "ranges": ["'QA''s cases'!A:Z", "'Health & Dependencies'!A:Z"],
+            "valueRenderOption": ["FORMULA"],
+        })
+
+        with patch.object(client, "request", return_value={"valueRanges": [{}]}):
+            with self.assertRaisesRegex(RuntimeError, "expected 2 ranges"):
+                client.batch_tab_values("sheet", tabs, formulas=True)
 
     def test_raw_viewpoint_writes_keep_number_like_text(self):
         client = SheetsClient(access_token="test")

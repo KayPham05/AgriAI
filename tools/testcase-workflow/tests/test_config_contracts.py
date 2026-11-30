@@ -128,22 +128,39 @@ class ConfigContractTests(unittest.TestCase):
         api_group_ids = groups["api"]["case_ids"]
         self.assertEqual(len(api_group_ids), len(set(api_group_ids)))
         self.assertEqual(set(api_group_ids), dotnet_ids)
-        self.assertEqual(len(dotnet_ids), 12)
+        self.assertEqual(len(dotnet_ids), 42)
 
         live_api_ids = {c["id"] for c in cases if c["kind"] == "api" and c.get("runner") in {"health", "guest_prediction"}}
         self.assertEqual(live_api_ids, {"API-HEALTH-01", "API-PRED-GUEST-01"})
         self.assertEqual(live_api_ids & set(api_group_ids), set())
 
         api_cases = [c for c in cases if c["kind"] == "api"]
-        self.assertEqual(len(api_cases), 14)
-        self.assertEqual(len(cases), 57)
+        self.assertEqual(len(api_cases), 44)
+        self.assertEqual(len(cases), 87)
+        self.assertEqual(len({c["selector"] for c in api_cases if c.get("runner") == "dotnet"}), 42)
 
         min_matches = {c["id"]: c.get("min_trx_matches", 1) for c in api_cases if c.get("runner") == "dotnet"}
-        self.assertEqual(min_matches["API-PRED-01"], 3)
-        self.assertEqual(min_matches["API-PRED-02"], 1)
-        self.assertEqual(min_matches["API-AUTH-01"], 2)
-        self.assertEqual(min_matches["API-ADMIN-01"], 2)
-        self.assertEqual(min_matches["API-GUEST-SAVE-02"], 3)
+        self.assertEqual(
+            {case_id: count for case_id, count in min_matches.items() if count > 1},
+            {
+                "API-ADMIN-01": 2,
+                "API-ADMIN-03": 2,
+                "API-ADMIN-05": 3,
+                "API-AUTH-01": 2,
+                "API-AUTH-05": 3,
+                "API-CATALOG-01": 2,
+                "API-GUEST-SAVE-02": 3,
+                "API-HEALTH-03": 3,
+                "API-HIST-03": 4,
+                "API-HIST-04": 6,
+                "API-PRED-01": 3,
+                "API-PRED-06": 5,
+                "API-PRED-08": 2,
+                "API-PRED-10": 2,
+                "API-PROFILE-02": 5,
+                "API-PROFILE-03": 2,
+            },
+        )
 
         expected_summary_by_tab = {
             "API-HEALTH-01 GET /api/health": "GetHealth",
@@ -153,6 +170,14 @@ class ConfigContractTests(unittest.TestCase):
             "API-ADMIN-01 PUT /api/admin/users/{id}/role": "AdminAuthorization",
             "API-GUEST-SAVE-01 POST /api/predictions/guest/save": "GuestSave",
             "API-HIST-01 GET /api/predictions": "PredictionHistory",
+            "API-HEALTH-03 GET /api/health/deps": "DependencyHealth",
+            "API-RESET-01 POST /api/auth/reset-password": "ResetPassword",
+            "API-IMAGE-01 GET /api/predictions/{id}/images/{imageId}": "PrivateImage",
+            "API-HIST-05 DELETE /api/predictions/{id}": "DeletePrediction",
+            "API-CATALOG-01 DELETE /api/admin/catalog/{kind}/{id}": "DeleteCatalog",
+            "API-PROFILE-01 POST /api/agricultural-profiles": "CreateProfile",
+            "API-PROFILE-02 GET /api/agricultural-profiles/{id}": "ProfileAccess",
+            "API-KNOW-01 GET /api/knowledge-documents/{id}": "PublicKnowledge",
         }
         actual_by_tab: dict[str, set[str]] = {}
         for case in api_cases:

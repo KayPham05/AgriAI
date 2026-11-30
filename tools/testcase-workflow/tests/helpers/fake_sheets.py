@@ -5,7 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 import re
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from tcworkflow.sheets.client import SheetsClient
 from tcworkflow.sheets.rows import column_number
@@ -63,6 +63,11 @@ class InMemorySheetsClient:
 
     def _title_by_sheet_id(self, sid: str, sheet_id: int) -> str:
         return next(p["title"] for p in self.metadata[sid] if p["sheetId"] == sheet_id)
+
+    def _values(self, sid: str, a1: str) -> list[list[Any]]:
+        tab, r1, r2, c1, c2 = parse_a1(a1)
+        grid = self.books[sid][tab]
+        return [row[c1:c2 + 1] for row in grid[r1 - 1:min(r2, len(grid))]]
 
 
     def _handle_batch_requests(self, sid: str, requests: list[dict[str, Any]]) -> dict[str, Any]:
@@ -143,11 +148,14 @@ class InMemorySheetsClient:
                      "conditionalFormats": self._conditional_formats(sid, p["sheetId"])}
                     for p in self.metadata[sid]
                 ]}
+            if "/values:batchGet?" in url:
+                ranges = parse_qs(urlsplit(url).query)["ranges"]
+                self.get_log.append((sid, "values:batchGet", url))
+                return {"valueRanges": [{"range": a1, "values": self._values(sid, a1)} for a1 in ranges]}
             decoded = unquote(url.split("/values/", 1)[1].split("?", 1)[0])
-            tab, r1, r2, c1, c2 = parse_a1(decoded)
+            tab, *_ = parse_a1(decoded)
             self.get_log.append((sid, f"values:{tab}!{decoded.split('!', 1)[1]}", decoded))
-            grid = self.books[sid][tab]
-            return {"values": [row[c1:c2 + 1] for row in grid[r1 - 1:min(r2, len(grid))]]}
+            return {"values": self._values(sid, decoded)}
         if method == "POST" and url.endswith(":batchUpdate") and "/values:" not in url:
             return self._handle_batch_requests(sid, (body or {}).get("requests", []))
         if method == "POST" and "/values:batchUpdate" in url:

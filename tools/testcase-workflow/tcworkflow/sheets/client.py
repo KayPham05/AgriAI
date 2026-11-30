@@ -7,7 +7,7 @@ import os
 import time
 from http.client import IncompleteRead
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -95,6 +95,16 @@ class SheetsClient:
         if formulas:
             url += "?valueRenderOption=FORMULA"
         return self.request("GET", url).get("values", [])
+
+    def batch_tab_values(self, spreadsheet_id: str, tab_names: list[str], *, formulas: bool = False) -> dict[str, list[list[str]]]:
+        params = [("ranges", f"{quote_sheet_name(tab)}!A:Z") for tab in tab_names]
+        if formulas:
+            params.append(("valueRenderOption", "FORMULA"))
+        url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values:batchGet?{urlencode(params)}"
+        ranges = self.request("GET", url).get("valueRanges", [])
+        if len(ranges) != len(tab_names):
+            raise RuntimeError(f"Google Sheets batch read expected {len(tab_names)} ranges, got {len(ranges)}")
+        return {tab: data.get("values", []) for tab, data in zip(tab_names, ranges)}
 
     def update(self, spreadsheet_id: str, tab_name: str, a1: str, values: list[list[Any]], *, raw: bool = False) -> dict:
         mode = "RAW" if raw else "USER_ENTERED"

@@ -1,7 +1,7 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái (2026-11-29 00:00 +07:00)** — Người dùng yêu cầu commit local các bản sửa review và validation catalogue. Nghiệm thu lại Windows **149/149**; source Python/JSON khớp bản Linux/Python 3.12 **149/149** ngày 28/11. Compile/dry-run pass, giữ nguyên 57 ca và chuỗi deprecation. Push/PR/CI/review/merge/publish chưa thực hiện; không ghi Sheets.
-- **Bằng chứng** — [Nghiệm thu trước commit](tools_structure_review.md#local-commit-verification) · [Validation JSON](tools_structure_review.md#catalogue-shape-validation) · [Đóng F1–F3](tools_structure_review.md#f1-f3-closure) · [API runs trước đó](api_expansion_review.md#local-acceptance).
+- **Trạng thái** — 30 ID API mới đạt nghiệm thu local. Nhánh `AGRI-145-api-expansion-verified` đã qua kiểm tra trước commit, PR do người dùng mở.
+- **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch 30 ca API](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
 
 ## Phạm vi
@@ -304,3 +304,27 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 | Dry-run nguyên văn | Baseline | Khớp | Khớp | Khớp | Khớp |
 
 ¹ Fixture Git ban đầu lỗi môi trường Windows, đã cô lập và kiểm chứng lại; không giảm/skip test. Baseline thật có 10 API case chưa publish; đã kiểm riêng snapshot tạm để xác nhận thay đổi cấu trúc không tạo add/update/deprecated. Các bằng chứng Docker/CI/live Sheets ở những mục trước thuộc các lần chạy lịch sử.
+
+### [2026-11-29 00:17 +07:00] Push nhánh và mở PR #83
+
+- **Changed:** Push ba commit `e5d492b`, `fd04355`, `35a5e55` lên `AGRI-145-api-expansion-verified`; mở [PR #83](https://github.com/KayPham05/AgriAI/pull/83), base `main`, với mô tả đầy đủ registry/refactor/validation/Manual preservation và nợ bảo trì. Cập nhật report/tasklog bằng follow-up chỉ gồm tài liệu.
+- **Verified:** SHA remote khớp `35a5e55ccf9809cba4c57a5e87b90d95a4b2224c`; [run push 46168748043](https://github.com/KayPham05/AgriAI/actions/runs/46168748043) có workflow-smoke, backend-tests, frontend-tests, playwright-contract, live-contract, test-result-summary **success**; sheets-sync **skipped** đúng điều kiện nhánh. Local Gitleaks quét đủ **3** commit không có secret. Đây là CI của SHA trước follow-up tài liệu; không tuyên bố CI head mới đã pass.
+- **Remaining:** CI event PR cho head cuối và domain reviewer chưa chấp thuận; chưa merge hoặc publish/readback Sheets. Không chạy lại suite local cho cập nhật tài liệu; source Python/JSON giữ nguyên bản **149/149** đã nghiệm thu.
+
+### [2026-11-30 10:54 +07:00] Rà soát kế hoạch nghiệm thu API P0/P1
+
+- **Changed** — Chốt [ma trận 30 ca và điều kiện nghiệm thu](../../plans/AGRI-145-api-contract-acceptance-plan.md), xử lý trùng ID, mapping route và bằng chứng TRX.
+- **Verified** — Đối chiếu tĩnh 30 ID mới, 29 method hiện có và 1 method cần viết. PR #83 đã merge và [job publish](https://github.com/KayPham05/AgriAI/actions/runs/46239301686/job/141273087782) thành công.
+- **Remaining** — Đọc lại baseline, triển khai, chạy suite và nghiệm thu CI/Sheets cho đợt 30 ca.
+
+### [2026-11-30 17:10 +07:00] Nghiệm thu local 30 ca contract API
+
+- **Changed** — Thêm 30 ID, cập nhật assertion và manifest, lưu TRX theo run ID, kiểm tập ID chính xác và bổ sung fixture 4→44/14→44 giữ Manual. [Ma trận và lý do điều chỉnh](api_contract_acceptance.md).
+- **Verified** — 296/296 API xUnit và 57/57 biến thể thuộc 30 ca mới. 154/154 workflow, 9/9 Vitest, 40/40 Playwright, 2/2 live adapter, đúng 89 artifact Passed. Dry run theo snapshot live có 57 giữ nguyên, 30 thêm, 0 deprecated.
+- **Remaining** — Chờ review local trước khi commit/push và mở PR. Chưa có CI cho revision mới, lượt publish main hoặc readback 44 ca trên Sheets.
+
+### [2026-11-30 17:40 +07:00] Kiểm chứng trước commit và bàn giao preview PR
+
+- **Changed** — Chốt một commit cho nhóm contract API và workflow theo yêu cầu commit/push của người dùng.
+- **Verified** — Chạy mới **296/296 API xUnit**, **57/57** biến thể của 30 ID mới, **154/154 workflow**, 0 fail/skip. Tập artifact nghiệm thu local có đúng 89 ID Passed. [Bằng chứng trước commit](api_contract_acceptance.md#kiểm-chứng-trước-commit).
+- **Remaining** — Người dùng tự mở PR vào `main`. CI theo SHA của PR, domain review, merge và publish/readback Sheets chờ sau bước đó.

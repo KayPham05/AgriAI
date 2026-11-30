@@ -96,8 +96,12 @@ public class HistoryPersistenceTests(AgriVisionFactory factory) : IClassFixture<
             await db.SaveChangesAsync();
         }
 
-        var page1 = (await owner.GetFromJsonAsync<PagedResult<PredictionHistoryDto>>("/api/predictions?pageNumber=1&pageSize=2"))!;
-        var page2 = (await owner.GetFromJsonAsync<PagedResult<PredictionHistoryDto>>("/api/predictions?pageNumber=2&pageSize=2"))!;
+        using var firstPage = await owner.GetAsync("/api/predictions?pageNumber=1&pageSize=2");
+        firstPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        var page1 = (await firstPage.Content.ReadFromJsonAsync<PagedResult<PredictionHistoryDto>>())!;
+        using var secondPage = await owner.GetAsync("/api/predictions?pageNumber=2&pageSize=2");
+        secondPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        var page2 = (await secondPage.Content.ReadFromJsonAsync<PagedResult<PredictionHistoryDto>>())!;
         page1.TotalCount.Should().Be(3);
         page1.TotalPages.Should().Be(2);
         page1.HasPreviousPage.Should().BeFalse();
