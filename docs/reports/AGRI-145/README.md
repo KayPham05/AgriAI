@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — 30 ID API mới đạt nghiệm thu local. Nhánh `AGRI-145-api-expansion-verified` đã qua kiểm tra trước commit, PR do người dùng mở.
+- **Trạng thái** — 30 ID API mới đạt nghiệm thu local. [PR #90](https://github.com/KayPham05/AgriAI/pull/90) đang mở. Bản cập nhật giới hạn `push` của Testcase workflow ở `main` đã qua kiểm tra local.
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch 30 ca API](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
 
@@ -328,3 +328,9 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — Chốt một commit cho nhóm contract API và workflow theo yêu cầu commit/push của người dùng.
 - **Verified** — Chạy mới **296/296 API xUnit**, **57/57** biến thể của 30 ID mới, **154/154 workflow**, 0 fail/skip. Tập artifact nghiệm thu local có đúng 89 ID Passed. [Bằng chứng trước commit](api_contract_acceptance.md#kiểm-chứng-trước-commit).
 - **Remaining** — Người dùng tự mở PR vào `main`. CI theo SHA của PR, domain review, merge và publish/readback Sheets chờ sau bước đó.
+
+### [2026-12-01 00:29 +07:00] Giới hạn push của Testcase workflow ở main
+
+- **Changed** — Thêm `push.branches: [main]` và cập nhật kiểm tra cấu hình. PR tiếp tục chạy khi chỉ đổi mã nguồn. Lượt chạy thủ công và điều kiện ghi Sheets giữ theo cấu hình hiện hành. [Workflow](../../../.github/workflows/testcase-workflow.yml) · [Kiểm tra cấu hình](../../../tools/testcase-workflow/tests/test_config_contracts.py).
+- **Verified** — Lượt [push nhánh làm việc](https://github.com/KayPham05/AgriAI/actions/runs/46402387422) và [PR](https://github.com/KayPham05/AgriAI/actions/runs/46460706039) trước thay đổi đều chạy cùng 6 job, bỏ qua `sheets-sync`. Kiểm tra cấu hình mới từ chối YAML cũ, `actionlint` và **154/154** unittest pass. Dry-run local đọc **87** ca, **0** deprecated.
+- **Remaining** — Đối chiếu sự kiện Actions trên head mới sau push. Domain review, merge và publish/readback Sheets vẫn chờ trên PR #90.

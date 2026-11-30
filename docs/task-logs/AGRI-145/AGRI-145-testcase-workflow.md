@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Branch:** `AGRI-145-api-expansion-verified` | **Pull request:** [#83 baseline đã merge](https://github.com/KayPham05/AgriAI/pull/83), đợt 30 ca chờ người dùng mở PR.
-- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** Ready for PR.
-- **Next / Blocker** — Người dùng mở PR vào `main`, sau đó đối chiếu PR CI và lượt publish/readback trên Sheets.
+- **Branch:** `AGRI-145-api-expansion-verified` | **Pull request:** [#90](https://github.com/KayPham05/AgriAI/pull/90).
+- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** In Progress.
+- **Next / Blocker** — Đối chiếu CI của head mới. Domain review và publish/readback Sheets chờ theo tiến độ PR #90.
 
 ## Log
 
@@ -269,6 +269,12 @@
 - **Changed** — Chốt commit cho thay đổi contract API và workflow đã nghiệm thu, theo yêu cầu commit/push.
 - **Verified** — Fresh **296/296** API xUnit, **57/57** biến thể của 30 ID mới và **154/154** workflow, 0 fail/skip. [Run ID và TRX](../../reports/AGRI-145/api_contract_acceptance.md#kiểm-chứng-trước-commit).
 - **Remaining** — Người dùng mở PR vào `main`. Chờ CI, domain review, merge và publish/readback 44 ca API.
+
+### [2026-12-01 00:29 +07:00] Bỏ lượt push trùng trên nhánh làm việc
+
+- **Changed** — Giới hạn trigger `push` của Testcase workflow ở `main` và cập nhật kiểm tra cấu hình để phát hiện nếu `push` bị mở lại cho mọi nhánh.
+- **Verified** — Kiểm tra cấu hình từ chối YAML cũ và chấp nhận YAML mới. `actionlint`, **154/154** unittest và dry-run **87** ca pass. [Bằng chứng và các lượt Actions trước thay đổi](../../reports/AGRI-145/README.md#2026-12-01-0029-0700-giới-hạn-push-của-testcase-workflow-ở-main).
+- **Remaining** — Đối chiếu lượt PR trên head mới sau push. Publish và readback Sheets chờ lần chạy trên `main` sau merge.
 
 ## Còn lại
 

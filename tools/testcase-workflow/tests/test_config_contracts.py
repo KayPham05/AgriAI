@@ -217,9 +217,13 @@ class ConfigContractTests(unittest.TestCase):
                 code_priorities[cid] = prio
         self.assertEqual(code_priorities, spec_priorities, "Priority mismatch between frontend_e2e_test_specification.md and @case_meta in test_*.py")
 
-    def test_ci_accepts_source_only_pull_requests_and_pushes(self):
-        workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text()
-        self.assertRegex(workflow, r"(?m)^on:\s*\n  pull_request:\n  push:\n  workflow_dispatch:")
+    def test_ci_accepts_source_only_pull_requests_and_limits_pushes_to_main(self):
+        workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")
+        self.assertRegex(
+            workflow,
+            r"(?m)^on:\n  pull_request:\n  push:\n    branches: \[main\]\n  workflow_dispatch:$",
+            "Expect all pull requests, main-only pushes, and manual dispatch",
+        )
 
     def test_cases_json_schema_guards(self):
         cases = load_cases()
