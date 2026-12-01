@@ -11,11 +11,13 @@ from typing import Any
 import unittest
 
 from tcworkflow.registry import loader as registry_loader
+from tcworkflow.runners.reports import parse_trx_case_results
+from tcworkflow.sheets.client import SYNC_SNAPSHOT_TAB
 from tcworkflow.sheets.rows import DEPRECATED_CASE_PREFIX, MOVED_CASE_PREFIX
 from tcworkflow.registry.results import validate_results
 
 from tests.helpers.manual_fixtures import MANUAL_GID, MANUAL_TAB_NAME, MANUAL_TEMPLATE_ROW_LIMIT, MANUAL_IDS, evaluate_manual_default_formula, evaluate_manual_tab_summary, detect_manual_execution_drift, find_report_row_by_tab, find_report_total_row, validation_rules_for_row, extend_manual_row_from_boundary
-from tests.helpers.fixtures import ApiExpansionHarness, PUBLISHED_API_SUMMARY
+from tests.helpers.fixtures import ACCEPTANCE_API_CASES, ApiExpansionHarness, PUBLISHED_API_SUMMARY
 
 ACCEPTANCE_API_SUMMARY = {
     **PUBLISHED_API_SUMMARY,
@@ -45,6 +47,21 @@ ACCEPTANCE_ID_SUFFIXES = {
     "CreateProfile": {"PROFILE-01", "PROFILE-04"},
     "ProfileAccess": {"PROFILE-02", "PROFILE-03"},
     "PublicKnowledge": {"KNOW-01"},
+}
+SPLIT_ADDITIONS = {
+    "DependencyHealth": {"HEALTH-05", "HEALTH-06"},
+    "ProfileAccess": {"PROFILE-05"},
+    "AdminAuthorization": {"ADMIN-06", "ADMIN-07"},
+    "GuestSave": {"GUEST-SAVE-05"},
+    "CreatePrediction": {"PRED-12", "PRED-13"},
+}
+SPLIT_ID_SUFFIXES = {
+    name: suffixes | SPLIT_ADDITIONS.get(name, set())
+    for name, suffixes in ACCEPTANCE_ID_SUFFIXES.items()
+}
+SPLIT_ORIGINAL_IDS = {
+    "API-HEALTH-03", "API-PROFILE-03", "API-ADMIN-01", "API-ADMIN-03",
+    "API-GUEST-SAVE-02", "API-PRED-08", "API-PRED-10",
 }
 
 
@@ -155,7 +172,7 @@ class ApiExpansionSyncTests(unittest.TestCase):
                 self._verify_contract_promotion(baseline, Path(tmp_dir))
 
     def _verify_contract_promotion(self, baseline: int, tmp_root: Path):
-        harness = ApiExpansionHarness(prior_api_count=baseline, accept_contract_expansion=True)
+        harness = ApiExpansionHarness(prior_api_count=baseline, target_api_cases=ACCEPTANCE_API_CASES)
         api_book = harness.books[harness.api_sid]
         pred_tab = "API-PRED-01 POST /api/predictions"
         pred_row = next(row for row in api_book[pred_tab][15:] if row[0] == "API-PRED-01")
@@ -217,7 +234,115 @@ class ApiExpansionSyncTests(unittest.TestCase):
 
         self.assertLess(sum(read_counts.values()), 60, dict(read_counts))
 
-    def _verify_contract_sheet(self, harness, expected_summary, registry, ci_by_id):
+    def test_split_sync_publishes_52_rows_twice_from_clean_local_state(self):
+        current = [case for case in registry_loader.load_cases() if case["kind"] == "api"]
+        harness = ApiExpansionHarness(target_api_cases=current, baseline_api_cases=ACCEPTANCE_API_CASES)
+        api_book = harness.books[harness.api_sid]
+        tab_names = ACCEPTANCE_API_SUMMARY.keys()
+        before_tabs = {meta["title"]: meta["sheetId"] for meta in harness.metadata[harness.api_sid]}
+        before_rows = {row[0]: deepcopy(row) for tab in tab_names for row in api_book[tab][15:] if row and row[0]}
+        manual_before = deepcopy(harness.books[harness.screen_sid][MANUAL_TAB_NAME])
+        split_ids = {f"API-{suffix}" for suffixes in SPLIT_ADDITIONS.values() for suffix in suffixes}
+        self.assertEqual(len(before_rows), 44)
+        self.assertEqual({case["id"] for case in current} - before_rows.keys(), split_ids)
+        registry = {case["id"]: case for case in harness.all_cases}
+        observed = None
+        for run in (1, 2):
+            with self.subTest(run=run), tempfile.TemporaryDirectory() as tmp_dir:
+                state_path, validated = self._init_workspace(Path(tmp_dir), harness, expected_count=97)
+                self.assertEqual((validated["case_count"], validated["failed_cases"]), (97, []))
+                ci_by_id = {case["id"]: case for case in validated["cases"]}
+                harness.run_sync(state_path)
+                rows = self._verify_contract_sheet(harness, ACCEPTANCE_API_SUMMARY, registry, ci_by_id, SPLIT_ID_SUFFIXES)
+                for case_id in split_ids | SPLIT_ORIGINAL_IDS:
+                    case = registry[case_id]
+                    self.assertEqual(rows[case_id][:7], [
+                        case_id, case["item"], case["name"], case["precondition"],
+                        case["test_data"], str(case["params"]), case["request_body"],
+                    ], case_id)
+                    if case_id in SPLIT_ORIGINAL_IDS:
+                        self.assertNotEqual(rows[case_id][2], before_rows[case_id][2], case_id)
+                _, totals = self._check_api_dashboard_statuses(api_book)
+                self.assertEqual(totals, {"Passed": 52})
+                if observed is not None:
+                    self.assertEqual(rows, observed)
+                observed = deepcopy(rows)
+                self.assertEqual({meta["title"]: meta["sheetId"] for meta in harness.metadata[harness.api_sid]}, before_tabs)
+                hidden = next(meta for meta in harness.metadata[harness.api_sid] if meta["title"] == SYNC_SNAPSHOT_TAB)
+                self.assertTrue(hidden["hidden"])
+                snapshot = harness.make_client().load_sync_snapshot(harness.api_sid)
+                self.assertEqual(snapshot, {"cases": registry, "pending": []})
+                self.assertEqual(len(snapshot["cases"]), 95)
+                self.assertEqual(set(MANUAL_IDS) & (registry.keys() | ci_by_id.keys()), set())
+                self.assertEqual(harness.books[harness.screen_sid][MANUAL_TAB_NAME], manual_before)
+                self.assertEqual(harness.manual_touched, [])
+
+    def test_split_profile_results_report_passed_and_blocked_independently(self):
+        current = [case for case in registry_loader.load_cases() if case["kind"] == "api"]
+        harness = ApiExpansionHarness(target_api_cases=current, baseline_api_cases=ACCEPTANCE_API_CASES)
+        profile_cases = [case for case in current if case["id"] in {"API-PROFILE-03", "API-PROFILE-05"}]
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            trx = root / "profile.trx"
+            trx.write_text("""<TestRun>
+  <Results>
+    <UnitTestResult testId="foreign-user" testName="Foreign user denies profile access" outcome="Passed" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest id="foreign-user">
+      <TestMethod className="AgriVision.ApiTests.Controllers.AgriculturalProfilesControllerTests"
+                  name="OtherUser_CannotReadChangeOrDeleteProfile" />
+    </UnitTest>
+  </TestDefinitions>
+</TestRun>""", encoding="utf-8")
+            results, _ = parse_trx_case_results(trx, profile_cases, "profile-fixture", "2026-12-01", "api")
+            by_id = {case.id: case for case in results}
+            self.assertEqual({cid: result.status for cid, result in by_id.items()},
+                             {"API-PROFILE-03": "Passed", "API-PROFILE-05": "Blocked"})
+            state_path, _ = self._init_workspace(root, harness, expected_count=97)
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+            for cid, result in by_id.items():
+                state["latest_results"][cid].update(status=result.status, evidence=result.evidence)
+            state_path.write_text(json.dumps(state), encoding="utf-8")
+            harness.run_sync(state_path)
+
+        tab = "API-PROFILE-02 GET /api/agricultural-profiles/{id}"
+        book = harness.books[harness.api_sid]
+        profile_rows = book[tab]
+        self.assertEqual({row[0]: row[10] for row in profile_rows[15:] if row and row[0]},
+                         {"API-PROFILE-02": "Passed", "API-PROFILE-03": "Passed", "API-PROFILE-05": "Blocked"})
+        counts, totals = self._check_api_dashboard_statuses(book)
+        self.assertEqual(counts[tab], {"Passed": 2, "Blocked": 1})
+        self.assertEqual(totals, {"Passed": 51, "Blocked": 1})
+
+    def _check_api_dashboard_statuses(
+        self, book: dict[str, list[list[str]]],
+    ) -> tuple[dict[str, Counter[str]], Counter[str]]:
+        report = book["Report bug"]
+        total = find_report_total_row(report, data_start_row=5)
+        self.assertEqual(report[total - 1][4:7], [f"=SUM({col}5:{col}{total - 1})" for col in "EFG"])
+        counts_by_tab = {}
+        totals: Counter[str] = Counter()
+        for overview_row in report[4:total - 1]:
+            tab = overview_row[1]
+            rows = book[tab]
+            self.assertEqual(overview_row[4:7], [f"='{tab}'!C{n}" for n in (5, 6, 7)], tab)
+            for number, status in enumerate(("Passed", "Failed", "Blocked"), start=5):
+                self.assertEqual(rows[number - 1][2],
+                                 f'=COUNTIFS(K16:K;"{status}";$A16:$A;"<>[Moved]*";$M16:$M;"<>[Deprecated]*")', tab)
+            # Apply the verified COUNTIFS criteria to the fake workbook's detail rows.
+            counts = Counter(
+                row[10] for row in rows[15:]
+                if len(row) >= 13 and row[10] in {"Passed", "Failed", "Blocked"}
+                and not row[0].casefold().startswith("[moved]")
+                and not row[12].casefold().startswith("[deprecated]")
+            )
+            counts_by_tab[tab] = counts
+            totals.update(counts)
+        return counts_by_tab, totals
+
+    def _verify_contract_sheet(self, harness, expected_summary, registry, ci_by_id,
+                               suffixes_by_name=ACCEPTANCE_ID_SUFFIXES):
         api_book = harness.books[harness.api_sid]
         tabs = {meta["title"]: meta["sheetId"] for meta in harness.metadata[harness.api_sid]
                 if meta["title"].startswith("API-")}
@@ -235,7 +360,7 @@ class ApiExpansionSyncTests(unittest.TestCase):
             self.assertEqual(harness.hyperlinks[("Report bug", num, 1)], f"#gid={tabs[tab]}")
             self.assertEqual(overview_row[3:5], [f"='{tab}'!C11", f"='{tab}'!C5"])
             active = [row for row in api_book[tab][15:] if row and row[0]]
-            self.assertCountEqual([row[0] for row in active], [f"API-{suffix}" for suffix in ACCEPTANCE_ID_SUFFIXES[name]])
+            self.assertCountEqual([row[0] for row in active], [f"API-{suffix}" for suffix in suffixes_by_name[name]])
             for row in active:
                 cid = row[0]
                 self.assertNotIn(cid, all_rows)
@@ -245,7 +370,7 @@ class ApiExpansionSyncTests(unittest.TestCase):
                 all_rows[cid] = row
 
         self.assertEqual(set(all_rows), {cid for cid, case in registry.items() if case["kind"] == "api"})
-        self.assertEqual(len(all_rows), 44)
+        self.assertEqual(len(all_rows), sum(map(len, suffixes_by_name.values())))
         return all_rows
 
     def test_manual_execution_drift_is_reported_and_never_enrolled_into_automation(self):

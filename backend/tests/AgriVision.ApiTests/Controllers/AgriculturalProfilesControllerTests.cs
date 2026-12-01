@@ -102,11 +102,17 @@ public class AgriculturalProfilesControllerTests : IClassFixture<AgriVisionFacto
         (await db.AgriculturalProfiles.AnyAsync(item => item.Name == attemptedName)).Should().BeFalse();
     }
 
-    [Trait("ApiCase", "existing.AgriculturalProfilesControllerTests.OtherUserOrAdmin_CannotReadChangeOrDeleteProfile")]
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task OtherUserOrAdmin_CannotReadChangeOrDeleteProfile(bool isAdmin)
+    [Fact]
+    [Trait("ApiCase", "profiles.foreign_user")]
+    public Task OtherUser_CannotReadChangeOrDeleteProfile() =>
+        AssertForeignProfileAccessDenied(isAdmin: false);
+
+    [Fact]
+    [Trait("ApiCase", "profiles.foreign_admin")]
+    public Task OtherAdmin_CannotReadChangeOrDeleteProfile() =>
+        AssertForeignProfileAccessDenied(isAdmin: true);
+
+    private async Task AssertForeignProfileAccessDenied(bool isAdmin)
     {
         using var owner = _factory.CreateClient();
         using var other = _factory.CreateClient();

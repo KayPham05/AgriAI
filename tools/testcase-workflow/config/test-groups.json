@@ -56,7 +56,15 @@
         "API-PROFILE-02",
         "API-PROFILE-03",
         "API-PROFILE-04",
-        "API-KNOW-01"
+        "API-KNOW-01",
+        "API-HEALTH-05",
+        "API-HEALTH-06",
+        "API-PROFILE-05",
+        "API-ADMIN-06",
+        "API-ADMIN-07",
+        "API-GUEST-SAVE-05",
+        "API-PRED-12",
+        "API-PRED-13"
       ],
       "prerequisites": [
         "write_access",

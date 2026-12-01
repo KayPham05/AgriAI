@@ -133,11 +133,17 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         (await image.Content.ReadAsByteArrayAsync()).Should().Equal(bytes);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    [Trait("ApiCase", "predictions.dependency_failure_no_persistence")]
-    public async Task FailedAiOrStorage_DoesNotCreateHistoryOrOrphanObject(bool storageFails)
+    [Fact]
+    [Trait("ApiCase", "predictions.ai_failure_no_persistence")]
+    public Task FailedAi_DoesNotCreateHistoryOrOrphanObject() =>
+        AssertFailedPredictionDoesNotPersist(storageFails: false);
+
+    [Fact]
+    [Trait("ApiCase", "predictions.storage_failure_no_persistence")]
+    public Task FailedStorage_DoesNotCreateHistoryOrOrphanObject() =>
+        AssertFailedPredictionDoesNotPersist(storageFails: true);
+
+    private async Task AssertFailedPredictionDoesNotPersist(bool storageFails)
     {
         var predictor = new PredictDouble();
         if (!storageFails) predictor.Run = _ => throw new AiServiceException("Synthetic AI outage", HttpStatusCode.ServiceUnavailable);

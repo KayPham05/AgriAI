@@ -159,12 +159,19 @@ public partial class GuestPredictionsControllerTests
         return prediction;
     }
 
+    [Fact]
+    [Trait("ApiCase", "predictions.guest.save_unknown_token")]
+    public Task GuestSave_RejectsUnknownToken() =>
+        AssertGuestSaveRejected("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", HttpStatusCode.NotFound);
+
     [Theory]
-    [InlineData("", HttpStatusCode.BadRequest)]
-    [InlineData("short", HttpStatusCode.BadRequest)]
-    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", HttpStatusCode.NotFound)]
+    [InlineData("")]
+    [InlineData("short")]
     [Trait("ApiCase", "predictions.guest.save_invalid_token")]
-    public async Task GuestSave_RejectsMalformedOrMissingTokens(string token, HttpStatusCode expected)
+    public Task GuestSave_RejectsMalformedToken(string token) =>
+        AssertGuestSaveRejected(token, HttpStatusCode.BadRequest);
+
+    private async Task AssertGuestSaveRejected(string token, HttpStatusCode expected)
     {
         using var client = _factory.CreateClient();
         using var registration = await client.PostAsJsonAsync("/api/auth/register",

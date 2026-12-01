@@ -1,8 +1,8 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — PR #90 đang mở. Hai gate đã pass trên `d319302`. Các sửa đổi sau review đã qua kiểm chứng local và cần được kiểm tra trên lượt Actions của commit mới. [PR #90](https://github.com/KayPham05/AgriAI/pull/90) · [ci-gate](https://github.com/KayPham05/AgriAI/actions/runs/46559129761/job/142343270204) · [testcase-gate](https://github.com/KayPham05/AgriAI/actions/runs/46559129775/job/142343576329).
-- **Nghiệm thu Sheets** — Chờ lượt `sheets-sync` thành công trên đúng SHA sau merge vào `main` và readback 44 dòng API active trên 15 tab.
-- **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch 30 ca API](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
+- **Trạng thái** — Đợt tách **44→52 ID API trên 15 tab** đã xử lý bốn finding và qua review lại trước commit.
+- **Nghiệm thu Sheets** — Baseline đã publish là `059e7fb`, với **44/44** dòng API active `Passed` trên **15** tab. Đợt tách còn chờ hai gate, publish trên `main` và readback **52/52**. [PR #90](https://github.com/KayPham05/AgriAI/pull/90) · [Job publish baseline](https://github.com/KayPham05/AgriAI/actions/runs/46571929315/job/142388829466).
+- **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch đợt PR #90](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [Kế hoạch tách 44→52 ID](../../plans/AGRI-145-api-testcase-split-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
 
 ## Phạm vi
@@ -371,3 +371,15 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — Fast-forward nhánh local lên `d319302` trước khi đóng gói thay đổi sau review theo yêu cầu push. Hai revision trước và sau fast-forward có cùng cây Git.
 - **Verified** — Chạy lại **163/163** unittest, gồm regression thư mục TRX và fixture Sheets với hai baseline **4→44** và **14→44**. Dry-run có **87** ca, **44** ID API phân biệt trên **15** tab và **0** deprecated. `compileall` đạt. Test hook end-to-end bị sandbox Windows chặn ở lần đầu, sau đó **9/9** Git hook test đạt khi chạy lại ngoài sandbox.
 - **Remaining** — Đối chiếu hai gate của commit mới trên PR #90. Nghiệm thu Sheets chờ commit đã merge vào `main`.
+
+### [2026-12-01 18:34 +07:00] Kiểm thử local đợt tách 44→52 ID API
+
+- **Changed** — Tách bảy testcase bằng các assertion hiện có. Bổ sung `API-HEALTH-05`, `API-HEALTH-06`, `API-PROFILE-05`, `API-ADMIN-06`, `API-ADMIN-07`, `API-GUEST-SAVE-05`, `API-PRED-12` và `API-PRED-13`. Đồng bộ registry, nhóm chạy, selector và manifest. [Ma trận đợt tách](../../plans/AGRI-145-api-testcase-split-plan.md#ma-trận-tách-testcase).
+- **Verified** — `workflow.py run api` trên PostgreSQL dùng một lần có **51/51 Passed** gồm **50** ID .NET và `RUN-api`. TRX gốc có **296/296** test xUnit Passed, gồm **14 fact** và **2 biến thể theory** của `API-GUEST-SAVE-02`. Run local `075ff86e454d43b8abe1830003af0f7d`, TRX SHA-256 `d94c35fdc22d315c55f5e51209f57b89553e13d1e3b0150a8974089220fdca91`. Workflow unittest **166/166** và `compileall` đạt. Dry-run từ `059e7fb8fa0f6a8d35f1f803b0562daf4995a257` có **95** ID, thêm đúng **8**, di chuyển **0**, ngừng dùng **0**. Hai lượt fixture với state sạch xác nhận **52 ID trên 15 tab**, H–M, công thức, liên kết dashboard và snapshot ẩn **95 ID, 0 pending**. Manual giữ nguyên, overlap **0**. Fixture thiếu TRX cho `API-PROFILE-05` xác nhận hai dòng tách đóng góp **1 Passed** và **1 Blocked**. Đọc live thấy baseline **44/44 Passed** và không phát hiện ô tùy chỉnh cần duyệt lại trong bảy dòng gốc. [Fixture](../../../tools/testcase-workflow/tests/test_api_expansion_sync.py) · [Dashboard API](https://docs.google.com/spreadsheets/d/1BBHMgQMQMMFzrMlxzjRHDd73QATmPVUvqpf6gKkjsUg/edit#gid=0).
+- **Remaining** — Review diff trước commit. Sau khi có yêu cầu cho các bước Git tương ứng, xác nhận `ci-gate` và `testcase-gate` trên cùng SHA, đối chiếu **97** bản ghi CI, xác nhận publish `main` và readback đủ **52/52 Passed** trước khi mở rộng.
+
+### [2026-12-01 18:53 +07:00] Kiểm chứng lại đợt tách sau review
+
+- **Changed** — Cố định 44 ca API từ baseline publish. Kiểm ánh xạ ID, FQN và trait của 15 ca tách bằng kỳ vọng độc lập. Kiểm nội dung ô thiết kế và đếm Passed/Failed/Blocked theo công thức `Report bug` trên workbook giả.
+- **Verified** — Fresh **166/166** workflow unittest, **9/9** Git hook test, `compileall` và `git diff --check` đạt. Phép thử trong bộ nhớ bắt selector trùng/đảo, trạng thái bị gộp, dữ liệu ô ghi sai, dòng Blocked bị loại và công thức đếm Failed bị thay. Fixture lịch sử giữ giá trị đã publish khi registry hiện tại đổi. Dry-run có **95** ID, thêm **8**, di chuyển **0**, ngừng dùng **0**. Đối chiếu lại TRX và `results.json` đã lưu vẫn khớp **296/296** xUnit và **51/51** bản ghi local.
+- **Remaining** — Xác nhận hai gate và **97** bản ghi CI, sau đó publish trên `main` và readback **52/52 Passed** trên 15 tab.
