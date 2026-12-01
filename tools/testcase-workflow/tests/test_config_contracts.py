@@ -243,6 +243,14 @@ class ConfigContractTests(unittest.TestCase):
         self.assertIn("group: testcase-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}", workflow)
         self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
 
+    def test_ci_uploads_api_trx_before_the_integration_suite(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertLess(
+            workflow.index("name: Upload API TRX for testcase mapping"),
+            workflow.index("name: Run PostgreSQL and adapter integration tests with coverage"),
+            "Publish API evidence before the independent integration suite so the testcase job can reuse it",
+        )
+
     def test_cases_json_schema_guards(self):
         cases = load_cases()
         naming_rules = json.loads((ROOT / "tools" / "testcase-workflow" / "config" / "naming-rules.json").read_text(encoding="utf-8"))

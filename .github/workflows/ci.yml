@@ -192,12 +192,6 @@ jobs:
       - name: Run unit tests with coverage
         id: unit
         run: dotnet test backend/tests/AgriVision.UnitTests/AgriVision.UnitTests.csproj --no-build --no-restore --settings backend/coverage.runsettings --collect:"XPlat Code Coverage" --logger "trx;LogFileName=unit.trx" --results-directory .cache/coverage/backend/unit --verbosity quiet
-      - name: Run PostgreSQL and adapter integration tests with coverage
-        id: integration
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          docker info --format '{{.ServerVersion}}'
-          dotnet test backend/tests/AgriVision.IntegrationTests/AgriVision.IntegrationTests.csproj --no-build --no-restore --filter 'Category!=RealCheckpoint&Category!=RealR2' --settings backend/coverage.runsettings --collect:"XPlat Code Coverage" --logger "trx;LogFileName=integration.trx" --results-directory .cache/coverage/backend/integration --verbosity quiet
       - name: Run API tests with coverage
         id: api
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -223,6 +217,12 @@ jobs:
           path: .cache/ci-api-trx/
           if-no-files-found: error
           retention-days: 14
+      - name: Run PostgreSQL and adapter integration tests with coverage
+        id: integration
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          docker info --format '{{.ServerVersion}}'
+          dotnet test backend/tests/AgriVision.IntegrationTests/AgriVision.IntegrationTests.csproj --no-build --no-restore --filter 'Category!=RealCheckpoint&Category!=RealR2' --settings backend/coverage.runsettings --collect:"XPlat Code Coverage" --logger "trx;LogFileName=integration.trx" --results-directory .cache/coverage/backend/integration --verbosity quiet
       - name: Verify suites and merge backend coverage
         if: ${{ !cancelled() && steps.unit.outcome == 'success' && steps.integration.outcome == 'success' && steps.api.outcome == 'success' }}
         run: |

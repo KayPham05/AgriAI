@@ -294,6 +294,12 @@
 - **Verified** — Đọc lại via GitHub API xác nhận hai required checks và environment chỉ cho `main`. Fresh **161/161** unittest, **100/100** lần test regression, `actionlint`, `compileall`, dry-run **87** ca và `git diff --check` đạt. [Báo cáo](../../reports/AGRI-145/README.md#2026-12-01-0849-0700-xác-nhận-cấu-hình-github-và-ổn-định-kiểm-tra-report-playwright).
 - **Remaining** — Kiểm chứng Actions trên commit mới, domain review, merge và lượt publish/readback Sheets.
 
+### [2026-12-01 08:56 +07:00] Đưa bước upload TRX lên trước integration
+
+- **Changed** — Đưa test và upload TRX API lên trước PostgreSQL/adapter integration sau khi xác nhận race giữa hai workflow trên PR #90.
+- **Verified** — Lượt trước tìm TRX sớm hơn upload **21 giây** và API dự phòng qua. Fresh **162/162** unittest sau sửa, `actionlint` và `git diff --check` đạt. [Chi tiết](../../reports/AGRI-145/README.md#2026-12-01-0856-0700-tải-trx-lên-trước-nhóm-integration).
+- **Remaining** — Kiểm chứng reuse và hai gate trên commit follow-up. Domain review và publish/readback Sheets chờ sau merge.
+
 ## Còn lại
 
 - GitHub run `43570450037` pass toàn bộ jobs trước đó; cần chạy CI Ubuntu sau khi push/PR cho vòng sửa `AGRI-145` cuối; viewpoint chưa có runner tự động.
