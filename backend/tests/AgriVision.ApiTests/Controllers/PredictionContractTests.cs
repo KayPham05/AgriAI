@@ -182,11 +182,14 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         using var client = app.CreateClient();
         await ApiTestClient.Register(client);
         var result = await Create(client);
+        using var before = await client.GetAsync(result.ImagePath);
+        before.StatusCode.Should().Be(HttpStatusCode.OK);
         storage.Missing = true;
         using var image = await client.GetAsync(result.ImagePath);
         image.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var detail = await client.GetAsync($"/api/predictions/{result.Id}");
         detail.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ApiTestClient.Json(detail)).GetProperty("id").GetGuid().Should().Be(result.Id);
     }
 
     [Fact]
@@ -197,6 +200,8 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         using var client = app.CreateClient();
         await ApiTestClient.Register(client);
         var result = await Create(client);
+        using var before = await client.GetAsync(result.ImagePath);
+        before.StatusCode.Should().Be(HttpStatusCode.OK);
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -205,6 +210,7 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         using var image = await client.GetAsync(result.ImagePath);
         image.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var history = await client.GetAsync("/api/predictions");
+        history.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ApiTestClient.Json(history)).GetProperty("items").EnumerateArray().Should().Contain(x => x.GetProperty("id").GetGuid() == result.Id);
     }
 
@@ -301,6 +307,52 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         ownerRead.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var ownerImage = await owner.GetAsync(result.ImagePath);
         ownerImage.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        storage.Objects.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("ApiCase", "predictions.delete_retry_preserves_history")]
+    public async Task Delete_WhenStorageFailsRetainsHistoryAndAllowsRetry()
+    {
+        var storage = new StorageDouble { FailDelete = true };
+        using var app = App(new PredictDouble(), storage);
+        using var owner = app.CreateClient();
+        await ApiTestClient.Register(owner);
+        var prediction = await Create(owner);
+        var imageId = prediction.Images.Should().ContainSingle().Which.Id;
+        var detailPath = $"/api/predictions/{prediction.Id}";
+        var imageKey = storage.Objects.Keys.Should().ContainSingle().Which;
+        var originalBytes = storage.Objects[imageKey];
+
+        using var rejected = await owner.DeleteAsync(detailPath);
+        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ApiTestClient.Json(rejected)).GetProperty("message").GetString()
+            .Should().Be("Image deletion failed; the history record has been retained.");
+        using var detail = await owner.GetAsync(detailPath);
+        detail.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ApiTestClient.Json(detail)).GetProperty("id").GetGuid().Should().Be(prediction.Id);
+        using var image = await owner.GetAsync(prediction.ImagePath);
+        image.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await image.Content.ReadAsByteArrayAsync()).Should().Equal(originalBytes);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Predictions.AnyAsync(item => item.Id == prediction.Id)).Should().BeTrue();
+        var metadata = await db.PredictionImages.AsNoTracking().SingleAsync(item => item.Id == imageId);
+        metadata.DeletedAt.Should().BeNull();
+        metadata.ImagePublicId.Should().Be(imageKey);
+        storage.Objects.Should().ContainKey(imageKey);
+        storage.DeleteRequests.Should().Equal(imageKey);
+
+        storage.FailDelete = false;
+        using var retry = await owner.DeleteAsync(detailPath);
+        retry.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var removedDetail = await owner.GetAsync(detailPath);
+        using var removedImage = await owner.GetAsync(prediction.ImagePath);
+        removedDetail.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        removedImage.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await db.Predictions.AnyAsync(item => item.Id == prediction.Id)).Should().BeFalse();
+        (await db.PredictionImages.AnyAsync(item => item.Id == imageId)).Should().BeFalse();
+        storage.DeleteRequests.Should().Equal(imageKey, imageKey);
         storage.Objects.Should().BeEmpty();
     }
 

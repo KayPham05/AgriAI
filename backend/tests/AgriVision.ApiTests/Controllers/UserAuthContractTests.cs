@@ -182,15 +182,20 @@ public class UserAuthContractTests(AgriVisionFactory factory) : IClassFixture<Ag
         var auth = await ApiTestClient.Register(client);
         using var update = await client.PutAsJsonAsync("/api/users/profile", new { fullName = "  Updated farmer  ", email = "injected@example.test", role = "Admin", isActive = false });
         update.StatusCode.Should().Be(HttpStatusCode.OK);
+        AssertPublicProfile(await ApiTestClient.Json(update));
         using var get = await client.GetAsync("/api/users/profile");
         get.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await ApiTestClient.Json(get);
-        body.GetProperty("fullName").GetString().Should().Be("Updated farmer");
-        body.GetProperty("email").GetString().Should().Be(auth.User.Email);
-        body.GetProperty("role").GetString().Should().Be("User");
-        body.GetProperty("isActive").GetBoolean().Should().BeTrue();
-        body.GetProperty("id").GetGuid().Should().Be(auth.User.Id);
-        body.TryGetProperty("passwordHash", out _).Should().BeFalse();
+        AssertPublicProfile(await ApiTestClient.Json(get));
+
+        void AssertPublicProfile(System.Text.Json.JsonElement body)
+        {
+            body.GetProperty("fullName").GetString().Should().Be("Updated farmer");
+            body.GetProperty("email").GetString().Should().Be(auth.User.Email);
+            body.GetProperty("role").GetString().Should().Be("User");
+            body.GetProperty("isActive").GetBoolean().Should().BeTrue();
+            body.GetProperty("id").GetGuid().Should().Be(auth.User.Id);
+            body.TryGetProperty("passwordHash", out _).Should().BeFalse();
+        }
     }
 
     [Theory]
@@ -206,7 +211,107 @@ public class UserAuthContractTests(AgriVisionFactory factory) : IClassFixture<Ag
         using var response = await client.PutAsJsonAsync("/api/users/profile", new { fullName = new string('a', length) });
         response.StatusCode.Should().Be(expected);
         using var get = await client.GetAsync("/api/users/profile");
+        get.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ApiTestClient.Json(get)).GetProperty("fullName").GetString().Should().Be(expected == HttpStatusCode.OK ? new string('a', length) : "API fixture");
+    }
+
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("PUT")]
+    [Trait("ApiCase", "users.profile.guest_denied")]
+    public async Task Profile_GuestRequiresAuthenticationAndLeavesAccountUnchanged(string method)
+    {
+        using var guest = factory.CreateClient();
+        using var owner = factory.CreateClient();
+        var account = await ApiTestClient.Register(owner);
+        using var request = new HttpRequestMessage(new HttpMethod(method), "/api/users/profile");
+        if (method == "PUT")
+            request.Content = JsonContent.Create(new { fullName = "Rejected update" });
+        using var denied = await guest.SendAsync(request);
+        denied.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        denied.Headers.WwwAuthenticate.Should().ContainSingle().Which.Scheme.Should().Be("Bearer");
+        await AssertProfile(owner, account, account.User.FullName);
+    }
+
+    [Fact]
+    [Trait("ApiCase", "users.profile.account_isolation")]
+    public async Task Profile_UpdatesStayWithinTheAuthenticatedAccount()
+    {
+        using var first = factory.CreateClient();
+        using var second = factory.CreateClient();
+        var firstAccount = await ApiTestClient.Register(first);
+        var secondAccount = await ApiTestClient.Register(second);
+        await AssertProfile(first, firstAccount, firstAccount.User.FullName);
+        await AssertProfile(second, secondAccount, secondAccount.User.FullName);
+
+        const string updatedName = "Updated account A";
+        using var updated = await first.PutAsJsonAsync("/api/users/profile", new { fullName = updatedName });
+        updated.StatusCode.Should().Be(HttpStatusCode.OK);
+        await AssertProfile(first, firstAccount, updatedName);
+        await AssertProfile(second, secondAccount, secondAccount.User.FullName);
+    }
+
+    private static async Task AssertProfile(HttpClient client, AuthResponse account, string expectedName)
+    {
+        using var response = await client.GetAsync("/api/users/profile");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var profile = await ApiTestClient.Json(response);
+        profile.GetProperty("id").GetGuid().Should().Be(account.User.Id);
+        profile.GetProperty("email").GetString().Should().Be(account.User.Email);
+        profile.GetProperty("fullName").GetString().Should().Be(expectedName);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("ApiCase", "users.password.missing_challenge_fields")]
+    public Task Password_MissingVerificationFieldPreservesChallenge(bool omitChallengeId) =>
+        AssertPasswordVerificationRejected(omitChallengeId ? "verificationChallengeId" : "verificationCode", useWrongCode: false);
+
+    [Fact]
+    [Trait("ApiCase", "users.password.wrong_code")]
+    public Task Password_WrongVerificationCodeConsumesOneAttempt() =>
+        AssertPasswordVerificationRejected(omittedField: null, useWrongCode: true);
+
+    private async Task AssertPasswordVerificationRejected(string? omittedField, bool useWrongCode)
+    {
+        using var client = factory.CreateClient();
+        var account = await ApiTestClient.Register(client);
+        var challenge = await IssuePasswordChangeCodeAsync(client, account.Token, account.User.Email);
+        var before = await ReadChallenge();
+        before.ConsumedAt.Should().BeNull();
+        before.ExpiresAt.Should().BeAfter(DateTime.UtcNow);
+        var code = useWrongCode ? (challenge.Code[0] == '0' ? "1" : "0") + challenge.Code[1..] : challenge.Code;
+        var request = new Dictionary<string, object>
+        {
+            ["currentPassword"] = ApiTestClient.Password,
+            ["newPassword"] = "Changed123!",
+            ["confirmPassword"] = "Changed123!",
+            ["verificationChallengeId"] = challenge.ChallengeId,
+            ["verificationCode"] = code
+        };
+        if (omittedField is not null)
+            request.Remove(omittedField).Should().BeTrue();
+        using var rejected = await client.PostAsJsonAsync("/api/users/change-password", request);
+        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ApiTestClient.Json(rejected)).GetProperty("message").GetString().Should().Be(useWrongCode
+            ? "Mã xác minh không hợp lệ hoặc đã hết hạn."
+            : "Vui lòng xác minh mã được gửi đến email trước khi đổi mật khẩu.");
+        using var currentSession = await client.GetAsync("/api/auth/me");
+        currentSession.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(account.User.Email, ApiTestClient.Password));
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var after = await ReadChallenge();
+        after.ConsumedAt.Should().BeNull();
+        after.FailedAttempts.Should().Be(before.FailedAttempts + (useWrongCode ? 1 : 0));
+
+        async Task<AgriVision.Domain.Entities.UserActionToken> ReadChallenge()
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            return await db.UserActionTokens.AsNoTracking().SingleAsync(token => token.Id == challenge.ChallengeId
+                && token.UserId == account.User.Id && token.Purpose == "PasswordChange");
+        }
     }
 
     [Theory]

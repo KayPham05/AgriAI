@@ -251,7 +251,7 @@ public partial class GuestPredictionsControllerTests : IClassFixture<AgriVisionF
         (await ReadStoredIdsAsync()).Should().BeEquivalentTo(before);
     }
 
-    private WebApplicationFactory<Program> CreateGuestApplication(RecordingPredictor predictor, RejectingStorage storage) =>
+    private WebApplicationFactory<Program> CreateGuestApplication(RecordingPredictor predictor, IImageStorage storage) =>
         _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IPlantDiseasePredictor>();

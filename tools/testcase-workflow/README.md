@@ -46,7 +46,7 @@ across files. Each catalogue must contain a `cases` list of objects with non-emp
 string IDs and a supported kind. Invalid entries report their source file and
 one-based case position. Empty registries and directories without case JSON are
 rejected; invalid catalogues return a concise validation CLI error (exit 2).
-The default registry contains 52 API, 42 screen and 1 viewpoint
+The default registry contains 86 API, 42 screen and 1 viewpoint
 cases. Sync retains its established API/viewpoint/screen JSON output ordering.
 Git history reads support both the old `config/cases.json` and split catalogues,
 including staged and untracked local registry changes.

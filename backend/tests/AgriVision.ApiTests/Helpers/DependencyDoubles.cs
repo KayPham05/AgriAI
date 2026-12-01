@@ -19,8 +19,11 @@ internal sealed class PredictDouble : IPlantDiseasePredictor
 internal sealed class StorageDouble : IImageStorage
 {
     public int Uploads;
+    public int Reads;
     public bool FailUpload { get; set; }
+    public bool FailDelete { get; set; }
     public bool Missing { get; set; }
+    public ConcurrentQueue<string> DeleteRequests { get; } = new();
     public ConcurrentDictionary<string, byte[]> Objects { get; } = new();
     public async Task<ImageUploadResult> UploadImageAsync(IFormFile file, ImageStorageContext context, CancellationToken cancellationToken = default)
     {
@@ -37,8 +40,10 @@ internal sealed class StorageDouble : IImageStorage
         Objects[key] = bytes.ToArray();
         return new(key, string.Empty);
     }
-    public Task<ImageDownloadResult?> ReadImageAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<ImageDownloadResult?>(
-        !Missing && Objects.TryGetValue(key, out var bytes)
+    public Task<ImageDownloadResult?> ReadImageAsync(string key, CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref Reads);
+        return Task.FromResult<ImageDownloadResult?>(!Missing && Objects.TryGetValue(key, out var bytes)
             ? new(bytes, Path.GetExtension(key).ToLowerInvariant() switch
             {
                 ".png" => "image/png",
@@ -46,8 +51,11 @@ internal sealed class StorageDouble : IImageStorage
                 _ => "image/jpeg"
             })
             : null);
+    }
     public Task<bool> DeleteImageAsync(string key, CancellationToken cancellationToken = default)
     {
+        DeleteRequests.Enqueue(key);
+        if (FailDelete) return Task.FromResult(false);
         Objects.TryRemove(key, out _);
         return Task.FromResult(true);
     }

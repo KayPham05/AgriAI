@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.Common.Interfaces.Services;
 using AgriVision.Application.DTOs.Auth;
 using AgriVision.Application.DTOs.Prediction;
@@ -83,30 +84,69 @@ public class StorageSecurityTests(AgriVisionFactory factory) : IClassFixture<Agr
     [Fact]
     public async Task DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession()
     {
-        using var app = factory.WithWebHostBuilder(builder => builder.UseSetting("TrafficLimits:ImageRequestsPerMinute", "1"));
+        var storage = new StorageDouble();
+        using var app = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("TrafficLimits:ImageRequestsPerMinute", "1");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IImageStorage>();
+                services.AddSingleton<IImageStorage>(storage);
+            });
+        });
         using var owner = app.CreateClient();
+        using var secondSession = app.CreateClient();
         using var other = app.CreateClient();
-        await Register(owner);
+        using var foreign = app.CreateClient();
+        var account = await Register(owner);
         await Register(other);
-        using var form = Image();
-        var response = await owner.PostAsync("/api/predictions", form);
-        var image = (await response.Content.ReadFromJsonAsync<PredictionResultDto>())!.ImagePath;
-        (await owner.GetAsync(image)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await owner.GetAsync(image)).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
-        (await other.GetAsync(image)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await owner.PostAsync("/api/auth/logout", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await owner.GetAsync("/api/auth/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await other.GetAsync("/api/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        await Register(foreign);
+        using var login = await secondSession.PostAsJsonAsync("/api/auth/login", new LoginRequest(account.User.Email, ApiTestClient.Password));
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var session = (await login.Content.ReadFromJsonAsync<AuthResponse>())!;
+        session.Token.Should().NotBe(account.Token);
+        secondSession.DefaultRequestHeaders.Authorization = new("Bearer", session.Token);
+        using var firstFile = Image([1, 2, 3]);
+        using var otherFile = Image([4, 5, 6]);
+        using var firstPrediction = await owner.PostAsync("/api/predictions", firstFile);
+        using var otherPrediction = await other.PostAsync("/api/predictions", otherFile);
+        firstPrediction.StatusCode.Should().Be(HttpStatusCode.Created);
+        otherPrediction.StatusCode.Should().Be(HttpStatusCode.Created);
+        var firstImage = (await firstPrediction.Content.ReadFromJsonAsync<PredictionResultDto>())!.ImagePath;
+        var otherImage = (await otherPrediction.Content.ReadFromJsonAsync<PredictionResultDto>())!.ImagePath;
+        firstImage.Should().NotBe(otherImage);
+
+        using var firstRead = await owner.GetAsync(firstImage);
+        firstRead.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await firstRead.Content.ReadAsByteArrayAsync()).Should().Equal(1, 2, 3);
+        storage.Reads.Should().Be(1);
+        using var limited = await secondSession.GetAsync(firstImage);
+        limited.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        limited.Headers.RetryAfter!.Delta.Should().BeGreaterThan(TimeSpan.Zero);
+        storage.Reads.Should().Be(1);
+        using var otherRead = await other.GetAsync(otherImage);
+        otherRead.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await otherRead.Content.ReadAsByteArrayAsync()).Should().Equal(4, 5, 6);
+        storage.Reads.Should().Be(2);
+        using var foreignRead = await foreign.GetAsync(firstImage);
+        foreignRead.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        storage.Reads.Should().Be(2);
+
+        using var logout = await owner.PostAsync("/api/auth/logout", null);
+        logout.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var revoked = await owner.GetAsync("/api/auth/me");
+        revoked.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        using var stillActive = await secondSession.GetAsync("/api/auth/me");
+        stillActive.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ApiTestClient.Json(stillActive)).GetProperty("id").GetGuid().Should().Be(account.User.Id);
+        using var otherMe = await other.GetAsync("/api/auth/me");
+        otherMe.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-
-
-
-
-    private static MultipartFormDataContent Image()
+    private static MultipartFormDataContent Image(byte[]? payload = null)
     {
         var form = new MultipartFormDataContent();
-        var bytes = new ByteArrayContent([1, 2, 3]);
+        var bytes = new ByteArrayContent(payload ?? [1, 2, 3]);
         bytes.Headers.ContentType = new MediaTypeHeaderValue("image/png");
         form.Add(bytes, "file", "leaf.png");
         return form;
