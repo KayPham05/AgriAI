@@ -101,7 +101,7 @@ def _preserve_api_trx(report: Path, run_id: str) -> str:
         return ""
     relative = Path("trx") / run_id / "api-results.trx"
     destination = Path(result_dir) / relative
-    destination.parent.mkdir(parents=True)
+    destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".partial")
     try:
         copyfile(report, temporary)

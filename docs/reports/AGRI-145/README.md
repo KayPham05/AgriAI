@@ -1,6 +1,7 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — [PR #90](https://github.com/KayPham05/AgriAI/pull/90) đang mở. Ruleset `main` và environment Sheets đã xác nhận lưu trên GitHub. Bản bổ sung workflow đã qua kiểm chứng trước commit, chờ kết quả Actions trên head mới.
+- **Trạng thái** — PR #90 đang mở. Hai gate đã pass trên `d319302`. Các sửa đổi sau review đã qua kiểm chứng local và cần được kiểm tra trên lượt Actions của commit mới. [PR #90](https://github.com/KayPham05/AgriAI/pull/90) · [ci-gate](https://github.com/KayPham05/AgriAI/actions/runs/46559129761/job/142343270204) · [testcase-gate](https://github.com/KayPham05/AgriAI/actions/runs/46559129775/job/142343576329).
+- **Nghiệm thu Sheets** — Chờ lượt `sheets-sync` thành công trên đúng SHA sau merge vào `main` và readback 44 dòng API active trên 15 tab.
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch 30 ca API](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
 
@@ -358,3 +359,15 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — CI chạy và tải TRX API lên trước nhóm PostgreSQL/adapter integration. Hai suite tiếp tục có cùng điều kiện chạy và coverage riêng; CI vẫn tổng hợp khi cả ba suite backend thành công. Bổ sung regression test thứ tự upload.
 - **Verified** — Trên `f17668a`, bước tìm TRX hoàn tất lúc `08:55:07 +07:00` và CI tải artifact lên lúc `08:55:28 +07:00`. Đường chạy API dự phòng và `ci-gate` thành công. Regression thứ tự thất bại trước sửa; fresh **162/162** unittest, `actionlint` và `git diff --check` đạt sau sửa. [CI lượt đầu](https://github.com/KayPham05/AgriAI/actions/runs/46556571263) · [Testcase lượt đầu](https://github.com/KayPham05/AgriAI/actions/runs/46556571280).
 - **Remaining** — Kiểm chứng đường tái sử dụng TRX và hai gate trên GitHub ở commit follow-up. Publish và readback Sheets chờ merge.
+
+### [2026-12-01 10:29 +07:00] Xử lý các điểm nhỏ sau review PR #90
+
+- **Changed** — Cho phép lưu TRX khi thư mục run đã tồn tại và chỉ chuẩn bị tab chi tiết API khi có cấu hình cùng testcase API. Workbook API vẫn lưu journal/snapshot của cả lượt sync. `API-RESET-03` tiếp tục kiểm chứng 401, cấu trúc mã công khai và DB reason `password_reset`. Follow-up backend cần sửa ánh xạ mã HTTP từ `admin_logout` thành `password_reset` cho phiên bị thu hồi do reset, giữ `admin_logout` cho thao tác của quản trị viên, rồi siết assertion thành `code == "password_reset"`.
+- **Verified** — Fresh **163/163** unittest. Regression lưu TRX tái hiện `FileExistsError` trước sửa và pass sau sửa. TRX import sai định dạng vẫn giữ nguồn CI và đường dẫn TRX trên **2/2** bản ghi. Dry-run có **87** ca, gồm **44** API trên **15** tab. Hai gate trên `d319302` pass ở attempt **1**. Job backend tìm và dùng lại TRX thành công, bỏ qua lượt chạy API dự phòng. [CI](https://github.com/KayPham05/AgriAI/actions/runs/46559129761) · [Job dùng lại TRX](https://github.com/KayPham05/AgriAI/actions/runs/46559129775/job/142343374243).
+- **Remaining** — Chờ review và merge. `sheets-sync` skip trên event PR. Sau merge, xác nhận job `sheets-sync` của SHA trên `main`, đọc lại đúng tập ID và trạng thái của **44 dòng active / 15 tab**, đối chiếu overview cùng `results.json`, TRX và metadata run/attempt. [Job Sheets của PR](https://github.com/KayPham05/AgriAI/actions/runs/46559129775/job/142343629643) · [Tiêu chí nghiệm thu](../../plans/AGRI-145-api-contract-acceptance-plan.md).
+
+### [2026-12-01 10:32 +07:00] Kiểm chứng lại trước khi push thay đổi sau review
+
+- **Changed** — Fast-forward nhánh local lên `d319302` trước khi đóng gói thay đổi sau review theo yêu cầu push. Hai revision trước và sau fast-forward có cùng cây Git.
+- **Verified** — Chạy lại **163/163** unittest, gồm regression thư mục TRX và fixture Sheets với hai baseline **4→44** và **14→44**. Dry-run có **87** ca, **44** ID API phân biệt trên **15** tab và **0** deprecated. `compileall` đạt. Test hook end-to-end bị sandbox Windows chặn ở lần đầu, sau đó **9/9** Git hook test đạt khi chạy lại ngoài sandbox.
+- **Remaining** — Đối chiếu hai gate của commit mới trên PR #90. Nghiệm thu Sheets chờ commit đã merge vào `main`.

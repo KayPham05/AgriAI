@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-145-api-expansion-verified` | **Pull request:** [#90](https://github.com/KayPham05/AgriAI/pull/90).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — Ruleset và environment đã lưu. Đối chiếu hai gate trên head sau push, domain review và nghiệm thu Sheets sau merge.
+- **Next / Blocker** — Chờ hai gate của commit sửa review, domain review, merge và nghiệm thu Sheets trên `main`.
 
 ## Log
 
@@ -299,6 +299,18 @@
 - **Changed** — Đưa test và upload TRX API lên trước PostgreSQL/adapter integration sau khi xác nhận race giữa hai workflow trên PR #90.
 - **Verified** — Lượt trước tìm TRX sớm hơn upload **21 giây** và API dự phòng qua. Fresh **162/162** unittest sau sửa, `actionlint` và `git diff --check` đạt. [Chi tiết](../../reports/AGRI-145/README.md#2026-12-01-0856-0700-tải-trx-lên-trước-nhóm-integration).
 - **Remaining** — Kiểm chứng reuse và hai gate trên commit follow-up. Domain review và publish/readback Sheets chờ sau merge.
+
+### [2026-12-01 10:29 +07:00] Xử lý các điểm nhỏ sau review PR #90
+
+- **Changed** — Cho phép thư mục TRX tồn tại sẵn, thêm guard chuẩn bị tab API và ghi nhận follow-up backend để sửa mã HTTP của `API-RESET-03` rồi siết assertion.
+- **Verified** — Fresh **163/163** unittest, nguồn CI của TRX import lỗi giữ trên **2/2** bản ghi, dry-run **87** ca. `d319302` qua hai gate và dùng lại TRX. [Chi tiết](../../reports/AGRI-145/README.md#2026-12-01-1029-0700-xử-lý-các-điểm-nhỏ-sau-review-pr-90).
+- **Remaining** — Chờ review và merge. Xác nhận `sheets-sync` trên SHA đã merge vào `main` và đọc lại **44** dòng API active trên **15** tab trước khi chốt báo cáo.
+
+### [2026-12-01 10:32 +07:00] Kiểm chứng lại trước khi push thay đổi sau review
+
+- **Changed** — Fast-forward local tới head PR `d319302` và rà soát phạm vi commit sau review.
+- **Verified** — Fresh **163/163** unittest, **9/9** Git hook test, `compileall` và dry-run **87** ca đạt. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-1032-0700-kiểm-chứng-lại-trước-khi-push-thay-đổi-sau-review).
+- **Remaining** — Xác nhận hai gate trên commit mới. Sau merge, kiểm tra lượt Sheets sync và readback **44** dòng API active trên **15** tab.
 
 ## Còn lại
 

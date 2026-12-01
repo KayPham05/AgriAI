@@ -212,7 +212,9 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
     added_rows_by_tab: dict[tuple[str, str], list[int]] = {}
     tab_values_cache: dict[tuple[str, str], list[list[str]]] = {}
     formula_sep_by_kind: dict[str, str] = {}
-    api_tabs, api_rows = _prepare_api_detail_tabs(client, sheets["api"], grouped.get("api", []))
+    api_tabs, api_rows = {}, {}
+    if "api" in sheets and (api_cases := grouped.get("api")):
+        api_tabs, api_rows = _prepare_api_detail_tabs(client, sheets["api"], api_cases)
     for case in cases:
         sheet = sheets[case["kind"]]
         result = effective_latest.get(case["id"])

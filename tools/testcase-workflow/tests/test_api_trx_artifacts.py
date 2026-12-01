@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from tcworkflow.registry import state as registry_state
-from tcworkflow.runners.executors import run_group
+from tcworkflow.runners.executors import _preserve_api_trx, run_group
 
 
 TEST_FQN = "AgriVision.ApiTests.Controllers.ContractTests.ExercisesContract"
@@ -109,6 +109,19 @@ class ApiTrxArtifactTests(unittest.TestCase):
         self.assertEqual((case["status"], run["status"]), ("Blocked", "Blocked"))
         self.assertIn("timeout after", run["blocker"])
         self.assert_trx(case, run, complete)
+
+    def test_preserves_trx_when_run_directory_already_exists(self):
+        report = self.artifacts.parent / "report.trx"
+        content = sample_trx("Passed")
+        report.write_bytes(content)
+        run_id = "a" * 32
+        expected = self.artifacts / "trx" / run_id / "api-results.trx"
+        expected.parent.mkdir(parents=True)
+
+        reference = _preserve_api_trx(report, run_id)
+
+        self.assertEqual(reference, f"trx/{run_id}/api-results.trx")
+        self.assertEqual(expected.read_bytes(), content)
 
     def test_reuses_exact_ci_report_and_preserves_provenance(self):
         source = self.artifacts.parent / "ci"
