@@ -37,6 +37,10 @@ public class HealthContractTests(AgriVisionFactory factory) : IClassFixture<Agri
         body.ToString().Should().NotContain("synthetic-sensitive-upstream-detail");
         using var database = await client.GetAsync("/api/health");
         database.StatusCode.Should().Be(HttpStatusCode.OK);
+        database.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+        var databaseBody = await ApiTestClient.Json(database);
+        databaseBody.GetProperty("status").GetString().Should().Be("Healthy");
+        databaseBody.GetProperty("checks").GetProperty("database").GetString().Should().Be("Healthy");
     }
 
     [Fact]
@@ -50,8 +54,10 @@ public class HealthContractTests(AgriVisionFactory factory) : IClassFixture<Agri
         gate.Broken = true;
         using var response = await client.GetAsync("/api/health");
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         var body = await ApiTestClient.Json(response);
         body.GetProperty("status").GetString().Should().Be("Degraded");
+        body.GetProperty("timestamp").GetDateTime().Kind.Should().Be(DateTimeKind.Utc);
         body.GetProperty("checks").GetProperty("database").GetString().Should().Be("Unhealthy");
         body.ToString().Should().NotContain("synthetic-sensitive-db-detail");
     }

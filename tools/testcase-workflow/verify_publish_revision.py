@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -10,6 +11,9 @@ MAIN_REF = "refs/heads/main"
 
 
 def main() -> int:
+    if os.getenv("GITHUB_REF") != MAIN_REF:
+        print("Sheets publish requires the main branch (refs/heads/main).", file=sys.stderr)
+        return 1
     try:
         remote_refs = subprocess.check_output(
             ["git", "ls-remote", "--exit-code", "origin", MAIN_REF], text=True

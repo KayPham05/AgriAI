@@ -149,6 +149,21 @@ class CliWorkflowTests(unittest.TestCase):
                 artifact.write_text(json.dumps({"cases": cases}), encoding="utf-8")
                 self.assertEqual(validate_main(), 0)
 
+    def test_catalogue_artifact_validation_rejects_unexpected_passed_ids(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            catalogue = root / "catalogue.json"
+            catalogue.write_text(json.dumps({"cases": [{"id": "API-KNOWN", "kind": "api", "runner": "dotnet"}]}), encoding="utf-8")
+            records = [{"id": cid, "status": "Passed", "execution": "Auto"} for cid in ("API-KNOWN", "API-STALE")]
+            (root / "results.json").write_text(json.dumps({"cases": records}), encoding="utf-8")
+            cli = ["validate_results.py", tmpdir]
+            with patch.object(sys, "argv", [*cli, "--expected-cases", str(catalogue)]):
+                with patch("sys.stderr") as stderr, self.assertRaises(SystemExit):
+                    validate_main()
+                self.assertIn("unexpected testcase results: ['API-STALE']", "".join(call.args[0] for call in stderr.write.call_args_list))
+            with patch.object(sys, "argv", [*cli, "--expected-id", "API-KNOWN"]):
+                self.assertEqual(validate_main(), 0)
+
     def test_emit_result_appends_cases_to_artifact(self):
         with tempfile.TemporaryDirectory() as tmp, patch("tcworkflow.registry.state.record_result"), patch.dict(
             "os.environ", {"AGRIVISION_RESULT_DIR": tmp}, clear=True

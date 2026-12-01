@@ -258,7 +258,12 @@ class CaseRunnerTests(unittest.TestCase):
                 return config if path.name == "test-groups.json" else json.loads(path.read_text(encoding="utf-8"))
 
             def fresh_run(cmd, **_kwargs):
-                Path(cmd[-1]).write_text(payload + "\n", encoding="utf-8")
+                path = Path(cmd[-1])
+                existing = path.stat()
+                path.write_text(payload.replace("e2e.fixture", "e2e.updated"), encoding="utf-8")
+                os.utime(path, ns=(existing.st_atime_ns, existing.st_mtime_ns))
+                self.assertEqual(path.stat().st_mtime_ns, existing.st_mtime_ns)
+                self.assertEqual(path.stat().st_size, existing.st_size)
                 return subprocess.CompletedProcess(cmd, 0)
 
             def stale_run(cmd, **_kwargs):

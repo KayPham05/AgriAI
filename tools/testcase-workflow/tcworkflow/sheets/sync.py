@@ -41,6 +41,21 @@ def _case_location(case: dict[str, Any]) -> tuple[str, str, str]:
     return case["id"], case["kind"], case.get("detail_tab") or case["tab"]
 
 
+def _prepare_api_detail_tabs(client: SheetsClient, sheet: dict[str, Any], cases: list[dict[str, Any]]) -> tuple[
+    dict[str, dict[str, Any]], dict[str, list[list[str]]]
+]:
+    titles = list(dict.fromkeys(case["detail_tab"] for case in cases))
+    sid = sheet["id"]
+    start_row = int(sheet.get("detail_data_start_row", 1))
+    tabs = {
+        tab: client.ensure_sheet(sid, tab, sheet.get("template_tab"), clear_from_row=start_row)
+        for tab in titles
+    }
+    if len(titles) > 1:
+        return tabs, client.batch_tab_values(sid, titles, formulas=True)
+    return tabs, {tab: client.values(sid, tab, "A:Z", formulas=True) for tab in titles}
+
+
 def _archive_obsolete_rows(
     client: SheetsClient,
     sheets: dict[str, dict[str, Any]],
@@ -197,6 +212,9 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
     added_rows_by_tab: dict[tuple[str, str], list[int]] = {}
     tab_values_cache: dict[tuple[str, str], list[list[str]]] = {}
     formula_sep_by_kind: dict[str, str] = {}
+    api_tabs, api_rows = {}, {}
+    if "api" in sheets and (api_cases := grouped.get("api")):
+        api_tabs, api_rows = _prepare_api_detail_tabs(client, sheets["api"], api_cases)
     for case in cases:
         sheet = sheets[case["kind"]]
         result = effective_latest.get(case["id"])
@@ -204,13 +222,14 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
         start_row = int(sheet.get("detail_data_start_row", 1))
         end_col_count = max(column_number(c) for c in sheet["detail_mapping"].values())
         if tab_key not in prepared_tabs:
-            detail_meta = client.ensure_sheet(
-                sheet["id"],
-                case["detail_tab"],
-                sheet.get("template_tab"),
-                clear_from_row=start_row,
-            )
-            detail_rows = [list(r) for r in client.values(sheet["id"], case["detail_tab"], "A:Z", formulas=True)]
+            sid, tab_name = tab_key
+            if case["kind"] == "api":
+                detail_meta = api_tabs[tab_name]
+                rows = api_rows[tab_name]
+            else:
+                detail_meta = client.ensure_sheet(sid, tab_name, sheet.get("template_tab"), clear_from_row=start_row)
+                rows = client.values(sid, tab_name, "A:Z", formulas=True)
+            detail_rows = [list(row) for row in rows]
             validate_detail_schema(
                 client,
                 sheet["id"],

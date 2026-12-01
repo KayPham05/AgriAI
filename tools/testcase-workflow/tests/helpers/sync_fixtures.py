@@ -164,6 +164,9 @@ def make_sync_reconstructs_previous_cases_from_git_when_state_empty_and_marks_de
                 ]
             return []
 
+        def batch_tab_values(self, sid, tab_names, *, formulas=False):
+            return {tab: self.values(sid, tab, formulas=formulas) for tab in tab_names}
+
         def sheet_metadata(self, _sid):
             return [
                 {"title": "Report bug", "sheetId": 0},

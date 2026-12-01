@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.Common.Interfaces.Services;
 using AgriVision.Application.DTOs.Auth;
 using AgriVision.Infrastructure.Persistence;
@@ -181,51 +182,96 @@ public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<A
     }
 
     [Fact]
+    [Trait("ApiCase", "knowledge.document_lifecycle")]
     public async Task DocumentLifecycle_ShouldRequireApproval_RevokeAfterEdit_AndSoftDelete()
     {
         using var admin = await CreateAccountAsync(true);
         using var guest = factory.CreateClient();
         var pair = await PairAsync();
-        var id = await CreateAsync(admin, "knowledge-documents", pair.Id);
-        (await guest.GetAsync($"/api/knowledge-documents/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        var draft = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/knowledge-documents/{id}");
-        var adminList = await admin.GetFromJsonAsync<JsonElement>("/api/admin/knowledge-documents?search=Fixture");
+        using var creation = await admin.PostAsJsonAsync("/api/admin/knowledge-documents", Payload("knowledge-documents", pair.Id));
+        creation.StatusCode.Should().Be(HttpStatusCode.Created);
+        var created = await ApiTestClient.Json(creation);
+        var id = created.GetProperty("id").GetGuid();
+        var adminRoute = $"/api/admin/knowledge-documents/{id}";
+        var publicRoute = $"/api/knowledge-documents/{id}";
+        creation.Headers.Location.Should().NotBeNull();
+        creation.Headers.Location!.AbsolutePath.Should().Be(adminRoute);
+        created.GetProperty("title").GetString().Should().Be("Fixture entry");
+        created.GetProperty("isPublic").GetBoolean().Should().BeFalse();
+        await AssertDocumentHiddenAsync(guest, publicRoute);
+        var draft = await GetOkJsonAsync(admin, creation.Headers.Location.ToString());
+        var adminList = await GetOkJsonAsync(admin, "/api/admin/knowledge-documents?search=Fixture");
         adminList.GetProperty("items").EnumerateArray().Should().Contain(item => item.GetProperty("id").GetGuid() == id);
         draft.GetProperty("isApproved").GetBoolean().Should().BeFalse();
 
-        using var invalidPublish = await admin.PutAsJsonAsync($"/api/admin/knowledge-documents/{id}/publication",
+        using var invalidPublish = await admin.PutAsJsonAsync($"{adminRoute}/publication",
             new { isApproved = false, isPublic = true, isActive = true });
         invalidPublish.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await PublishAsync(admin, "knowledge-documents", id);
+        (await ApiTestClient.Json(invalidPublish)).GetProperty("message").GetString()
+            .Should().Be("Only approved and active content can be public.");
+        await AssertDocumentHiddenAsync(guest, publicRoute);
+        await AssertPublishedDocumentAsync(admin, adminRoute, id);
 
-        var publicItem = await guest.GetFromJsonAsync<JsonElement>($"/api/knowledge-documents/{id}");
+        var publicItem = await GetOkJsonAsync(guest, publicRoute);
         publicItem.GetProperty("id").GetGuid().Should().Be(id);
-        using var update = await admin.PutAsJsonAsync($"/api/admin/knowledge-documents/{id}",
+        publicItem.GetProperty("plantDiseaseIds").EnumerateArray().Should().ContainSingle().Which.GetGuid().Should().Be(pair.Id);
+        using var update = await admin.PutAsJsonAsync(adminRoute,
             Payload("knowledge-documents", pair.Id, "Updated content"));
         update.StatusCode.Should().Be(HttpStatusCode.OK);
         var updateResult = await update.Content.ReadFromJsonAsync<JsonElement>();
         updateResult.GetProperty("isApproved").GetBoolean().Should().BeFalse();
         updateResult.GetProperty("isPublic").GetBoolean().Should().BeFalse();
-        (await guest.GetAsync($"/api/knowledge-documents/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        await PublishAsync(admin, "knowledge-documents", id);
-        var edited = await guest.GetFromJsonAsync<JsonElement>($"/api/knowledge-documents/{id}");
+        await AssertDocumentHiddenAsync(guest, publicRoute);
+        await AssertPublishedDocumentAsync(admin, adminRoute, id);
+        var edited = await GetOkJsonAsync(guest, publicRoute);
         edited.GetProperty("isApproved").GetBoolean().Should().BeTrue();
         edited.GetProperty("title").GetString().Should().Be("Updated content");
-        var filtered = await guest.GetFromJsonAsync<JsonElement>($"/api/knowledge-documents?plantId={pair.PlantId}&diseaseId={pair.DiseaseId}&search=Updated");
+        var filtered = await GetOkJsonAsync(guest, $"/api/knowledge-documents?plantId={pair.PlantId}&diseaseId={pair.DiseaseId}&search=Updated");
         filtered.GetProperty("items").EnumerateArray().Should().Contain(item => item.GetProperty("id").GetGuid() == id);
-        var wrongPair = await guest.GetFromJsonAsync<JsonElement>($"/api/knowledge-documents?plantId={Guid.NewGuid()}");
+        var wrongPair = await GetOkJsonAsync(guest, $"/api/knowledge-documents?plantId={Guid.NewGuid()}");
         wrongPair.GetProperty("totalCount").GetInt32().Should().Be(0);
 
-        (await admin.DeleteAsync($"/api/admin/knowledge-documents/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await guest.GetAsync($"/api/knowledge-documents/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        var hidden = await guest.GetFromJsonAsync<JsonElement>("/api/knowledge-documents?includeInactive=true&isApproved=false");
+        using var removed = await admin.DeleteAsync(adminRoute);
+        removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await removed.Content.ReadAsStringAsync()).Should().BeEmpty();
+        await AssertDocumentHiddenAsync(guest, publicRoute);
+        var hidden = await GetOkJsonAsync(guest, "/api/knowledge-documents?includeInactive=true&isApproved=false");
         hidden.GetProperty("items").EnumerateArray().Should().NotContain(item => item.GetProperty("id").GetGuid() == id);
-        var retained = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/knowledge-documents/{id}");
+        var retained = await GetOkJsonAsync(admin, adminRoute);
         retained.GetProperty("isActive").GetBoolean().Should().BeFalse();
         retained.GetProperty("isPublic").GetBoolean().Should().BeFalse();
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        (await db.KnowledgeDocuments.AnyAsync(d => d.Id == id)).Should().BeTrue();
+        var saved = await db.KnowledgeDocuments.SingleAsync(item => item.Id == id);
+        saved.IsActive.Should().BeFalse();
+        saved.IsPublic.Should().BeFalse();
+        saved.Title.Should().Be("Updated content");
+    }
+
+    private static async Task<JsonElement> GetOkJsonAsync(HttpClient client, string route)
+    {
+        using var response = await client.GetAsync(route);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, "GET {0} should return the requested representation", route);
+        return await ApiTestClient.Json(response);
+    }
+
+    private static async Task AssertDocumentHiddenAsync(HttpClient guest, string route)
+    {
+        using var response = await guest.GetAsync(route);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ApiTestClient.Json(response)).GetProperty("message").GetString().Should().Be("Knowledge document not found.");
+    }
+
+    private static async Task AssertPublishedDocumentAsync(HttpClient admin, string route, Guid id)
+    {
+        using var response = await admin.PutAsJsonAsync($"{route}/publication",
+            new { isApproved = true, isPublic = true, isActive = true });
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await ApiTestClient.Json(response);
+        body.GetProperty("id").GetGuid().Should().Be(id);
+        body.GetProperty("isApproved").GetBoolean().Should().BeTrue();
+        body.GetProperty("isPublic").GetBoolean().Should().BeTrue();
+        body.GetProperty("isActive").GetBoolean().Should().BeTrue();
     }
 
     [Theory]

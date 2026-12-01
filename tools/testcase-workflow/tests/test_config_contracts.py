@@ -128,22 +128,39 @@ class ConfigContractTests(unittest.TestCase):
         api_group_ids = groups["api"]["case_ids"]
         self.assertEqual(len(api_group_ids), len(set(api_group_ids)))
         self.assertEqual(set(api_group_ids), dotnet_ids)
-        self.assertEqual(len(dotnet_ids), 12)
+        self.assertEqual(len(dotnet_ids), 42)
 
         live_api_ids = {c["id"] for c in cases if c["kind"] == "api" and c.get("runner") in {"health", "guest_prediction"}}
         self.assertEqual(live_api_ids, {"API-HEALTH-01", "API-PRED-GUEST-01"})
         self.assertEqual(live_api_ids & set(api_group_ids), set())
 
         api_cases = [c for c in cases if c["kind"] == "api"]
-        self.assertEqual(len(api_cases), 14)
-        self.assertEqual(len(cases), 57)
+        self.assertEqual(len(api_cases), 44)
+        self.assertEqual(len(cases), 87)
+        self.assertEqual(len({c["selector"] for c in api_cases if c.get("runner") == "dotnet"}), 42)
 
         min_matches = {c["id"]: c.get("min_trx_matches", 1) for c in api_cases if c.get("runner") == "dotnet"}
-        self.assertEqual(min_matches["API-PRED-01"], 3)
-        self.assertEqual(min_matches["API-PRED-02"], 1)
-        self.assertEqual(min_matches["API-AUTH-01"], 2)
-        self.assertEqual(min_matches["API-ADMIN-01"], 2)
-        self.assertEqual(min_matches["API-GUEST-SAVE-02"], 3)
+        self.assertEqual(
+            {case_id: count for case_id, count in min_matches.items() if count > 1},
+            {
+                "API-ADMIN-01": 2,
+                "API-ADMIN-03": 2,
+                "API-ADMIN-05": 3,
+                "API-AUTH-01": 2,
+                "API-AUTH-05": 3,
+                "API-CATALOG-01": 2,
+                "API-GUEST-SAVE-02": 3,
+                "API-HEALTH-03": 3,
+                "API-HIST-03": 4,
+                "API-HIST-04": 6,
+                "API-PRED-01": 3,
+                "API-PRED-06": 5,
+                "API-PRED-08": 2,
+                "API-PRED-10": 2,
+                "API-PROFILE-02": 5,
+                "API-PROFILE-03": 2,
+            },
+        )
 
         expected_summary_by_tab = {
             "API-HEALTH-01 GET /api/health": "GetHealth",
@@ -153,6 +170,14 @@ class ConfigContractTests(unittest.TestCase):
             "API-ADMIN-01 PUT /api/admin/users/{id}/role": "AdminAuthorization",
             "API-GUEST-SAVE-01 POST /api/predictions/guest/save": "GuestSave",
             "API-HIST-01 GET /api/predictions": "PredictionHistory",
+            "API-HEALTH-03 GET /api/health/deps": "DependencyHealth",
+            "API-RESET-01 POST /api/auth/reset-password": "ResetPassword",
+            "API-IMAGE-01 GET /api/predictions/{id}/images/{imageId}": "PrivateImage",
+            "API-HIST-05 DELETE /api/predictions/{id}": "DeletePrediction",
+            "API-CATALOG-01 DELETE /api/admin/catalog/{kind}/{id}": "DeleteCatalog",
+            "API-PROFILE-01 POST /api/agricultural-profiles": "CreateProfile",
+            "API-PROFILE-02 GET /api/agricultural-profiles/{id}": "ProfileAccess",
+            "API-KNOW-01 GET /api/knowledge-documents/{id}": "PublicKnowledge",
         }
         actual_by_tab: dict[str, set[str]] = {}
         for case in api_cases:
@@ -192,9 +217,39 @@ class ConfigContractTests(unittest.TestCase):
                 code_priorities[cid] = prio
         self.assertEqual(code_priorities, spec_priorities, "Priority mismatch between frontend_e2e_test_specification.md and @case_meta in test_*.py")
 
-    def test_ci_accepts_source_only_pull_requests_and_pushes(self):
-        workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text()
-        self.assertRegex(workflow, r"(?m)^on:\s*\n  pull_request:\n  push:\n  workflow_dispatch:")
+    def test_ci_accepts_source_only_pull_requests_and_limits_pushes_to_main(self):
+        workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")
+        self.assertRegex(
+            workflow,
+            r"(?m)^on:\n  pull_request:\n  push:\n    branches: \[main\]\n  workflow_dispatch:$",
+            "Expect all pull requests, main-only pushes, and manual dispatch",
+        )
+
+    def test_sheets_publish_requires_main_and_the_testcase_gate(self):
+        workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")
+        _, separator, gate_and_sheets = workflow.partition("\n  testcase-gate:\n")
+        self.assertTrue(separator, "Testcase jobs must have an aggregate gate")
+        gate, sheets = gate_and_sheets.split("\n  sheets-sync:\n", 1)
+        self.assertIn(
+            "needs: [workflow-smoke, backend-tests, frontend-tests, playwright-contract, live-contract, test-result-summary]",
+            gate,
+        )
+        self.assertIn("needs: [testcase-gate]", sheets)
+        self.assertIn("success() && github.ref == 'refs/heads/main' &&", sheets)
+        self.assertRegex(sheets, r"- name: Verify current main revision\n\s+run:")
+
+    def test_ci_only_cancels_older_testcase_runs_for_the_same_pr(self):
+        workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")
+        self.assertIn("group: testcase-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}", workflow)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
+
+    def test_ci_uploads_api_trx_before_the_integration_suite(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertLess(
+            workflow.index("name: Upload API TRX for testcase mapping"),
+            workflow.index("name: Run PostgreSQL and adapter integration tests with coverage"),
+            "Publish API evidence before the independent integration suite so the testcase job can reuse it",
+        )
 
     def test_cases_json_schema_guards(self):
         cases = load_cases()

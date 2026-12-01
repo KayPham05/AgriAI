@@ -20,7 +20,7 @@ def _load_result_file(path: Path) -> dict[str, Any]:
     return payload
 
 
-def validate_results(root: Path, expected_ids: set[str] | None = None) -> dict[str, Any]:
+def validate_results(root: Path, expected_ids: set[str] | None = None, *, exact_ids: bool = False) -> dict[str, Any]:
     files = sorted(root.rglob("results.json"))
     if not files:
         raise ValueError(f"no results.json artifact found under {root}")
@@ -54,10 +54,11 @@ def validate_results(root: Path, expected_ids: set[str] | None = None) -> dict[s
     if not cases:
         raise ValueError("result artifacts contain no testcase results")
     if expected_ids is not None:
-        actual_ids = {case["id"] for case in cases}
-        missing = sorted(expected_ids - actual_ids)
+        missing = sorted(expected_ids - seen)
         if missing:
             raise ValueError(f"missing testcase results: {missing}")
+        if exact_ids and (unexpected := sorted(seen - expected_ids)):
+            raise ValueError(f"unexpected testcase results: {unexpected}")
     failed = [
         case["id"] for case in cases
         if case["status"] in {"Failed", "Blocked"}

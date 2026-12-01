@@ -1,7 +1,8 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái (2026-11-29 00:00 +07:00)** — Người dùng yêu cầu commit local các bản sửa review và validation catalogue. Nghiệm thu lại Windows **149/149**; source Python/JSON khớp bản Linux/Python 3.12 **149/149** ngày 28/11. Compile/dry-run pass, giữ nguyên 57 ca và chuỗi deprecation. Push/PR/CI/review/merge/publish chưa thực hiện; không ghi Sheets.
-- **Bằng chứng** — [Nghiệm thu trước commit](tools_structure_review.md#local-commit-verification) · [Validation JSON](tools_structure_review.md#catalogue-shape-validation) · [Đóng F1–F3](tools_structure_review.md#f1-f3-closure) · [API runs trước đó](api_expansion_review.md#local-acceptance).
+- **Trạng thái** — PR #90 đang mở. Hai gate đã pass trên `d319302`. Các sửa đổi sau review đã qua kiểm chứng local và cần được kiểm tra trên lượt Actions của commit mới. [PR #90](https://github.com/KayPham05/AgriAI/pull/90) · [ci-gate](https://github.com/KayPham05/AgriAI/actions/runs/46559129761/job/142343270204) · [testcase-gate](https://github.com/KayPham05/AgriAI/actions/runs/46559129775/job/142343576329).
+- **Nghiệm thu Sheets** — Chờ lượt `sheets-sync` thành công trên đúng SHA sau merge vào `main` và readback 44 dòng API active trên 15 tab.
+- **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch 30 ca API](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
 
 ## Phạm vi
@@ -304,3 +305,69 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 | Dry-run nguyên văn | Baseline | Khớp | Khớp | Khớp | Khớp |
 
 ¹ Fixture Git ban đầu lỗi môi trường Windows, đã cô lập và kiểm chứng lại; không giảm/skip test. Baseline thật có 10 API case chưa publish; đã kiểm riêng snapshot tạm để xác nhận thay đổi cấu trúc không tạo add/update/deprecated. Các bằng chứng Docker/CI/live Sheets ở những mục trước thuộc các lần chạy lịch sử.
+
+### [2026-11-29 00:17 +07:00] Push nhánh và mở PR #83
+
+- **Changed:** Push ba commit `e5d492b`, `fd04355`, `35a5e55` lên `AGRI-145-api-expansion-verified`; mở [PR #83](https://github.com/KayPham05/AgriAI/pull/83), base `main`, với mô tả đầy đủ registry/refactor/validation/Manual preservation và nợ bảo trì. Cập nhật report/tasklog bằng follow-up chỉ gồm tài liệu.
+- **Verified:** SHA remote khớp `35a5e55ccf9809cba4c57a5e87b90d95a4b2224c`; [run push 46168748043](https://github.com/KayPham05/AgriAI/actions/runs/46168748043) có workflow-smoke, backend-tests, frontend-tests, playwright-contract, live-contract, test-result-summary **success**; sheets-sync **skipped** đúng điều kiện nhánh. Local Gitleaks quét đủ **3** commit không có secret. Đây là CI của SHA trước follow-up tài liệu; không tuyên bố CI head mới đã pass.
+- **Remaining:** CI event PR cho head cuối và domain reviewer chưa chấp thuận; chưa merge hoặc publish/readback Sheets. Không chạy lại suite local cho cập nhật tài liệu; source Python/JSON giữ nguyên bản **149/149** đã nghiệm thu.
+
+### [2026-11-30 10:54 +07:00] Rà soát kế hoạch nghiệm thu API P0/P1
+
+- **Changed** — Chốt [ma trận 30 ca và điều kiện nghiệm thu](../../plans/AGRI-145-api-contract-acceptance-plan.md), xử lý trùng ID, mapping route và bằng chứng TRX.
+- **Verified** — Đối chiếu tĩnh 30 ID mới, 29 method hiện có và 1 method cần viết. PR #83 đã merge và [job publish](https://github.com/KayPham05/AgriAI/actions/runs/46239301686/job/141273087782) thành công.
+- **Remaining** — Đọc lại baseline, triển khai, chạy suite và nghiệm thu CI/Sheets cho đợt 30 ca.
+
+### [2026-11-30 17:10 +07:00] Nghiệm thu local 30 ca contract API
+
+- **Changed** — Thêm 30 ID, cập nhật assertion và manifest, lưu TRX theo run ID, kiểm tập ID chính xác và bổ sung fixture 4→44/14→44 giữ Manual. [Ma trận và lý do điều chỉnh](api_contract_acceptance.md).
+- **Verified** — 296/296 API xUnit và 57/57 biến thể thuộc 30 ca mới. 154/154 workflow, 9/9 Vitest, 40/40 Playwright, 2/2 live adapter, đúng 89 artifact Passed. Dry run theo snapshot live có 57 giữ nguyên, 30 thêm, 0 deprecated.
+- **Remaining** — Chờ review local trước khi commit/push và mở PR. Chưa có CI cho revision mới, lượt publish main hoặc readback 44 ca trên Sheets.
+
+### [2026-11-30 17:40 +07:00] Kiểm chứng trước commit và bàn giao preview PR
+
+- **Changed** — Chốt một commit cho nhóm contract API và workflow theo yêu cầu commit/push của người dùng.
+- **Verified** — Chạy mới **296/296 API xUnit**, **57/57** biến thể của 30 ID mới, **154/154 workflow**, 0 fail/skip. Tập artifact nghiệm thu local có đúng 89 ID Passed. [Bằng chứng trước commit](api_contract_acceptance.md#kiểm-chứng-trước-commit).
+- **Remaining** — Người dùng tự mở PR vào `main`. CI theo SHA của PR, domain review, merge và publish/readback Sheets chờ sau bước đó.
+
+### [2026-12-01 00:29 +07:00] Giới hạn push của Testcase workflow ở main
+
+- **Changed** — Thêm `push.branches: [main]` và cập nhật kiểm tra cấu hình. PR tiếp tục chạy khi chỉ đổi mã nguồn. Lượt chạy thủ công và điều kiện ghi Sheets giữ theo cấu hình hiện hành. [Workflow](../../../.github/workflows/testcase-workflow.yml) · [Kiểm tra cấu hình](../../../tools/testcase-workflow/tests/test_config_contracts.py).
+- **Verified** — Lượt [push nhánh làm việc](https://github.com/KayPham05/AgriAI/actions/runs/46402387422) và [PR](https://github.com/KayPham05/AgriAI/actions/runs/46460706039) trước thay đổi đều chạy cùng 6 job, bỏ qua `sheets-sync`. Kiểm tra cấu hình mới từ chối YAML cũ, `actionlint` và **154/154** unittest pass. Dry-run local đọc **87** ca, **0** deprecated.
+- **Remaining** — Đối chiếu sự kiện Actions trên head mới sau push. Domain review, merge và publish/readback Sheets vẫn chờ trên PR #90.
+
+### [2026-12-01 00:55 +07:00] Bổ sung gate, giới hạn ghi Sheets và dùng lại TRX
+
+- **Changed** — `testcase-gate` kiểm sáu job gồm xác thực artifact. Ghi Sheets yêu cầu gate xanh và checkout `main` hiện hành. Lượt cũ chỉ bị hủy trong cùng PR. Testcase workflow dùng lại TRX của CI khi khớp sự kiện, checkout SHA, run/attempt và SHA-256. Khi thiếu báo cáo, runner chạy API trực tiếp sau live contract. [Cấu hình testcase](../../../.github/workflows/testcase-workflow.yml) · [Producer CI](../../../.github/workflows/ci.yml).
+- **Verified** — `actionlint`, `compileall`, **160/160** unittest, dry-run **87** ca và **20/20** tình huống gate local đạt. Bộ đánh giá biểu thức GitHub Actions chạy **72/72** tổ hợp ghi Sheets và xác nhận nhóm hủy lượt chạy theo PR. Dùng lại TRX gốc **296/296** từ [CI lịch sử](https://github.com/KayPham05/AgriAI/actions/runs/46474198359) trong fixture local tạo **43/43** kết quả API và giữ bytes gốc. Bộ artifact kết hợp fixture qua bộ xác thực **89/89** ID. Có kiểm tra âm cho SHA, event, attempt, checksum và API outcome.
+- **Remaining** — Quyền `write` hiện tại chưa sửa được ruleset và environment, xác nhận qua API và GitHub Settings. Cần quản trị viên áp required checks `ci-gate` và `testcase-gate`, giới hạn environment `testcase-sheets` ở `main`, rồi đọc lại cấu hình. Kiểm chứng GitHub Actions trên revision mới và nghiệm thu Sheets sau merge còn chờ.
+
+### [2026-12-01 01:00 +07:00] Kiểm tra chính xác ref trước khi nạp khóa Sheets
+
+- **Changed** — Bước kiểm tra phiên bản yêu cầu `GITHUB_REF` khớp chính xác `refs/heads/main` trước khi đối chiếu SHA và nạp khóa. Phép so sánh chuỗi trong biểu thức GitHub Actions bỏ qua chữ hoa, chữ thường. [Guard](../../../tools/testcase-workflow/verify_publish_revision.py) · [GitHub Docs](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#operators).
+- **Verified** — Test mới tái hiện việc ref khác `main` được chấp nhận khi trùng SHA, sau sửa chặn `MAIN`, nhánh khác, tag và ref rỗng trước khi gọi Git. **5/5** test kiểm tra publish, **161/161** unittest toàn bộ, `actionlint` và `git diff --check` đạt.
+- **Remaining** — Quyền quản trị GitHub và kiểm chứng sau push vẫn chờ. PR #90 còn mở, commit remote vẫn là `38166cb`.
+
+### [2026-12-01 08:49 +07:00] Xác nhận cấu hình GitHub và ổn định kiểm tra report Playwright
+
+- **Changed** — Người dùng lưu required checks và chính sách nhánh của environment. Runner Playwright so sánh dấu vết của file và SHA-256 để nhận diện nội dung mới khi timestamp trùng. [Runner](../../../tools/testcase-workflow/tcworkflow/runners/executors.py) · [Regression test](../../../tools/testcase-workflow/tests/test_case_runners.py).
+- **Verified** — API GitHub xác nhận `main_protection` Active với `ci-gate` và `testcase-gate` từ GitHub Actions, đồng thời `testcase-sheets` chỉ cho phép `main`. Regression test ép cùng timestamp và kích thước thất bại trước sửa, đạt **100/100** lần sau sửa. **161/161** unittest, `actionlint`, `compileall`, `git diff --check` và dry-run **87** ca đạt. [Ruleset](https://api.github.com/repos/KayPham05/AgriAI/rulesets/24791960) · [Chính sách environment](https://api.github.com/repos/KayPham05/AgriAI/environments/testcase-sheets/deployment-branch-policies).
+- **Remaining** — Xác nhận cả hai gate trên head sau push, đối chiếu việc dùng lại TRX trong Actions. Publish và readback Sheets chờ sau domain review và merge.
+
+### [2026-12-01 08:56 +07:00] Tải TRX lên trước nhóm integration
+
+- **Changed** — CI chạy và tải TRX API lên trước nhóm PostgreSQL/adapter integration. Hai suite tiếp tục có cùng điều kiện chạy và coverage riêng; CI vẫn tổng hợp khi cả ba suite backend thành công. Bổ sung regression test thứ tự upload.
+- **Verified** — Trên `f17668a`, bước tìm TRX hoàn tất lúc `08:55:07 +07:00` và CI tải artifact lên lúc `08:55:28 +07:00`. Đường chạy API dự phòng và `ci-gate` thành công. Regression thứ tự thất bại trước sửa; fresh **162/162** unittest, `actionlint` và `git diff --check` đạt sau sửa. [CI lượt đầu](https://github.com/KayPham05/AgriAI/actions/runs/46556571263) · [Testcase lượt đầu](https://github.com/KayPham05/AgriAI/actions/runs/46556571280).
+- **Remaining** — Kiểm chứng đường tái sử dụng TRX và hai gate trên GitHub ở commit follow-up. Publish và readback Sheets chờ merge.
+
+### [2026-12-01 10:29 +07:00] Xử lý các điểm nhỏ sau review PR #90
+
+- **Changed** — Cho phép lưu TRX khi thư mục run đã tồn tại và chỉ chuẩn bị tab chi tiết API khi có cấu hình cùng testcase API. Workbook API vẫn lưu journal/snapshot của cả lượt sync. `API-RESET-03` tiếp tục kiểm chứng 401, cấu trúc mã công khai và DB reason `password_reset`. Follow-up backend cần sửa ánh xạ mã HTTP từ `admin_logout` thành `password_reset` cho phiên bị thu hồi do reset, giữ `admin_logout` cho thao tác của quản trị viên, rồi siết assertion thành `code == "password_reset"`.
+- **Verified** — Fresh **163/163** unittest. Regression lưu TRX tái hiện `FileExistsError` trước sửa và pass sau sửa. TRX import sai định dạng vẫn giữ nguồn CI và đường dẫn TRX trên **2/2** bản ghi. Dry-run có **87** ca, gồm **44** API trên **15** tab. Hai gate trên `d319302` pass ở attempt **1**. Job backend tìm và dùng lại TRX thành công, bỏ qua lượt chạy API dự phòng. [CI](https://github.com/KayPham05/AgriAI/actions/runs/46559129761) · [Job dùng lại TRX](https://github.com/KayPham05/AgriAI/actions/runs/46559129775/job/142343374243).
+- **Remaining** — Chờ review và merge. `sheets-sync` skip trên event PR. Sau merge, xác nhận job `sheets-sync` của SHA trên `main`, đọc lại đúng tập ID và trạng thái của **44 dòng active / 15 tab**, đối chiếu overview cùng `results.json`, TRX và metadata run/attempt. [Job Sheets của PR](https://github.com/KayPham05/AgriAI/actions/runs/46559129775/job/142343629643) · [Tiêu chí nghiệm thu](../../plans/AGRI-145-api-contract-acceptance-plan.md).
+
+### [2026-12-01 10:32 +07:00] Kiểm chứng lại trước khi push thay đổi sau review
+
+- **Changed** — Fast-forward nhánh local lên `d319302` trước khi đóng gói thay đổi sau review theo yêu cầu push. Hai revision trước và sau fast-forward có cùng cây Git.
+- **Verified** — Chạy lại **163/163** unittest, gồm regression thư mục TRX và fixture Sheets với hai baseline **4→44** và **14→44**. Dry-run có **87** ca, **44** ID API phân biệt trên **15** tab và **0** deprecated. `compileall` đạt. Test hook end-to-end bị sandbox Windows chặn ở lần đầu, sau đó **9/9** Git hook test đạt khi chạy lại ngoài sandbox.
+- **Remaining** — Đối chiếu hai gate của commit mới trên PR #90. Nghiệm thu Sheets chờ commit đã merge vào `main`.

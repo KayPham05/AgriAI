@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.Common.Interfaces.Services;
 using AgriVision.Application.DTOs.Auth;
 using AgriVision.Application.DTOs.Prediction;
@@ -50,6 +51,9 @@ public partial class GuestPredictionsControllerTests : IClassFixture<AgriVisionF
         using var response = await client.PostAsync("/api/predictions", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Headers.WwwAuthenticate.Should().ContainSingle().Which.Scheme.Should().Be("Bearer");
+        response.Headers.Location.Should().BeNull();
+        (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
         predictor.Calls.Should().Be(0);
         storage.Calls.Should().Be(0);
         (await ReadStoredIdsAsync()).Should().BeEquivalentTo(before);
@@ -117,12 +121,20 @@ public partial class GuestPredictionsControllerTests : IClassFixture<AgriVisionF
     {
         using var client = _factory.CreateClient();
         var before = await ReadStoredIdsAsync();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var plantIds = await db.Plants.Select(plant => plant.Id).ToArrayAsync();
+        var diseaseIds = await db.Diseases.Select(disease => disease.Id).ToArrayAsync();
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
 
         using var response = await client.SendAsync(request);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Headers.WwwAuthenticate.Should().ContainSingle().Which.Scheme.Should().Be("Bearer");
+        (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
         (await ReadStoredIdsAsync()).Should().BeEquivalentTo(before);
+        (await db.Plants.Select(plant => plant.Id).ToArrayAsync()).Should().BeEquivalentTo(plantIds);
+        (await db.Diseases.Select(disease => disease.Id).ToArrayAsync()).Should().BeEquivalentTo(diseaseIds);
     }
 
     [Trait("ApiCase", "existing.GuestPredictionsControllerTests.MissingUserIdentity_ShouldNotAccessHistory")]
@@ -153,10 +165,30 @@ public partial class GuestPredictionsControllerTests : IClassFixture<AgriVisionF
         using var client = application.CreateClient();
         var before = await ReadStoredIdsAsync();
         using var request = CreateImageRequest(fileName, empty);
+        if (fileName is null)
+            request.Add(new StringContent("fixture"), "unrelated");
 
         using var response = await client.PostAsync("/api/predictions", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Headers.Location.Should().BeNull();
+        var error = await ApiTestClient.Json(response);
+        if (fileName is null)
+        {
+            response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+            error.GetProperty("status").GetInt32().Should().Be(400);
+            var fileError = error.GetProperty("errors").EnumerateObject().Should().ContainSingle(item =>
+                item.Name.Equals("file", StringComparison.OrdinalIgnoreCase), "the multipart response was {0}", error.GetRawText());
+            fileError.Which.Value.EnumerateArray().Should().ContainSingle().Which.GetString()
+                .Should().Be("The File field is required.");
+        }
+        else
+        {
+            error.GetProperty("statusCode").GetInt32().Should().Be(400);
+            error.GetProperty("message").GetString().Should().StartWith(empty
+                ? "No image file uploaded."
+                : "Invalid file extension '.txt'.");
+        }
         predictor.Calls.Should().Be(0);
         storage.Calls.Should().Be(0);
         (await ReadStoredIdsAsync()).Should().BeEquivalentTo(before);
@@ -178,6 +210,12 @@ public partial class GuestPredictionsControllerTests : IClassFixture<AgriVisionF
         using var response = await client.PostAsync("/api/predictions", request);
 
         response.StatusCode.Should().Be(status);
+        response.Headers.Location.Should().BeNull();
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+        var error = await ApiTestClient.Json(response);
+        error.GetProperty("statusCode").GetInt32().Should().Be((int)status);
+        error.GetProperty("message").GetString().Should().Be("AI test failure.");
+        error.TryGetProperty("guestToken", out _).Should().BeFalse();
         predictor.Calls.Should().Be(1);
         predictor.ReceivedStream!.CanRead.Should().BeFalse();
         storage.Calls.Should().Be(0);
