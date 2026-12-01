@@ -194,11 +194,17 @@ public partial class GuestPredictionsControllerTests : IClassFixture<AgriVisionF
         (await ReadStoredIdsAsync()).Should().BeEquivalentTo(before);
     }
 
-    [Trait("ApiCase", "existing.GuestPredictionsControllerTests.GuestAiFailure_ShouldNotReturnSuccessOrPersistData")]
-    [Theory]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
-    [InlineData(HttpStatusCode.BadGateway)]
-    public async Task GuestAiFailure_ShouldNotReturnSuccessOrPersistData(HttpStatusCode status)
+    [Fact]
+    [Trait("ApiCase", "predictions.guest.ai_unavailable")]
+    public Task GuestAiUnavailable_Returns503WithoutPersistingData() =>
+        AssertGuestAiFailure(HttpStatusCode.ServiceUnavailable);
+
+    [Fact]
+    [Trait("ApiCase", "predictions.guest.ai_bad_gateway")]
+    public Task GuestAiFailedResponse_Returns502WithoutPersistingData() =>
+        AssertGuestAiFailure(HttpStatusCode.BadGateway);
+
+    private async Task AssertGuestAiFailure(HttpStatusCode status)
     {
         var predictor = new RecordingPredictor { Error = new AiServiceException("AI test failure.", status) };
         var storage = new RejectingStorage();

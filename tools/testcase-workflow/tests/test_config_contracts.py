@@ -128,37 +128,31 @@ class ConfigContractTests(unittest.TestCase):
         api_group_ids = groups["api"]["case_ids"]
         self.assertEqual(len(api_group_ids), len(set(api_group_ids)))
         self.assertEqual(set(api_group_ids), dotnet_ids)
-        self.assertEqual(len(dotnet_ids), 42)
+        self.assertEqual(len(dotnet_ids), 50)
 
         live_api_ids = {c["id"] for c in cases if c["kind"] == "api" and c.get("runner") in {"health", "guest_prediction"}}
         self.assertEqual(live_api_ids, {"API-HEALTH-01", "API-PRED-GUEST-01"})
         self.assertEqual(live_api_ids & set(api_group_ids), set())
 
         api_cases = [c for c in cases if c["kind"] == "api"]
-        self.assertEqual(len(api_cases), 44)
-        self.assertEqual(len(cases), 87)
-        self.assertEqual(len({c["selector"] for c in api_cases if c.get("runner") == "dotnet"}), 42)
+        self.assertEqual(len(api_cases), 52)
+        self.assertEqual(len(cases), 95)
+        self.assertEqual(len({c["selector"] for c in api_cases if c.get("runner") == "dotnet"}), 50)
 
         min_matches = {c["id"]: c.get("min_trx_matches", 1) for c in api_cases if c.get("runner") == "dotnet"}
         self.assertEqual(
             {case_id: count for case_id, count in min_matches.items() if count > 1},
             {
-                "API-ADMIN-01": 2,
-                "API-ADMIN-03": 2,
                 "API-ADMIN-05": 3,
                 "API-AUTH-01": 2,
                 "API-AUTH-05": 3,
                 "API-CATALOG-01": 2,
-                "API-GUEST-SAVE-02": 3,
-                "API-HEALTH-03": 3,
+                "API-GUEST-SAVE-02": 2,
                 "API-HIST-03": 4,
                 "API-HIST-04": 6,
                 "API-PRED-01": 3,
                 "API-PRED-06": 5,
-                "API-PRED-08": 2,
-                "API-PRED-10": 2,
                 "API-PROFILE-02": 5,
-                "API-PROFILE-03": 2,
             },
         )
 
@@ -185,6 +179,80 @@ class ConfigContractTests(unittest.TestCase):
         self.assertEqual(set(actual_by_tab), set(expected_summary_by_tab))
         for tab, expected_name in expected_summary_by_tab.items():
             self.assertEqual(actual_by_tab[tab], {expected_name}, f"inconsistent summary_name for {tab}")
+
+    def test_api_split_keeps_distinct_selectors_and_existing_tabs(self):
+        expected_suffixes = {
+            "CreatePrediction": {"PRED-01", "PRED-02", "PRED-03", "PRED-04", "PRED-06", "PRED-07",
+                                 "PRED-08", "PRED-09", "PRED-10", "PRED-11", "PRED-12", "PRED-13", "PRED-GUEST-01"},
+            "GetHealth": {"HEALTH-01", "HEALTH-02"},
+            "Login": {"AUTH-01", "AUTH-03", "AUTH-04", "AUTH-05", "AUTH-06"},
+            "GetMe": {"AUTH-02"},
+            "AdminAuthorization": {"ADMIN-01", "ADMIN-02", "ADMIN-03", "ADMIN-04", "ADMIN-05", "ADMIN-06", "ADMIN-07"},
+            "GuestSave": {"GUEST-SAVE-01", "GUEST-SAVE-02", "GUEST-SAVE-03", "GUEST-SAVE-05"},
+            "PredictionHistory": {"HIST-01", "HIST-02", "HIST-03", "HIST-04"},
+            "DependencyHealth": {"HEALTH-03", "HEALTH-05", "HEALTH-06"},
+            "ResetPassword": {"RESET-01", "RESET-02", "RESET-03"},
+            "PrivateImage": {"IMAGE-01"},
+            "DeletePrediction": {"HIST-05"},
+            "DeleteCatalog": {"CATALOG-01", "CATALOG-02"},
+            "CreateProfile": {"PROFILE-01", "PROFILE-04"},
+            "ProfileAccess": {"PROFILE-02", "PROFILE-03", "PROFILE-05"},
+            "PublicKnowledge": {"KNOW-01"},
+        }
+        cases_by_id = {case["id"]: case for case in load_cases() if case["kind"] == "api"}
+        actual_suffixes: dict[str, set[str]] = {}
+        for case in cases_by_id.values():
+            actual_suffixes.setdefault(case["summary_name"], set()).add(case["id"].removeprefix("API-"))
+        self.assertEqual(actual_suffixes, expected_suffixes)
+
+        expected_cases = {
+            "HEALTH-03": ("HealthContractTests", "Dependencies_ReportsHealthyAiAndDatabase",
+                          "health.dependencies.healthy"),
+            "HEALTH-05": ("HealthContractTests", "Dependencies_ReportsAiHttpFailureAndHealthyDatabase",
+                          "health.dependencies.http_failure"),
+            "HEALTH-06": ("HealthContractTests", "Dependencies_ReportsAiTransportFailureAndHealthyDatabase",
+                          "health.dependencies.transport_failure"),
+            "PROFILE-03": ("AgriculturalProfilesControllerTests", "OtherUser_CannotReadChangeOrDeleteProfile",
+                            "profiles.foreign_user"),
+            "PROFILE-05": ("AgriculturalProfilesControllerTests", "OtherAdmin_CannotReadChangeOrDeleteProfile",
+                            "profiles.foreign_admin"),
+            "ADMIN-01": ("AdminContractTests", "AllAdminRoutes_RejectGuest", "admin.authorization.guest"),
+            "ADMIN-03": ("AdminContractTests", "Deactivation_RevokesTargetSessionAndAppearsInBothAuditAliases",
+                         "admin.deactivate_revokes_and_audits"),
+            "ADMIN-06": ("AdminContractTests", "AllAdminRoutes_RejectOrdinaryUser", "admin.authorization.user"),
+            "ADMIN-07": ("AdminContractTests", "RoleChange_RevokesTargetSessionAndAppearsInBothAuditAliases",
+                         "admin.role_change_revokes_and_audits"),
+            "GUEST-SAVE-02": ("GuestPredictionsControllerTests", "GuestSave_RejectsMalformedToken",
+                              "predictions.guest.save_invalid_token"),
+            "GUEST-SAVE-05": ("GuestPredictionsControllerTests", "GuestSave_RejectsUnknownToken",
+                              "predictions.guest.save_unknown_token"),
+            "PRED-08": ("GuestPredictionsControllerTests", "GuestAiUnavailable_Returns503WithoutPersistingData",
+                        "predictions.guest.ai_unavailable"),
+            "PRED-10": ("PredictionContractTests", "FailedAi_DoesNotCreateHistoryOrOrphanObject",
+                        "predictions.ai_failure_no_persistence"),
+            "PRED-12": ("GuestPredictionsControllerTests", "GuestAiFailedResponse_Returns502WithoutPersistingData",
+                        "predictions.guest.ai_bad_gateway"),
+            "PRED-13": ("PredictionContractTests", "FailedStorage_DoesNotCreateHistoryOrOrphanObject",
+                        "predictions.storage_failure_no_persistence"),
+        }
+        for suffix, (test_class, method, trait) in expected_cases.items():
+            with self.subTest(case_id=f"API-{suffix}"):
+                case = cases_by_id[f"API-{suffix}"]
+                selector = f"FullyQualifiedName=AgriVision.ApiTests.Controllers.{test_class}.{method}"
+                self.assertEqual(case["selector"], selector)
+                source_class = "GuestPredictionSaveTests" if suffix.startswith("GUEST-SAVE-") else test_class
+                source_path = f"backend/tests/AgriVision.ApiTests/Controllers/{source_class}.cs"
+                self.assertEqual(case["source_test"], source_path)
+                source = (ROOT / source_path).read_text(encoding="utf-8")
+                attrs = re.search(
+                    rf"((?:^    \[[^\n]+\]\n)+)^    public (?:async )?Task {method}\(",
+                    source, re.MULTILINE,
+                )
+                self.assertIsNotNone(attrs, selector)
+                is_theory = suffix == "GUEST-SAVE-02"
+                self.assertIn("[Theory]" if is_theory else "[Fact]", attrs[1])
+                self.assertEqual(attrs[1].count("[InlineData("), 2 if is_theory else 0)
+                self.assertEqual(re.findall(r'\[Trait\("ApiCase", "([^"]+)"\)\]', attrs[1]), [trait])
 
     def test_automated_e2e_and_manual_cases_are_strictly_separated(self):
         import re

@@ -12,11 +12,17 @@ namespace AgriVision.ApiTests.Controllers;
 
 public class AdminContractTests(AgriVisionFactory factory) : IClassFixture<AgriVisionFactory>
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    [Trait("ApiCase", "admin.authorization")]
-    public async Task AllAdminRoutes_RejectGuestAndOrdinaryUser(bool authenticated)
+    [Fact]
+    [Trait("ApiCase", "admin.authorization.guest")]
+    public Task AllAdminRoutes_RejectGuest() =>
+        AssertAdminRoutesReject(authenticated: false);
+
+    [Fact]
+    [Trait("ApiCase", "admin.authorization.user")]
+    public Task AllAdminRoutes_RejectOrdinaryUser() =>
+        AssertAdminRoutesReject(authenticated: true);
+
+    private async Task AssertAdminRoutesReject(bool authenticated)
     {
         using var client = factory.CreateClient();
         if (authenticated) await ApiTestClient.Register(client);
@@ -185,11 +191,17 @@ public class AdminContractTests(AgriVisionFactory factory) : IClassFixture<AgriV
         (await scope.ServiceProvider.GetRequiredService<AppDbContext>().AdminAuditLogs.CountAsync(x => x.TargetUserId == user.User.Id)).Should().Be(0);
     }
 
-    [Theory]
-    [InlineData("status", "DeactivateUser")]
-    [InlineData("role", "ChangeRoleTo_Admin")]
-    [Trait("ApiCase", "admin.change_revokes_and_audits")]
-    public async Task StatusOrRoleChange_RevokesTargetSessionsAndBothAuditAliasesShowActorAndTarget(string operation, string action)
+    [Fact]
+    [Trait("ApiCase", "admin.deactivate_revokes_and_audits")]
+    public Task Deactivation_RevokesTargetSessionAndAppearsInBothAuditAliases() =>
+        AssertSessionRevocationAndAudit("status", "DeactivateUser");
+
+    [Fact]
+    [Trait("ApiCase", "admin.role_change_revokes_and_audits")]
+    public Task RoleChange_RevokesTargetSessionAndAppearsInBothAuditAliases() =>
+        AssertSessionRevocationAndAudit("role", "ChangeRoleTo_Admin");
+
+    private async Task AssertSessionRevocationAndAudit(string operation, string action)
     {
         using var admin = factory.CreateClient();
         var actor = await ApiTestClient.Admin(admin, factory);

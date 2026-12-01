@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-145-api-expansion-verified` | **Pull request:** [#90](https://github.com/KayPham05/AgriAI/pull/90).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — Chờ hai gate của commit sửa review, domain review, merge và nghiệm thu Sheets trên `main`.
+- **Next / Blocker** — Review lại đợt tách 44→52 đã hoàn tất. Chờ hai gate, publish trên `main` và readback trước khi mở rộng 52→86.
 
 ## Log
 
@@ -311,6 +311,18 @@
 - **Changed** — Fast-forward local tới head PR `d319302` và rà soát phạm vi commit sau review.
 - **Verified** — Fresh **163/163** unittest, **9/9** Git hook test, `compileall` và dry-run **87** ca đạt. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-1032-0700-kiểm-chứng-lại-trước-khi-push-thay-đổi-sau-review).
 - **Remaining** — Xác nhận hai gate trên commit mới. Sau merge, kiểm tra lượt Sheets sync và readback **44** dòng API active trên **15** tab.
+
+### [2026-12-01 18:34 +07:00] Kiểm thử local đợt tách 44→52 ID API
+
+- **Changed** — Tách bảy nhóm xUnit thành 15 selector và cập nhật registry, nhóm chạy, manifest cùng fixture Sheets.
+- **Verified** — **296/296** xUnit, **51/51** bản ghi API local, **166/166** workflow unittest và `compileall` đạt. Dry-run thêm **8**, di chuyển **0**, ngừng dùng **0**. Hai lượt fixture đạt **52 ID/15 tab**, snapshot **95 ID, 0 pending**, Manual overlap **0**. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-1834-0700-kiểm-thử-local-đợt-tách-4452-id-api).
+- **Remaining** — Chờ review trước commit, hai gate, **97** bản ghi CI, publish trên `main` và readback **52/52 Passed**.
+
+### [2026-12-01 18:53 +07:00] Kiểm chứng lại đợt tách sau review
+
+- **Changed** — Sửa bốn finding về mapping, công thức dashboard, nội dung ô và baseline lịch sử của fixture API.
+- **Verified** — Fresh **166/166** workflow unittest, **9/9** Git hook test, `compileall` và dry-run đạt. Các phép thử lỗi trong bộ nhớ cho kết quả mong đợi. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-1853-0700-kiểm-chứng-lại-đợt-tách-sau-review).
+- **Remaining** — Hai gate, **97** bản ghi CI, publish trên `main` và readback **52/52 Passed**.
 
 ## Còn lại
 

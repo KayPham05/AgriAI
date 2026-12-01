@@ -14,12 +14,22 @@ namespace AgriVision.ApiTests.Controllers;
 
 public class HealthContractTests(AgriVisionFactory factory) : IClassFixture<AgriVisionFactory>
 {
-    [Theory]
-    [InlineData(200, HttpStatusCode.OK, "Healthy", "Healthy")]
-    [InlineData(503, HttpStatusCode.ServiceUnavailable, "Degraded", "Unreachable")]
-    [InlineData(0, HttpStatusCode.ServiceUnavailable, "Degraded", "Unreachable")]
-    [Trait("ApiCase", "health.dependencies.states")]
-    public async Task Dependencies_ReportsHttpAndTransportFailureWithoutChangingDbHealth(int upstreamStatus, HttpStatusCode expected, string status, string aiCheck)
+    [Fact]
+    [Trait("ApiCase", "health.dependencies.healthy")]
+    public Task Dependencies_ReportsHealthyAiAndDatabase() =>
+        AssertDependencyHealth(200, HttpStatusCode.OK, "Healthy", "Healthy");
+
+    [Fact]
+    [Trait("ApiCase", "health.dependencies.http_failure")]
+    public Task Dependencies_ReportsAiHttpFailureAndHealthyDatabase() =>
+        AssertDependencyHealth(503, HttpStatusCode.ServiceUnavailable, "Degraded", "Unreachable");
+
+    [Fact]
+    [Trait("ApiCase", "health.dependencies.transport_failure")]
+    public Task Dependencies_ReportsAiTransportFailureAndHealthyDatabase() =>
+        AssertDependencyHealth(0, HttpStatusCode.ServiceUnavailable, "Degraded", "Unreachable");
+
+    private async Task AssertDependencyHealth(int upstreamStatus, HttpStatusCode expected, string status, string aiCheck)
     {
         using var app = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {

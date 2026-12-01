@@ -34,27 +34,31 @@ PUBLISHED_API_SUMMARY = {
     "API-GUEST-SAVE-01 POST /api/predictions/guest/save": "GuestSave",
     "API-HIST-01 GET /api/predictions": "PredictionHistory",
 }
+ACCEPTANCE_API_CASES = registry_loader.load_cases(Path(__file__).with_name("api_split_baseline.json"))
 
 
 class ApiExpansionHarness(InMemorySheetsClient):
     def __init__(self, *, extra_report_rows_before_manual: list[list[str]] | None = None,
-                 prior_api_count: int = 4, accept_contract_expansion: bool = False) -> None:
+                 prior_api_count: int = 4, target_api_cases: list[dict[str, Any]] | None = None,
+                 baseline_api_cases: list[dict[str, Any]] | None = None) -> None:
         self.sheets_cfg = registry_loader.load_sheets()
-        self.all_cases = [
-            case for case in registry_loader.load_cases()
-            if accept_contract_expansion or case["kind"] != "api" or case["id"] in PUBLISHED_API_IDS
-        ]
-        baseline_ids = {4: INITIAL_API_IDS, 14: PUBLISHED_API_IDS}[prior_api_count]
-        self.prior_cases = [
-            case for case in self.all_cases if case["kind"] != "api" or case["id"] in baseline_ids
-        ]
-        if accept_contract_expansion:
-            self.prior_cases = [
+        all_cases = registry_loader.load_cases()
+        other_cases = [case for case in all_cases if case["kind"] != "api"]
+        use_legacy_prediction_design = target_api_cases is not None and baseline_api_cases is None
+        if target_api_cases is None:
+            target_api_cases = [case for case in ACCEPTANCE_API_CASES if case["id"] in PUBLISHED_API_IDS]
+        self.all_cases = other_cases + target_api_cases
+        if baseline_api_cases is None:
+            baseline_ids = {4: INITIAL_API_IDS, 14: PUBLISHED_API_IDS}[prior_api_count]
+            baseline_api_cases = [case for case in target_api_cases if case["id"] in baseline_ids]
+        if use_legacy_prediction_design:
+            baseline_api_cases = [
                 {**case, "expected_status": "400 Bad Request (4xx contract)",
                  "expected_body": "Validation error response; no prediction payload returned",
                  "expected_database": "No storage upload, no AI call, no DB prediction"}
-                if case["id"] == "API-PRED-01" else case for case in self.prior_cases
+                if case["id"] == "API-PRED-01" else case for case in baseline_api_cases
             ]
+        self.prior_cases = other_cases + baseline_api_cases
         self.api_sid = self.sheets_cfg["api"]["id"]
         self.vp_sid = self.sheets_cfg["viewpoint"]["id"]
         self.screen_sid = self.sheets_cfg["screen"]["id"]
@@ -89,16 +93,19 @@ class ApiExpansionHarness(InMemorySheetsClient):
         old_res = {"status": "Passed", "execution": "Auto", "evidence": "old-ev"}
         api_map, scr_map = self.sheets_cfg["api"]["detail_mapping"], self.sheets_cfg["screen"]["detail_mapping"]
         api_detail_header = [[""] * 13 for _ in range(12)] + API_HEADERS + [["Validate"]]
+        api_summary = PUBLISHED_API_SUMMARY | {
+            case["detail_tab"]: case["summary_name"] for case in baseline_api_cases
+        }
         api_detail_rows = {
             tab: [build_sheet_row(c, api_map, old_res, detail_mode="api_table")
                   for c in self.prior_cases if c["detail_tab"] == tab]
-            for tab in PUBLISHED_API_SUMMARY
+            for tab in api_summary
         }
         api_detail_rows = {tab: rows for tab, rows in api_detail_rows.items() if rows}
         api_report_rows = []
         for idx, (tab, rows) in enumerate(api_detail_rows.items(), start=1):
             cnt = str(len(rows))
-            api_report_rows.append([str(idx), tab, PUBLISHED_API_SUMMARY[tab], cnt, cnt, "0", "0", "0", cnt,
+            api_report_rows.append([str(idx), tab, api_summary[tab], cnt, cnt, "0", "0", "0", cnt,
                                     "0", "0", "Test Done", "100%", ""])
         self.books: dict[str, dict[str, list[list[str]]]] = {
             self.api_sid: {
@@ -107,8 +114,8 @@ class ApiExpansionHarness(InMemorySheetsClient):
                     ["No.", "Sheet name", "API name", "Total Testcase", "Result", "", "", "", "Excution", "", "", "Status Testing", "Progress", "Remarks"],
                     ["", "", "", "", "Passed", "Failed", "Blocked", "Not run", "Automation", "Manual", "N/A"],
                     *api_report_rows,
-                    ["", "", "Total", str(prior_api_count), str(prior_api_count), "0", "0", "0",
-                     str(prior_api_count), "0", "0", "", "100%", ""],
+                    ["", "", "Total", str(len(baseline_api_cases)), str(len(baseline_api_cases)), "0", "0", "0",
+                     str(len(baseline_api_cases)), "0", "0", "", "100%", ""],
                 ],
                 "Template": deepcopy(api_detail_header) + [[""] * 13 for _ in range(40)],
                 **{tab: deepcopy(api_detail_header) + rows for tab, rows in api_detail_rows.items()},
