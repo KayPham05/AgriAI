@@ -10,10 +10,14 @@ on:
   workflow_dispatch:
     inputs:
       force_sheets_sync:
-        description: "Run protected Google Sheets sync"
+        description: "Run protected Google Sheets sync on main"
         required: false
         default: false
         type: boolean
+
+concurrency:
+  group: testcase-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   workflow-smoke:
@@ -89,21 +93,41 @@ jobs:
           if-no-files-found: warn
 
   backend-tests:
-    needs: [workflow-smoke]
+    needs: [workflow-smoke, live-contract]
+    if: ${{ !cancelled() && needs.workflow-smoke.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    env:
+      AGRIVISION_RESULT_DIR: .cache/test-results/backend
     steps:
       - uses: actions/checkout@v4
+      - name: Find CI API TRX for the tested checkout
+        id: ci-evidence
+        if: ${{ github.event_name != 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if python3 tools/testcase-workflow/tcworkflow/runners/ci_api_artifact.py fetch .cache/ci-api-trx "$CI_HEAD_SHA"; then
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Map verified CI API TRX to testcase IDs
+        if: ${{ steps.ci-evidence.outputs.found == 'true' }}
+        run: python3 tools/testcase-workflow/workflow.py run api --ci-artifact .cache/ci-api-trx
       - uses: actions/setup-dotnet@v4
+        if: ${{ steps.ci-evidence.outputs.found != 'true' }}
         with:
           dotnet-version: "9.0.x"
       - name: Restore and run API tests
-        env:
-          AGRIVISION_RESULT_DIR: .cache/test-results/backend
+        if: ${{ steps.ci-evidence.outputs.found != 'true' }}
         run: |
           docker info --format '{{.ServerVersion}}'
           dotnet restore backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj
-          python tools/testcase-workflow/workflow.py run api
+          python3 tools/testcase-workflow/workflow.py run api
       - name: Upload backend results
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -228,11 +252,29 @@ jobs:
             --expected-id API-HEALTH-01 \
             --expected-id API-PRED-GUEST-01
 
+  testcase-gate:
+    needs: [workflow-smoke, backend-tests, frontend-tests, playwright-contract, live-contract, test-result-summary]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every testcase job to succeed
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          results = json.loads(os.environ['JOB_RESULTS'])
+          for name, job in results.items():
+              print(f"{name}: {job['result']}")
+          sys.exit(0 if results and all(job['result'] == 'success' for job in results.values()) else 1)
+          PY
+
   sheets-sync:
-    needs: [backend-tests, frontend-tests, playwright-contract, live-contract, test-result-summary]
+    needs: [testcase-gate]
     if: >-
-      ${{ success() &&
-          ((github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AGRIVISION_WRITE_SHEETS == 'true') ||
+      ${{ success() && github.ref == 'refs/heads/main' &&
+          ((github.event_name == 'push' && vars.AGRIVISION_WRITE_SHEETS == 'true') ||
            (github.event_name == 'workflow_dispatch' && inputs.force_sheets_sync == true)) }}
     runs-on: ubuntu-latest
     environment: testcase-sheets
@@ -252,7 +294,6 @@ jobs:
       - name: Install workflow dependencies
         run: python -m pip install -r tools/testcase-workflow/requirements.txt
       - name: Verify current main revision
-        if: ${{ github.ref == 'refs/heads/main' }}
         run: python tools/testcase-workflow/verify_publish_revision.py
       - name: Decode Service Account key
         env:

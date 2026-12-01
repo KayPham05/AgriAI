@@ -9,12 +9,14 @@ import uuid
 from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
 from stat import S_ISREG
 from typing import Any
 
 from tcworkflow.registry import loader as registry_loader, state as registry_state
+from tcworkflow.runners.ci_api_artifact import REPORT_NAME, read_source
 from tcworkflow.runners.http_checks import check_guest_prediction, check_health
 from tcworkflow.registry.state import CaseResult
 from tcworkflow.runners.reports import (
@@ -28,10 +30,14 @@ from tcworkflow.runners.reports import (
 )
 
 
-def _emit_result(result: CaseResult, trx_reference: str) -> None:
-    if trx_reference:
-        evidence = result.evidence or f"run_id={result.run_id}"
-        result = replace(result, evidence=f"{evidence}; trx={trx_reference}")
+def _emit_result(result: CaseResult, trx_reference: str, source: str = "") -> None:
+    if trx_reference or source:
+        evidence = [result.evidence or f"run_id={result.run_id}"]
+        if trx_reference:
+            evidence.append(f"trx={trx_reference}")
+        if source:
+            evidence.append(source)
+        result = replace(result, evidence="; ".join(evidence))
     registry_state.emit_result(result)
 
 
@@ -41,6 +47,7 @@ def _emit_report_failure(
     report_command: list[str],
     case_status: str = "Blocked",
     trx_reference: str = "",
+    source: str = "",
 ) -> bool:
     command_text = " ".join(report_command)
     for case in group_cases:
@@ -58,8 +65,8 @@ def _emit_report_failure(
             duration_seconds=None,
             selector=selector,
         )
-        _emit_result(result, trx_reference)
-    _emit_result(run, trx_reference)
+        _emit_result(result, trx_reference, source)
+    _emit_result(run, trx_reference, source)
     return False
 
 
@@ -114,12 +121,14 @@ def _playwright_report_path(command: list[str], working_dir: Path) -> Path | Non
     return None
 
 
-def _report_mtime(report: Path) -> int | None:
+def _report_signature(report: Path) -> tuple[int, int, bytes] | None:
     try:
         info = report.stat()
+        if S_ISREG(info.st_mode):
+            return info.st_mtime_ns, info.st_ino, sha256(report.read_bytes()).digest()
     except FileNotFoundError:
         return None
-    return info.st_mtime_ns if S_ISREG(info.st_mode) else None
+    return None
 
 
 def _run_group_report(
@@ -127,9 +136,10 @@ def _run_group_report(
     expected_ids: set[str],
     command: list[str],
     report: Path,
-    prior_mtime: int | None,
+    prior_signature: tuple[int, int, bytes] | None,
     completed: subprocess.CompletedProcess[str],
     run: CaseResult,
+    source: str = "",
 ) -> bool:
     group = run.group
     report_status = "Blocked" if completed.returncode == 0 else "Failed"
@@ -137,8 +147,8 @@ def _run_group_report(
     trx_reference = ""
     try:
         if group == "playwright":
-            report_mtime = _report_mtime(report)
-            actual_report = report if report_mtime is not None and report_mtime != prior_mtime else None
+            signature = _report_signature(report)
+            actual_report = report if signature is not None and signature != prior_signature else None
         else:
             actual_report = _find_runner_report(report, group)
         if actual_report is None:
@@ -152,10 +162,11 @@ def _run_group_report(
             parser = parse_trx_case_results if group == "api" else parse_vitest_case_results
             results, counts = parser(actual_report, group_cases, run.run_id, run.run_at, group)
             passed = completed.returncode == 0 and bool(results) and all(item.status == "Passed" for item in results)
+            duration = f" in {run.duration_seconds:.3f}s" if run.duration_seconds is not None else ""
             summary = replace(
                 run,
                 status="Passed" if passed else "Failed",
-                actual=f"{counts['passed']}/{counts['total']} {group} tests passed in {run.duration_seconds:.3f}s",
+                actual=f"{counts['passed']}/{counts['total']} {group} tests passed{duration}",
                 evidence=f"run_id={run.run_id}; per_case_count={len(results)}; exit_code={completed.returncode}",
                 exit_code=0 if passed else completed.returncode or 1,
             )
@@ -163,16 +174,18 @@ def _run_group_report(
         return _emit_report_failure(group_cases, replace(failed_run, status="Failed", blocker=str(error)), command)
     except REPORT_READ_ERRORS as error:
         invalid = replace(failed_run, blocker=report_error_reason(group, error))
-        return _emit_report_failure(group_cases, invalid, command, trx_reference=trx_reference)
+        return _emit_report_failure(group_cases, invalid, command, trx_reference=trx_reference, source=source)
     if actual_report is None:
-        return _emit_report_failure(group_cases, missing, command, case_status=report_status)
+        return _emit_report_failure(group_cases, missing, command, case_status=report_status, source=source)
     for item in results:
-        _emit_result(item, trx_reference)
-    _emit_result(summary, trx_reference)
+        _emit_result(item, trx_reference, source)
+    _emit_result(summary, trx_reference, source)
     return summary.status == "Passed"
 
 
-def run_group(group_name: str) -> bool:
+def run_group(group_name: str, *, ci_artifact: Path | None = None) -> bool:
+    if ci_artifact is not None and group_name != "api":
+        raise ValueError("CI TRX reuse is only supported for the API group")
     group = registry_loader.read_json(registry_loader.CONFIG / "test-groups.json")["groups"][group_name]
     executable = group["command"]
     if executable == "pnpm.cmd" and os.name != "nt":
@@ -201,6 +214,13 @@ def run_group(group_name: str) -> bool:
             # Artifacts must contain each configured ID only once.
             unique_cases = list({case["id"]: case for case in group_cases}.values())
             return _emit_report_failure(unique_cases, replace(run, blocker=reason, exit_code=1), command)
+    if ci_artifact is not None:
+        manifest = read_source(ci_artifact, os.getenv("GITHUB_SHA", ""), os.getenv("GITHUB_EVENT_NAME", ""))
+        source = (f"ci_run_id={manifest['run_id']}; ci_run_attempt={manifest['run_attempt']}; "
+                  f"ci_commit_sha={manifest['commit_sha']}")
+        imported = replace(run, command="Read API TRX from CI", duration_seconds=None)
+        completed = subprocess.CompletedProcess(command, 0 if manifest["api_outcome"] == "success" else 1)
+        return _run_group_report(group_cases, expected_ids, command, ci_artifact / REPORT_NAME, None, completed, imported, source)
     explicit_report = _playwright_report_path(command, working_dir) if group_name == "playwright" else None
     with tempfile.TemporaryDirectory() if needs_report and explicit_report is None else nullcontext() as tmp_dir:
         full_command, report = command, explicit_report
@@ -208,7 +228,7 @@ def run_group(group_name: str) -> bool:
             full_command, report = _runner_report_command(command, group_name, Path(tmp_dir))
 
         try:
-            prior_mtime = _report_mtime(explicit_report) if explicit_report is not None else None
+            prior_signature = _report_signature(explicit_report) if explicit_report is not None else None
         except OSError as error:
             return _emit_report_failure(group_cases, replace(run, blocker=report_error_reason(group_name, error), exit_code=1), full_command)
         try:
@@ -251,7 +271,7 @@ def run_group(group_name: str) -> bool:
             duration_seconds=(datetime.now(timezone.utc) - started).total_seconds(),
         )
         if report is not None:
-            return _run_group_report(group_cases, expected_ids, full_command, report, prior_mtime, completed, run)
+            return _run_group_report(group_cases, expected_ids, full_command, report, prior_signature, completed, run)
 
         result = replace(run, status="Passed" if completed.returncode == 0 else "Failed")
         registry_state.emit_result(result)

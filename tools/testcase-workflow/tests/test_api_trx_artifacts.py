@@ -1,6 +1,7 @@
 """Exercise raw TRX evidence across successive API group invocations."""
 
 import json
+from hashlib import sha256
 from pathlib import Path
 import subprocess
 import tempfile
@@ -108,3 +109,40 @@ class ApiTrxArtifactTests(unittest.TestCase):
         self.assertEqual((case["status"], run["status"]), ("Blocked", "Blocked"))
         self.assertIn("timeout after", run["blocker"])
         self.assert_trx(case, run, complete)
+
+    def test_reuses_exact_ci_report_and_preserves_provenance(self):
+        source = self.artifacts.parent / "ci"
+        source.mkdir()
+        report = sample_trx("Passed")
+        (source / "api.trx").write_bytes(report)
+        commit = "a" * 40
+        manifest = {
+            "commit_sha": commit, "event": "pull_request", "run_id": "17", "run_attempt": "2",
+            "api_outcome": "success", "trx_sha256": sha256(report).hexdigest(),
+        }
+        (source / "source.json").write_text(json.dumps(manifest), encoding="utf-8")
+        with patch.dict("os.environ", {"GITHUB_SHA": commit, "GITHUB_EVENT_NAME": "pull_request"}):
+            with patch("tcworkflow.runners.executors.subprocess.run") as dotnet, registry_state.artifact_execution():
+                self.assertTrue(run_group("api", ci_artifact=source))
+            dotnet.assert_not_called()
+
+        payload = json.loads((self.artifacts / "results.json").read_text(encoding="utf-8"))
+        results = {result["id"]: result for result in payload["cases"]}
+        self.assert_trx(results[CASE["id"]], results["RUN-api"], report)
+        for result in results.values():
+            self.assertIn(f"ci_run_id=17; ci_run_attempt=2; ci_commit_sha={commit}", result["evidence"])
+
+        manifest["api_outcome"] = "failure"
+        (source / "source.json").write_text(json.dumps(manifest), encoding="utf-8")
+        with patch.dict("os.environ", {"GITHUB_SHA": commit, "GITHUB_EVENT_NAME": "pull_request"}):
+            with patch("tcworkflow.runners.executors.subprocess.run") as dotnet, registry_state.artifact_execution():
+                self.assertFalse(run_group("api", ci_artifact=source))
+            dotnet.assert_not_called()
+        payload = json.loads((self.artifacts / "results.json").read_text(encoding="utf-8"))
+        results = {result["id"]: result for result in payload["cases"]}
+        self.assertEqual(results["RUN-api"]["status"], "Failed")
+        self.assert_trx(results[CASE["id"]], results["RUN-api"], report)
+
+        with patch.dict("os.environ", {"GITHUB_SHA": "b" * 40, "GITHUB_EVENT_NAME": "pull_request"}):
+            with self.assertRaisesRegex(ValueError, "commit SHA"):
+                run_group("api", ci_artifact=source)

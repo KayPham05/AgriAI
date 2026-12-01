@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — 30 ID API mới đạt nghiệm thu local. [PR #90](https://github.com/KayPham05/AgriAI/pull/90) đang mở. Bản cập nhật giới hạn `push` của Testcase workflow ở `main` đã qua kiểm tra local.
+- **Trạng thái** — [PR #90](https://github.com/KayPham05/AgriAI/pull/90) đang mở. Ruleset `main` và environment Sheets đã xác nhận lưu trên GitHub. Bản bổ sung workflow đã qua kiểm chứng trước commit, chờ kết quả Actions trên head mới.
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch 30 ca API](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
 
@@ -334,3 +334,21 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — Thêm `push.branches: [main]` và cập nhật kiểm tra cấu hình. PR tiếp tục chạy khi chỉ đổi mã nguồn. Lượt chạy thủ công và điều kiện ghi Sheets giữ theo cấu hình hiện hành. [Workflow](../../../.github/workflows/testcase-workflow.yml) · [Kiểm tra cấu hình](../../../tools/testcase-workflow/tests/test_config_contracts.py).
 - **Verified** — Lượt [push nhánh làm việc](https://github.com/KayPham05/AgriAI/actions/runs/46402387422) và [PR](https://github.com/KayPham05/AgriAI/actions/runs/46460706039) trước thay đổi đều chạy cùng 6 job, bỏ qua `sheets-sync`. Kiểm tra cấu hình mới từ chối YAML cũ, `actionlint` và **154/154** unittest pass. Dry-run local đọc **87** ca, **0** deprecated.
 - **Remaining** — Đối chiếu sự kiện Actions trên head mới sau push. Domain review, merge và publish/readback Sheets vẫn chờ trên PR #90.
+
+### [2026-12-01 00:55 +07:00] Bổ sung gate, giới hạn ghi Sheets và dùng lại TRX
+
+- **Changed** — `testcase-gate` kiểm sáu job gồm xác thực artifact. Ghi Sheets yêu cầu gate xanh và checkout `main` hiện hành. Lượt cũ chỉ bị hủy trong cùng PR. Testcase workflow dùng lại TRX của CI khi khớp sự kiện, checkout SHA, run/attempt và SHA-256. Khi thiếu báo cáo, runner chạy API trực tiếp sau live contract. [Cấu hình testcase](../../../.github/workflows/testcase-workflow.yml) · [Producer CI](../../../.github/workflows/ci.yml).
+- **Verified** — `actionlint`, `compileall`, **160/160** unittest, dry-run **87** ca và **20/20** tình huống gate local đạt. Bộ đánh giá biểu thức GitHub Actions chạy **72/72** tổ hợp ghi Sheets và xác nhận nhóm hủy lượt chạy theo PR. Dùng lại TRX gốc **296/296** từ [CI lịch sử](https://github.com/KayPham05/AgriAI/actions/runs/46474198359) trong fixture local tạo **43/43** kết quả API và giữ bytes gốc. Bộ artifact kết hợp fixture qua bộ xác thực **89/89** ID. Có kiểm tra âm cho SHA, event, attempt, checksum và API outcome.
+- **Remaining** — Quyền `write` hiện tại chưa sửa được ruleset và environment, xác nhận qua API và GitHub Settings. Cần quản trị viên áp required checks `ci-gate` và `testcase-gate`, giới hạn environment `testcase-sheets` ở `main`, rồi đọc lại cấu hình. Kiểm chứng GitHub Actions trên revision mới và nghiệm thu Sheets sau merge còn chờ.
+
+### [2026-12-01 01:00 +07:00] Kiểm tra chính xác ref trước khi nạp khóa Sheets
+
+- **Changed** — Bước kiểm tra phiên bản yêu cầu `GITHUB_REF` khớp chính xác `refs/heads/main` trước khi đối chiếu SHA và nạp khóa. Phép so sánh chuỗi trong biểu thức GitHub Actions bỏ qua chữ hoa, chữ thường. [Guard](../../../tools/testcase-workflow/verify_publish_revision.py) · [GitHub Docs](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#operators).
+- **Verified** — Test mới tái hiện việc ref khác `main` được chấp nhận khi trùng SHA, sau sửa chặn `MAIN`, nhánh khác, tag và ref rỗng trước khi gọi Git. **5/5** test kiểm tra publish, **161/161** unittest toàn bộ, `actionlint` và `git diff --check` đạt.
+- **Remaining** — Quyền quản trị GitHub và kiểm chứng sau push vẫn chờ. PR #90 còn mở, commit remote vẫn là `38166cb`.
+
+### [2026-12-01 08:49 +07:00] Xác nhận cấu hình GitHub và ổn định kiểm tra report Playwright
+
+- **Changed** — Người dùng lưu required checks và chính sách nhánh của environment. Runner Playwright so sánh dấu vết của file và SHA-256 để nhận diện nội dung mới khi timestamp trùng. [Runner](../../../tools/testcase-workflow/tcworkflow/runners/executors.py) · [Regression test](../../../tools/testcase-workflow/tests/test_case_runners.py).
+- **Verified** — API GitHub xác nhận `main_protection` Active với `ci-gate` và `testcase-gate` từ GitHub Actions, đồng thời `testcase-sheets` chỉ cho phép `main`. Regression test ép cùng timestamp và kích thước thất bại trước sửa, đạt **100/100** lần sau sửa. **161/161** unittest, `actionlint`, `compileall`, `git diff --check` và dry-run **87** ca đạt. [Ruleset](https://api.github.com/repos/KayPham05/AgriAI/rulesets/24791960) · [Chính sách environment](https://api.github.com/repos/KayPham05/AgriAI/environments/testcase-sheets/deployment-branch-policies).
+- **Remaining** — Xác nhận cả hai gate trên head sau push, đối chiếu việc dùng lại TRX trong Actions. Publish và readback Sheets chờ sau domain review và merge.

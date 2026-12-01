@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-145-api-expansion-verified` | **Pull request:** [#90](https://github.com/KayPham05/AgriAI/pull/90).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — Đối chiếu CI của head mới. Domain review và publish/readback Sheets chờ theo tiến độ PR #90.
+- **Next / Blocker** — Ruleset và environment đã lưu. Đối chiếu hai gate trên head sau push, domain review và nghiệm thu Sheets sau merge.
 
 ## Log
 
@@ -275,6 +275,24 @@
 - **Changed** — Giới hạn trigger `push` của Testcase workflow ở `main` và cập nhật kiểm tra cấu hình để phát hiện nếu `push` bị mở lại cho mọi nhánh.
 - **Verified** — Kiểm tra cấu hình từ chối YAML cũ và chấp nhận YAML mới. `actionlint`, **154/154** unittest và dry-run **87** ca pass. [Bằng chứng và các lượt Actions trước thay đổi](../../reports/AGRI-145/README.md#2026-12-01-0029-0700-giới-hạn-push-của-testcase-workflow-ở-main).
 - **Remaining** — Đối chiếu lượt PR trên head mới sau push. Publish và readback Sheets chờ lần chạy trên `main` sau merge.
+
+### [2026-12-01 00:55 +07:00] Thêm testcase gate và kiểm thử tái sử dụng TRX
+
+- **Changed** — Thêm `testcase-gate`, giới hạn publish ở `main`, hủy lượt cũ trong cùng PR và tái sử dụng TRX CI có nguồn gốc khớp checkout. Giữ API runner khi thiếu artifact.
+- **Verified** — `actionlint`, **160/160** unittest, **20/20** tình huống gate, **72/72** tổ hợp ghi Sheets và dry-run **87** ca đạt. TRX từ CI lịch sử qua fixture local tạo **43/43** kết quả API với bytes nguyên vẹn và cùng bộ fixture đạt **89/89** ID qua validator. [Báo cáo](../../reports/AGRI-145/README.md#2026-12-01-0055-0700-bổ-sung-gate-giới-hạn-ghi-sheets-và-dùng-lại-trx).
+- **Remaining** — Cài đặt GitHub cần quyền admin. Chờ kiểm chứng Actions của revision mới, review domain và đọc lại Sheets sau merge.
+
+### [2026-12-01 01:00 +07:00] Chặn ref trùng SHA ngoài main
+
+- **Changed** — Kiểm tra `GITHUB_REF` khớp chính xác `refs/heads/main` trước khi gọi Git và nạp khóa Sheets.
+- **Verified** — **5/5** test publish và **161/161** unittest toàn bộ đạt. Các trường hợp `MAIN`, nhánh khác, tag và ref rỗng đều bị chặn kể cả khi dùng fixture trùng SHA. [Báo cáo](../../reports/AGRI-145/README.md#2026-12-01-0100-0700-kiểm-tra-chính-xác-ref-trước-khi-nạp-khóa-sheets).
+- **Remaining** — Chờ quyền quản trị GitHub và xác nhận Actions của revision sau push.
+
+### [2026-12-01 08:49 +07:00] Kiểm chứng trước commit và push bản tăng cường workflow
+
+- **Changed** — Sửa kiểm tra report Playwright khi Windows trả cùng timestamp. Người dùng đã lưu các cài đặt GitHub.
+- **Verified** — Đọc lại via GitHub API xác nhận hai required checks và environment chỉ cho `main`. Fresh **161/161** unittest, **100/100** lần test regression, `actionlint`, `compileall`, dry-run **87** ca và `git diff --check` đạt. [Báo cáo](../../reports/AGRI-145/README.md#2026-12-01-0849-0700-xác-nhận-cấu-hình-github-và-ổn-định-kiểm-tra-report-playwright).
+- **Remaining** — Kiểm chứng Actions trên commit mới, domain review, merge và lượt publish/readback Sheets.
 
 ## Còn lại
 

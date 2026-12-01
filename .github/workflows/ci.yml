@@ -202,6 +202,27 @@ jobs:
         id: api
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-build --no-restore --settings backend/coverage.runsettings --collect:"XPlat Code Coverage" --logger "trx;LogFileName=api.trx" --logger "console;verbosity=detailed" --results-directory .cache/coverage/backend/api --verbosity normal
+      - name: Stage API TRX with CI checkout provenance
+        id: api-evidence
+        continue-on-error: true
+        if: >-
+          ${{ !cancelled() && github.event_name != 'workflow_dispatch' &&
+              (steps.api.outcome == 'success' || steps.api.outcome == 'failure') &&
+              hashFiles('.cache/coverage/backend/api/api.trx') != '' }}
+        env:
+          API_OUTCOME: ${{ steps.api.outcome }}
+        run: >-
+          python3 tools/testcase-workflow/tcworkflow/runners/ci_api_artifact.py stage
+          .cache/coverage/backend/api/api.trx .cache/ci-api-trx "$API_OUTCOME"
+      - name: Upload API TRX for testcase mapping
+        if: ${{ !cancelled() && steps.api-evidence.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: testcase-api-${{ github.sha }}-a${{ github.run_attempt }}
+          path: .cache/ci-api-trx/
+          if-no-files-found: error
+          retention-days: 14
       - name: Verify suites and merge backend coverage
         if: ${{ !cancelled() && steps.unit.outcome == 'success' && steps.integration.outcome == 'success' && steps.api.outcome == 'success' }}
         run: |

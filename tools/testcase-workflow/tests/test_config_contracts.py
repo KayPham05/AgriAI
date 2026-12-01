@@ -225,6 +225,24 @@ class ConfigContractTests(unittest.TestCase):
             "Expect all pull requests, main-only pushes, and manual dispatch",
         )
 
+    def test_sheets_publish_requires_main_and_the_testcase_gate(self):
+        workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")
+        _, separator, gate_and_sheets = workflow.partition("\n  testcase-gate:\n")
+        self.assertTrue(separator, "Testcase jobs must have an aggregate gate")
+        gate, sheets = gate_and_sheets.split("\n  sheets-sync:\n", 1)
+        self.assertIn(
+            "needs: [workflow-smoke, backend-tests, frontend-tests, playwright-contract, live-contract, test-result-summary]",
+            gate,
+        )
+        self.assertIn("needs: [testcase-gate]", sheets)
+        self.assertIn("success() && github.ref == 'refs/heads/main' &&", sheets)
+        self.assertRegex(sheets, r"- name: Verify current main revision\n\s+run:")
+
+    def test_ci_only_cancels_older_testcase_runs_for_the_same_pr(self):
+        workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")
+        self.assertIn("group: testcase-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}", workflow)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
+
     def test_cases_json_schema_guards(self):
         cases = load_cases()
         naming_rules = json.loads((ROOT / "tools" / "testcase-workflow" / "config" / "naming-rules.json").read_text(encoding="utf-8"))

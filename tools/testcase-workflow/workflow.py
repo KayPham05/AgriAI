@@ -21,6 +21,7 @@ def main() -> None:
     sync_parser.add_argument("--sheets", action="store_true")
     run_parser = subparsers.add_parser("run")
     run_parser.add_argument("group", choices=["api", "screen", "playwright"])
+    run_parser.add_argument("--ci-artifact", type=Path, help="Verified CI API artifact directory")
     all_parser = subparsers.add_parser("run-all")
     all_parser.add_argument("--sheets", action="store_true")
     all_parser.add_argument("--guest-image")
@@ -45,7 +46,7 @@ def main() -> None:
             if args.command == "sync":
                 sync(args.dry_run, args.sheets)
             elif args.command == "run":
-                if not run_group(args.group):
+                if not run_group(args.group, ci_artifact=args.ci_artifact):
                     raise SystemExit(1)
             elif args.command == "run-all":
                 success = run_all(args.guest_image, args.health_url, args.guest_url)

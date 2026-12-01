@@ -79,13 +79,17 @@ Google Sheets writes are opt-in. Service Account credentials are preferred throu
 
 GitHub Actions stores the JSON as Base64 secret `GCP_SA_KEY_BASE64`, validates the expected service-account email and project without printing the private key, decodes it only into `$RUNNER_TEMP`, uses it for the trusted write job, and removes it in an `always()` cleanup step. Pull requests from forks never receive the write secret. Before every commit, run `git check-ignore -v angelic-tracer-477405-b6-4e7d814654bf.json`, `git status --short`, and inspect `git diff --cached --name-only`; stop if any credential path is staged.
 
-The CI write job requires successful test jobs and result validation. For runs on `main`, it checks that the tested commit is still the tip of `origin/main` before loading credentials. If a newer commit prevents publishing, start a new **Testcase workflow** run from `main` with `force_sheets_sync` enabled and follow the `testcase-sheets` environment approval rules. Protected manual dispatch remains available on the selected branch under those same environment rules.
+`testcase-gate` requires every test job and result validation to pass. The Sheets job requires that gate and runs only on `main`. It also checks that the tested commit is still the tip of `origin/main` before loading credentials. If a newer commit prevents publishing, start a new **Testcase workflow** run from `main` with `force_sheets_sync` enabled. Manual dispatch on other branches runs the tests without publishing.
+
+A new PR revision cancels older Testcase workflow runs for that PR. Main pushes and manual runs have separate workflow concurrency groups. Sheets jobs use a shared group and finish any write that is already in progress.
 
 Run one explicit live case with `python tools/testcase-workflow/workflow.py run-case API-HEALTH-01` or `run-case API-PRED-GUEST-01`; use `run-all --guest-image <fixture> --sheets` only on a trusted environment. Group commands store `RUN-*` evidence and cannot mark an individual case Passed without a per-case adapter.
 
 When `AGRIVISION_RESULT_DIR` is set, each local CLI invocation starts a fresh `results.json`. To collect multiple invocations into one artifact, set the same `AGRIVISION_EXECUTION_ID` for each invocation. In Actions, the run ID, attempt, SHA and job identify the artifact. Repeating a testcase in that execution replaces its own entry. Use a separate directory per concurrent execution.
 
 For `run api`, each result's `run_id` and `trx` evidence point to `trx/<run_id>/api-results.trx` inside `AGRIVISION_RESULT_DIR`. The runner retains the original TRX bytes for that invocation, including a failed suite that produced a report. A missing report blocks acceptance for that invocation.
+
+PR and `main` runs try to reuse the API TRX uploaded by `CI`. The handoff verifies the tested checkout SHA, trigger, CI run and attempt, and TRX checksum before mapping results to testcase IDs. The evidence records the original CI run and preserves the raw TRX. The backend job looks for the artifact after the live contract job. If CI evidence is unavailable at that point, or the run is manual, it runs the API suite itself.
 
 With `--expected-cases`, `validate_results.py` requires an exact set of passed runner-backed IDs and any explicit `--expected-id` values. When invoked with only individual `--expected-id` values, it checks that those IDs are present and passed.
 

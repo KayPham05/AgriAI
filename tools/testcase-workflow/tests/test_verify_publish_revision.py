@@ -8,6 +8,9 @@ from verify_publish_revision import main
 
 
 class PublishRevisionTests(unittest.TestCase):
+    def setUp(self):
+        self.environment = self.enterContext(patch("os.environ", {"GITHUB_REF": "refs/heads/main"}))
+
     @patch("verify_publish_revision.subprocess.check_output")
     def test_current_main_can_publish(self, git):
         git.side_effect = ["bbb\trefs/heads/main\n", "bbb\n"]
@@ -42,3 +45,14 @@ class PublishRevisionTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()) as error:
             self.assertEqual(main(), 1)
         self.assertIn("Could not verify current main revision", error.getvalue())
+
+    @patch("verify_publish_revision.subprocess.check_output")
+    def test_dispatch_from_other_ref_cannot_publish_even_at_main_sha(self, git):
+        for ref in ("refs/heads/MAIN", "refs/heads/feature", "refs/tags/main", ""):
+            with self.subTest(ref=ref):
+                self.environment["GITHUB_REF"] = ref
+                git.side_effect = ["bbb\trefs/heads/main\n", "bbb\n"]
+                with redirect_stderr(io.StringIO()) as error:
+                    self.assertEqual(main(), 1)
+                self.assertIn("main branch", error.getvalue())
+        git.assert_not_called()
