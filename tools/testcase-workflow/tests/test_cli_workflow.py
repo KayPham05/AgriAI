@@ -1,0 +1,272 @@
+from tcworkflow.registry.loader import load_cases
+import json
+import os
+import subprocess
+import sys
+import time
+import unittest
+import tempfile
+from unittest.mock import patch
+from pathlib import Path
+
+from tests.helpers import REPO_ROOT as ROOT
+WORKFLOW = ROOT / "tools" / "testcase-workflow" / "workflow.py"
+sys.path.insert(0, str(WORKFLOW.parent))
+from tcworkflow.registry.state import CaseResult, deprecated_case_ids, emit_result, load_previous_cases_from_git, redact_sensitive
+from workflow import main
+from tcworkflow.registry.loader import normalize_case, normalize_tab_name
+from validate_results import main as validate_main
+from tcworkflow.registry.results import validate_results
+
+
+
+class CliWorkflowTests(unittest.TestCase):
+    def test_case_loader_accepts_legacy_and_canonical_fields(self):
+        normalized = normalize_case({
+            "id": "API-X-01",
+            "kind": "API",
+            "tab": "API-X-01 POST /api/x",
+            "requirement": ["FR-1"],
+            "expected": "ok",
+        })
+        self.assertEqual(normalized["kind"], "api")
+        self.assertEqual(normalized["detail_tab"], "API-X-01 POST /api/x")
+        self.assertEqual(normalized["expected_result"], "ok")
+
+    def test_deprecated_case_ids_preserve_history(self):
+        self.assertEqual(deprecated_case_ids({"OLD-1": {}, "KEEP-1": {}}, [{"id": "KEEP-1"}]), ["OLD-1"])
+
+    def test_run_command_propagates_group_failure(self):
+        with patch.object(sys, "argv", ["workflow.py", "run", "playwright"]), patch("workflow.run_group", return_value=False):
+            with self.assertRaises(SystemExit) as error:
+                main()
+            self.assertEqual(error.exception.code, 1)
+
+    def test_direct_checks_propagate_failure_and_return_normally_on_success(self):
+        checks = [
+            (["check-health"], "workflow.check_health"),
+            (["check-guest-prediction", "--file", "fixture.jpg"], "workflow.check_guest_prediction"),
+        ]
+        for args, adapter in checks:
+            with self.subTest(command=args[0]), patch.object(sys, "argv", ["workflow.py", *args]):
+                with patch(adapter, return_value=False), self.assertRaises(SystemExit) as error:
+                    main()
+                self.assertEqual(error.exception.code, 1)
+                with patch(adapter, return_value=True):
+                    self.assertIsNone(main())
+
+    def test_sensitive_values_are_redacted_from_evidence(self):
+        value = redact_sensitive("guestToken=secret-value; Authorization: Bearer abc")
+        self.assertNotIn("secret-value", value)
+        self.assertNotIn("abc", value)
+        self.assertIn("[REDACTED]", value)
+
+    def test_sensitive_credentials_are_redacted(self):
+        value = redact_sensitive("access_token=token-value; private_key=key-value")
+        self.assertNotIn("token-value", value)
+        self.assertNotIn("key-value", value)
+
+    def test_tab_name_is_trimmed_to_sheets_limit(self):
+        name = normalize_tab_name("API-X-01 " + "x" * 200)
+        self.assertLessEqual(len(name), 100)
+        self.assertTrue(name.startswith("API-X-01"))
+
+    def test_dry_run_reports_all_configured_cases_without_writing_state(self):
+        result = subprocess.run(
+            [sys.executable, str(WORKFLOW), "sync", "--dry-run"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        payload = json.loads(result.stdout)
+        cases = load_cases()
+        self.assertEqual(payload["case_count"], len(cases))
+        self.assertTrue(payload["dry_run"])
+
+    def test_result_artifact_validator_accepts_unique_cases(self):
+        path = Path("results.json")
+        with patch.object(Path, "rglob", return_value=[path]), patch.object(Path, "read_text", return_value=json.dumps({"cases": [{"id": "API-1", "status": "Passed", "execution": "Auto"}]})):
+            summary = validate_results(Path("artifacts"))
+        self.assertEqual(summary["case_count"], 1)
+
+    def test_result_artifact_validator_rejects_duplicate_cases(self):
+        path = Path("results.json")
+        payload = {"cases": [
+            {"id": "API-1", "status": "Passed", "execution": "Auto"},
+            {"id": "API-1", "status": "Failed", "execution": "Auto"},
+        ]}
+        with patch.object(Path, "rglob", return_value=[path]), patch.object(Path, "read_text", return_value=json.dumps(payload)):
+            with self.assertRaises(ValueError):
+                validate_results(Path("artifacts"))
+
+    def test_result_artifact_validator_rejects_invalid_status(self):
+        path = Path("results.json")
+        payload = {"cases": [{"id": "API-1", "status": "Unknown", "execution": "Auto"}]}
+        with patch.object(Path, "rglob", return_value=[path]), patch.object(Path, "read_text", return_value=json.dumps(payload)):
+            with self.assertRaises(ValueError):
+                validate_results(Path("artifacts"))
+
+    def test_result_artifact_validator_reports_failed_cases(self):
+        path = Path("results.json")
+        payload = {"cases": [{"id": "API-1", "status": "Blocked", "execution": "Auto"}]}
+        with patch.object(Path, "rglob", return_value=[path]), patch.object(Path, "read_text", return_value=json.dumps(payload)):
+            self.assertEqual(validate_results(Path("artifacts"))["failed_cases"], ["API-1"])
+
+    def test_artifact_gate_uses_normalized_status_and_requires_pass_for_mandatory_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            for status in (" Failed ", "Skipped", "Deprecated"):
+                with self.subTest(status=status):
+                    (path / "results.json").write_text(json.dumps({"cases": [
+                        {"id": " REQUIRED ", "status": status, "execution": " Auto "},
+                        {"id": "OPTIONAL", "status": "Skipped", "execution": "Auto"},
+                    ]}), encoding="utf-8")
+                    summary = validate_results(path, {"REQUIRED"})
+                    self.assertEqual(summary["failed_cases"], ["REQUIRED"])
+                    self.assertEqual(summary["cases"][0]["status"], status.strip())
+
+    def test_result_artifact_validator_rejects_missing_expected_case(self):
+        path = Path("results.json")
+        payload = {"cases": [{"id": "API-1", "status": "Passed", "execution": "Auto"}]}
+        with patch.object(Path, "rglob", return_value=[path]), patch.object(Path, "read_text", return_value=json.dumps(payload)):
+            with self.assertRaises(ValueError):
+                validate_results(Path("artifacts"), {"API-1", "API-2"})
+
+    def test_result_artifact_validator_requires_explicit_ids_with_catalogue(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            catalogue = root / "cases.json"
+            catalogue.write_text(json.dumps({"cases": [{"id": "E2E-1", "kind": "screen", "runner": "playwright"}]}), encoding="utf-8")
+            artifact = root / "results.json"
+            cases = [{"id": "E2E-1", "status": "Passed", "execution": "Auto"}]
+            artifact.write_text(json.dumps({"cases": cases}), encoding="utf-8")
+            with patch.object(sys, "argv", ["validate_results.py", tmpdir, "--expected-cases", str(catalogue), "--expected-id", "RUN-playwright"]):
+                with patch("sys.stderr") as stderr, self.assertRaises(SystemExit):
+                    validate_main()
+                self.assertIn("missing testcase results: ['RUN-playwright']", "".join(call.args[0] for call in stderr.write.call_args_list))
+                cases.append({"id": "RUN-playwright", "status": "Passed", "execution": "Auto"})
+                artifact.write_text(json.dumps({"cases": cases}), encoding="utf-8")
+                self.assertEqual(validate_main(), 0)
+
+    def test_emit_result_appends_cases_to_artifact(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("tcworkflow.registry.state.record_result"), patch.dict(
+            "os.environ", {"AGRIVISION_RESULT_DIR": tmp}, clear=True
+        ):
+            for cid, status in (("A", "Failed"), ("B", "Passed"), ("A", "Passed")):
+                emit_result(CaseResult(cid, status, "Auto", run_id="one"))
+            self.assertEqual(validate_results(Path(tmp), {"A", "B"})["failed_cases"], [])
+            emit_result(CaseResult("A", "Passed", "Auto", run_id="two"))
+            payload = json.loads((Path(tmp) / "results.json").read_text())
+            self.assertEqual(payload["run_id"], "two")
+            self.assertEqual(validate_results(Path(tmp), {"A"})["case_count"], 1)
+
+    def test_cli_replaces_previous_execution_and_keeps_results_within_run_all(self):
+        def run_fixture(*_args):
+            emit_result(CaseResult("A", "Passed", "Auto", run_id="subgroup1"))
+            emit_result(CaseResult("B", "Passed", "Auto", run_id="subgroup2"))
+            return True
+
+        with tempfile.TemporaryDirectory() as tmp, patch("tcworkflow.registry.state.record_result"), patch.dict(
+            "os.environ", {"AGRIVISION_RESULT_DIR": tmp}, clear=True
+        ), patch.object(sys, "argv", ["workflow.py", "run-all"]), patch("workflow.sync"):
+            path = Path(tmp) / "results.json"
+            with patch("workflow.run_all", side_effect=run_fixture):
+                main()
+            self.assertEqual(validate_results(Path(tmp), {"A", "B"})["case_count"], 2)
+            first = json.loads(path.read_text())
+            with patch("workflow.run_all", side_effect=SystemExit(1)), self.assertRaises(SystemExit):
+                main()
+            second = json.loads(path.read_text())
+            self.assertNotEqual(first["run_id"], second["run_id"])
+            self.assertEqual(second["cases"], [])
+
+    def test_execution_lock_blocks_active_writer_and_recovers_after_process_kill(self):
+        from tcworkflow.registry.state import artifact_execution
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(
+            "os.environ", {"AGRIVISION_RESULT_DIR": tmp, "AGRIVISION_EXECUTION_ID": "", "GITHUB_RUN_ID": ""}
+        ):
+            path = Path(tmp) / "results.json"
+            script = (
+                "from tcworkflow.registry.state import artifact_execution; import time\n"
+                "with artifact_execution(): time.sleep(30)"
+            )
+            with subprocess.Popen([sys.executable, "-c", script], cwd=WORKFLOW.parent) as child:
+                try:
+                    deadline = time.monotonic() + 5
+                    while not path.exists() and child.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.01)
+                    self.assertTrue(path.exists(), "Child must acquire its lock and initialize the artifact")
+                    first_id = json.loads(path.read_text())["run_id"]
+                    with self.assertRaisesRegex(RuntimeError, "state lock is held"), artifact_execution():
+                        self.fail("A second writer must fail while the first process holds the lock")
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+                    child.wait(timeout=5)
+            self.assertTrue((Path(tmp) / "execution.lock").exists())
+            with artifact_execution():
+                self.assertNotEqual(json.loads(path.read_text())["run_id"], first_id)
+
+    def test_ci_artifact_keeps_both_commands_and_resets_on_attempt_change(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("tcworkflow.registry.state.record_result"), patch.dict(
+            "os.environ", {"AGRIVISION_RESULT_DIR": tmp, "GITHUB_RUN_ID": "42",
+                           "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SHA": "old", "GITHUB_JOB": "live-contract"}, clear=True
+        ):
+            for case_id in ("API-HEALTH-01", "API-PRED-GUEST-01"):
+                with patch.object(sys, "argv", ["workflow.py", "run-case", case_id]), patch(
+                    "workflow.run_case", side_effect=lambda cid, *_args: emit_result(CaseResult(cid, "Passed", "Auto")) or True
+                ):
+                    main()
+            self.assertEqual(validate_results(Path(tmp), {"API-HEALTH-01", "API-PRED-GUEST-01"})["case_count"], 2)
+            with patch.dict("os.environ", {"GITHUB_RUN_ATTEMPT": "2", "GITHUB_SHA": "new"}):
+                emit_result(CaseResult("API-HEALTH-01", "Passed", "Auto"))
+            payload = json.loads((Path(tmp) / "results.json").read_text())
+            self.assertEqual((payload["run_id"], payload["run_attempt"], payload["commit_sha"]), ("42", "2", "new"))
+            self.assertEqual([item["id"] for item in payload["cases"]], ["API-HEALTH-01"])
+
+    def test_load_previous_cases_from_git_reads_head_when_dirty_and_parent_when_clean(self):
+        with tempfile.TemporaryDirectory() as tmpdir, patch.dict("os.environ", {"GIT_CONFIG_COUNT": "0"}):
+            repo = Path(tmpdir)
+            cfg_file = repo / "tools" / "testcase-workflow" / "config" / "cases.json"
+            cfg_file.parent.mkdir(parents=True, exist_ok=True)
+            git = lambda *args: subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True,
+                env={k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG_")})
+            git("init", "--initial-branch=main")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.invalid")
+            git("config", "commit.gpgsign", "false")
+
+            v1 = {"cases": [{"id": "API-V1", "kind": "api", "tab": "API-V1", "expected": "v1"}]}
+            cfg_file.write_text(json.dumps(v1), encoding="utf-8")
+            git("add", ".")
+            git("commit", "-m", "v1")
+            before_push = git("rev-parse", "HEAD").stdout.strip()
+
+            v2 = {"cases": [{"id": "API-V2", "kind": "api", "tab": "API-V2", "expected": "v2"}]}
+            cfg_file.write_text(json.dumps(v2), encoding="utf-8")
+            git("add", ".")
+            git("commit", "-m", "v2")
+
+            with patch("tcworkflow.registry.state.ROOT", repo):
+                clean_prev = load_previous_cases_from_git()
+                self.assertEqual(list(clean_prev.keys()), ["API-V1"])
+
+                cfg_file.write_text(json.dumps({"cases": [{"id": "API-V3", "kind": "api", "tab": "API-V3", "expected": "v3"}]}), encoding="utf-8")
+                dirty_prev = load_previous_cases_from_git()
+                self.assertEqual(list(dirty_prev.keys()), ["API-V2"])
+
+            git("restore", str(cfg_file.relative_to(repo)))
+            (repo / "notes.txt").write_text("Unrelated change in the same push", encoding="utf-8")
+            git("add", "notes.txt")
+            git("commit", "-m", "update notes")
+
+            with patch("tcworkflow.registry.state.ROOT", repo), patch.dict("os.environ", {"AGRIVISION_CASES_BEFORE_SHA": before_push}):
+                previous = load_previous_cases_from_git()
+                self.assertEqual(deprecated_case_ids(previous, v2["cases"]), ["API-V1"])
+            with patch("tcworkflow.registry.state.ROOT", repo), patch.dict("os.environ", {"AGRIVISION_CASES_BEFORE_SHA": "0" * 40}):
+                self.assertEqual(load_previous_cases_from_git(), {})
+            with patch("tcworkflow.registry.state.ROOT", repo), patch.dict("os.environ", {"AGRIVISION_CASES_BEFORE_SHA": "1" * 40}):
+                with self.assertRaisesRegex(RuntimeError, "previous push commit"):
+                    load_previous_cases_from_git()
