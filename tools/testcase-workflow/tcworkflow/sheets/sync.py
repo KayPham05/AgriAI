@@ -9,6 +9,13 @@ from typing import Any
 from tcworkflow.registry import loader as registry_loader, state as registry_state
 from tcworkflow.sheets.client import SYNC_SNAPSHOT_TAB, SheetsClient
 from tcworkflow.sheets.formulas import _resolve_formula_separator, build_detail_summary_updates
+from tcworkflow.sheets.publication import (
+    PUBLICATION_KINDS,
+    marker_targets,
+    publication_mark,
+    publication_origin,
+    verify_testcase_readback,
+)
 from tcworkflow.sheets.rows import (
     DEPRECATED_CASE_NOTICE,
     DEPRECATED_CASE_PREFIX,
@@ -189,7 +196,13 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
             state["schema_version"] = 2
             registry_state.write_json_atomic(registry_state.STATE, state)
         return
-    # Journal possible destination rows before any of the workbooks can change.
+    targets = marker_targets(client, sheets)
+    if targets:
+        origin = publication_origin()
+        started = publication_mark(origin)
+        for sid, tab in targets:
+            client.update(sid, tab, "AM2", [[started]], raw=True)
+    # Journal possible destination rows before testcase tables can change.
     attempted = list(pending_cases)
     for location, case in current_locations.items():
         published_case = published_locations.get(location)
@@ -211,6 +224,7 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
     tab_config: dict[tuple[str, str], tuple[str, int, int]] = {}
     added_rows_by_tab: dict[tuple[str, str], list[int]] = {}
     tab_values_cache: dict[tuple[str, str], list[list[str]]] = {}
+    expected_rows: dict[str, list[Any]] = {}
     formula_sep_by_kind: dict[str, str] = {}
     api_tabs, api_rows = {}, {}
     if "api" in sheets and (api_cases := grouped.get("api")):
@@ -273,6 +287,8 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
             previous_case=published_locations.get(location) if is_viewpoint else previous_cases.get(case["id"]),
             pending_baselines=tuple(pending_by_location.get(location, ())) if is_viewpoint else (),
         )
+        if targets and case["kind"] in PUBLICATION_KINDS:
+            expected_rows[case["id"]] = tab_values_cache[tab_key][upserted["row"] - 1]
         if upserted.get("action") == "add":
             added_rows_by_tab.setdefault(tab_key, []).append(int(upserted.get("row", start_row)))
 
@@ -341,8 +357,16 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
         else:
             update_summary_dashboard(client, sheet["id"], sheet, kind_cases, effective_latest, archived_tabs.get(kind))
     published = {"cases": active_cases, "pending": []}
+    if targets:
+        verify_testcase_readback(client, sheets, active_cases, expected_rows, effective_latest)
     if published != journal:
         client.save_sync_snapshot(snapshot_sid, published)
+    if targets:
+        if client.load_sync_snapshot(snapshot_sid) != published:
+            raise RuntimeError("Sheets publish readback mismatch in sync snapshot")
+        completed = publication_mark(origin)
+        for sid, tab in targets:
+            client.update(sid, tab, "AM1:AM2", [[completed], [""]], raw=True)
     with registry_state.state_lock(wait=True):
         # Results can arrive while the remote Sheets writes are in progress.
         state = registry_state.load_state()

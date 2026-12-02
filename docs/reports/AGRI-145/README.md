@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — Đợt mở rộng **52→86 ID trên 19 tab** đã kiểm thử lại sau review trên [PR #92](https://github.com/KayPham05/AgriAI/pull/92). Chờ CI của commit sửa review và nghiệm thu Sheets.
+- **Trạng thái** — Bug reporting chuẩn bị review trên nhánh `AGRI-145-bug-reporting` từ `main`. Đã nghiệm thu trên hai workbook thử. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) · [Bằng chứng nghiệm thu](bug_reporting_acceptance.md).
 - **Nghiệm thu Sheets** — Publish `529e61f` trên `main`, attempt 1. Readback **52/52** ID API active `Passed` trên **15** tab, snapshot ẩn **95 ID, 0 pending**. [Job publish](https://github.com/KayPham05/AgriAI/actions/runs/46661445237/job/142694670141).
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch đợt PR #90](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [Kế hoạch tách 44→52 ID](../../plans/AGRI-145-api-testcase-split-plan.md) · [Kế hoạch mở rộng 52→86 ID](../../plans/AGRI-145-api-coverage-follow-up-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
@@ -401,3 +401,9 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — Hai ca xóa ảnh catalog kiểm journal và việc xóa bản ghi từ một DB scope riêng ngay lúc adapter nhận lệnh xóa. Ca `API-AUTH-08` yêu cầu đăng ký trả đúng HTTP 200 trước khi kiểm `/me`.
 - **Verified** — **318/318** xUnit và đúng **85/85** bản ghi API local đều đạt. Đối chiếu TRX của `API-CATALOG-03/04` và `API-AUTH-08`, mỗi ID khớp một ca Passed. Run `50156d874c074601acc49c2ba15b0c1c`, SHA-256 TRX `a4f1fdd2b9d4751cbbbc5bb58638259fdb972c8a0b1d3e4a2e30ee300de7a21c`. Ba ca chủ đích đều fail trên bản sao mô phỏng journal trễ và register trả 201. Workflow **168/168**, Git hook **9/9**, kiểm cú pháp Python và dry-run **129 ID, 34 thêm, 0 di chuyển/ngừng dùng** đạt.
 - **Remaining** — Hai gate trên commit sửa review, phê duyệt backend, rồi publish và readback **86/86** sau merge trên `main`.
+
+### [2026-12-02 20:22 +07:00] Chuẩn bị PR triển khai bug reporting
+
+- **Changed** — Chuyển guard sao chép Bug Log và mốc publish API/Screen sang nhánh riêng từ `main` tại `91616bc`. Thêm công thức đã nghiệm thu và hướng dẫn triage vào tài liệu.
+- **Verified** — 173/173 unittest workflow, compileall, Git hook tests và dry-run 129 testcase. Bằng chứng Sheets thử và diễn tập Draft PR #94 nằm trong báo cáo nghiệm thu.
+- **Remaining** — Chờ CI và review trên PR triển khai. Đối chiếu workbook, `gid`, vùng ghi và quyền trước khi ghi thật sau merge.

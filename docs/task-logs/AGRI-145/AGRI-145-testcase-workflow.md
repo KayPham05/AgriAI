@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Branch:** `AGRI-145-api-coverage-follow-up` | **Pull request:** [PR #92](https://github.com/KayPham05/AgriAI/pull/92) | **PR đợt tách:** [#91 đã merge](https://github.com/KayPham05/AgriAI/pull/91).
-- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** Ready for PR.
-- **Next / Blocker** — Chờ hai gate trên commit sửa review, phê duyệt backend và nghiệm thu Sheets sau merge.
+- **Branch:** `AGRI-145-bug-reporting` | **Pull request:** [Nhánh triển khai](https://github.com/KayPham05/AgriAI/pulls?q=is%3Apr+head%3AAGRI-145-bug-reporting) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
+- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** Ready for PR.
+- **Next / Blocker** — Chờ CI và review. Ghi workbook thật sau merge, khi đã xác nhận đích và quyền.
 
 ## Log
 
@@ -341,6 +341,12 @@
 - **Changed** — Siết bằng chứng commit journal và kiểm mã HTTP của ca GetMe sau đăng ký.
 - **Verified** — **318/318** xUnit, **85/85** bản ghi API, **168/168** workflow unittest và **9/9** Git hook đạt. Ba ca mục tiêu bắt được đúng hai sai lệch mô phỏng. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Remaining** — Chờ hai gate, phê duyệt backend, publish và readback sau merge.
+
+### [2026-12-02 20:22 +07:00] Chuẩn bị PR triển khai bug reporting
+
+- **Changed** — Chuyển guard sao chép Bug Log và mốc publish API/Screen sang nhánh riêng từ `main` tại `91616bc`. Thêm công thức đã nghiệm thu và hướng dẫn triage vào tài liệu.
+- **Verified** — 173/173 unittest workflow, compileall, Git hook tests và dry-run 129 testcase. Bằng chứng Sheets thử và diễn tập Draft PR #94 nằm trong báo cáo nghiệm thu.
+- **Remaining** — Chờ CI và review trên PR triển khai. Đối chiếu workbook, `gid`, vùng ghi và quyền trước khi ghi thật sau merge.
 
 ## Còn lại
 

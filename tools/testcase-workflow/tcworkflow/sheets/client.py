@@ -275,18 +275,33 @@ class SheetsClient:
             requests = [{"duplicateSheet": duplicate}]
             if clear_from_row is not None:
                 grid = template["gridProperties"]
-                if clear_from_row <= grid["rowCount"]:
+                row_count = grid["rowCount"]
+                column_count = grid["columnCount"]
+                clear_case_values = clear_from_row <= row_count
+                if clear_case_values or column_count > 26:
                     # Commit the copy and value clearing together so retries can reuse the tab.
                     used_ids = {sheet["sheetId"] for sheet in sheets}
                     new_sheet_id = next(i for i in range(len(used_ids) + 1) if i not in used_ids)
                     duplicate["newSheetId"] = new_sheet_id
+                if clear_case_values:
                     requests.append({"updateCells": {
                         "range": {
                             "sheetId": new_sheet_id,
                             "startRowIndex": clear_from_row - 1,
-                            "endRowIndex": grid["rowCount"],
+                            "endRowIndex": row_count,
                             "startColumnIndex": 0,
-                            "endColumnIndex": min(grid["columnCount"], 26),
+                            "endColumnIndex": min(column_count, 26),
+                        },
+                        "fields": "userEnteredValue",
+                    }})
+                if column_count > 26:
+                    requests.append({"updateCells": {
+                        "range": {
+                            "sheetId": new_sheet_id,
+                            "startRowIndex": 0,
+                            "endRowIndex": row_count,
+                            "startColumnIndex": 26,
+                            "endColumnIndex": min(column_count, 45),
                         },
                         "fields": "userEnteredValue",
                     }})

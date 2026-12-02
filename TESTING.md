@@ -213,6 +213,8 @@ Coverage chạy Unit bằng `coverage run`, Integration bằng `coverage run --a
 
 ## 13. Review, nghiệm thu và bằng chứng
 
+Với lỗi phát hiện khi kiểm thử, ghi Bug Log ở tab testcase nếu đã có tab đích. Dùng ticket hoặc báo cáo lượt chạy khi chưa có tab, lỗi ở cấp job hoặc lỗi chỉ thấy trong `LIVE-*`. Lưu lần fail theo revision thực sự chạy và giữ lịch sử retest riêng. Xác nhận đúng triệu chứng trên bản sửa và kiểm hồi quy liên quan trước khi đóng hồ sơ. [Quy trình AGRI-145](docs/plans/AGRI-145-bug-reporting-plan.md#4-gắn-quy-trình-vào-công-việc-hằng-ngày)
+
 Review test theo sáu mặt:
 
 1. **Rõ ràng:** tên/mục đích/arrange có thể hiểu mà không đọc toàn production implementation?

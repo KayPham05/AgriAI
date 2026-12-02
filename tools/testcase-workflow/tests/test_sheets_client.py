@@ -235,12 +235,12 @@ class SheetsClientRetryTests(unittest.TestCase):
             replay_safe=False,
         )
 
-    def test_template_duplicate_clears_case_values_in_same_batch_and_preserves_existing_tab_on_retry(self):
+    def test_template_duplicate_clears_case_and_bug_values_and_preserves_existing_tab_on_retry(self):
         client = SheetsClient(access_token="test")
         template = {
             "sheetId": 11,
             "title": "WEB-DIAG-01 Diagnosis",
-            "gridProperties": {"rowCount": 100, "columnCount": 11},
+            "gridProperties": {"rowCount": 100, "columnCount": 47},
         }
         target = {"sheetId": 1, "title": "WEB-FIXTURE"}
         with (
@@ -266,7 +266,17 @@ class SheetsClientRetryTests(unittest.TestCase):
                         "startRowIndex": 14,
                         "endRowIndex": 100,
                         "startColumnIndex": 0,
-                        "endColumnIndex": 11,
+                        "endColumnIndex": 26,
+                    },
+                    "fields": "userEnteredValue",
+                }},
+                {"updateCells": {
+                    "range": {
+                        "sheetId": 1,
+                        "startRowIndex": 0,
+                        "endRowIndex": 100,
+                        "startColumnIndex": 26,
+                        "endColumnIndex": 45,
                     },
                     "fields": "userEnteredValue",
                 }},
