@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — Bug reporting chuẩn bị review trên nhánh `AGRI-145-bug-reporting` từ `main`. Đã nghiệm thu trên hai workbook thử. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) · [Bằng chứng nghiệm thu](bug_reporting_acceptance.md).
+- **Trạng thái** — Nhánh `AGRI-145-bug-reporting` đã hợp nhất phần gom registry, guard và ngừng đồng bộ Viewpoint. Registry có 86 API và 42 Screen. [PR #95](https://github.com/KayPham05/AgriAI/pull/95) · [Bằng chứng nghiệm thu bug reporting](bug_reporting_acceptance.md).
 - **Nghiệm thu Sheets** — Publish `529e61f` trên `main`, attempt 1. Readback **52/52** ID API active `Passed` trên **15** tab, snapshot ẩn **95 ID, 0 pending**. [Job publish](https://github.com/KayPham05/AgriAI/actions/runs/46661445237/job/142694670141).
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch đợt PR #90](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [Kế hoạch tách 44→52 ID](../../plans/AGRI-145-api-testcase-split-plan.md) · [Kế hoạch mở rộng 52→86 ID](../../plans/AGRI-145-api-coverage-follow-up-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
@@ -402,8 +402,62 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Verified** — **318/318** xUnit và đúng **85/85** bản ghi API local đều đạt. Đối chiếu TRX của `API-CATALOG-03/04` và `API-AUTH-08`, mỗi ID khớp một ca Passed. Run `50156d874c074601acc49c2ba15b0c1c`, SHA-256 TRX `a4f1fdd2b9d4751cbbbc5bb58638259fdb972c8a0b1d3e4a2e30ee300de7a21c`. Ba ca chủ đích đều fail trên bản sao mô phỏng journal trễ và register trả 201. Workflow **168/168**, Git hook **9/9**, kiểm cú pháp Python và dry-run **129 ID, 34 thêm, 0 di chuyển/ngừng dùng** đạt.
 - **Remaining** — Hai gate trên commit sửa review, phê duyệt backend, rồi publish và readback **86/86** sau merge trên `main`.
 
+### [2026-12-02 10:25 +07:00] Sửa guard Bước 1 sau review
+
+- **Changed** — Chặn sync trước khi mở Sheets client nếu cấu hình tab dành riêng thiếu hoặc sai. Kiểm Vitest theo `working_directory`, đường dẫn thực và fixture âm độc lập. Allowlist xét file Git theo dõi hoặc file mới chưa bị ignore, kể cả JSON lồng trong `tests/helpers`. [Runtime sync](../../../tools/testcase-workflow/tcworkflow/sheets/sync.py) · [Kiểm tra cấu hình](../../../tools/testcase-workflow/tests/test_config_contracts.py) · [Kiểm tra sync](../../../tools/testcase-workflow/tests/test_sheets_sync.py).
+- **Verified** — Các ca hồi quy bắt lỗi trước sửa. Full workflow unittest **174/174**, `compileall` và `git diff --check` đạt trên working tree của `b9d9d51`. Đã tái hiện và xử lý lỗi truyền giá trị Git env rỗng trên Windows khi chạy chung suite. Dry-run hiện tại đọc state local và báo **129 ID, 82 thêm, 0 di chuyển, 0 ngừng dùng**. Với state tạm sạch và baseline `b9d9d51`, cả **129 ID giữ nguyên**. Các ca Sheets dùng client giả.
+- **Remaining** — Bước 2, GitHub Actions và nghiệm thu Sheets live chưa chạy cho thay đổi này.
+
+### [2026-12-02 10:40 +07:00] Gom API shard và dọn fixture Bước 2
+
+- **Changed** — Chuyển 34 ca vào `api_health.json` (1), `api_identity.json` (19), `api_prediction.json` (6) và `api_catalog_content.json` (8). Gỡ shard theo đợt, suite follow-up và hai JSON baseline. Fixture độc lập có 6 ca registry kiểm công thức, journal và snapshot, idempotency, tối đa 14 GET mỗi lượt và bảo toàn Manual E2E. Kiểm tra registry dựa trên group membership, selector, số dòng `InlineData`, thống nhất tên summary và ánh xạ Playwright giữa registry, nhóm, đặc tả và mã nguồn. [Rule](../../../.agents/rules/testcase_workflow_rules.md) · [Fixture sync](../../../tools/testcase-workflow/tests/test_api_expansion_sync.py) · [Kiểm tra registry](../../../tools/testcase-workflow/tests/test_config_contracts.py).
+- **Verified** — Đối chiếu raw JSON và registry đã chuẩn hóa theo ID với `b9d9d51ed2022cfc57e2acd80b2f5c42fc339592`. Cả **129/129** ca khớp mọi trường. Dry-run với state sạch xác nhận **0 thêm, 0 di chuyển, 0 ngừng dùng**. Thứ tự nạp cho workbook mới đổi **8/19** vị trí tab và thứ tự dòng trong **5** tab (`GuestSave`, `PrivateImage`, `DeletePrediction`, `DependencyHealth`, `ResetPassword`). Tệp lớn nhất trong bốn shard đã gom là `api_identity.json` với **700 dòng**, dưới trần 1.000. Full workflow unittest **169/169**, `compileall` và `git diff --check` đạt. `ApiManifestMappingTests` **5/5** trên assembly có sẵn với `--no-build --no-restore`, sau khi lượt build mới trả exit 1 mà MSBuild không in lỗi cụ thể. Dry-run với state local cũ báo 82 ca thêm và không dùng làm bằng chứng chuyển shard.
+- **Remaining** — Chạy CI và đọc lại Sheets theo quy trình publish khi có bản trên `main`. Việc nghiệm thu chuyển shard hiện dựa trên dry-run và workbook giả.
+
+### [2026-12-02 10:53 +07:00] Lập kế hoạch ghi nhận bug trong kiểm thử
+
+- **Changed** — Soạn kế hoạch lưu bằng chứng lần fail, liên kết ticket và PR có label `bug`, rồi bổ sung kết quả retest vào cùng hồ sơ. [Kế hoạch ghi nhận bug](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Đối chiếu điều kiện lưu artifact, xác thực kết quả và publish Sheets trong cấu hình workflow hiện tại.
+- **Remaining** — Triển khai bug log và bổ sung các lỗi lịch sử có bằng chứng sau khi chốt kế hoạch.
+
+### [2026-12-02 13:03 +07:00] Kiểm chứng phạm vi commit workflow v4
+
+- **Changed** — Chuẩn bị commit gom shard và fixture Bước 2 cùng các guard Bước 1 mà bộ thay đổi này sử dụng.
+- **Verified** — Chạy trên bản sao đúng nội dung code đã stage với cấu hình workbook trên `b9d9d51`. **169/169** workflow unittest, `compileall` và `git diff --cached --check` đạt. Đối chiếu JSON theo ID xác nhận **129/129** ca khớp mọi trường. Dry-run state sạch có **0 thêm, 0 di chuyển, 0 ngừng dùng**.
+- **Remaining** — Kiểm tra hai gate của revision được push và nghiệm thu Sheets theo quy trình publish trên `main`.
+
+### [2026-12-02 13:07 +07:00] Chốt kế hoạch ghi nhận bug cho một lượt triển khai
+
+- **Changed** — Chốt nhật ký trong repo, quy tắc gộp và đếm bug, chuỗi bằng chứng trước/sau, cách xử lý thiếu dữ liệu Jira và tiêu chí nghiệm thu. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Kiểm **11/11** link nội bộ của kế hoạch. Test regression TRX và contract gate/publish đạt **2/2**. Validator cục bộ trả đúng mã thoát ở **4/4** mẫu `Passed`, `Failed`, `Blocked` và thiếu ID bắt buộc.
+- **Remaining** — Triển khai nhật ký và hai hồ sơ lịch sử theo kế hoạch. Trạng thái Jira của lỗi `/history`, CI và Sheets live chưa được kiểm trong lượt rà kế hoạch.
+
+### [2026-12-02 15:46 +07:00] Đổi nơi ghi bug sang từng tab Google Sheets
+
+- **Changed** — Cập nhật plan lưu lỗi ngay trên tab phát hiện, dùng chung mã bug qua nhiều tab và đối chiếu tất cả ca thất bại hoặc thiếu kết quả theo lượt chạy. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Kiểm 11/11 đích link nội bộ của plan. Đối chiếu vùng đọc `A:Z` và cách tạo tab Screen từ `WEB-DIAG-01 Diagnosis`, xác định cần bảo vệ vùng Bug Log khi nhân bản tab.
+- **Remaining** — Triển khai guard, xác nhận vùng và quyền ghi trên workbook đích, nhập và đọc lại hồ sơ lịch sử `/history`.
+
+### [2026-12-02 15:49 +07:00] Bổ sung danh sách bug trên các tab tổng quan
+
+- **Changed** — Thêm thiết kế hiển thị bug trên `Report bug`, `Report` và `Overview`, có link về tab chi tiết và tổng đếm theo mã duy nhất. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Đối chiếu đúng 3/3 tên tab với cấu hình và kiểm 12/12 đích link nội bộ. Đọc luồng chèn dòng trước `Total` để bổ sung ca nghiệm thu.
+- **Remaining** — Thiết lập công thức và xác minh cập nhật, link và bảo toàn vùng tổng quan trên các workbook thử trước khi ghi thật.
+
+### [2026-12-02 16:00 +07:00] Ngừng đồng bộ Viewpoint
+
+- **Changed** — Loại `VP-API-01`, metadata Viewpoint và workbook khỏi registry, sync, rule và kế hoạch bug reporting. Workflow đọc dữ liệu Viewpoint cũ để đánh dấu nghỉ dùng và dọn snapshot khi publish. [Rule testcase workflow](../../../.agents/rules/testcase_workflow_rules.md).
+- **Verified** — `compileall` đạt và **160/160** unittest pass, gồm kiểm snapshot và journal. Dry-run state mới theo SHA `83ef92f` có **128 giữ nguyên, 0 thêm, 0 chuyển tab, 1 ngừng dùng**. Dry-run mặc định dùng state local cũ và báo **82 API thêm so với state đó**. Bộ ID runner giữ nguyên, validator `-S` chấp nhận **131 bản ghi mô phỏng**.
+- **Remaining** — CI và publish Sheets thật chưa chạy cho thay đổi này. Workbook Viewpoint cũ giữ làm lịch sử.
+
 ### [2026-12-02 20:22 +07:00] Chuẩn bị PR triển khai bug reporting
 
 - **Changed** — Chuyển guard sao chép Bug Log và mốc publish API/Screen sang nhánh riêng từ `main` tại `91616bc`. Thêm công thức đã nghiệm thu và hướng dẫn triage vào tài liệu.
 - **Verified** — 173/173 unittest workflow, compileall, Git hook tests và dry-run 129 testcase. Bằng chứng Sheets thử và diễn tập Draft PR #94 nằm trong báo cáo nghiệm thu.
 - **Remaining** — Chờ CI và review trên PR triển khai. Đối chiếu workbook, `gid`, vùng ghi và quyền trước khi ghi thật sau merge.
+
+### [2026-12-02 20:41 +07:00] Hợp nhất gom registry và ngừng đồng bộ Viewpoint
+
+- **Changed** — Hợp nhất `83ef92f` và `216605a` vào nhánh bug reporting, giữ nguyên SHA gốc. Giữ kế hoạch nghiệm thu hiện hành và chuyển kiểm thử publish sang fixture API/Screen đã gom.
+- **Verified** — 165/165 workflow unittest. Dry-run trên state sạch từ `91616bc` giữ 128 testcase (86 API, 42 Screen) và đánh dấu `VP-API-01` ngừng dùng. `compileall` và kiểm diff đạt.
+- **Remaining** — CI và review của revision hợp nhất. Ghi workbook thật chờ merge và xác nhận đích cùng quyền ghi.

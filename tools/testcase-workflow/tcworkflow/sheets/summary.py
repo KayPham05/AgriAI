@@ -1,11 +1,10 @@
-"""Write Google Sheets dashboards and Viewpoint summaries."""
+"""Write Google Sheets testcase dashboards."""
 
 from __future__ import annotations
 
 import re
 from typing import Any
 
-from tcworkflow.registry import loader as registry_loader, state as registry_state
 from tcworkflow.sheets.client import SheetsClient, quote_sheet_name
 from tcworkflow.sheets.formulas import _resolve_formula_separator, _summary_ref_formula, calculate_summary_counts
 from tcworkflow.sheets.rows import column_name, column_number
@@ -293,144 +292,6 @@ def update_summary_dashboard(
         )
         pct_formulas = [f"=IFERROR({col}{total_row}/{mapping['total_column']}{total_row}{formula_sep}0)" for col in pct_cols]
         pending_writes.append((tab_name, f"{pct_cols[0]}{pct_row}:{pct_cols[-1]}{pct_row}", [pct_formulas]))
-    if pending_writes:
-        client.batch_update(spreadsheet_id, pending_writes)
-    if hasattr(client, "batch_requests") and style_requests:
-        client.batch_requests(spreadsheet_id, style_requests)
-    return updates
-
-
-def map_viewpoint_overview_status(raw_status: str) -> str:
-    clean = str(raw_status).strip().lower()
-    if clean in {"passed", "pass", "done"}:
-        return "Done"
-    if clean in {"blocked", "block"}:
-        return "Block"
-    if clean in {"failed", "fail", "in progress", "in_progress", "testing"}:
-        return "In progress"
-    return "To do"
-
-
-def aggregate_viewpoint_status(statuses: list[str]) -> str:
-    mapped = [map_viewpoint_overview_status(item) for item in statuses]
-    if not mapped or all(item == "To do" for item in mapped):
-        return "To do"
-    if all(item == "Done" for item in mapped):
-        return "Done"
-    if "In progress" in mapped or ("Done" in mapped and "To do" in mapped):
-        return "In progress"
-    if "Block" in mapped:
-        return "Block"
-    return "In progress"
-
-
-def update_summary_list(client: SheetsClient, spreadsheet_id: str, sheet: dict[str, Any], cases: list[dict[str, Any]], latest: dict[str, Any]) -> list[dict[str, Any]]:
-    mapping = sheet["list_mapping"]
-    tab_name = sheet["summary_tab"]
-    data_start_row = int(mapping["data_start_row"])
-    no_col_letter = mapping.get("no_column")
-    no_column = column_number(no_col_letter) - 1 if no_col_letter else None
-    sheet_column = column_number(mapping["sheet_name_column"]) - 1
-    screen_col_letter = mapping.get("screen_column")
-    screen_column = column_number(screen_col_letter) - 1 if screen_col_letter else None
-    status_column = column_number(mapping["status_column"]) - 1
-    remarks_column = column_number(mapping["remarks_column"]) - 1
-    mapped_cols = [
-        column_number(mapping[key])
-        for key in ("no_column", "sheet_name_column", "screen_column", "status_column", "remarks_column")
-        if mapping.get(key)
-    ]
-    table_width = max(mapped_cols, default=5)
-    end_col_letter = column_name(table_width)
-    read_range = mapping.get("range") or ("A:Z" if table_width <= 26 else f"A:{end_col_letter}")
-    values = [list(r) for r in client.values(spreadsheet_id, tab_name, read_range, formulas=True)]
-    header = values[0] if values else []
-    expected_columns = {sheet_column: "sheet name", status_column: "status", remarks_column: "remarks"}
-    if no_column is not None:
-        expected_columns[no_column] = "no."
-    if screen_column is not None:
-        expected_columns[screen_column] = "screen"
-    if any(index >= len(header) or str(header[index]).strip().casefold() != label
-           for index, label in expected_columns.items()):
-        raise RuntimeError(f"Summary tab {tab_name!r} list schema drift; refusing to write")
-    all_sheets = client.sheet_metadata(spreadsheet_id) if hasattr(client, "sheet_metadata") else []
-    metadata = next((item for item in all_sheets if item.get("title") == tab_name), None)
-    summary_sheet_id = int(metadata["sheetId"]) if metadata and "sheetId" in metadata else None
-    gid_by_title = {item.get("title"): int(item["sheetId"]) for item in all_sheets if "title" in item and "sheetId" in item}
-    grouped: dict[str, list[dict[str, Any]]] = {}
-    for case in cases:
-        grouped.setdefault(case["detail_tab"], []).append(case)
-    updates = []
-    pending_writes = []
-    contiguous_style = set(mapped_cols) == set(range(1, table_width + 1))
-    style_requests: list[dict[str, Any]] = []
-    next_row = max(data_start_row, len(values) + 1)
-
-    # Pass 1: assign rows for all tabs before computing sequential No. skipping blank gaps
-    assigned_rows: dict[str, tuple[int, bool]] = {}
-    for detail_tab in grouped:
-        found = next(
-            (
-                index
-                for index, row in enumerate(values, start=1)
-                if index >= data_start_row and len(row) > sheet_column and detail_tab == str(row[sheet_column]).strip()
-            ),
-            None,
-        )
-        row_number = found or next_row
-        if not found:
-            next_row += 1
-            while len(values) < row_number:
-                values.append([])
-            if len(values[row_number - 1]) <= sheet_column:
-                values[row_number - 1].extend([""] * (sheet_column + 1 - len(values[row_number - 1])))
-            values[row_number - 1][sheet_column] = detail_tab
-        assigned_rows[detail_tab] = (row_number, found is not None)
-
-    seq_by_row = _numbered_rows(values, sheet_column, data_start_row, len(values) + 1)
-
-    # Pass 2: write aggregated rows while preserving existing row styles
-    for detail_tab, tab_cases in grouped.items():
-        statuses = [latest.get(item["id"], {}).get("status", item.get("status", "Not run")) for item in tab_cases]
-        status = aggregate_viewpoint_status(statuses)
-        evidences = list(dict.fromkeys(
-            registry_state.redact_sensitive(latest.get(item["id"], {}).get("evidence", item.get("evidence", ""))).strip()
-            for item in tab_cases
-            if registry_state.redact_sensitive(latest.get(item["id"], {}).get("evidence", item.get("evidence", ""))).strip()
-        ))
-        evidence = "; ".join(evidences)
-        primary = tab_cases[0]
-        screen_name = primary.get("summary_name") or primary.get("middle") or detail_tab
-        row_number, was_existing = assigned_rows[detail_tab]
-        no_value = seq_by_row.get(row_number, row_number - data_start_row + 1)
-        if was_existing and row_number <= len(values):
-            existing = values[row_number - 1]
-            row = [existing[i] if i < len(existing) else "" for i in range(table_width)]
-        else:
-            row = [""] * table_width
-        if no_column is not None:
-            row[no_column] = no_value
-        row[sheet_column] = detail_tab
-        keep_screen = screen_column is not None and bool(str(row[screen_column]).strip())
-        if screen_column is not None and not keep_screen:
-            row[screen_column] = screen_name
-        row[status_column] = status
-        row[remarks_column] = evidence or primary.get("expected_result", "")
-        if len(values[row_number - 1]) < table_width:
-            values[row_number - 1].extend([""] * (table_width - len(values[row_number - 1])))
-        values[row_number - 1][:table_width] = row[:table_width]
-        for col in mapped_cols:
-            if keep_screen and col - 1 == screen_column:
-                continue
-            letter = column_name(col)
-            pending_writes.append((tab_name, f"{letter}{row_number}:{letter}{row_number}", [[row[col - 1]]]))
-        if summary_sheet_id is not None:
-            style_requests.extend(_row_format_requests(
-                client, summary_sheet_id, data_start_row, row_number, table_width,
-                sheet_column, gid_by_title.get(detail_tab), was_existing or not contiguous_style,
-            ))
-        updates.append({"detail_tab": detail_tab, "row": row_number, "no": no_value, "status": status})
-
     if pending_writes:
         client.batch_update(spreadsheet_id, pending_writes)
     if hasattr(client, "batch_requests") and style_requests:

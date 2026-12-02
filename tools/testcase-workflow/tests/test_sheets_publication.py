@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from tcworkflow.sheets import sync as sheets_sync
 from tcworkflow.sheets.client import SheetsClient
-from tests.helpers.fixtures import ApiExpansionHarness
+from tests.helpers.fixtures import ApiSheetsHarness
 
 
 class SheetsPublicationTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class SheetsPublicationTests(unittest.TestCase):
         return client, targets
 
     def test_failed_initial_marker_write_leaves_testcase_data_and_snapshot_untouched(self):
-        harness = ApiExpansionHarness()
+        harness = ApiSheetsHarness()
         client, targets = self._prepare_publication(harness)
         previous_snapshot = client.load_sync_snapshot(harness.api_sid)
         before = {sid: client.values(sid, tab) for sid, tab in targets}
@@ -47,7 +47,7 @@ class SheetsPublicationTests(unittest.TestCase):
             self.assertEqual(client.values(sid, tab, "AM1"), [["previous"]])
 
     def test_partial_workbook_write_keeps_both_publish_markers_pending_until_retry(self):
-        harness = ApiExpansionHarness()
+        harness = ApiSheetsHarness()
         client, targets = self._prepare_publication(harness)
         previous_snapshot = client.load_sync_snapshot(harness.api_sid)
         update_summary = sheets_sync.update_summary_dashboard
@@ -82,7 +82,7 @@ class SheetsPublicationTests(unittest.TestCase):
                 self.assertEqual(marks[1], [""])
 
     def test_incomplete_publish_marker_setup_stops_before_sheet_writes(self):
-        harness = ApiExpansionHarness()
+        harness = ApiSheetsHarness()
         client = harness.make_client()
         dashboard = harness.metadata[harness.api_sid][0]
         dashboard["gridProperties"]["columnCount"] = 45
@@ -98,7 +98,7 @@ class SheetsPublicationTests(unittest.TestCase):
         self.assertEqual(harness.books, books_before)
 
     def test_publish_marker_waits_for_both_workbook_readbacks(self):
-        harness = ApiExpansionHarness()
+        harness = ApiSheetsHarness()
         client, destinations = self._prepare_publication(harness)
 
         update_summary = sheets_sync.update_summary_dashboard
@@ -106,12 +106,12 @@ class SheetsPublicationTests(unittest.TestCase):
         def update_then_corrupt(client, sid, *args):
             update_summary(client, sid, *args)
             if sid == harness.api_sid:
-                client.update(sid, "API-PRED-01 POST /api/predictions", "K16", [["Corrupted status"]])
+                client.update(sid, "API-QA-01 GET /api/fixture", "K16", [["Corrupted status"]])
 
         with tempfile.TemporaryDirectory() as tmpdir:
             state_path = Path(tmpdir) / "state.json"
             with patch.object(sheets_sync, "update_summary_dashboard", side_effect=update_then_corrupt):
-                with self.assertRaisesRegex(RuntimeError, "publish readback.*API-PRED-01"):
+                with self.assertRaisesRegex(RuntimeError, "publish readback.*API-QA-01"):
                     harness.run_sync(state_path)
             for sid, tab in destinations:
                 marks = client.values(sid, tab, "AM1:AM2")
@@ -126,7 +126,7 @@ class SheetsPublicationTests(unittest.TestCase):
             self.assertEqual(client.load_sync_snapshot(harness.api_sid)["pending"], [])
 
     def test_publish_marker_retries_failed_screen_finalization(self):
-        harness = ApiExpansionHarness()
+        harness = ApiSheetsHarness()
         client, destinations = self._prepare_publication(harness)
 
         update = SheetsClient.update

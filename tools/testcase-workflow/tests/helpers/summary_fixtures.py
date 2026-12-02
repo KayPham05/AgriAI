@@ -78,34 +78,6 @@ def make_update_summary_dashboard_api_uses_live_formulas_skips_blank_gaps_and_pr
     return FakeClient
 
 
-def make_update_summary_list_populates_no_screen_and_valid_viewpoint_status():
-    class FakeClient(SummaryClientFixture):
-        def __init__(self):
-            super().__init__()
-            self.copy_calls = []
-
-        def values(self, *_args, **_kwargs):
-            return [
-                ["No.", "Sheet name", "Screen", "Status", "Remarks"],
-                ["1", "SR_001", "Màn hình cửa hàng", "Done", ""],
-                [],
-                ["9", "VP-API-01 Prediction Upload", "", "To do", "old", "", "", "stray"],
-            ]
-
-        def sheet_metadata(self, *_args):
-            return [{"title": "Overview", "sheetId": 0}, {"title": "VP-API-01 Prediction Upload", "sheetId": 99}]
-
-
-        def copy_row_style_requests(self, sheet_id, src, start, end, end_col, include_validation=True):
-            self.copy_calls.append((sheet_id, src, start, end, end_col, include_validation))
-            return []
-
-        def set_hyperlink_request(self, sheet_id, row_number, col_index, uri):
-            return {"hyperlink": {"row": row_number, "col": col_index, "uri": uri}}
-
-    return FakeClient
-
-
 def make_update_summary_dashboard_parses_vi_vn_thousands_separators_and_ignores_decimals():
     class FakeClient(SummaryClientFixture):
         def __init__(self, rows):
@@ -119,24 +91,6 @@ def make_update_summary_dashboard_parses_vi_vn_thousands_separators_and_ignores_
         def copy_row_style_requests(self, *_args, **_kwargs): return []
         def set_hyperlink_request(self, *_args): return {}
         def clear_validation_request(self, *_args): return {}
-
-    return FakeClient
-
-
-def make_update_summary_list_uses_dynamic_mapping_bounds_and_preserves_legacy_notes_and_unmapped_columns(rows):
-    class FakeClient(SummaryClientFixture):
-        def __init__(self):
-            super().__init__()
-            self.read_ranges = []
-        def values(self, _sid, _tab, a1, **_kwargs):
-            self.read_ranges.append(a1)
-            return [list(r) for r in rows]
-        def sheet_metadata(self, *_args):
-            return [{"title": "Overview", "sheetId": 0}, {"title": "VP-API-01 Prediction Upload", "sheetId": 99}]
-        def copy_row_style_requests(self, sheet_id, src, start, end, end_col, include_validation=True):
-            return [{"copyPaste": {"end_col": end_col}}]
-        def set_hyperlink_request(self, sheet_id, row_number, col_index, uri):
-            return {"hyperlink": {"row": row_number, "col": col_index, "uri": uri}}
 
     return FakeClient
 

@@ -21,7 +21,7 @@ Hai required check trên `main` là `ci-gate` và `testcase-gate`. Các job CI c
 
 1. **Đích thật của lượt này** là cặp workbook đã được `sheets-sync` trên `main` ghi ở SHA `91616bc`. API có ID đuôi `gKkjsUg`, Screen có ID đuôi `b0DSCIQ`. Workbook Screen đuôi `ZrBwiYk` thuộc thay đổi cấu hình local, nằm ngoài đợt ghi thật này. Lấy ID đầy đủ từ cấu hình revision đã publish. Trước lúc ghi, đối chiếu lại cấu hình của `main`. Nếu đích đã đổi, dừng bước ghi Screen để xử lý việc chuyển đích. [Cấu hình ở SHA đã publish](https://github.com/KayPham05/AgriAI/blob/91616bc35b40850a23f3724561caf9b9140c7610/tools/testcase-workflow/config/sheets.json) · [Job publish](https://github.com/KayPham05/AgriAI/actions/runs/46800364485/job/143186885935)
 2. **Nghiệm thu trước trên hai workbook thử riêng** đã được phép ghi và xác nhận nằm ngoài đích của CI. Chạy guard với fixture, rồi dùng Google Sheets thật trên cặp workbook thử để kiểm công thức, chèn dòng, link và đọc lại. Khi chuẩn bị PR, giữ phần đổi đích workbook Screen trong lượt chuyển đích riêng.
-3. **Ghi thật sau khi guard và luồng publish mới có trên revision `main` mà CI sẽ chạy.** Xác nhận quyền ghi rõ ràng, quyền Editor của tài khoản được dùng, vùng còn trống, `gid` của hai tổng quan, hai tab mẫu và `Manual E2E`. Chọn thời gian không trùng lượt CI ghi. QA nhập hồ sơ lịch sử vào `AA:AS` của `Manual E2E` theo luồng thao tác tay và đối chiếu bảng testcase trước/sau. Sync tự động tiếp tục bảo vệ tab này. [Quy tắc testcase workflow](../../tools/testcase-workflow/README.md)
+3. **Ghi thật sau khi guard và luồng publish mới có trên revision `main` mà CI sẽ chạy.** Xác nhận quyền ghi rõ ràng, quyền Editor của tài khoản được dùng, vùng còn trống, `gid` của hai tổng quan, hai tab mẫu và `Manual E2E`. Chọn thời gian không trùng lượt CI ghi. QA nhập hồ sơ lịch sử vào `AA:AS` của `Manual E2E` theo luồng thao tác tay và đối chiếu bảng testcase trước/sau. Sync tự động tiếp tục bảo vệ tab này. [Quy tắc testcase workflow](../../.agents/rules/testcase_workflow_rules.md)
 
 ## 1. Đặt vùng Bug Log trong từng tab
 
@@ -88,7 +88,7 @@ Trong README, dẫn tới phần tổng quan bug và vùng chi tiết đã ghi v
 
 ## 4. Gắn quy trình vào công việc hằng ngày
 
-Thêm hướng dẫn ngắn vào [TESTING.md §13](../../TESTING.md#13-review-nghiệm-thu-và-bằng-chứng) và dẫn từ [rule testcase workflow](../../tools/testcase-workflow/README.md). Dùng quy trình sau cho lần phát hiện mới.
+Thêm hướng dẫn ngắn vào [TESTING.md §13](../../TESTING.md#13-review-nghiệm-thu-và-bằng-chứng) và dẫn từ [rule testcase workflow](../../.agents/rules/testcase_workflow_rules.md). Dùng quy trình sau cho lần phát hiện mới.
 
 1. **Giữ bằng chứng lúc phát hiện.** Ghi mô tả, expected/actual, ngày, môi trường, PR nơi phát hiện nếu có, SHA thực sự chạy và link job/artifact kèm run ID, attempt nếu có. Với GitHub Actions trên PR, ghi SHA checkout của chính lượt chạy, có thể là merge SHA. Nếu artifact hết hạn, thiếu hoặc bị giới hạn quyền xem, ghi lý do và dùng tóm tắt đã lưu hoặc log đã lược dữ liệu nhạy cảm. [GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#how-the-merge-branch-affects-your-workflow)
 2. **Ghi nhận theo phạm vi có bằng chứng.** Tra testcase ID ở revision đang kiểm và ghi vào Bug Log nếu tab đã tồn tại. Khi testcase mới chưa có tab, job dừng trước khi sinh kết quả, hoặc lỗi chỉ xuất hiện trong hành trình `LIVE-*`, ghi ngay vào ticket đang theo dõi hoặc báo cáo lượt chạy. Nếu một lỗi setup làm cả suite `Blocked`, ghi một mục cấp job với danh sách ID hoặc nhóm bị ảnh hưởng. Khi có tab phù hợp, liên kết hai chiều và giữ mã bug cùng bằng chứng gốc. Nếu vẫn chưa có tab, giữ hồ sơ tại nguồn này. [Đặc tả LIVE E2E](../reports/AGRI-145/frontend_e2e_test_specification.md#chạy-và-đọc-báo-cáo)
@@ -126,6 +126,6 @@ python -B -S tools/testcase-workflow/validate_results.py "<thư-mục-tạm>" --
 git diff --check
 ```
 
-Trước bàn giao thay đổi dưới `tools/testcase-workflow/`, chạy checklist đầy đủ gồm `compileall`, toàn bộ unittest, `sync --dry-run` và kiểm diff/trạng thái Git. [Checklist testcase workflow](../../tools/testcase-workflow/README.md#5-mandatory-verification-checklist)
+Trước bàn giao thay đổi dưới `tools/testcase-workflow/`, chạy checklist đầy đủ gồm `compileall`, toàn bộ unittest, `sync --dry-run` và kiểm diff/trạng thái Git. [Checklist testcase workflow](../../.agents/rules/testcase_workflow_rules.md#5-mandatory-verification-checklist)
 
 Nếu thiếu quyền ghi hoặc chưa xác nhận vùng trên workbook thật, ghi `Blocked` cho bước ghi và readback tương ứng. Khép lượt bằng cập nhật khối trạng thái và mục theo thời gian gồm `Changed`, `Verified`, `Remaining` trong báo cáo và task log. Ghi riêng kiểm tra trên fixture, CI và readback Sheets thật. [Quy tắc bàn giao](../../.agents/rules/project_rules.md#4-ongoing-task-log--completion-report)

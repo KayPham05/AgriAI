@@ -16,9 +16,11 @@ python tools/testcase-workflow/workflow.py check-health --url http://localhost:5
 python tools/testcase-workflow/workflow.py check-guest-prediction --url http://localhost:5080/api/predictions --file "frontend/src/assets/Bệnh lá/Ớt/ớt khỏe mạnh.jpg"
 ```
 
-The workflow uses stable IDs and preserves summary, template, and legacy tabs. Local state is stored in `.cache/testcase-workflow/state.json`, resolved from `config/runtime.json` against the repository root, and ignored by Git. State writers and locks create missing parent directories. Google Sheets writing is isolated behind explicit per-kind mappings: API -> `Report bug`, Screen -> `Report`, Viewpoint -> `Overview`.
+The workflow uses stable IDs and preserves summary, template, and legacy tabs. Local state is stored in `.cache/testcase-workflow/state.json`, resolved from `config/runtime.json` against the repository root, and ignored by Git. State writers and locks create missing parent directories. Sync publishes API to `Report bug` and Screen to `Report`. The former Viewpoint workbook is historical.
 
 ## Source layout and local checks
+
+For API and Screen testcase CRUD, strict file allowlists, anti-sprawl gates, and verification rules, follow [testcase_workflow_rules.md](../../.agents/rules/testcase_workflow_rules.md).
 
 ```text
 tools/testcase-workflow/
@@ -30,7 +32,7 @@ tools/testcase-workflow/
 │   ├── runners/                 # executors.py, reports.py, http_checks.py
 │   └── sheets/                  # client.py, formulas.py, rows.py, summary.py, sync.py
 ├── config/
-│   ├── cases/                   # API catalogues by domain, screen.json, viewpoint.json
+│   ├── cases/                   # API catalogues by domain and screen.json
 │   ├── runtime.json
 │   ├── sheets.json
 │   ├── test-groups.json
@@ -46,10 +48,9 @@ across files. Each catalogue must contain a `cases` list of objects with non-emp
 string IDs and a supported kind. Invalid entries report their source file and
 one-based case position. Empty registries and directories without case JSON are
 rejected; invalid catalogues return a concise validation CLI error (exit 2).
-The default registry contains 86 API, 42 screen and 1 viewpoint
-cases. Sync retains its established API/viewpoint/screen JSON output ordering.
+The default registry contains 86 API and 42 Screen cases. Sync lists API before Screen in JSON output.
 Git history reads support both the old `config/cases.json` and split catalogues,
-including staged and untracked local registry changes.
+including staged and untracked local registry changes. Dry-run reports retired Viewpoint IDs from older state or Git history as deprecated. Publishing cleans those IDs out of the active snapshot.
 
 Runners and Sheets are independent sibling packages. `run_all()` runs every
 configured group and live case and returns success; the CLI then syncs and

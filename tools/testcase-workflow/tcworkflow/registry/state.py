@@ -141,7 +141,7 @@ def load_previous_cases_from_git() -> dict[str, dict[str, Any]]:
             items.extend(json.loads(show.stdout).get("cases", []))
         except json.JSONDecodeError:
             return {}
-    return {case["id"]: case for case in loader.normalize_cases(items)}
+    return {case["id"]: case for case in loader.normalize_cases(items, allow_retired=True)}
 
 
 def load_state() -> dict[str, Any]:
