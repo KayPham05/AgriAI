@@ -327,6 +327,7 @@ public class AuthImprovementTests : IClassFixture<AgriVisionFactory>, IDisposabl
         changeReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", auth1.Token);
         using var changeResp = await client.SendAsync(changeReq);
         changeResp.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await changeResp.Content.ReadAsStringAsync()).Should().BeEmpty();
 
         // Both Session 1 and Session 2 tokens must now get 401
         using var me1 = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
@@ -342,8 +343,16 @@ public class AuthImprovementTests : IClassFixture<AgriVisionFactory>, IDisposabl
         failLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         // Login with new password succeeds
-        var successLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, newPassword));
+        using var successLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, newPassword));
         successLogin.StatusCode.Should().Be(HttpStatusCode.OK);
+        var signedIn = (await successLogin.Content.ReadFromJsonAsync<AuthResponse>())!;
+        signedIn.Token.Should().NotBeNullOrWhiteSpace();
+        using var newSession = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+        newSession.Headers.Authorization = new AuthenticationHeaderValue("Bearer", signedIn.Token);
+        using var currentUser = await client.SendAsync(newSession);
+        currentUser.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await currentUser.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>())
+            .GetProperty("id").GetGuid().Should().Be(auth1.User.Id);
     }
 
     // 5. Race: đổi mật khẩu trước: Giữ transaction sau khi cập nhật hash, khởi chạy login bằng mật khẩu cũ rồi cho transaction hoàn tất; login phải nhận 401, không tạo phiên mới hợp lệ.

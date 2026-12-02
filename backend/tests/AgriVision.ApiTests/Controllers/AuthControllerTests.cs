@@ -295,12 +295,26 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
     }
 
     [Fact]
+    [Trait("ApiCase", "auth.password_reset.acceptance_privacy")]
     public async Task ForgotPassword_ShouldAcceptUnknownEmail()
     {
-        var response = await _client.PostAsJsonAsync("/api/auth/forgot-password",
-            new { email = $"unknown_{Guid.NewGuid()}@example.com" });
-
-        response.StatusCode.Should().Be(HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
+        var known = $"registered_{Guid.NewGuid():N}@example.test";
+        var unknown = $"unknown_{Guid.NewGuid():N}@example.test";
+        var account = await RegisterAsync(known);
+        foreach (var email in new[] { known, unknown })
+        {
+            using var response = await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+            response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+            (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
+        }
+        const string subject = "Mã đặt lại mật khẩu AgriAI";
+        _inbox.Read(known, subject).Should().ContainSingle();
+        _inbox.Read(unknown, subject).Should().BeEmpty();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var tokens = await db.UserActionTokens.Where(item => item.UserId == account.User.Id && item.Purpose == "PasswordReset")
+            .ToListAsync();
+        tokens.Should().ContainSingle().Which.ConsumedAt.Should().BeNull();
     }
 
     [Fact]

@@ -160,6 +160,43 @@ public partial class GuestPredictionsControllerTests
     }
 
     [Fact]
+    [Trait("ApiCase", "predictions.guest.saved_delete_replay")]
+    public async Task GuestSave_DeletedPredictionCannotBeResurrectedByReplay()
+    {
+        var predictor = new RecordingPredictor();
+        var storage = new StorageDouble();
+        using var app = CreateGuestApplication(predictor, storage);
+        using var guest = app.CreateClient();
+        var prediction = await CreateGuestPredictionAsync(guest);
+        using var owner = app.CreateClient();
+        var account = await ApiTestClient.Register(owner);
+        var guestSave = new SaveGuestPredictionRequest(prediction.GuestToken!);
+
+        using var created = await owner.PostAsJsonAsync("/api/predictions/guest/save", guestSave);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var path = $"/api/predictions/{prediction.Id}";
+        created.Headers.Location!.AbsolutePath.Should().BeEquivalentTo(path);
+        var saved = (await created.Content.ReadFromJsonAsync<PredictionResultDto>())!;
+        saved.Id.Should().Be(prediction.Id);
+        var imageId = saved.Images.Should().ContainSingle().Which.Id;
+        storage.Objects.Should().ContainSingle();
+
+        using var deleted = await owner.DeleteAsync(created.Headers.Location);
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var replay = await owner.PostAsJsonAsync("/api/predictions/guest/save", guestSave);
+        replay.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        predictor.Calls.Should().Be(1);
+        storage.Uploads.Should().Be(1);
+        storage.Objects.Should().BeEmpty();
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Predictions.AnyAsync(item => item.Id == prediction.Id || item.UserId == account.User.Id)).Should().BeFalse();
+        (await db.PredictionImages.AnyAsync(item => item.PredictionId == prediction.Id || item.Id == imageId)).Should().BeFalse();
+        (await db.PendingImageUploads.AnyAsync(item => item.UserId == account.User.Id)).Should().BeFalse();
+    }
+
+    [Fact]
     [Trait("ApiCase", "predictions.guest.save_unknown_token")]
     public Task GuestSave_RejectsUnknownToken() =>
         AssertGuestSaveRejected("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", HttpStatusCode.NotFound);

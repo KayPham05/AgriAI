@@ -49,7 +49,12 @@ public class SecurityAuthorizationTests(AgriVisionFactory factory) : IClassFixtu
         client.DefaultRequestHeaders.Authorization = variant == "missing"
             ? null : new AuthenticationHeaderValue("Bearer", token);
 
-        var routes = new[] { "/api/auth/me", "/api/predictions", $"/api/predictions/{Guid.NewGuid()}" };
+        using var identity = await client.GetAsync("/api/auth/me");
+        identity.StatusCode.Should().Be(HttpStatusCode.Unauthorized, variant);
+        identity.Headers.WwwAuthenticate.Should().ContainSingle().Which.Scheme.Should().Be("Bearer");
+        (await identity.Content.ReadAsStringAsync()).Should().NotContain(auth.User.Email).And.NotContain("\"fullName\"");
+
+        var routes = new[] { "/api/predictions", $"/api/predictions/{Guid.NewGuid()}" };
         foreach (var route in routes)
         {
             using var response = await client.GetAsync(route);

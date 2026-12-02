@@ -8,6 +8,7 @@ from unittest.mock import patch
 from tcworkflow.registry.loader import load_cases
 from tests.helpers import REPO_ROOT as ROOT, WORKFLOW_DIR
 from tests.helpers.csharp_selector import _validate_dotnet_selector_in_source
+from tests.helpers.fixtures import FOLLOW_UP_ADDITIONS, FOLLOW_UP_TABS, SPLIT_API_CASES
 
 
 class ConfigContractTests(unittest.TestCase):
@@ -128,16 +129,16 @@ class ConfigContractTests(unittest.TestCase):
         api_group_ids = groups["api"]["case_ids"]
         self.assertEqual(len(api_group_ids), len(set(api_group_ids)))
         self.assertEqual(set(api_group_ids), dotnet_ids)
-        self.assertEqual(len(dotnet_ids), 50)
+        self.assertEqual(len(dotnet_ids), 84)
 
         live_api_ids = {c["id"] for c in cases if c["kind"] == "api" and c.get("runner") in {"health", "guest_prediction"}}
         self.assertEqual(live_api_ids, {"API-HEALTH-01", "API-PRED-GUEST-01"})
         self.assertEqual(live_api_ids & set(api_group_ids), set())
 
         api_cases = [c for c in cases if c["kind"] == "api"]
-        self.assertEqual(len(api_cases), 52)
-        self.assertEqual(len(cases), 95)
-        self.assertEqual(len({c["selector"] for c in api_cases if c.get("runner") == "dotnet"}), 50)
+        self.assertEqual(len(api_cases), 86)
+        self.assertEqual(len(cases), 129)
+        self.assertEqual(len({c["selector"] for c in api_cases if c.get("runner") == "dotnet"}), 84)
 
         min_matches = {c["id"]: c.get("min_trx_matches", 1) for c in api_cases if c.get("runner") == "dotnet"}
         self.assertEqual(
@@ -146,6 +147,8 @@ class ConfigContractTests(unittest.TestCase):
                 "API-ADMIN-05": 3,
                 "API-AUTH-01": 2,
                 "API-AUTH-05": 3,
+                "API-AUTH-09": 11,
+                "API-CHANGE-PASSWORD-02": 2,
                 "API-CATALOG-01": 2,
                 "API-GUEST-SAVE-02": 2,
                 "API-HIST-03": 4,
@@ -153,6 +156,9 @@ class ConfigContractTests(unittest.TestCase):
                 "API-PRED-01": 3,
                 "API-PRED-06": 5,
                 "API-PROFILE-02": 5,
+                "API-MEDICINE-03": 2,
+                "API-USER-PROFILE-02": 4,
+                "API-USER-PROFILE-03": 2,
             },
         )
 
@@ -172,6 +178,7 @@ class ConfigContractTests(unittest.TestCase):
             "API-PROFILE-01 POST /api/agricultural-profiles": "CreateProfile",
             "API-PROFILE-02 GET /api/agricultural-profiles/{id}": "ProfileAccess",
             "API-KNOW-01 GET /api/knowledge-documents/{id}": "PublicKnowledge",
+            **FOLLOW_UP_TABS,
         }
         actual_by_tab: dict[str, set[str]] = {}
         for case in api_cases:
@@ -199,11 +206,12 @@ class ConfigContractTests(unittest.TestCase):
             "ProfileAccess": {"PROFILE-02", "PROFILE-03", "PROFILE-05"},
             "PublicKnowledge": {"KNOW-01"},
         }
-        cases_by_id = {case["id"]: case for case in load_cases() if case["kind"] == "api"}
-        actual_suffixes: dict[str, set[str]] = {}
-        for case in cases_by_id.values():
-            actual_suffixes.setdefault(case["summary_name"], set()).add(case["id"].removeprefix("API-"))
-        self.assertEqual(actual_suffixes, expected_suffixes)
+        for case in SPLIT_API_CASES:
+            expected_suffixes[case["summary_name"]].remove(case["id"].removeprefix("API-"))
+        self.assertTrue(all(not suffixes for suffixes in expected_suffixes.values()))
+        baseline_ids = {case["id"] for case in SPLIT_API_CASES}
+        cases_by_id = {case["id"]: case for case in load_cases() if case["id"] in baseline_ids}
+        self.assertEqual(cases_by_id, {case["id"]: case for case in SPLIT_API_CASES})
 
         expected_cases = {
             "HEALTH-03": ("HealthContractTests", "Dependencies_ReportsHealthyAiAndDatabase",
@@ -253,6 +261,18 @@ class ConfigContractTests(unittest.TestCase):
                 self.assertIn("[Theory]" if is_theory else "[Fact]", attrs[1])
                 self.assertEqual(attrs[1].count("[InlineData("), 2 if is_theory else 0)
                 self.assertEqual(re.findall(r'\[Trait\("ApiCase", "([^"]+)"\)\]', attrs[1]), [trait])
+
+    def test_api_follow_up_adds_the_planned_ids_without_moving_the_baseline(self):
+        baseline_ids = {case["id"] for case in SPLIT_API_CASES}
+        added_by_tab: dict[str, set[str]] = {}
+        for case in load_cases():
+            if case["kind"] != "api" or case["id"] in baseline_ids:
+                continue
+            self.assertEqual(case["runner"], "dotnet")
+            added_by_tab.setdefault(case["summary_name"], set()).add(case["id"].removeprefix("API-"))
+            for field in ("test_selector", "name", "test_data", "expected_status", "expected_body", "expected_database"):
+                self.assertTrue(case[field], (case["id"], field))
+        self.assertEqual(added_by_tab, FOLLOW_UP_ADDITIONS)
 
     def test_automated_e2e_and_manual_cases_are_strictly_separated(self):
         import re

@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Branch:** `AGRI-145-api-expansion-verified` | **Pull request:** [#90](https://github.com/KayPham05/AgriAI/pull/90).
-- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — Review lại đợt tách 44→52 đã hoàn tất. Chờ hai gate, publish trên `main` và readback trước khi mở rộng 52→86.
+- **Branch:** `AGRI-145-api-coverage-follow-up` | **Pull request:** [PR #92](https://github.com/KayPham05/AgriAI/pull/92) | **PR đợt tách:** [#91 đã merge](https://github.com/KayPham05/AgriAI/pull/91).
+- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** Ready for PR.
+- **Next / Blocker** — Chờ hai gate trên commit sửa review, phê duyệt backend và nghiệm thu Sheets sau merge.
 
 ## Log
 
@@ -323,6 +323,24 @@
 - **Changed** — Sửa bốn finding về mapping, công thức dashboard, nội dung ô và baseline lịch sử của fixture API.
 - **Verified** — Fresh **166/166** workflow unittest, **9/9** Git hook test, `compileall` và dry-run đạt. Các phép thử lỗi trong bộ nhớ cho kết quả mong đợi. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-1853-0700-kiểm-chứng-lại-đợt-tách-sau-review).
 - **Remaining** — Hai gate, **97** bản ghi CI, publish trên `main` và readback **52/52 Passed**.
+
+### [2026-12-01 23:09 +07:00] Hoàn tất kiểm thử local đợt mở rộng 52→86 ID
+
+- **Changed** — Thêm 34 ID API, cập nhật selector, manifest, nhóm chạy và fixture 52→86 trên 19 tab.
+- **Verified** — **318/318** xUnit, **85/85** bản ghi local, **6/6** trong mỗi lượt kiểm ổn định bổ sung, **168/168** workflow unittest và `compileall` đạt. Dry-run **34 thêm, 0 di chuyển, 0 ngừng dùng**. Fixture **86 Passed**, snapshot **129 ID, 0 pending**, overlap **0**, **22 GET/lượt**. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-2309-0700-hoàn-tất-kiểm-thử-local-đợt-mở-rộng-5286-id).
+- **Remaining** — Chờ review trước commit, hai gate, **131** bản ghi CI, publish trên `main` và readback **86/86 Passed**.
+
+### [2026-12-01 23:24 +07:00] Xác minh bản sửa sau review đợt mở rộng
+
+- **Changed** — Gia cố fixture 52→86 và các assertion API. Đồng bộ route cấp mã đổi mật khẩu giữa registry và manifest.
+- **Verified** — Chạy lại **318/318** xUnit, đối chiếu **85/85** bản ghi local, **168/168** workflow unittest và **9/9** Git hook test. Dry-run và kiểm workbook giả đạt, fixture bắt được lỗi công thức, bỏ snapshot và thiếu artifact. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-2324-0700-xác-minh-bản-sửa-sau-review-đợt-mở-rộng).
+- **Remaining** — Nghiệm thu **131/131** bản ghi CI, hai gate trên cùng SHA, publish trên `main` và readback **86/86 Passed**.
+
+### [2026-12-02 07:29 +07:00] Củng cố bằng chứng contract sau review PR #92
+
+- **Changed** — Siết bằng chứng commit journal và kiểm mã HTTP của ca GetMe sau đăng ký.
+- **Verified** — **318/318** xUnit, **85/85** bản ghi API, **168/168** workflow unittest và **9/9** Git hook đạt. Ba ca mục tiêu bắt được đúng hai sai lệch mô phỏng. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Chờ hai gate, phê duyệt backend, publish và readback sau merge.
 
 ## Còn lại
 

@@ -35,6 +35,28 @@ PUBLISHED_API_SUMMARY = {
     "API-HIST-01 GET /api/predictions": "PredictionHistory",
 }
 ACCEPTANCE_API_CASES = registry_loader.load_cases(Path(__file__).with_name("api_split_baseline.json"))
+_SPLIT_API_DELTA = registry_loader.load_cases(Path(__file__).with_name("api_follow_up_baseline_delta.json"))
+SPLIT_API_CASES = list({case["id"]: case for case in ACCEPTANCE_API_CASES + _SPLIT_API_DELTA}.values())
+FOLLOW_UP_TABS = {
+    "API-CHANGE-PASSWORD-01 POST /api/users/change-password": "ChangePassword",
+    "API-ADMIN-LOGOUT-01 POST /api/admin/users/{id}/logout-all": "AdminLogoutAll",
+    "API-MEDICINE-01 GET /api/medicines": "PublicMedicines",
+    "API-USER-PROFILE-01 GET /api/users/profile": "UserProfile",
+}
+FOLLOW_UP_ADDITIONS = {
+    "ChangePassword": {f"CHANGE-PASSWORD-{number:02}" for number in range(1, 6)},
+    "AdminLogoutAll": {f"ADMIN-LOGOUT-{number:02}" for number in range(1, 7)},
+    "PublicMedicines": {f"MEDICINE-{number:02}" for number in range(1, 5)},
+    "UserProfile": {f"USER-PROFILE-{number:02}" for number in range(1, 5)},
+    "GetMe": {"AUTH-07", "AUTH-08", "AUTH-09"},
+    "GuestSave": {"GUEST-SAVE-04"},
+    "DeleteCatalog": {"CATALOG-03", "CATALOG-04"},
+    "PublicKnowledge": {"KNOW-02", "KNOW-03"},
+    "DependencyHealth": {"HEALTH-04"},
+    "ResetPassword": {"RESET-04"},
+    "DeletePrediction": {"HIST-06", "HIST-07"},
+    "PrivateImage": {"IMAGE-02", "IMAGE-03", "IMAGE-04"},
+}
 
 
 class ApiExpansionHarness(InMemorySheetsClient):
