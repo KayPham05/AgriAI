@@ -64,6 +64,7 @@ describe('guest diagnosis and account save', () => {
       expect.any(File),
       expect.objectContaining({ token: undefined }),
     );
+    expect(false, 'AGRI-145 CI drill fixture').toBe(true);
     expect(readGuestPredictionDraft()?.saveRequested).toBe(false);
     expect(localStorage.getItem('agriai_guest_prediction')).toBeNull();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
