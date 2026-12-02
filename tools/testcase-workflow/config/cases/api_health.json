@@ -91,6 +91,29 @@
       "runner": "dotnet",
       "selector": "FullyQualifiedName=AgriVision.ApiTests.Controllers.HealthContractTests.Dependencies_ReportsAiTransportFailureAndHealthyDatabase",
       "summary_name": "DependencyHealth"
+    },
+    {
+      "id": "API-HEALTH-04",
+      "kind": "api",
+      "tab": "API-HEALTH-03 GET /api/health/deps",
+      "priority": "P1",
+      "source_test": "backend/tests/AgriVision.ApiTests/Controllers/HealthContractTests.cs",
+      "test_selector": "GET /api/health\nGET /api/health/deps",
+      "name": "Healthy AI dependency responds independently of database liveness",
+      "precondition": "A database interceptor throws after startup. The AI health handler returns 200.",
+      "item": "DependencyHealth",
+      "test_data": "Read database health, capture the connection counter and then read dependency health.",
+      "params": "None.",
+      "request_body": "None.",
+      "expected_status": "GET /api/health → 503 Service Unavailable\nGET /api/health/deps → 200 OK",
+      "expected_body": "Database health is Degraded/Unhealthy. Dependency health is Healthy/Healthy with no database key.",
+      "expected_database": "The database check attempts to open a connection. The dependency check makes no connection attempt and sends exactly one upstream health request.",
+      "expected": "Database health is Degraded/Unhealthy. Dependency health is Healthy/Healthy with no database key. The database check opens a connection. The dependency check opens none and makes exactly one upstream health request.",
+      "status": "Not run",
+      "execution": "Auto",
+      "runner": "dotnet",
+      "selector": "FullyQualifiedName=AgriVision.ApiTests.Controllers.HealthContractTests.Dependencies_DoesNotProbeDatabaseWhenAiIsHealthy",
+      "summary_name": "DependencyHealth"
     }
   ]
 }

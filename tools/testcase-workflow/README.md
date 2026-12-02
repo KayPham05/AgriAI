@@ -20,6 +20,8 @@ The workflow uses stable IDs and preserves summary, template, and legacy tabs. L
 
 ## Source layout and local checks
 
+For testcase CRUD (`api`, `viewpoint`, `screen`), strict file allowlists, anti-sprawl gates, and verification rules, follow [testcase_workflow_rules.md](../../.agents/rules/testcase_workflow_rules.md).
+
 ```text
 tools/testcase-workflow/
 ├── workflow.py                  # Main CLI; existing command paths stay stable

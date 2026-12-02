@@ -157,6 +157,8 @@ User-approved centralized layout on 2026-10-17 supersedes colocated test files.
 
 ## 5. Rules for `tools/`
 
+For `tools/testcase-workflow/` testcase CRUD (`api`, `viewpoint`, `screen`), strict file allowlists, runner/Sheets coupling, and verification commands, read [testcase_workflow_rules.md](testcase_workflow_rules.md).
+
 ### 5.1. Placement and dependencies
 
 - A tool root contains thin CLI entrypoints, `README.md`, dependency manifests,
