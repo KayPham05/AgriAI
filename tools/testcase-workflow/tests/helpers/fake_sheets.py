@@ -162,6 +162,10 @@ class InMemorySheetsClient:
             for entry in (body or {}).get("data", []):
                 self._apply_range(sid, entry["range"], entry["values"])
             return {"totalUpdatedRanges": len((body or {}).get("data", []))}
+        if method == "PUT" and "/values/" in url:
+            a1 = unquote(url.split("/values/", 1)[1].split("?", 1)[0])
+            self._apply_range(sid, a1, (body or {})["values"])
+            return {"updatedRange": a1}
         if method == "POST" and url.endswith(":clear"):
             self._clear_range(sid, unquote(url.split("/values/", 1)[1].removesuffix(":clear")))
         return {}

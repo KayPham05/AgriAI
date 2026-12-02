@@ -1,5 +1,7 @@
 # Kế hoạch mở rộng độ phủ API trên Google Sheets
 
+> Bảng mốc bên dưới ghi số liệu khi đợt mở rộng được thiết kế. Registry hiện có 128 ID sau khi loại Viewpoint. Số bản ghi artifact đầy đủ vẫn là 131.
+
 ## Phạm vi và mục tiêu
 
 Readback sau PR #90 trên `main` tại `059e7fb8fa0f6a8d35f1f803b0562daf4995a257` xác nhận **44 ID API trên 15 tab**. Đợt tách thêm 8 ID trên các tab hiện có. Readback sau PR #91 xác nhận **52/52 ID API `Passed` trên 15 tab** tại `529e61f2763255d0dcfda0620dd8114eff0bf2a6`, baseline của đợt mở rộng. Kế hoạch này thêm **34 ID**, gồm 5 ca ban đầu, 19 ca trên 4 tab mới và 10 ca trên các tab hiện có. Mục tiêu cuối là **86 ID API trên 19 tab**. [Job publish PR #90](https://github.com/KayPham05/AgriAI/actions/runs/46571929315/job/142388829466) · [Job publish PR #91](https://github.com/KayPham05/AgriAI/actions/runs/46661445237/job/142694670141).

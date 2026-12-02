@@ -1,10 +1,10 @@
 # Hướng dẫn Vận hành và Chuyển đổi Automation Test chuẩn Production
 
-Tài liệu này quy định kiến trúc, quy trình vận hành và giải pháp kỹ thuật nhằm lưu trữ, cập nhật tự động các ca kiểm thử (testcase) lên 3 Google Sheets của dự án AgriVision theo đúng định dạng biểu mẫu (Living Test Specification) và đạt chuẩn kiểm thử chuyên nghiệp (/qa-testing, TESTING.md).
+Tài liệu này mô tả cách lưu và đồng bộ testcase AgriVision lên hai workbook Google Sheets, Testcase API và Testcase Screen.
 
 ---
 
-## 1. Hiện trạng thực tế của 3 Google Sheets
+## 1. Hai workbook Google Sheets dùng cho testcase
 
 Dữ liệu xác nhận trực tiếp từ hệ thống Google Sheets của dự án:
 
@@ -29,10 +29,9 @@ Dữ liệu xác nhận trực tiếp từ hệ thống Google Sheets của dự
   - Cột M: Note / Evidence (Bằng chứng thực thi, mã run_id, stderr nếu có lỗi)
 
 ### 1.2. Sheet 2: Testcase Screen
-- ID: 1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ
-- Tab tổng hợp: "Report" (Bảng dashboard tổng kết tỷ lệ kiểm thử màn hình, hàng Total nằm ở dòng 12).
-- Tab mẫu thực tế: "Template " (Lưu ý: Có ký tự khoảng trắng không ngắt ở cuối tên tab).
-- Các tab chi tiết hiện có: "WEB-DIAG-01 Diagnosis" và 5 tab màn hình cũ (SR_001 đến SR_005).
+- Workbook đồng bộ — [Testcase Screen](https://docs.google.com/spreadsheets/d/1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ/edit#gid=0).
+- Tab tổng hợp `Report` có hàng `Total` ở dòng 17 khi đối chiếu ngày 02/12/2026.
+- Workflow dùng `WEB-DIAG-01 Diagnosis` làm tab mẫu. Workbook có 9 tab `WEB-E2E-*` và tab [Manual E2E](https://docs.google.com/spreadsheets/d/1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ/edit#gid=145100).
 - Cấu trúc cột dữ liệu chi tiết (từ dòng 15):
   - Cột A: No. (Mã kiểm thử hoặc số thứ tự, ví dụ: WEB-PRED-01)
   - Cột B: Main Category
@@ -46,19 +45,7 @@ Dữ liệu xác nhận trực tiếp từ hệ thống Google Sheets của dự
   - Cột J: Execution (Auto / Manual / N/A)
   - Cột K: Remarks (Bằng chứng, lỗi và ghi chú)
 
-### 1.3. Sheet 3: Test viewpoint
-- ID: 1wFM32VTHADjP-DnB3yLTZ5WjbPwDEs2HDOgnvcN0TbA
-- Tab tổng hợp: "Overview" (Danh sách dạng bảng phẳng: No., Sheet name, Screen, Status, Remarks).
-- Tab mẫu: "Template"
-- Các tab chi tiết hiện có: "VP-API-01 Prediction Upload" và các tab SR_001 đến SR_005.
-- Cấu trúc cột dữ liệu chi tiết (từ dòng 3):
-  - Cột A: No.
-  - Cột B: Tên bộ phận / Tên hệ thống chức năng
-  - Cột C: Đối tượng test - Mục lớn
-  - Cột D: Đối tượng test - Mục trung
-  - Cột E: Đối tượng test - Mục nhỏ
-  - Cột F: Mục xác nhận
-  - Cột G: Ghi chú (Chứa mã ID định danh, ví dụ: VP-API-01)
+Workbook Viewpoint cũ được giữ làm tài liệu lịch sử bên ngoài phạm vi sync.
 
 ---
 
@@ -71,21 +58,20 @@ Trạng thái trong tài liệu này được hiểu như sau:
 - **Cần xác minh:** phụ thuộc Google Sheets, GitHub Actions hoặc môi trường bên ngoài.
 
 ### Điểm 1: Khớp chính xác tên Tab Template giữa Config và Live Sheets
-- Vấn đề: Tab mẫu trên Screen Sheet thực tế có ký tự đặc biệt ("Template "). Nếu cấu hình sai tên, lệnh nhân bản duplicateSheet sẽ báo lỗi HTTP 400.
-- Giải pháp: Cập nhật tệp tools/testcase-workflow/config/sheets.json để template_tab khớp chính xác chuỗi ký tự trên Sheet. Script dùng hàm kiểm tra tồn tại tự động trước khi gọi lệnh nhân bản.
+- Tên tab mẫu phải khớp chính xác trường `template_tab` trong [cấu hình Sheets](../../tools/testcase-workflow/config/sheets.json). Workflow kiểm tra tab mẫu trước khi nhân bản.
 
 ### Điểm 2: Tính lũy kế an toàn (Idempotency) và khóa ID ổn định
 - Vấn đề: Tránh việc chạy CI nhiều lần làm nhân đôi dòng (duplicate rows) hoặc chèn đè vào dữ liệu nhập tay của QA.
 - Giải pháp:
-  - Cột khóa chính (Primary Key): Cột A đối với API/Screen và Cột G đối với Viewpoint.
+  - Cột khóa chính (Primary Key) nằm ở cột A trên cả hai workbook.
   - Hàm upsert_row quét toàn bộ giá trị của cột khóa. Nếu ID đã tồn tại: Chỉ cập nhật các cột trạng thái kết quả (Result, Execution, Note/Evidence), giữ nguyên các cột mô tả nghiệp vụ đã có.
   - Nếu ID chưa tồn tại: Tìm dòng trống đầu tiên bên dưới vùng dữ liệu mẫu để điền dòng mới, không bao giờ chèn đè lên các dòng tiêu đề header.
 
 ### Điểm 3: Bảo toàn dữ liệu lịch sử và công thức trên Tab tổng hợp
-- Vấn đề: Các tab "Report bug", "Report", "Overview" đang chứa dữ liệu của các màn hình cũ ([API001]..[API003], SR_001..SR_005) và các công thức tổng kết ở dòng Total.
+- Bảo toàn dữ liệu nghiệp vụ cũ và các công thức `Total` trên `Report bug` và `Report`.
 - Giải pháp:
   - Tuyệt đối không xóa hoặc ghi đè toàn bộ bảng tổng kết.
-  - Script xác định chính xác vị trí của dòng "Total" (dòng 10 trên Report bug, dòng 12 trên Report).
+  - Workflow tìm dòng `Total` theo nhãn trên `Report bug` và `Report`.
   - Các dòng dữ liệu mới của AgriVision chỉ được chèn vào trước dòng Total hoặc cập nhật vào dòng đã tồn tại của chính tab đó.
   - Sau khi cập nhật các dòng chi tiết, tính toán lại tổng số case của AgriVision và cập nhật giá trị vào các ô Total tương ứng, không làm lệch hàng của các dự án trước.
 
@@ -151,7 +137,7 @@ Trạng thái trong tài liệu này được hiểu như sau:
 - Mỗi ca kiểm thử được cấp một ID định danh duy nhất không đổi (ví dụ: API-HEALTH-01, API-PRED-01, WEB-PRED-01).
 - Khai báo đầy đủ các trường thông tin phục vụ việc điền tự động lên Google Sheets:
   - id: Mã ca kiểm thử.
-  - kind: "api", "screen", hoặc "viewpoint".
+  - `kind` có giá trị `api` hoặc `screen`.
   - tab: Tên Tab chi tiết đích trên Google Sheets.
   - item: Hạng mục nghiệp vụ.
   - test_name: Tên chi tiết của ca kiểm thử.
@@ -181,7 +167,7 @@ Trạng thái trong tài liệu này được hiểu như sau:
   - Điền chính xác dữ liệu của từng ca kiểm thử vào các cột tương ứng:
     - Cột thông tin nghiệp vụ: ID, Item, Testcase Name, Precondition, Expected.
     - Cột kết quả thực thi: Result (Passed), Execution (Auto), Note (Mã run_id và bằng chứng thực thi).
-  - Cập nhật số liệu thống kê lên Tab tổng hợp (Report bug, Report, Overview): Tự động tính lại tổng số lượng testcase, số lượng Passed, tỷ lệ hoàn thành mà không chạm vào dữ liệu của các dự án cũ.
+  - Cập nhật tổng số testcase, số ca `Passed` và tỷ lệ hoàn thành trên `Report bug` và `Report`, đồng thời bảo toàn dữ liệu nghiệp vụ cũ.
 
 ---
 
@@ -253,8 +239,7 @@ Mọi test job upload result với `if: ${{ always() }}`. Hợp đồng artifact
 
 ### Vận hành sau review PR #64
 
-- Overview chỉ cập nhật cột được mapping trên dòng của tab trong registry. Report, Report bug và các tab chi tiết xác thực vị trí header trước khi ghi. Dashboard tìm Total trong toàn bộ chiều cao bảng. Khi thêm testcase, dòng nháp và công thức đã có dữ liệu được giữ nguyên.
+- Report, Report bug và các tab chi tiết xác thực vị trí header trước khi ghi. Dashboard tìm Total trong toàn bộ chiều cao bảng. Khi thêm testcase, dòng nháp và công thức đã có dữ liệu được giữ nguyên.
 - Khi kết nối mất sau khi gửi lệnh chèn hàng hoặc sửa cấu trúc Sheet, chạy sync lại để đọc trạng thái mới. Client chỉ tự gửi lại nếu biết yêu cầu bị từ chối do quota hoặc thao tác ghi có thể lặp an toàn.
-- Viewpoint dùng snapshot đã publish để cập nhật ô còn bằng giá trị tự sinh cũ. Nội dung detail ghi ở chế độ RAW để giữ văn bản như `001`; dữ liệu số hoặc boolean cũ chỉ khớp baseline theo biểu diễn chuẩn.
 - Mỗi lệnh local tạo execution riêng trong `AGRIVISION_RESULT_DIR`. Để cộng dồn nhiều lệnh local cùng một lượt, đặt cùng `AGRIVISION_EXECUTION_ID`. Trong Actions, run ID, attempt, job và commit xác định lượt. Khi chạy song song, dùng thư mục output riêng cho từng job. Hệ điều hành giải phóng khóa khi tiến trình kết thúc, kể cả khi bị buộc dừng.
 - Push và pull request kích hoạt workflow cho cả thay đổi chỉ có production source. Điều kiện ghi Sheets vẫn nằm ở job publish.

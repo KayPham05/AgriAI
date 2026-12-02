@@ -70,12 +70,12 @@ class SheetsClientRetryTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "expected 2 ranges"):
                 client.batch_tab_values("sheet", tabs, formulas=True)
 
-    def test_raw_viewpoint_writes_keep_number_like_text(self):
+    def test_raw_writes_keep_number_like_text(self):
         client = SheetsClient(access_token="test")
         with patch.object(client, "request", return_value={}) as request:
-            client.update("sheet", "VP", "B3", [["001"]], raw=True)
-            client.append("sheet", "VP", ["001"], raw=True)
-            client.batch_update("sheet", [("VP", "B3", [["001"]])], raw=True)
+            client.update("sheet", "Detail", "B3", [["001"]], raw=True)
+            client.append("sheet", "Detail", ["001"], raw=True)
+            client.batch_update("sheet", [("Detail", "B3", [["001"]])], raw=True)
         update, append, batch = request.call_args_list
         self.assertIn("valueInputOption=RAW", update.args[1])
         self.assertIn("valueInputOption=RAW", append.args[1])
@@ -235,12 +235,12 @@ class SheetsClientRetryTests(unittest.TestCase):
             replay_safe=False,
         )
 
-    def test_template_duplicate_clears_case_values_in_same_batch_and_preserves_existing_tab_on_retry(self):
+    def test_template_duplicate_clears_case_and_bug_values_and_preserves_existing_tab_on_retry(self):
         client = SheetsClient(access_token="test")
         template = {
             "sheetId": 11,
             "title": "WEB-DIAG-01 Diagnosis",
-            "gridProperties": {"rowCount": 100, "columnCount": 11},
+            "gridProperties": {"rowCount": 100, "columnCount": 47},
         }
         target = {"sheetId": 1, "title": "WEB-FIXTURE"}
         with (
@@ -266,7 +266,17 @@ class SheetsClientRetryTests(unittest.TestCase):
                         "startRowIndex": 14,
                         "endRowIndex": 100,
                         "startColumnIndex": 0,
-                        "endColumnIndex": 11,
+                        "endColumnIndex": 26,
+                    },
+                    "fields": "userEnteredValue",
+                }},
+                {"updateCells": {
+                    "range": {
+                        "sheetId": 1,
+                        "startRowIndex": 0,
+                        "endRowIndex": 100,
+                        "startColumnIndex": 26,
+                        "endColumnIndex": 45,
                     },
                     "fields": "userEnteredValue",
                 }},

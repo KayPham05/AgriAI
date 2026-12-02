@@ -2,21 +2,27 @@
 
 Repository-wide guidance. Explicit user instructions take precedence; report any necessary deviation from repository rules.
 
-## Project and current state
+## Project and runtime
 
-- Stack: Next.js (`output: 'standalone'`) → ASP.NET Core Web API (.NET 9) → PostgreSQL; FastAPI serves two-stage ConvNeXt-Tiny classification; private image storage uses Cloudflare R2 (`R2ImageStorage.cs`). Preserve dataset `v1.4` (`59` classes), agreed labels, splits, and metric semantics.
-- AGRI-79 database integration was verified locally on 2026-10-07: backend image reads/writes `agrivision_db`; 33 unit and 13 PostgreSQL integration tests passed. See the [task log](docs/task-logs/AGRI-79/AGRI-79-database-migrations.md).
-- Run migrations separately with `--migrate`; HTTP startup only checks schema. Preserve migration history and DB volumes. `--expire-images` deletes expired DB images for signed-in accounts while retaining history (no external scheduler configured); guest diagnosis images reside in-memory (`GuestPredictionStore.cs`) with TTL cleanup.
-- CI `compose-smoke` and Live System E2E verify real ConvNeXt inference across FastAPI–Backend–Next.js; automated backend integration tests exclude `Category!=RealCheckpoint&Category!=RealR2` unless real credentials/checkpoints are intentionally run.
+- The Next.js 16 App Router frontend uses React 19 and `output: 'standalone'`. When starting `server.js` locally, copy `.next/static` and `public` into `.next/standalone/`. Use the Node and pnpm versions pinned in [`frontend/package.json`](frontend/package.json).
+- Next.js proxies `/api/*` to the ASP.NET Core Web API (.NET 9). The API uses PostgreSQL 16 and calls FastAPI for two-stage ConvNeXt-Tiny classification. Preserve dataset `v1.4` (10 plant types, 59 compound classes), agreed labels, splits, preprocessing, and metric semantics.
+- Apply migrations separately with `--migrate` before starting HTTP, which checks for pending schema changes. Preserve migration history and database volumes. Back up existing data before applying migrations. See the [Docker and database guide](docs/docker_database_guide.md).
+- Signed-in prediction images expire after 30 days. The explicit `--expire-images` command removes expired R2 objects and retains prediction history. Schedule it separately if needed. Guest prediction images are held temporarily in memory with a one-hour TTL. See the [Cloudflare R2 guide](docs/reports/AGRI-129/r2_storage.md).
 
 ## Work, rules, and verification
 
-- Inspect branch, Git status, and relevant source before editing. Read [project rules](.agents/rules/project_rules.md), [directory rules](.agents/rules/directory_structure.md), `.agents/skills/README.md`, and complete `SKILL.md` files before acting (skill defaults never override repo rules or `DESIGN.md`).
+- Inspect branch, Git status, and relevant source before editing. Read [project rules](.agents/rules/project_rules.md), [directory rules](.agents/rules/directory_structure.md), [testcase workflow rules](.agents/rules/testcase_workflow_rules.md) (when working on `tools/testcase-workflow/` or testcase registries), `.agents/skills/README.md`, and complete `SKILL.md` files before acting (skill defaults never override repo rules or `DESIGN.md`).
 - Use `coding-standards` for code changes and `git-commit` only when staging or committing is explicitly requested. Make the smallest complete change, preserve unrelated work, prefer readable typed code, and reuse existing modules/dependencies.
 - Use `rg` (or `Select-String` on Windows) for searches. Batch independent reads; keep edits and dependent operations sequential. Ask only for missing decisions that affect scope; continue work already authorized.
-- Follow [TESTING.md](TESTING.md) and [command guides](.agents/commands/README.md). Backend integration requires Docker. Branch coverage target: 80% per component; CI floors: backend 70%, frontend 65%, Python 40% ([current gate report](docs/reports/AGRI-127/README.md), [historical coverage report](docs/reports/AGRI-75/ci_branch_coverage.md)). Report exact passed, unrun, or blocked results; local results do not establish GitHub Actions success.
-- Keep automated E2E tests and manual tests strictly disjoint (`overlap = 0`) across docs (`frontend_e2e_test_specification.md` vs `manual_e2e_test_cases.md`), suites (`frontend/tests/browser/e2e/`), and configs (`tools/testcase-workflow/config/`).
-- Testcase & Google Sheets sync (`tools/testcase-workflow/`): live Sheet writes require `AGRIVISION_WRITE_SHEETS=true` and an ignored Service Account key; avoid running local `sync --sheets` concurrently with CI `sheets-sync` (`main` push) to stay within Google Sheets per-minute read quotas. When running Next.js `output: 'standalone'` (`server.js`), copy `.next/static` and `public` into `.next/standalone/`.
+- Backend integration and API route parity require Docker. Use `Category!=RealCheckpoint&Category!=RealR2` for the ordinary backend integration suite. Run real checkpoint and R2 tests explicitly with their dependencies configured. Follow [TESTING.md](TESTING.md) and the [command guides](.agents/commands/README.md).
+- The branch coverage target is 80% per component. [CI](.github/workflows/ci.yml) floors are 70% backend, 65% frontend, and 40% Python. `compose-smoke` checks real FastAPI inference and proxy health. The [Testcase workflow](.github/workflows/testcase-workflow.yml) runs live API health and guest prediction checks alongside .NET, Vitest, and Playwright checks. Report exact passed, unrun, or blocked scopes and identify the run and SHA for any GitHub Actions evidence.
+- Keep automated E2E and Manual E2E documentation, test sources, configurations, and IDs strictly disjoint (`overlap = 0`). Playwright browser UI tests use API stubs. Run real-system `LIVE-*` journeys separately from the automated testcase registry.
+
+## Testcase workflow and Google Sheets
+
+- Use the allowlisted `tools/testcase-workflow/config/cases/` registries. Keep stable IDs, update the matching runner group and source evidence together, and preserve API manifest and selector parity. Read the [testcase workflow rules](.agents/rules/testcase_workflow_rules.md) for the exact edit and verification scope.
+- API results map to `Report bug` and Screen results map to `Report`. `Manual E2E` is protected. The former Viewpoint workbook is historical. Run `python tools/testcase-workflow/workflow.py sync --dry-run` to review registry changes locally.
+- Live Sheets writes require explicit authorization, `sync --sheets`, `AGRIVISION_WRITE_SHEETS=true`, and authorized credentials. Keep Service Account key files Git-ignored. CI publishes only for the current `main` revision after `testcase-gate` and the write opt-in. Keep local live sync and CI `sheets-sync` from running concurrently to stay within Sheets quotas.
 
 ## Documentation, Jira, and task logs
 

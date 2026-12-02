@@ -17,15 +17,15 @@ from tests.helpers import WORKFLOW_DIR
 
 
 class RegistryLayoutTests(unittest.TestCase):
-    def test_sync_keeps_legacy_api_viewpoint_screen_output_order(self):
+    def test_sync_keeps_api_before_screen_in_output(self):
         cases = [loader.normalize_case({"id": name, "kind": kind}) for name, kind in
-                 [("WEB", "screen"), ("VP", "viewpoint"), ("API", "api")]]
+                 [("WEB", "screen"), ("API", "api")]]
         output = io.StringIO()
         with (patch.object(loader, "load_cases", return_value=cases),
               patch.object(state, "load_state", return_value={"cases": {c["id"]: c for c in cases}}),
               redirect_stdout(output)):
             sync(dry_run=True, write_sheets=False)
-        self.assertEqual([c["id"] for c in json.loads(output.getvalue())["changes"]], ["API", "VP", "WEB"])
+        self.assertEqual([c["id"] for c in json.loads(output.getvalue())["changes"]], ["API", "WEB"])
 
     def test_load_cases_merges_files_in_filename_order_and_keeps_single_file_support(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -43,6 +43,10 @@ class RegistryLayoutTests(unittest.TestCase):
                 (directory / name).write_text(json.dumps({"cases": [{"id": "DUP", "kind": "api"}]}))
             with self.assertRaisesRegex(ValueError, "duplicate case IDs: DUP"):
                 loader.load_cases(directory)
+
+    def test_viewpoint_kind_is_rejected_in_the_active_registry(self):
+        with self.assertRaisesRegex(ValueError, "unsupported testcase kind: 'viewpoint'"):
+            loader.normalize_case({"id": "VP-1", "kind": "viewpoint"})
 
     def test_load_cases_rejects_a_directory_without_case_json_files(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -77,7 +81,7 @@ class RegistryLayoutTests(unittest.TestCase):
             catalog.mkdir()
             (catalog / "api.json").write_text(json.dumps({"cases": [
                 {"id": "API-1", "kind": "api", "runner": "dotnet"},
-                {"id": "VP-1", "kind": "viewpoint"},
+                {"id": "API-DESIGN-01", "kind": "api"},
             ]}))
             (root / "results.json").write_text(json.dumps({"cases": [
                 {"id": "API-1", "status": "Passed", "execution": "Auto"},
@@ -108,7 +112,8 @@ class RegistryLayoutTests(unittest.TestCase):
             git("config", "user.email", "test@example.invalid")
             git("config", "commit.gpgsign", "false")
             legacy = config / "cases.json"
-            legacy.write_text(json.dumps({"cases": cases}))
+            retired = {"id": "VP-1", "kind": "viewpoint", "tab": "Legacy Viewpoint"}
+            legacy.write_text(json.dumps({"cases": [*cases, retired]}))
             git("add", ".")
             git("commit", "-m", "legacy registry")
             before = git("rev-parse", "HEAD").stdout.strip()
@@ -118,14 +123,14 @@ class RegistryLayoutTests(unittest.TestCase):
             (split / "api.json").write_text(json.dumps({"cases": cases}))
             with patch.object(state, "ROOT", repo):
                 previous = state.load_previous_cases_from_git()
-                self.assertEqual(len(previous), 57)
-                self.assertEqual(state.deprecated_case_ids(previous, loader.load_cases(split)), [])
+                self.assertEqual(set(previous), {case["id"] for case in [*cases, retired]})
+                self.assertEqual(state.deprecated_case_ids(previous, loader.load_cases(split)), [retired["id"]])
             git("add", ".")
             with patch.object(state, "ROOT", repo):
-                self.assertEqual(len(state.load_previous_cases_from_git()), 57)
+                self.assertIn(retired["id"], state.load_previous_cases_from_git())
             git("commit", "-m", "split registry")
             with patch.object(state, "ROOT", repo), patch.dict(os.environ, {"AGRIVISION_CASES_BEFORE_SHA": before}):
-                self.assertEqual(len(state.load_previous_cases_from_git()), 57)
+                self.assertIn(retired["id"], state.load_previous_cases_from_git())
             split_sha = git("rev-parse", "HEAD").stdout.strip()
             with patch.object(state, "ROOT", repo), patch.dict(os.environ, {"AGRIVISION_CASES_BEFORE_SHA": split_sha}):
                 self.assertEqual(len(state.load_previous_cases_from_git()), 57)

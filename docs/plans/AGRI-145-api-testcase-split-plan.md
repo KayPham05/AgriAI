@@ -4,7 +4,7 @@
 
 Tách các tình huống cần theo dõi độc lập trong 7 ID API đang gộp biến thể. Đợt này thêm **8 ID** để tăng từ **44 lên 52 ID API trên 15 tab**. Hai biến thể của cùng một testcase có thể cho kết quả khác nhau. Sau khi tách thành hai ID, chúng được đếm riêng trong tổng quan khi bộ kết quả được đồng bộ.
 
-Baseline là kết quả đã đọc lại sau PR #90 tại `059e7fb8fa0f6a8d35f1f803b0562daf4995a257` với 44/44 dòng API `Passed`, 15 tab và snapshot có 87 ID, 0 pending. Trước khi sửa, xác nhận revision baseline có trong Git local, đối chiếu registry với `main` và kiểm các ID dự kiến trong registry và lịch sử. Đợt này dùng các tình huống và assertion hiện có, tập trung vào cách từng ca được báo cáo. [Job publish baseline](https://github.com/KayPham05/AgriAI/actions/runs/46571929315/job/142388829466) · [Dashboard](https://docs.google.com/spreadsheets/d/1BBHMgQMQMMFzrMlxzjRHDd73QATmPVUvqpf6gKkjsUg/edit#gid=0)
+Baseline là kết quả đã đọc lại sau PR #90 tại `059e7fb8fa0f6a8d35f1f803b0562daf4995a257` với 44/44 dòng API `Passed`, 15 tab và snapshot có 87 ID, 0 pending. Trước khi sửa, xác nhận revision baseline có trong Git local, đối chiếu registry với `main` và kiểm các ID dự kiến trong registry và lịch sử. Đợt này dùng các tình huống và assertion hiện có, tập trung vào cách từng ca được báo cáo. [Báo cáo baseline](../reports/AGRI-145/README.md#2026-12-01-1107-0700-khôi-phục-publish-và-nghiệm-thu-api-trên-main) · [Dashboard](https://docs.google.com/spreadsheets/d/1BBHMgQMQMMFzrMlxzjRHDd73QATmPVUvqpf6gKkjsUg/edit#gid=0)
 
 ## Ma trận tách testcase
 
@@ -42,4 +42,4 @@ Mười API name còn lại giữ phân bố hiện tại. `API-PROFILE-02` và 
 
 Sau khi được yêu cầu tiếp tục, xác nhận `ci-gate` và `testcase-gate` cùng revision. Kiểm **97 bản ghi CI duy nhất đều Passed** trên bộ artifact, gồm 50 ID .NET, 2 API live, 42 Screen và 3 bản ghi `RUN-*`. Sau merge, xác nhận publish trên `main` và đọc lại đúng **52/52 dòng API active Passed trên 15 tab**, đủ tám ID mới, snapshot 95 ID và 0 pending. Ghi SHA merge, SHA publish, run, attempt và link artifact vào báo cáo và task log.
 
-Sau readback, dùng SHA đã publish của đợt tách làm baseline cho đợt mở rộng.
+Sau readback, dùng SHA đã publish của đợt tách làm baseline cho đợt mở rộng. [Kế hoạch mở rộng 52→86](AGRI-145-api-coverage-follow-up-plan.md)
