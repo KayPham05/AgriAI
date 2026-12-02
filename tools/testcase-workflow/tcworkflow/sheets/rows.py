@@ -42,14 +42,6 @@ def normalize_sheet_status(value: Any, detail_mode: str = "") -> str:
     return raw
 
 
-def _matches_case_id(value: str, case_id: str, detail_mode: str) -> bool:
-    if value == case_id:
-        return True
-    if detail_mode != "viewpoint_table":
-        return False
-    return bool(re.search(rf"(?<![A-Za-z0-9_-]){re.escape(case_id)}(?![A-Za-z0-9_-])", value))
-
-
 def build_sheet_row(
     case: dict[str, Any],
     mapping: dict[str, str],
@@ -72,18 +64,12 @@ def build_sheet_row(
         "expected_status": case.get("expected_status", ""),
         "expected_body": case.get("expected_body") or expected_result,
         "expected_database": case.get("expected_database", ""),
-        "system": case.get("system", "AgriVision AI"),
-        "major": case.get("major", "Prediction"),
-        "middle": case.get("middle", "Upload ảnh"),
-        "minor": case.get("minor") or expected_result,
-        "confirmation": case.get("confirmation") or expected_result,
         "main_category": case.get("main_category", "Prediction"),
         "sub_category": case.get("sub_category", "Diagnosis"),
         "type": case.get("type", "Function"),
         "test_description": case.get("test_description") or expected_result,
         "steps": case.get("steps") or "Execute configured testcase",
         "requirement_refs": ", ".join(map(str, case.get("requirement_refs", []))),
-        "viewpoint_refs": ", ".join(map(str, case.get("viewpoint_refs", []))),
         "source_path": case.get("source_path", ""), "expected_result": expected_result,
         "status": status_value,
         "execution": execution_value,
@@ -129,15 +115,6 @@ def _is_occupied_testcase_row(row_values: list[str], mapping: dict[str, str], id
     )
 
 
-def _viewpoint_baseline_text(value: Any) -> str:
-    # Older USER_ENTERED writes coerced numbers and booleans. Match only the canonical spelling.
-    if isinstance(value, bool):
-        return "TRUE" if value else "FALSE"
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
-    return str(value)
-
-
 def upsert_row(
     client: SheetsClient,
     spreadsheet_id: str,
@@ -150,10 +127,8 @@ def upsert_row(
     pending_updates: list[tuple[str, str, list[list[str]]]] | None = None,
     tab_values_cache: dict[tuple[str, str], list[list[str]]] | None = None,
     previous_case: dict[str, Any] | None = None,
-    pending_baselines: tuple[dict[str, Any], ...] = (),
 ) -> dict[str, Any]:
-    is_viewpoint = detail_mode == "viewpoint_table"
-    read_options = {"formulas": True} if detail_mode in {"api_table", "screen_table", "viewpoint_table"} else {}
+    read_options = {"formulas": True} if detail_mode in {"api_table", "screen_table"} else {}
     id_column = mapping.get("id", "A")
     id_col_index = column_number(id_column) - 1
     cache_key = (spreadsheet_id, tab_name)
@@ -176,7 +151,7 @@ def upsert_row(
     end_column = column_name(max(len(row), 1))
     matches = [
         (n, value) for n, value in rows
-        if n >= data_start_row and _matches_case_id(value.removeprefix(MOVED_CASE_PREFIX), case["id"], detail_mode)
+        if n >= data_start_row and value.removeprefix(MOVED_CASE_PREFIX) == case["id"]
     ]
     matches.sort(key=lambda match: match[1].startswith(MOVED_CASE_PREFIX))
     if matches:
@@ -187,34 +162,6 @@ def upsert_row(
         else:
             existing = client.values(spreadsheet_id, tab_name, f"A{row_number}:{end_column}{row_number}", **read_options)
             prior = existing[0] if existing else []
-        if is_viewpoint:
-            baselines = [build_sheet_row(item, mapping, detail_mode=detail_mode) for item in pending_baselines]
-            if prior_auto_row is not None:
-                baselines.append(prior_auto_row)
-            writes = []
-            for field, column in mapping.items():
-                index = column_number(column) - 1
-                current = prior[index] if index < len(prior) else ""
-                baseline_text = _viewpoint_baseline_text(current)
-                if field == "id" and was_moved:
-                    updated = value.removeprefix(MOVED_CASE_PREFIX)
-                elif (field in {"id", "no"} or baseline_text.startswith("=")
-                      or not any(baseline_text == old[index] for old in baselines)):
-                    continue
-                else:
-                    updated = row[index]
-                if updated != baseline_text:
-                    writes.append((tab_name, f"{column}{row_number}:{column}{row_number}", [[updated]]))
-                    if cached_sheet is not None:
-                        target = cached_sheet[row_number - 1]
-                        target.extend([""] * (index + 1 - len(target)))
-                        target[index] = updated
-            if pending_updates is not None:
-                pending_updates.extend(writes)
-            else:
-                for tab, cell, data in writes:
-                    client.update(spreadsheet_id, tab, cell, data, raw=True)
-            return {"action": "update" if writes else "unchanged", "tab": tab_name, "row": row_number}
         evidence_column = mapping.get("evidence")
         evidence_index = column_number(evidence_column) - 1 if evidence_column else len(prior)
         prior_evidence = str(prior[evidence_index]) if len(prior) > evidence_index else ""
@@ -301,11 +248,10 @@ def upsert_row(
     target_row = max([data_start_row - 1, *occupied_rows, *claimed_rows]) + 1
     while target_row <= len(full_values) and any(str(cell).strip() for cell in full_values[target_row - 1]):
         target_row += 1
-    write_options = {"raw": True} if is_viewpoint else {}
     if mapping.get("no"):
         no_idx = column_number(mapping["no"]) - 1
         seq_count = len({*occupied_rows, *(r for r in claimed_rows if r >= data_start_row)}) + 1
-        row[no_idx] = seq_count if is_viewpoint else str(seq_count)
+        row[no_idx] = str(seq_count)
     if pending_updates is not None or target_row <= len(full_values):
         while len(full_values) < target_row:
             full_values.append([])
@@ -313,12 +259,12 @@ def upsert_row(
         if pending_updates is not None:
             pending_updates.append((tab_name, f"A{target_row}:{end_column}{target_row}", [row]))
         else:
-            client.update(spreadsheet_id, tab_name, f"A{target_row}:{end_column}{target_row}", [row], **write_options)
+            client.update(spreadsheet_id, tab_name, f"A{target_row}:{end_column}{target_row}", [row])
         return {"action": "add", "tab": tab_name, "row": target_row}
     while len(full_values) < target_row:
         full_values.append([])
     full_values[target_row - 1] = list(row)
-    client.append(spreadsheet_id, tab_name, row, **write_options)
+    client.append(spreadsheet_id, tab_name, row)
     return {"action": "add", "tab": tab_name, "row": target_row}
 
 
@@ -340,10 +286,6 @@ def validate_detail_schema(
             "no.|id", "main category", "sub category", "type", "pre-conditions",
             "test descriptions", "steps", "expected result", "testing result",
             "excution|execution", "remarks",
-        )),
-        "viewpoint_table": ("A1:G2", 1, 2, (
-            "no.", "tên bộ phận/ tên hệ thống chức năng", "mục lớn", "mục trung",
-            "mục nhỏ", "mục xác nhận", "ghi chú",
         )),
     }
     if mode not in layouts:

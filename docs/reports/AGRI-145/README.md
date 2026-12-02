@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — Workflow v4 đã kiểm chứng local. Bước 2 gom 34 ca API vào bốn shard và giữ nguyên nội dung 129 ID. Còn xác nhận CI và nghiệm thu Sheets. [PR mở rộng API #92](https://github.com/KayPham05/AgriAI/pull/92).
+- **Trạng thái** — Registry hiện có 128 ID, gồm 86 API và 42 Screen. Viewpoint đã rút khỏi workflow. Kế hoạch bug reporting áp dụng cho `Report bug` và `Report`, gồm cả Manual E2E trong workbook Screen. [Kế hoạch ghi nhận bug](../../plans/AGRI-145-bug-reporting-plan.md) · [PR mở rộng API #92](https://github.com/KayPham05/AgriAI/pull/92).
 - **Nghiệm thu Sheets** — Publish `529e61f` trên `main`, attempt 1. Readback **52/52** ID API active `Passed` trên **15** tab, snapshot ẩn **95 ID, 0 pending**. [Job publish](https://github.com/KayPham05/AgriAI/actions/runs/46661445237/job/142694670141).
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch đợt PR #90](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [Kế hoạch tách 44→52 ID](../../plans/AGRI-145-api-testcase-split-plan.md) · [Kế hoạch mở rộng 52→86 ID](../../plans/AGRI-145-api-coverage-follow-up-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
@@ -414,8 +414,38 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Verified** — Đối chiếu raw JSON và registry đã chuẩn hóa theo ID với `b9d9d51ed2022cfc57e2acd80b2f5c42fc339592`. Cả **129/129** ca khớp mọi trường. Dry-run với state sạch xác nhận **0 thêm, 0 di chuyển, 0 ngừng dùng**. Thứ tự nạp cho workbook mới đổi **8/19** vị trí tab và thứ tự dòng trong **5** tab (`GuestSave`, `PrivateImage`, `DeletePrediction`, `DependencyHealth`, `ResetPassword`). Tệp lớn nhất trong bốn shard đã gom là `api_identity.json` với **700 dòng**, dưới trần 1.000. Full workflow unittest **169/169**, `compileall` và `git diff --check` đạt. `ApiManifestMappingTests` **5/5** trên assembly có sẵn với `--no-build --no-restore`, sau khi lượt build mới trả exit 1 mà MSBuild không in lỗi cụ thể. Dry-run với state local cũ báo 82 ca thêm và không dùng làm bằng chứng chuyển shard.
 - **Remaining** — Chạy CI và đọc lại Sheets theo quy trình publish khi có bản trên `main`. Việc nghiệm thu chuyển shard hiện dựa trên dry-run và workbook giả.
 
+### [2026-12-02 10:53 +07:00] Lập kế hoạch ghi nhận bug trong kiểm thử
+
+- **Changed** — Soạn kế hoạch lưu bằng chứng lần fail, liên kết ticket và PR có label `bug`, rồi bổ sung kết quả retest vào cùng hồ sơ. [Kế hoạch ghi nhận bug](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Đối chiếu điều kiện lưu artifact, xác thực kết quả và publish Sheets trong cấu hình workflow hiện tại.
+- **Remaining** — Triển khai bug log và bổ sung các lỗi lịch sử có bằng chứng sau khi chốt kế hoạch.
+
 ### [2026-12-02 13:03 +07:00] Kiểm chứng phạm vi commit workflow v4
 
 - **Changed** — Chuẩn bị commit gom shard và fixture Bước 2 cùng các guard Bước 1 mà bộ thay đổi này sử dụng.
 - **Verified** — Chạy trên bản sao đúng nội dung code đã stage với cấu hình workbook trên `b9d9d51`. **169/169** workflow unittest, `compileall` và `git diff --cached --check` đạt. Đối chiếu JSON theo ID xác nhận **129/129** ca khớp mọi trường. Dry-run state sạch có **0 thêm, 0 di chuyển, 0 ngừng dùng**.
 - **Remaining** — Kiểm tra hai gate của revision được push và nghiệm thu Sheets theo quy trình publish trên `main`.
+
+### [2026-12-02 13:07 +07:00] Chốt kế hoạch ghi nhận bug cho một lượt triển khai
+
+- **Changed** — Chốt nhật ký trong repo, quy tắc gộp và đếm bug, chuỗi bằng chứng trước/sau, cách xử lý thiếu dữ liệu Jira và tiêu chí nghiệm thu. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Kiểm **11/11** link nội bộ của kế hoạch. Test regression TRX và contract gate/publish đạt **2/2**. Validator cục bộ trả đúng mã thoát ở **4/4** mẫu `Passed`, `Failed`, `Blocked` và thiếu ID bắt buộc.
+- **Remaining** — Triển khai nhật ký và hai hồ sơ lịch sử theo kế hoạch. Trạng thái Jira của lỗi `/history`, CI và Sheets live chưa được kiểm trong lượt rà kế hoạch.
+
+### [2026-12-02 15:46 +07:00] Đổi nơi ghi bug sang từng tab Google Sheets
+
+- **Changed** — Cập nhật plan lưu lỗi ngay trên tab phát hiện, dùng chung mã bug qua nhiều tab và đối chiếu tất cả ca thất bại hoặc thiếu kết quả theo lượt chạy. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Kiểm 11/11 đích link nội bộ của plan. Đối chiếu vùng đọc `A:Z` và cách tạo tab Screen từ `WEB-DIAG-01 Diagnosis`, xác định cần bảo vệ vùng Bug Log khi nhân bản tab.
+- **Remaining** — Triển khai guard, xác nhận vùng và quyền ghi trên workbook đích, nhập và đọc lại hồ sơ lịch sử `/history`.
+
+### [2026-12-02 15:49 +07:00] Bổ sung danh sách bug trên các tab tổng quan
+
+- **Changed** — Thêm thiết kế hiển thị bug trên `Report bug`, `Report` và `Overview`, có link về tab chi tiết và tổng đếm theo mã duy nhất. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Đối chiếu đúng 3/3 tên tab với cấu hình và kiểm 12/12 đích link nội bộ. Đọc luồng chèn dòng trước `Total` để bổ sung ca nghiệm thu.
+- **Remaining** — Thiết lập công thức và xác minh cập nhật, link và bảo toàn vùng tổng quan trên các workbook thử trước khi ghi thật.
+
+### [2026-12-02 16:00 +07:00] Ngừng đồng bộ Viewpoint
+
+- **Changed** — Loại `VP-API-01`, metadata Viewpoint và workbook khỏi registry, sync, rule và kế hoạch bug reporting. Workflow đọc dữ liệu Viewpoint cũ để đánh dấu nghỉ dùng và dọn snapshot khi publish. [Rule testcase workflow](../../../.agents/rules/testcase_workflow_rules.md).
+- **Verified** — `compileall` đạt và **160/160** unittest pass, gồm kiểm snapshot và journal. Dry-run state mới theo SHA `83ef92f` có **128 giữ nguyên, 0 thêm, 0 chuyển tab, 1 ngừng dùng**. Dry-run mặc định dùng state local cũ và báo **82 API thêm so với state đó**. Bộ ID runner giữ nguyên, validator `-S` chấp nhận **131 bản ghi mô phỏng**.
+- **Remaining** — CI và publish Sheets thật chưa chạy cho thay đổi này. Workbook Viewpoint cũ giữ làm lịch sử.

@@ -13,12 +13,11 @@ from tcworkflow.sheets.rows import (
     DEPRECATED_CASE_NOTICE,
     DEPRECATED_CASE_PREFIX,
     MOVED_CASE_PREFIX,
-    _matches_case_id,
     column_number,
     upsert_row,
     validate_detail_schema,
 )
-from tcworkflow.sheets.summary import update_summary_dashboard, update_summary_list
+from tcworkflow.sheets.summary import update_summary_dashboard
 
 
 def _contiguous_row_spans(rows: list[int]) -> list[tuple[int, int]]:
@@ -98,8 +97,6 @@ def _archive_obsolete_rows(
         sheet = sheets[kind]
         sid = sheet["id"]
         moved = case_id in active_ids
-        if not moved and sheet["detail_mode"] == "viewpoint_table":
-            continue
         if kind not in titles_by_kind:
             titles_by_kind[kind] = {item["title"] for item in client.sheet_metadata(sid)}
         if tab not in titles_by_kind[kind]:
@@ -117,7 +114,7 @@ def _archive_obsolete_rows(
             if len(row) <= index:
                 continue
             value = str(row[index]).strip()
-            if not _matches_case_id(value.removeprefix(MOVED_CASE_PREFIX), case_id, sheet["detail_mode"]):
+            if value.removeprefix(MOVED_CASE_PREFIX) != case_id:
                 continue
             sources_by_kind.setdefault(kind, set()).add(tab)
             if value.startswith(MOVED_CASE_PREFIX):
@@ -140,10 +137,9 @@ def _archive_obsolete_rows(
         sheet = sheets[kind]
         sid = sheet["id"]
         updates = updates_by_kind.setdefault(kind, [])
-        if sheet.get("summary_mode") == "dashboard":
-            formula_sep = _resolve_formula_separator(client, sid, sheet)
-            for tab in sorted(tabs):
-                updates.extend(build_detail_summary_updates(tab, tab, {**sheet, "detail_header": {}}, formula_sep))
+        formula_sep = _resolve_formula_separator(client, sid, sheet)
+        for tab in sorted(tabs):
+            updates.extend(build_detail_summary_updates(tab, tab, {**sheet, "detail_header": {}}, formula_sep))
         if updates:
             client.batch_update(sid, updates)
     return sources_by_kind
@@ -159,8 +155,7 @@ def sync(dry_run: bool, write_sheets: bool) -> None:
 
 def _sync(dry_run: bool, write_sheets: bool) -> None:
     # Keep the existing CLI JSON ordering while the loader reads files alphabetically.
-    kind_order = {"api": 0, "viewpoint": 1, "screen": 2}
-    cases = sorted(registry_loader.load_cases(), key=lambda case: kind_order[case["kind"]])
+    cases = sorted(registry_loader.load_cases(), key=lambda case: case["kind"])
     reserved_keys = _reserved_tab_keys()
     _validate_non_reserved_tabs(cases, "active registry", reserved_keys)
     sheets = registry_loader.load_sheets()
@@ -185,10 +180,10 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
         for case in previous_cases.values()
         if case.get("kind") in sheets and (case.get("detail_tab") or case.get("tab"))
     }
-    pending_by_location: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
-    for pending in pending_cases:
-        pending_by_location.setdefault(_case_location(pending), []).append(pending)
-    pending_locations = {location: candidates[-1] for location, candidates in pending_by_location.items()}
+    pending_locations = {
+        _case_location(case): case for case in pending_cases
+        if case.get("kind") not in registry_loader.RETIRED_KINDS
+    }
     previous_locations = published_locations | pending_locations
     obsolete_cases = [case for location, case in previous_locations.items() if location not in current_locations]
     deprecated_ids = registry_state.deprecated_case_ids({**previous_cases, **{case["id"]: case for case in pending_cases}}, cases)
@@ -220,10 +215,8 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
     # Journal possible destination rows before any of the workbooks can change.
     attempted = list(pending_cases)
     for location, case in current_locations.items():
-        published_case = published_locations.get(location)
-        if published_case is None or (case["kind"] == "viewpoint" and case != published_case):
-            if case not in attempted:
-                attempted.append(case)
+        if location not in published_locations and case not in attempted:
+            attempted.append(case)
     journal = {"cases": previous_cases, "pending": attempted}
     snapshot_sid = sheets["api"]["id"]
     if journal != snapshot:
@@ -233,7 +226,6 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
             del effective_latest[case_id]
     grouped = {kind: [case for case in cases if case["kind"] == kind] for kind in registry_loader.KINDS}
     pending_updates: dict[str, list[tuple[str, str, list[list[str]]]]] = {kind: [] for kind in registry_loader.KINDS}
-    viewpoint_updates: list[tuple[str, str, list[list[Any]]]] = []
     detail_style_requests: dict[str, list[dict[str, Any]]] = {kind: [] for kind in registry_loader.KINDS}
     prepared_tabs: dict[tuple[str, str], int] = {}
     tab_config: dict[tuple[str, str], tuple[str, int, int]] = {}
@@ -285,8 +277,6 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
                         formula_sep,
                     )
                 )
-        location = _case_location(case)
-        is_viewpoint = case["kind"] == "viewpoint"
         upserted = upsert_row(
             client,
             sheet["id"],
@@ -296,10 +286,9 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
             result,
             sheet.get("detail_mode", "table"),
             start_row,
-            viewpoint_updates if is_viewpoint else pending_updates[case["kind"]],
+            pending_updates[case["kind"]],
             tab_values_cache,
-            previous_case=published_locations.get(location) if is_viewpoint else previous_cases.get(case["id"]),
-            pending_baselines=tuple(pending_by_location.get(location, ())) if is_viewpoint else (),
+            previous_case=previous_cases.get(case["id"]),
         )
         if upserted.get("action") == "add":
             added_rows_by_tab.setdefault(tab_key, []).append(int(upserted.get("row", start_row)))
@@ -359,15 +348,10 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
     for kind, writes in pending_updates.items():
         if writes:
             client.batch_update(sheets[kind]["id"], writes)
-    if viewpoint_updates:
-        client.batch_update(sheets["viewpoint"]["id"], viewpoint_updates, raw=True)
     archived_tabs = _archive_obsolete_rows(client, sheets, obsolete_cases, active_ids, tab_values_cache)
     for kind, kind_cases in grouped.items():
         sheet = sheets[kind]
-        if sheet.get("summary_mode") == "list":
-            update_summary_list(client, sheet["id"], sheet, kind_cases, effective_latest)
-        else:
-            update_summary_dashboard(client, sheet["id"], sheet, kind_cases, effective_latest, archived_tabs.get(kind))
+        update_summary_dashboard(client, sheet["id"], sheet, kind_cases, effective_latest, archived_tabs.get(kind))
     published = {"cases": active_cases, "pending": []}
     if published != journal:
         client.save_sync_snapshot(snapshot_sid, published)

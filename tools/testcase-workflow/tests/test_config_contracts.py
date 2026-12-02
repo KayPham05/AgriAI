@@ -12,7 +12,7 @@ from tcworkflow.registry.loader import load_cases, normalize_tab_name
 from tests.helpers import REPO_ROOT as ROOT, WORKFLOW_DIR
 from tests.helpers.csharp_selector import _validate_dotnet_selector_in_source
 
-REQUIRED_CASE_FILES = {"api.json", "screen.json", "viewpoint.json"}
+REQUIRED_CASE_FILES = {"api.json", "screen.json"}
 ALLOWED_CASE_FILES = REQUIRED_CASE_FILES | {
     "api_catalog_content.json", "api_health.json", "api_identity.json", "api_prediction.json",
 }
@@ -27,7 +27,6 @@ BANNED_NAME_ALL_RE = re.compile(
 BANNED_NAME_CASES_TESTS_RE = re.compile(r"(?i)(_split(?:$|[_.-])|_batch(?:$|[_.-]))")
 TAB_PATTERNS = {
     ("api", None): re.compile(r"^API-[A-Z0-9-]+-\d{2} (?:GET|POST|PUT|PATCH|DELETE) /\S+$"),
-    ("viewpoint", None): re.compile(r"^VP-[A-Z0-9-]+-\d{2} .+$"),
     ("screen", "vitest"): re.compile(r"^WEB-[A-Z0-9-]+-\d{2} .+$"),
     ("screen", "playwright"): re.compile(r"^WEB-E2E-[A-Z0-9-]+$"),
 }
@@ -122,6 +121,7 @@ class ConfigContractTests(unittest.TestCase):
     def test_case_metadata_sources_exist(self):
         cases = load_cases()
         for case in cases:
+            self.assertFalse({"viewpoint", "viewpoint_refs"} & case.keys(), f"Retired metadata: {case['id']}")
             source = case.get("source_test")
             if source:
                 self.assertTrue((ROOT / source).is_file(), f"missing source_test for {case['id']}: {source}")
@@ -393,7 +393,6 @@ class ConfigContractTests(unittest.TestCase):
                 "config/state.lock": "",
                 "config/cases/api.json": '{"cases": [{"id": "API-1", "kind": "api"}]}',
                 "config/cases/screen.json": '{"cases": [{"id": "WEB-1", "kind": "screen"}]}',
-                "config/cases/viewpoint.json": '{"cases": []}',
                 "tcworkflow/sheets/batching.py": "# technical module name is allowed\n",
                 "tests/helpers/__init__.py": "",
             }.items():
@@ -403,6 +402,7 @@ class ConfigContractTests(unittest.TestCase):
             self.test_strict_allowlists_and_single_kind_shards()
 
             violations = [
+                ("config/cases/viewpoint.json", '{"cases": []}', "Unlisted case JSON"),
                 ("config/cases/api_misc.json", '{"cases": []}', "Unlisted case JSON"),
                 ("config/extra.json", "{}", "Unexpected entries in config/"),
                 ("tests/helpers/new_baseline.json", "{}", "Disallowed helper JSON"),

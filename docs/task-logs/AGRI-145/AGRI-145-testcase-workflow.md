@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-145-api-coverage-follow-up` | **Pull request:** [PR #92](https://github.com/KayPham05/AgriAI/pull/92) | **PR đợt tách:** [#91 đã merge](https://github.com/KayPham05/AgriAI/pull/91).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** Ready for PR.
-- **Next / Blocker** — Workflow v4 đã kiểm chứng local. Còn xác nhận CI và nghiệm thu Sheets trên `main`.
+- **Next / Blocker** — Workflow còn API và Screen. Kế hoạch bug reporting áp dụng cho `Report bug` và `Report`. Còn chờ nghiệm thu CI và publish Sheets.
 
 ## Log
 
@@ -354,11 +354,41 @@
 - **Verified** — Đối chiếu 129 ID với `b9d9d51` khớp từng trường, dry-run state sạch **0 thêm, 0 di chuyển, 0 ngừng dùng**, **169/169** unittest đạt. Workbook mới đổi 8 vị trí tab và thứ tự dòng trong 5 tab. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Remaining** — Xác minh CI và Sheets theo quy trình publish trên `main`.
 
+### [2026-12-02 10:53 +07:00] Lập kế hoạch ghi nhận bug trong kiểm thử
+
+- **Changed** — Đề xuất nơi theo dõi bug, liên kết PR/Jira và lưu kết quả trước sửa cùng lần retest. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Đối chiếu các bước giữ artifact và điều kiện publish trong workflow hiện tại.
+- **Remaining** — Chốt kế hoạch rồi triển khai bug log và rà bằng chứng lịch sử.
+
 ### [2026-12-02 13:03 +07:00] Kiểm chứng phạm vi commit workflow v4
 
 - **Changed** — Chuẩn bị commit Bước 2 cùng các guard Bước 1 và bằng chứng liên quan.
 - **Verified** — **169/169** workflow unittest và `compileall` đạt trên bản sao code đã stage. Registry khớp đủ 129 ca và dry-run state sạch có **0 thêm, 0 di chuyển, 0 ngừng dùng**. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Remaining** — Xác minh CI và nghiệm thu Sheets sau publish trên `main`.
+
+### [2026-12-02 13:07 +07:00] Chốt kế hoạch ghi nhận bug cho một lượt triển khai
+
+- **Changed** — Chốt phạm vi tài liệu, hai hồ sơ lịch sử có nguồn và checklist nghiệm thu. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — **11/11** link nội bộ, **2/2** test đích và **4/4** đầu vào validator cục bộ đạt. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Tạo nhật ký và áp dụng quy trình theo kế hoạch.
+
+### [2026-12-02 15:46 +07:00] Đổi nơi ghi bug sang từng tab Google Sheets
+
+- **Changed** — Cập nhật phạm vi và nghiệm thu cho Bug Log theo từng tab. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Kiểm 11/11 đích link nội bộ và đối chiếu luồng đọc, ghi, sao chép tab với vùng đề xuất. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Triển khai guard sao chép tab, xác nhận vùng trên workbook đích và ghi hồ sơ mẫu.
+
+### [2026-12-02 15:49 +07:00] Bổ sung danh sách bug trên các tab tổng quan
+
+- **Changed** — Bổ sung ba tab tổng quan, link về nơi ghi bug và tiêu chí kiểm công thức sau khi sync. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Khớp 3/3 tên tab tổng quan và 12/12 đích link nội bộ. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Triển khai và đọc lại trên workbook thử, sau đó nghiệm thu vùng tổng quan trên workbook đích.
+
+### [2026-12-02 16:00 +07:00] Ngừng đồng bộ Viewpoint
+
+- **Changed** — Gỡ ca Viewpoint, đích Sheets và logic đồng bộ tương ứng. Cập nhật rule và các hướng dẫn đang dùng.
+- **Verified** — **160/160** Python unittest và `compileall` pass. Dry-run chính xác theo SHA `83ef92f` giữ **128** ca và đánh dấu `VP-API-01` ngừng dùng. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Chạy CI và xác nhận snapshot trên API sau publish. Workbook Viewpoint cũ giữ làm lịch sử.
 
 ## Còn lại
 

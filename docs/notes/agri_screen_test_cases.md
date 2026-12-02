@@ -9,7 +9,7 @@
 
 | Trường | Nội dung cần ghi |
 |---|---|
-| ID, requirement, viewpoint | Ví dụ `WEB-UPLOAD-01`, `FR-04`, `VP-WEB-01`. |
+| ID và yêu cầu | Ví dụ `WEB-UPLOAD-01`, `FR-04`. |
 | Màn hình / thành phần | Tên trang và control; link thiết kế hoặc code hiện tại. |
 | Trạng thái sản phẩm | `demo`, `tích hợp thật`, `chờ`; không dùng kết quả demo làm kết quả model. |
 | Tiền điều kiện / dữ liệu | Browser, kích thước màn hình, trạng thái đăng nhập, ảnh fixture, API stub. |
@@ -37,7 +37,7 @@ Không ghi "tích hợp thật" chỉ vì UI hiển thị JSON mock.
 - **Môi trường:** `<browser/version, desktop/mobile viewport, trạng thái đăng nhập>`
 - **Dữ liệu:** `<ảnh fixture, API stub hoặc backend test; không dùng tài khoản thật>`
 
-| ID | Requirement / viewpoint | Nhóm / thành phần | Tiền điều kiện | Bước thao tác | Kết quả UI mong đợi | Actual / bằng chứng | Kết quả | Cách chạy / ghi chú |
+| ID | Yêu cầu | Nhóm / thành phần | Tiền điều kiện | Bước thao tác | Kết quả UI mong đợi | Actual / bằng chứng | Kết quả | Cách chạy / ghi chú |
 |---|---|---|---|---|---|---|---|---|
 | `WEB-<AREA>-01` | `<FR-XX, VP-WEB-XX>` | `<upload, result, history, responsive...>` | `<browser, login, API state>` | `<1. ... 2. ...>` | `<trạng thái và nội dung quan sát được>` | `<điền sau khi chạy; ảnh/video>` | `Not run` | `Manual/Auto; link bug nếu Failed` |
 

@@ -15,7 +15,7 @@ from tcworkflow.sheets.sync import sync
 
 from tests.helpers.manual_fixtures import (
     API_HEADERS, MANUAL_EVIDENCE, MANUAL_GID, MANUAL_TAB_NAME, MANUAL_TEMPLATE_ROW_LIMIT,
-    SCREEN_HEADERS, VP_HEADERS, build_manual_tab, build_manual_validations,
+    SCREEN_HEADERS, build_manual_tab, build_manual_validations,
     evaluate_manual_tab_summary, find_report_row_by_tab,
 )
 from tests.helpers.fake_sheets import InMemorySheetsClient
@@ -45,17 +45,11 @@ class ApiSheetsHarness(InMemorySheetsClient):
             ("WEB-FIXTURE-01", "WEB-DIAG-01 Diagnosis", "Diagnosis", "vitest"),
             ("E2E-FIXTURE-01", "WEB-E2E-FIXTURE", "Fixture journey", "playwright"),
         )]
-        viewpoint = registry_loader.normalize_case({
-            "id": "VP-FIXTURE-01", "kind": "viewpoint", "tab": "VP-FIXTURE-01 Upload",
-            "summary_name": "Diagnosis", "name": "Upload", "status": "Passed", "execution": "N/A",
-            "major": "Prediction", "middle": "Upload", "minor": "File missing", "confirmation": "No AI call",
-        })
-        self.all_cases = api_cases + screen_cases + [viewpoint]
+        self.all_cases = api_cases + screen_cases
         self.prior_cases = [{**api_cases[0], "expected_status": "400 Bad Request", "expected_body": "Previous response"},
-                            *screen_cases, viewpoint]
+                            *screen_cases]
         baseline_api = self.prior_cases[0]
         self.api_sid = self.sheets_cfg["api"]["id"]
-        self.vp_sid = self.sheets_cfg["viewpoint"]["id"]
         self.screen_sid = self.sheets_cfg["screen"]["id"]
         self._screen_dash = self.sheets_cfg["screen"]["dashboard_mapping"]
 
@@ -105,13 +99,6 @@ class ApiSheetsHarness(InMemorySheetsClient):
                 **{tab: deepcopy(api_detail_header) + rows for tab, rows in api_detail_rows.items()},
                 SYNC_SNAPSHOT_TAB: [[f"v1:{len(chunks)}"], *[[chunk] for chunk in chunks]],
             },
-            self.vp_sid: {
-                "Overview": [["No.", "Sheet name", "Screen", "Status", "Remarks"], ["1", viewpoint["tab"], "Diagnosis", "Done", "ok"]],
-                "Template": VP_HEADERS + [[""] * 7],
-                viewpoint["tab"]: VP_HEADERS + [build_sheet_row(
-                    viewpoint, self.sheets_cfg["viewpoint"]["detail_mapping"], detail_mode="viewpoint_table"
-                )],
-            },
             self.screen_sid: {
                 "Report": screen_report,
                 MANUAL_TAB_NAME: build_manual_tab(),
@@ -132,11 +119,6 @@ class ApiSheetsHarness(InMemorySheetsClient):
                   for idx, tab in enumerate(api_detail_rows, start=1)],
                 {"sheetId": 1, "title": SYNC_SNAPSHOT_TAB, "hidden": True,
                  "gridProperties": {"rowCount": len(chunks) + 1, "columnCount": 1}},
-            ],
-            self.vp_sid: [
-                {"sheetId": 0, "title": "Overview", "gridProperties": {"rowCount": 100, "columnCount": 10}},
-                {"sheetId": 57, "title": "Template", "gridProperties": {"rowCount": 100, "columnCount": 10}},
-                {"sheetId": 130, "title": viewpoint["tab"], "gridProperties": {"rowCount": 100, "columnCount": 10}},
             ],
             self.screen_sid: [
                 {"sheetId": 0, "title": "Report", "gridProperties": {"rowCount": 200, "columnCount": 18}},

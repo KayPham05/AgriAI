@@ -25,7 +25,7 @@ AgriAI/
 │   └── testcase-workflow/
 │       ├── workflow.py          # Thin CLI; validate_results.py and verify_publish_revision.py alongside
 │       ├── tcworkflow/          # registry/, runners/, sheets/ runtime packages
-│       ├── config/cases/        # Tracked API, screen and viewpoint registries
+│       ├── config/cases/        # Tracked API and Screen registries
 │       └── tests/               # Centralized suites and helpers/
 ├── docs/
 │   ├── task-logs/         # Mandatory Jira completion reports
@@ -157,7 +157,7 @@ User-approved centralized layout on 2026-10-17 supersedes colocated test files.
 
 ## 5. Rules for `tools/`
 
-For `tools/testcase-workflow/` testcase CRUD (`api`, `viewpoint`, `screen`), strict file allowlists, runner/Sheets coupling, and verification commands, read [testcase_workflow_rules.md](testcase_workflow_rules.md).
+For `tools/testcase-workflow/` testcase CRUD (`api`, `screen`), strict file allowlists, runner/Sheets coupling, and verification commands, read [testcase_workflow_rules.md](testcase_workflow_rules.md).
 
 ### 5.1. Placement and dependencies
 

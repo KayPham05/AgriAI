@@ -1,5 +1,7 @@
 # Test viewpoint AgriVision AI
 
+> Tài liệu thiết kế lịch sử. Registry và Google Sheets sync hiện hành quản lý API và Screen.
+
 > Chuyển cấu trúc từ `Testing Document/Copy of Test viewpoint.md` sang đúng
 > phạm vi AgriVision. Không chuyển trạng thái Done hoặc kết quả của dự án mẫu.
 > Các case là thiết kế; trạng thái dưới đây được đối chiếu với mã hiện tại.
