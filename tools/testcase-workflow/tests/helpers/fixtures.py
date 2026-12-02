@@ -1,4 +1,4 @@
-"""Tests for AGRI-145 API expansion sync, GET budget, and Manual E2E preservation."""
+"""Synthetic workbook for API publication and Manual E2E preservation tests."""
 
 from __future__ import annotations
 
@@ -20,67 +20,40 @@ from tests.helpers.manual_fixtures import (
 )
 from tests.helpers.fake_sheets import InMemorySheetsClient
 
-INITIAL_API_IDS = {"API-HEALTH-01", "API-PRED-01", "API-PRED-02", "API-PRED-GUEST-01"}
-PUBLISHED_API_IDS = INITIAL_API_IDS | {
-    "API-PRED-03", "API-PRED-04", "API-AUTH-01", "API-AUTH-02", "API-ADMIN-01",
-    "API-ADMIN-02", "API-GUEST-SAVE-01", "API-GUEST-SAVE-02", "API-HIST-01", "API-HIST-02",
-}
-PUBLISHED_API_SUMMARY = {
-    "API-PRED-01 POST /api/predictions": "CreatePrediction",
-    "API-HEALTH-01 GET /api/health": "GetHealth",
-    "API-AUTH-01 POST /api/auth/login": "Login",
-    "API-AUTH-02 GET /api/auth/me": "GetMe",
-    "API-ADMIN-01 PUT /api/admin/users/{id}/role": "AdminAuthorization",
-    "API-GUEST-SAVE-01 POST /api/predictions/guest/save": "GuestSave",
-    "API-HIST-01 GET /api/predictions": "PredictionHistory",
-}
-ACCEPTANCE_API_CASES = registry_loader.load_cases(Path(__file__).with_name("api_split_baseline.json"))
-_SPLIT_API_DELTA = registry_loader.load_cases(Path(__file__).with_name("api_follow_up_baseline_delta.json"))
-SPLIT_API_CASES = list({case["id"]: case for case in ACCEPTANCE_API_CASES + _SPLIT_API_DELTA}.values())
-FOLLOW_UP_TABS = {
-    "API-CHANGE-PASSWORD-01 POST /api/users/change-password": "ChangePassword",
-    "API-ADMIN-LOGOUT-01 POST /api/admin/users/{id}/logout-all": "AdminLogoutAll",
-    "API-MEDICINE-01 GET /api/medicines": "PublicMedicines",
-    "API-USER-PROFILE-01 GET /api/users/profile": "UserProfile",
-}
-FOLLOW_UP_ADDITIONS = {
-    "ChangePassword": {f"CHANGE-PASSWORD-{number:02}" for number in range(1, 6)},
-    "AdminLogoutAll": {f"ADMIN-LOGOUT-{number:02}" for number in range(1, 7)},
-    "PublicMedicines": {f"MEDICINE-{number:02}" for number in range(1, 5)},
-    "UserProfile": {f"USER-PROFILE-{number:02}" for number in range(1, 5)},
-    "GetMe": {"AUTH-07", "AUTH-08", "AUTH-09"},
-    "GuestSave": {"GUEST-SAVE-04"},
-    "DeleteCatalog": {"CATALOG-03", "CATALOG-04"},
-    "PublicKnowledge": {"KNOW-02", "KNOW-03"},
-    "DependencyHealth": {"HEALTH-04"},
-    "ResetPassword": {"RESET-04"},
-    "DeletePrediction": {"HIST-06", "HIST-07"},
-    "PrivateImage": {"IMAGE-02", "IMAGE-03", "IMAGE-04"},
-}
-
-
-class ApiExpansionHarness(InMemorySheetsClient):
-    def __init__(self, *, extra_report_rows_before_manual: list[list[str]] | None = None,
-                 prior_api_count: int = 4, target_api_cases: list[dict[str, Any]] | None = None,
-                 baseline_api_cases: list[dict[str, Any]] | None = None) -> None:
+class ApiSheetsHarness(InMemorySheetsClient):
+    def __init__(self, *, extra_report_rows_before_manual: list[list[str]] | None = None) -> None:
         self.sheets_cfg = registry_loader.load_sheets()
-        all_cases = registry_loader.load_cases()
-        other_cases = [case for case in all_cases if case["kind"] != "api"]
-        use_legacy_prediction_design = target_api_cases is not None and baseline_api_cases is None
-        if target_api_cases is None:
-            target_api_cases = [case for case in ACCEPTANCE_API_CASES if case["id"] in PUBLISHED_API_IDS]
-        self.all_cases = other_cases + target_api_cases
-        if baseline_api_cases is None:
-            baseline_ids = {4: INITIAL_API_IDS, 14: PUBLISHED_API_IDS}[prior_api_count]
-            baseline_api_cases = [case for case in target_api_cases if case["id"] in baseline_ids]
-        if use_legacy_prediction_design:
-            baseline_api_cases = [
-                {**case, "expected_status": "400 Bad Request (4xx contract)",
-                 "expected_body": "Validation error response; no prediction payload returned",
-                 "expected_database": "No storage upload, no AI call, no DB prediction"}
-                if case["id"] == "API-PRED-01" else case for case in baseline_api_cases
-            ]
-        self.prior_cases = other_cases + baseline_api_cases
+        baseline_tab = "API-QA-01 GET /api/fixture"
+        new_tab = "API-QA-03 GET /api/fixture/items"
+        api_cases = [registry_loader.normalize_case({
+            "id": case_id, "kind": "api", "tab": tab, "summary_name": label,
+            "runner": "dotnet", "execution": "Auto", "status": "Not run",
+            "selector": f"FullyQualifiedName=Fixture.ApiTests.{method}",
+            "item": label, "name": title, "precondition": "Fixture API running",
+            "test_data": "Synthetic request", "params": "None", "request_body": "None",
+            "expected_status": status, "expected_body": body, "expected_database": "No writes",
+        }) for case_id, tab, label, method, title, status, body in (
+            ("API-QA-01", baseline_tab, "Fixture", "ReadFixture", "Read fixture", "200 OK", "Fixture returned"),
+            ("API-QA-02", baseline_tab, "Fixture", "RejectInvalidFixture", "Reject invalid fixture", "400 Bad Request", "Validation error"),
+            ("API-QA-03", new_tab, "FixtureItems", "ListItems", "List items", "200 OK", "Items returned"),
+        )]
+        screen_cases = [registry_loader.normalize_case({
+            "id": case_id, "kind": "screen", "tab": tab, "summary_name": label,
+            "runner": runner, "name": label, "main_category": "Fixture", "sub_category": label,
+            "type": "Function", "execution": "Auto", "expected": "Fixture is visible",
+        }) for case_id, tab, label, runner in (
+            ("WEB-FIXTURE-01", "WEB-DIAG-01 Diagnosis", "Diagnosis", "vitest"),
+            ("E2E-FIXTURE-01", "WEB-E2E-FIXTURE", "Fixture journey", "playwright"),
+        )]
+        viewpoint = registry_loader.normalize_case({
+            "id": "VP-FIXTURE-01", "kind": "viewpoint", "tab": "VP-FIXTURE-01 Upload",
+            "summary_name": "Diagnosis", "name": "Upload", "status": "Passed", "execution": "N/A",
+            "major": "Prediction", "middle": "Upload", "minor": "File missing", "confirmation": "No AI call",
+        })
+        self.all_cases = api_cases + screen_cases + [viewpoint]
+        self.prior_cases = [{**api_cases[0], "expected_status": "400 Bad Request", "expected_body": "Previous response"},
+                            *screen_cases, viewpoint]
+        baseline_api = self.prior_cases[0]
         self.api_sid = self.sheets_cfg["api"]["id"]
         self.vp_sid = self.sheets_cfg["viewpoint"]["id"]
         self.screen_sid = self.sheets_cfg["screen"]["id"]
@@ -104,10 +77,13 @@ class ApiExpansionHarness(InMemorySheetsClient):
             row_copy[0] = str(seq)
             screen_report.append(row_copy)
             seq += 1
+        manual_count = 10
+        auto_count = len(screen_cases)
         screen_report.extend([
             [str(seq), MANUAL_TAB_NAME, "Kiểm thử E2E thủ công", "10", "10", "0", "0", "0", "0", "10", "0", "2", "6", "2", "Test Done", "100,00%", MANUAL_EVIDENCE],
-            ["", "", "Total", "52", "52", "0", "0", "0", "42", "10", "0", "14", "29", "9", "", "100,00%", ""],
-            ["", "", "", "", "", "", "", "", "80,77%", "19,23%", "0,00%", "26,92%", "55,77%", "17,31%", "", "", ""],
+            ["", "", "Total", str(auto_count + manual_count), str(auto_count + manual_count),
+             "0", "0", "0", str(auto_count), str(manual_count), "0", "2", str(auto_count + 6), "2", "", "100,00%", ""],
+            ["", "", "", "", "", "", "", "", "0%", "0%", "0%", "0%", "0%", "0%", "", "", ""],
         ])
 
         snap_payload = json.dumps({"cases": {c["id"]: c for c in self.prior_cases}, "pending": []}, ensure_ascii=False, separators=(",", ":"))
@@ -115,38 +91,26 @@ class ApiExpansionHarness(InMemorySheetsClient):
         old_res = {"status": "Passed", "execution": "Auto", "evidence": "old-ev"}
         api_map, scr_map = self.sheets_cfg["api"]["detail_mapping"], self.sheets_cfg["screen"]["detail_mapping"]
         api_detail_header = [[""] * 13 for _ in range(12)] + API_HEADERS + [["Validate"]]
-        api_summary = PUBLISHED_API_SUMMARY | {
-            case["detail_tab"]: case["summary_name"] for case in baseline_api_cases
-        }
-        api_detail_rows = {
-            tab: [build_sheet_row(c, api_map, old_res, detail_mode="api_table")
-                  for c in self.prior_cases if c["detail_tab"] == tab]
-            for tab in api_summary
-        }
-        api_detail_rows = {tab: rows for tab, rows in api_detail_rows.items() if rows}
-        api_report_rows = []
-        for idx, (tab, rows) in enumerate(api_detail_rows.items(), start=1):
-            cnt = str(len(rows))
-            api_report_rows.append([str(idx), tab, api_summary[tab], cnt, cnt, "0", "0", "0", cnt,
-                                    "0", "0", "Test Done", "100%", ""])
+        api_detail_rows = {baseline_tab: [build_sheet_row(baseline_api, api_map, old_res, detail_mode="api_table")]}
         self.books: dict[str, dict[str, list[list[str]]]] = {
             self.api_sid: {
                 "Report bug": [
                     ["TEST REPORT"], [],
                     ["No.", "Sheet name", "API name", "Total Testcase", "Result", "", "", "", "Excution", "", "", "Status Testing", "Progress", "Remarks"],
                     ["", "", "", "", "Passed", "Failed", "Blocked", "Not run", "Automation", "Manual", "N/A"],
-                    *api_report_rows,
-                    ["", "", "Total", str(len(baseline_api_cases)), str(len(baseline_api_cases)), "0", "0", "0",
-                     str(len(baseline_api_cases)), "0", "0", "", "100%", ""],
+                    ["1", baseline_tab, baseline_api["summary_name"], "1", "1", "0", "0", "0", "1", "0", "0", "Test Done", "100%", ""],
+                    ["", "", "Total", "1", "1", "0", "0", "0", "1", "0", "0", "", "100%", ""],
                 ],
                 "Template": deepcopy(api_detail_header) + [[""] * 13 for _ in range(40)],
                 **{tab: deepcopy(api_detail_header) + rows for tab, rows in api_detail_rows.items()},
                 SYNC_SNAPSHOT_TAB: [[f"v1:{len(chunks)}"], *[[chunk] for chunk in chunks]],
             },
             self.vp_sid: {
-                "Overview": [["No.", "Sheet name", "Screen", "Status", "Remarks"], ["1", "VP-API-01 Prediction Upload", "Màn hình chẩn đoán bệnh cây", "Done", "ok"]],
+                "Overview": [["No.", "Sheet name", "Screen", "Status", "Remarks"], ["1", viewpoint["tab"], "Diagnosis", "Done", "ok"]],
                 "Template": VP_HEADERS + [[""] * 7],
-                "VP-API-01 Prediction Upload": VP_HEADERS + [["1", "AgriVision AI", "Prediction", "Upload", "File thiếu", "Không gọi AI", "VP-API-01; kiểm thử validation"]],
+                viewpoint["tab"]: VP_HEADERS + [build_sheet_row(
+                    viewpoint, self.sheets_cfg["viewpoint"]["detail_mapping"], detail_mode="viewpoint_table"
+                )],
             },
             self.screen_sid: {
                 "Report": screen_report,
@@ -172,7 +136,7 @@ class ApiExpansionHarness(InMemorySheetsClient):
             self.vp_sid: [
                 {"sheetId": 0, "title": "Overview", "gridProperties": {"rowCount": 100, "columnCount": 10}},
                 {"sheetId": 57, "title": "Template", "gridProperties": {"rowCount": 100, "columnCount": 10}},
-                {"sheetId": 130, "title": "VP-API-01 Prediction Upload", "gridProperties": {"rowCount": 100, "columnCount": 10}},
+                {"sheetId": 130, "title": viewpoint["tab"], "gridProperties": {"rowCount": 100, "columnCount": 10}},
             ],
             self.screen_sid: [
                 {"sheetId": 0, "title": "Report", "gridProperties": {"rowCount": 200, "columnCount": 18}},
@@ -245,10 +209,9 @@ class ApiExpansionHarness(InMemorySheetsClient):
              "evidence": f"run_id=ci-run-new; selector={c.get('selector', c['id'])}"}
             for c in self.all_cases if c.get("runner")
         ] + [
-            {"id": "RUN-api", "status": "Passed", "execution": "Auto",
-             "evidence": f"run_id=ci-run-new; per_case_count={sum(c.get('runner') == 'dotnet' for c in self.all_cases)}"},
-            {"id": "RUN-screen", "status": "Passed", "execution": "Auto", "evidence": "run_id=ci-run-new; per_case_count=2"},
-            {"id": "RUN-playwright", "status": "Passed", "execution": "Auto", "evidence": "run_id=ci-run-new; per_case_count=40"},
+            {"id": f"RUN-{group}", "status": "Passed", "execution": "Auto",
+             "evidence": f"run_id=ci-run-new; per_case_count={sum(c.get('runner') == runner for c in self.all_cases)}"}
+            for group, runner in (("api", "dotnet"), ("screen", "vitest"), ("playwright", "playwright"))
         ]
 
 
