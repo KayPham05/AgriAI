@@ -1,4 +1,14 @@
-import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Image,
+  Pressable,
+  StyleSheet,
+  View,
+  type ImageSourcePropType,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { theme } from '@/theme/tokens';
@@ -24,19 +34,112 @@ const tabIcons: Record<string, ImageSourcePropType> = {
   account: require('../../../assets/shell/tab-account.png'),
 };
 
-export function ShellTabBar({ state, descriptors, navigation, emitter, navigateToTab }: ShellTabBarProps) {
-  const insets = useSafeAreaInsets();
-  const paddingBottom = Math.max(insets.bottom, theme.spacing.lg);
-  const emitTabEvent = navigation?.emit ?? emitter?.emit;
+const DOCK_HEIGHT = 68;
+const ORB_GROUP_SIZE = 70;
+const ORB_CUTOUT_SIZE = 64;
+const ORB_SIZE = 56;
+const ORB_GLOW_SIZE = 68;
+const ORB_TOP = -21;
+// Orb center in dock coordinates: ORB_TOP (-21) + 7 + ORB_SIZE/2 (28) = +14.
+// Idle icon center in 68px dock: 34. Lift delta = 14 - 34 = -20.
+const ORB_LIFT_Y = -20;
+const DEFAULT_BAR_WIDTH = 358;
+const TRANSITION_MS = 280;
+const SILKY_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+const IDLE_ICON_COLOR = '#738076';
+
+interface DockTabItemProps {
+  label: string;
+  focused: boolean;
+  icon?: ImageSourcePropType;
+  onPress: () => void;
+  onLongPress: () => void;
+}
+
+function DockTabItem({ label, focused, icon, onPress, onLongPress }: DockTabItemProps) {
+  const [liftY] = useState(() => new Animated.Value(focused ? ORB_LIFT_Y : 0));
+
+  useEffect(() => {
+    Animated.timing(liftY, {
+      toValue: focused ? ORB_LIFT_Y : 0,
+      duration: TRANSITION_MS,
+      easing: SILKY_EASING,
+      useNativeDriver: true,
+    }).start();
+  }, [focused, liftY]);
 
   return (
-    <View style={[styles.container, { paddingBottom }]}>
-      <View accessibilityRole="tablist" style={styles.bar}>
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: focused }}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
+    >
+      <Animated.View style={[styles.iconSlot, { transform: [{ translateY: liftY }] }]}>
+        {icon && (
+          <Image
+            source={icon}
+            accessible={false}
+            style={[
+              styles.icon,
+              { tintColor: focused ? theme.colors.onPrimary : IDLE_ICON_COLOR },
+            ]}
+          />
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/** Icon-only floating dock with a silky easeOutQuint morphing active orb. */
+export function ShellTabBar({ state, descriptors, navigation, emitter, navigateToTab }: ShellTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const paddingBottom = Math.max(insets.bottom, theme.spacing.md);
+  const emitTabEvent = navigation?.emit ?? emitter?.emit;
+  const routeCount = Math.max(1, state.routes.length);
+  const [barWidth, setBarWidth] = useState(DEFAULT_BAR_WIDTH);
+  const slotWidth = barWidth / routeCount;
+  const targetOrbX = state.index * slotWidth + (slotWidth - ORB_GROUP_SIZE) / 2;
+  const [orbX] = useState(() => new Animated.Value(targetOrbX));
+
+  useEffect(() => {
+    Animated.timing(orbX, {
+      toValue: targetOrbX,
+      duration: TRANSITION_MS,
+      easing: SILKY_EASING,
+      useNativeDriver: true,
+    }).start();
+  }, [orbX, targetOrbX]);
+
+  function handleBarLayout(event: LayoutChangeEvent) {
+    const nextWidth = event.nativeEvent.layout.width;
+    if (nextWidth > 0 && Math.abs(nextWidth - barWidth) > 0.5) {
+      setBarWidth(nextWidth);
+    }
+  }
+
+  return (
+    <View style={[styles.container, { paddingBottom }]} pointerEvents="box-none">
+      <View
+        accessibilityRole="tablist"
+        onLayout={handleBarLayout}
+        style={styles.bar}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.orbGroup, { transform: [{ translateX: orbX }] }]}
+        >
+          <View style={styles.orbGlow} />
+          <View style={styles.orbCutout} />
+          <View style={styles.orb} />
+        </Animated.View>
+
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const label = typeof options.title === 'string' ? options.title : route.name;
           const focused = state.index === index;
-          const isDiagnosis = route.name === 'diagnosis';
           const icon = tabIcons[route.name];
 
           function handlePress() {
@@ -51,28 +154,14 @@ export function ShellTabBar({ state, descriptors, navigation, emitter, navigateT
           }
 
           return (
-            <Pressable
+            <DockTabItem
               key={route.key}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: focused }}
+              label={label}
+              focused={focused}
+              icon={icon}
               onPress={handlePress}
               onLongPress={() => emitTabEvent?.({ type: 'tabLongPress', target: route.key })}
-              style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
-            >
-              <View style={[
-                styles.iconPill,
-                isDiagnosis ? styles.diagnosisPill : focused && styles.selectedPill,
-              ]}>
-                {icon && <Image source={icon} accessible={false} style={styles.icon} />}
-              </View>
-              <Text
-                style={[styles.label, (focused || isDiagnosis) ? styles.selectedLabel : styles.idleLabel]}
-              >
-                {label}
-              </Text>
-              <View style={[styles.indicator, focused && styles.indicatorActive]} />
-            </Pressable>
+            />
           );
         })}
       </View>
@@ -82,54 +171,75 @@ export function ShellTabBar({ state, descriptors, navigation, emitter, navigateT
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: theme.colors.surface,
-    paddingTop: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.sm,
+    backgroundColor: theme.colors.background,
+    paddingTop: 22,
+    paddingHorizontal: theme.spacing.md,
   },
   bar: {
     flexDirection: 'row',
-    alignItems: 'stretch',
-    backgroundColor: theme.colors.primaryPressed,
-    borderRadius: theme.radius.media,
-    paddingVertical: theme.spacing.xs,
+    alignItems: 'center',
+    height: DOCK_HEIGHT,
+    backgroundColor: theme.colors.surface,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    shadowColor: theme.colors.text,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 6,
+  },
+  orbGroup: {
+    position: 'absolute',
+    left: 0,
+    top: ORB_TOP,
+    width: ORB_GROUP_SIZE,
+    height: ORB_GROUP_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  orbGlow: {
+    position: 'absolute',
+    width: ORB_GLOW_SIZE,
+    height: ORB_GLOW_SIZE,
+    borderRadius: ORB_GLOW_SIZE / 2,
+    backgroundColor: theme.colors.accent,
+    opacity: 0.24,
+  },
+  orbCutout: {
+    position: 'absolute',
+    width: ORB_CUTOUT_SIZE,
+    height: ORB_CUTOUT_SIZE,
+    borderRadius: ORB_CUTOUT_SIZE / 2,
+    backgroundColor: theme.colors.background,
+  },
+  orb: {
+    width: ORB_SIZE,
+    height: ORB_SIZE,
+    borderRadius: ORB_SIZE / 2,
+    backgroundColor: theme.colors.primary,
+    shadowColor: theme.colors.primaryPressed,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 6,
   },
   tab: {
     flex: 1,
     minWidth: theme.layout.touchMin,
-    minHeight: theme.shell.tabMinHeight,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    gap: theme.spacing.xs,
-  },
-  tabPressed: { opacity: 0.84 },
-  iconPill: {
-    width: theme.shell.tabIconWidth,
-    height: theme.shell.tabIconHeight,
-    borderRadius: theme.radius.input,
+    height: DOCK_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  selectedPill: { backgroundColor: theme.colors.primary },
-  diagnosisPill: {
-    width: theme.shell.tabCenterIconWidth,
-    backgroundColor: theme.colors.accent,
+  tabPressed: { opacity: 0.84 },
+  iconSlot: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   icon: {
-    width: theme.shell.tabIconSize,
-    height: theme.shell.tabIconSize,
+    width: 22,
+    height: 22,
   },
-  label: {
-    ...theme.typography.label,
-    width: '100%',
-    textAlign: 'center',
-  },
-  selectedLabel: { color: theme.colors.onPrimary },
-  idleLabel: { color: theme.colors.secondary },
-  indicator: {
-    marginTop: 'auto',
-    width: theme.shell.indicatorWidth,
-    height: theme.shell.indicatorHeight,
-    borderRadius: 1,
-  },
-  indicatorActive: { backgroundColor: theme.colors.accent },
 });
