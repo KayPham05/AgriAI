@@ -29,10 +29,9 @@ Dữ liệu xác nhận trực tiếp từ hệ thống Google Sheets của dự
   - Cột M: Note / Evidence (Bằng chứng thực thi, mã run_id, stderr nếu có lỗi)
 
 ### 1.2. Sheet 2: Testcase Screen
-- ID: 1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ
-- Tab tổng hợp: "Report" (Bảng dashboard tổng kết tỷ lệ kiểm thử màn hình, hàng Total nằm ở dòng 12).
-- Tab mẫu thực tế: "Template " (Lưu ý: Có ký tự khoảng trắng không ngắt ở cuối tên tab).
-- Các tab chi tiết hiện có: "WEB-DIAG-01 Diagnosis" và 5 tab màn hình cũ (SR_001 đến SR_005).
+- Workbook đồng bộ — [Testcase Screen](https://docs.google.com/spreadsheets/d/1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ/edit#gid=0).
+- Tab tổng hợp `Report` có hàng `Total` ở dòng 17 khi đối chiếu ngày 02/12/2026.
+- Workflow dùng `WEB-DIAG-01 Diagnosis` làm tab mẫu. Workbook có 9 tab `WEB-E2E-*` và tab [Manual E2E](https://docs.google.com/spreadsheets/d/1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ/edit#gid=145100).
 - Cấu trúc cột dữ liệu chi tiết (từ dòng 15):
   - Cột A: No. (Mã kiểm thử hoặc số thứ tự, ví dụ: WEB-PRED-01)
   - Cột B: Main Category
@@ -59,8 +58,7 @@ Trạng thái trong tài liệu này được hiểu như sau:
 - **Cần xác minh:** phụ thuộc Google Sheets, GitHub Actions hoặc môi trường bên ngoài.
 
 ### Điểm 1: Khớp chính xác tên Tab Template giữa Config và Live Sheets
-- Vấn đề: Tab mẫu trên Screen Sheet thực tế có ký tự đặc biệt ("Template "). Nếu cấu hình sai tên, lệnh nhân bản duplicateSheet sẽ báo lỗi HTTP 400.
-- Giải pháp: Cập nhật tệp tools/testcase-workflow/config/sheets.json để template_tab khớp chính xác chuỗi ký tự trên Sheet. Script dùng hàm kiểm tra tồn tại tự động trước khi gọi lệnh nhân bản.
+- Tên tab mẫu phải khớp chính xác trường `template_tab` trong [cấu hình Sheets](../../tools/testcase-workflow/config/sheets.json). Workflow kiểm tra tab mẫu trước khi nhân bản.
 
 ### Điểm 2: Tính lũy kế an toàn (Idempotency) và khóa ID ổn định
 - Vấn đề: Tránh việc chạy CI nhiều lần làm nhân đôi dòng (duplicate rows) hoặc chèn đè vào dữ liệu nhập tay của QA.
@@ -73,7 +71,7 @@ Trạng thái trong tài liệu này được hiểu như sau:
 - Bảo toàn dữ liệu nghiệp vụ cũ và các công thức `Total` trên `Report bug` và `Report`.
 - Giải pháp:
   - Tuyệt đối không xóa hoặc ghi đè toàn bộ bảng tổng kết.
-  - Script xác định chính xác vị trí của dòng "Total" (dòng 10 trên Report bug, dòng 12 trên Report).
+  - Workflow tìm dòng `Total` theo nhãn trên `Report bug` và `Report`.
   - Các dòng dữ liệu mới của AgriVision chỉ được chèn vào trước dòng Total hoặc cập nhật vào dòng đã tồn tại của chính tab đó.
   - Sau khi cập nhật các dòng chi tiết, tính toán lại tổng số case của AgriVision và cập nhật giá trị vào các ô Total tương ứng, không làm lệch hàng của các dự án trước.
 
