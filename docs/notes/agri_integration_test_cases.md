@@ -2,8 +2,7 @@
 
 > Kế thừa cách ghi tiền điều kiện, thao tác, kỳ vọng và kết quả của
 > `Testing Document/`. Đây là **thiết kế**, không phải kết quả chạy test.
-> Liên kết với [kế hoạch test](testing_strategy.md) và
-> [viewpoint](agri_test_viewpoints.md).
+> Liên kết với [kế hoạch test](testing_strategy.md) và [đặc tả yêu cầu](../system_requirements.md).
 
 ## Ranh giới và điều kiện chạy
 
@@ -19,7 +18,7 @@ credential thật. Mỗi case cần setup/cleanup có thể chạy lại độc 
 ## Template để sao chép cho mỗi luồng
 
 - **Luồng / nguồn:** `<endpoint và các thành phần tham gia>`
-- **Yêu cầu / viewpoint:** `<FR/NFR-XX, VP-XX>`
+- **Yêu cầu:** `<FR/NFR-XX>`
 - **Ranh giới:** `<API thật + DB thật + AI stub, hoặc cấu hình khác>`
 - **Phiên bản / môi trường:** `<commit, contract, .NET, PostgreSQL, Docker>`
 - **Fixture và cô lập:** `<seed, user A/B, ảnh test, cleanup>`
@@ -33,7 +32,7 @@ Not run `<n>`; lệnh `<...>`; số test thực chạy `<n>`; artifact `<TRX/log
 
 ## Case ưu tiên
 
-| ID | Ranh giới / viewpoint | Setup → thao tác | Kết quả mong đợi | Trạng thái thiết kế |
+| ID | Ranh giới kiểm thử | Setup → thao tác | Kết quả mong đợi | Trạng thái thiết kế |
 |---|---|---|---|---|
 | INT-AUTH-01 | API + PostgreSQL, VP-API-03 | DB test sạch → đăng ký rồi đăng nhập. | User được lưu; token/response theo code; không rò mật khẩu. | Có test tương ứng; cần ghi kết quả chạy riêng. |
 | INT-HEALTH-01 | API + PostgreSQL; vận hành theo HealthController, không gắn NFR-03 | DB kết nối được/không được → `GET /api/health`. | HTTP 200/503; `status` Healthy/Degraded; `checks.database` Healthy/Unhealthy. Không kiểm tra AI ở endpoint này. | Có test health DB; chưa chạy lại trong lần sửa tài liệu. |

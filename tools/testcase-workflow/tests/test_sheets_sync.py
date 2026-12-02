@@ -229,46 +229,55 @@ class SheetsSyncTests(unittest.TestCase):
             self.assertIn("API-OLD-01", current["cases"])
             self.assertNotIn("API-OLD-01", current["latest_results"])
 
-    def test_viewpoint_retry_uses_pending_baseline_and_publishes_after_summary(self):
+    def test_sync_retires_published_and_pending_viewpoint_without_touching_its_workbook(self):
         config = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]
-        case = normalize_case({"id": "VP-1", "kind": "viewpoint", "tab": "VP", "confirmation": "B"})
-        old = dict(case, confirmation="A")
-        current = dict(case, confirmation="C")
-        mapping = config["viewpoint"]["detail_mapping"]
-        cells = [[], [], build_sheet_row(case, mapping, detail_mode="viewpoint_table")]
-        cells[2][4] = "=Reviewer!A1"
+        active_sheets = {kind: config[kind] for kind in ("api", "screen")}
+        old = {"id": "VP-1", "kind": "viewpoint", "tab": "VP-OLD"}
+        pending = {"id": "VP-2", "kind": "viewpoint", "tab": "VP-PENDING"}
+        current = normalize_case({"id": "API-CURRENT-01", "kind": "api", "tab": "API-CURRENT"})
+        active_payload = {"cases": {current["id"]: current}, "pending": []}
         from tcworkflow.registry.state import CaseResult, record_result
 
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch("tcworkflow.registry.state.STATE", Path(tmp) / "state.json"),
-            patch("tcworkflow.registry.loader.load_sheets", return_value=config),
-            patch("tcworkflow.registry.loader.KINDS", {"viewpoint"}),
+            patch("tcworkflow.registry.loader.load_sheets", return_value=active_sheets),
+            patch("tcworkflow.registry.loader.KINDS", {"api", "screen"}),
             patch("tcworkflow.registry.loader.load_cases", return_value=[current]),
             patch("tcworkflow.sheets.sync.SheetsClient") as factory,
             patch("tcworkflow.sheets.sync.validate_detail_schema"),
-            patch("tcworkflow.sheets.sync.update_summary_list") as summary,
+            patch("tcworkflow.sheets.sync.update_summary_dashboard") as summary,
             patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}),
         ):
             client = factory.return_value
-            client.load_sync_snapshot.return_value = {"cases": {"VP-1": old}, "pending": [case]}
+            client.load_sync_snapshot.return_value = {"cases": {old["id"]: old}, "pending": [pending]}
             client.ensure_sheet.return_value = {"sheetId": 2}
-            client.values.return_value = cells
+            client.values.return_value = []
             client.spreadsheet_locale.return_value = "vi_VN"
             observed = []
             client.save_sync_snapshot.side_effect = lambda _sid, value: observed.append(value)
-            def finish_summary(*_args):
+            def finish_summary(_client, spreadsheet_id, *_args):
                 self.assertEqual(len(observed), 1)
-                record_result(CaseResult("VP-1", "Passed", "Auto", run_id="concurrent-test"))
+                if spreadsheet_id == active_sheets["api"]["id"]:
+                    record_result(CaseResult(current["id"], "Passed", "Auto", run_id="concurrent-test"))
 
             summary.side_effect = finish_summary
             sync(False, True)
             state = json.loads((Path(tmp) / "state.json").read_text())
-            self.assertEqual(state["latest_results"]["VP-1"]["run_id"], "concurrent-test")
-            self.assertEqual(observed[0]["pending"], [case, current])
-            self.assertEqual(observed[1], {"cases": {"VP-1": current}, "pending": []})
-            client.values.assert_called_once_with(config["viewpoint"]["id"], "VP", "A:Z", formulas=True)
-            client.batch_update.assert_called_once_with(config["viewpoint"]["id"], [("VP", "F3:F3", [["C"]])], raw=True)
+            self.assertEqual(state["latest_results"][current["id"]]["run_id"], "concurrent-test")
+            for case_id in (old["id"], pending["id"]):
+                self.assertEqual(state["latest_results"][case_id]["status"], "Deprecated")
+            self.assertEqual(observed, [
+                {"cases": {old["id"]: old}, "pending": [pending, current]},
+                active_payload,
+            ])
+            self.assertEqual(state["cases"], active_payload["cases"])
+            client.ensure_sheet.assert_called_once_with(
+                active_sheets["api"]["id"], current["tab"], active_sheets["api"]["template_tab"],
+                clear_from_row=16,
+            )
+            self.assertTrue({args[0] for _, args, _ in client.method_calls if args}
+                            <= {sheet["id"] for sheet in active_sheets.values()})
 
     def test_sync_compares_with_last_publication_and_recovers_abandoned_destination(self):
         config = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]["api"]

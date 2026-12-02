@@ -7,9 +7,6 @@
       "requirement": [
         "FR-05"
       ],
-      "viewpoint": [
-        "VP-WEB-02"
-      ],
       "source_test": "frontend/tests/integration/diagnosis/GuestDiagnosis.test.tsx",
       "name": "Chẩn đoán ẩn danh giữ kết quả trên tab và chỉ lưu sau khi đăng nhập",
       "precondition": "Trình duyệt ở /diagnose (chưa đăng nhập); mock API createPrediction và saveGuestPrediction sẵn sàng",
@@ -31,9 +28,6 @@
       "tab": "WEB-DIAG-01 Diagnosis",
       "requirement": [
         "FR-05"
-      ],
-      "viewpoint": [
-        "VP-WEB-02"
       ],
       "source_test": "frontend/tests/integration/diagnosis/LandingPrediction.test.tsx",
       "name": "Hiển thị lỗi máy chủ rõ ràng và cho phép phân tích lại với ảnh đã chọn",

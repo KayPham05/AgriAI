@@ -1,9 +1,7 @@
 from tests.helpers.summary_fixtures import (
     make_update_summary_dashboard_assigns_distinct_rows_and_sums_updated_counts,
     make_update_summary_dashboard_api_uses_live_formulas_skips_blank_gaps_and_preserves_existing_style,
-    make_update_summary_list_populates_no_screen_and_valid_viewpoint_status,
     make_update_summary_dashboard_parses_vi_vn_thousands_separators_and_ignores_decimals,
-    make_update_summary_list_uses_dynamic_mapping_bounds_and_preserves_legacy_notes_and_unmapped_columns,
     make_formula_separator_and_detail_summary_adapt_to_locale_and_custom_layout,
 )
 import json
@@ -14,10 +12,7 @@ from tcworkflow.sheets.formulas import build_detail_summary_updates, calculate_s
 from tcworkflow.sheets.rows import normalize_sheet_status
 from tcworkflow.sheets.summary import (
     _parse_dashboard_int,
-    aggregate_viewpoint_status,
-    map_viewpoint_overview_status,
     update_summary_dashboard,
-    update_summary_list,
 )
 
 
@@ -207,28 +202,6 @@ class SheetsSummaryTests(unittest.TestCase):
         client.insert_row.assert_called_once_with("sheet", 1, 6)
         client.batch_update.assert_called_once()
 
-    def test_update_summary_list_populates_no_screen_and_valid_viewpoint_status(self):
-        FakeClient = make_update_summary_list_populates_no_screen_and_valid_viewpoint_status()
-
-        client = FakeClient()
-        sheet = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]["viewpoint"]
-        cases = [
-            {"id": "VP-API-01", "detail_tab": "VP-API-01 Prediction Upload", "summary_name": "Màn hình chẩn đoán bệnh cây", "status": "Done", "expected_result": "Boundary ok"},
-            {"id": "VP-API-02", "detail_tab": "VP-API-01 Prediction Upload", "summary_name": "Màn hình chẩn đoán bệnh cây", "status": "Not run", "expected_result": "Timeout ok"},
-        ]
-        updates = update_summary_list(client, "sheet-vp", sheet, cases, {"VP-API-01": {"status": "Passed", "evidence": "ev-a"}})
-        # Blank row 3 skipped -> VP-API-01 at row 4 gets sequential No. = 2 and aggregated status "In progress"
-        self.assertEqual(updates, [{"detail_tab": "VP-API-01 Prediction Upload", "row": 4, "no": 2, "status": "In progress"}])
-        self.assertEqual(client.batches[0], [("Overview", f"{col}4:{col}4", [[v]]) for col, v in zip("ABCDE", [2, "VP-API-01 Prediction Upload", "Màn hình chẩn đoán bệnh cây", "In progress", "ev-a"])])
-        self.assertEqual(client.copy_calls, [])
-        self.assertTrue(any("hyperlink" in req and req["hyperlink"]["uri"] == "#gid=99" for req in client.style_reqs))
-        self.assertEqual(client.cleared, [])
-        self.assertEqual(map_viewpoint_overview_status("Not run"), "To do")
-        self.assertEqual(map_viewpoint_overview_status("Blocked"), "Block")
-        self.assertEqual(map_viewpoint_overview_status("Failed"), "In progress")
-        self.assertEqual(aggregate_viewpoint_status(["Passed", "Not run"]), "In progress")
-        self.assertEqual(aggregate_viewpoint_status(["Blocked"]), "Block")
-
     def test_update_summary_dashboard_parses_vi_vn_thousands_separators_and_ignores_decimals(self):
         FakeClient = make_update_summary_dashboard_parses_vi_vn_thousands_separators_and_ignores_decimals()
 
@@ -285,61 +258,6 @@ class SheetsSummaryTests(unittest.TestCase):
         self.assertEqual(normalize_sheet_status("Pendding", "api_table"), "Blocked")
         self.assertEqual(normalize_sheet_status("Skipped", "screen_table"), "Not run")
 
-    def test_update_summary_list_uses_dynamic_mapping_bounds_and_preserves_legacy_notes_and_unmapped_columns(self):
-        rows = [["No.", "Extra", "Sheet name", "Screen", "Status", "Remarks", "Reviewer notes"]]
-        for i in range(2, 105):
-            rows.append([str(i - 1), "", f"LEG-{i}", "Legacy", "Done", ""])
-        rows[1] = ["99", "", "Legacy Project", "", "", "", "Manual review evidence"]
-        rows[103] = ["103", "", "VP-API-01 Prediction Upload", "", "To do", "old", "", "", "", "", "", "", "", "", "far_stray"]
-
-        FakeClient = make_update_summary_list_uses_dynamic_mapping_bounds_and_preserves_legacy_notes_and_unmapped_columns(rows)
-
-        client = FakeClient()
-        sheet = {
-            "summary_tab": "Overview",
-            "list_mapping": {
-                "no_column": "A",
-                "sheet_name_column": "C",
-                "screen_column": "D",
-                "status_column": "E",
-                "remarks_column": "F",
-                "data_start_row": 2,
-            },
-        }
-        cases = [{"id": "VP-API-01", "detail_tab": "VP-API-01 Prediction Upload", "summary_name": "Chẩn đoán", "status": "Done", "expected_result": "Ok"}]
-        updates = update_summary_list(client, "sid", sheet, cases, {})
-        self.assertEqual(client.read_ranges, ["A:Z"])
-        self.assertEqual(updates, [{"detail_tab": "VP-API-01 Prediction Upload", "row": 104, "no": 103, "status": "Done"}])
-        self.assertEqual(client.batches[0], [("Overview", f"{col}104:{col}104", [[v]]) for col, v in zip("ACDEF", [103, "VP-API-01 Prediction Upload", "Chẩn đoán", "Done", "Ok"])])
-        self.assertEqual(client.cleared, [])
-        client = FakeClient()
-        update_summary_list(client, "sid", sheet, [], {})
-        self.assertEqual((client.batches, client.cleared, client.style_reqs), ([], [], []))
-
-    def test_overview_keeps_existing_screen_formula(self):
-        client = SummaryClientFixture()
-        client.values = lambda *args, **kwargs: [
-            ["No.", "Sheet name", "Screen", "Status", "Remarks"],
-            ["1", "VP", '=IF(TRUE,"","Manual")', "To do", ""],
-        ] if kwargs == {"formulas": True} else [
-            ["No.", "Sheet name", "Screen", "Status", "Remarks"],
-            ["1", "VP", "", "To do", ""],
-        ]
-        sheet = json.loads((CONFIG / "sheets.json").read_text())["spreadsheets"]["viewpoint"]
-        update_summary_list(client, "sid", sheet, [{"id": "VP", "detail_tab": "VP"}], {})
-        self.assertNotIn("C2:C2", [cell for _, cell, _ in client.batches[0]])
-
-    def test_overview_refuses_shifted_header_before_writing(self):
-        client = SummaryClientFixture()
-        client.values = lambda *args, **kwargs: [
-            ["No.", "Sheet name", "Screen", "Reviewer notes", "Status", "Remarks"],
-            ["1", "VP", "Manual screen", "Manual evidence", "Done", ""],
-        ]
-        sheet = json.loads((CONFIG / "sheets.json").read_text())["spreadsheets"]["viewpoint"]
-        with self.assertRaisesRegex(RuntimeError, "schema drift"):
-            update_summary_list(client, "sid", sheet, [{"id": "VP", "detail_tab": "VP"}], {})
-        self.assertEqual((client.batches, client.cleared), ([], []))
-
     def test_parse_dashboard_int_handles_zero_and_thousands_separators(self):
         self.assertEqual(_parse_dashboard_int(0), 0)
         self.assertEqual(_parse_dashboard_int("0"), 0)
@@ -347,39 +265,6 @@ class SheetsSummaryTests(unittest.TestCase):
         self.assertEqual(_parse_dashboard_int("1,250"), 1250)
         self.assertIsNone(_parse_dashboard_int("1.5"))
         self.assertIsNone(_parse_dashboard_int(None))
-
-    def test_update_summary_list_handles_optional_no_and_screen_cols_and_wide_range(self):
-        rows = [["KeepA", "Sheet name", "KeepC", "Status"] + [""] * 23 + ["Remarks"]]
-        rows.append(["legacyA", "VP-API-01 Prediction Upload", "legacyC", "To do", "old"])
-
-        class FakeClient(SummaryClientFixture):
-            def __init__(self):
-                super().__init__()
-                self.read_ranges = []
-            def values(self, _sid, _tab, a1, **_kwargs):
-                self.read_ranges.append(a1)
-                return [list(r) for r in rows]
-            def sheet_metadata(self, *_args):
-                return [{"title": "Overview", "sheetId": 0}, {"title": "VP-API-01 Prediction Upload", "sheetId": 99}]
-
-        client = FakeClient()
-        sheet = {
-            "summary_tab": "Overview",
-            "list_mapping": {
-                "sheet_name_column": "B",
-                "status_column": "D",
-                "remarks_column": "AB",
-                "data_start_row": 2,
-            },
-        }
-        cases = [{"id": "VP-API-01", "detail_tab": "VP-API-01 Prediction Upload", "summary_name": "Screen", "status": "Done", "expected_result": "Ok"}]
-        update_summary_list(client, "sid", sheet, cases, {})
-        self.assertEqual(client.read_ranges, ["A:AB"])
-        self.assertEqual(client.batches[0], [
-            ("Overview", "B2:B2", [["VP-API-01 Prediction Upload"]]),
-            ("Overview", "D2:D2", [["Done"]]),
-            ("Overview", "AB2:AB2", [["Ok"]]),
-        ])
 
     def test_formula_separator_and_detail_summary_adapt_to_locale_and_custom_layout(self):
         self.assertEqual(formula_separator_for_locale("en_US"), ",")
