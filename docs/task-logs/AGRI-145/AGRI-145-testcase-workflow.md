@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Branch:** `AGRI-145-api-coverage-follow-up` | **PR đợt tách:** [#91 đã merge](https://github.com/KayPham05/AgriAI/pull/91).
-- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — Đợt mở rộng đã review lại và kiểm thử local trên baseline `529e61f`. Còn chờ nghiệm thu CI và Sheets.
+- **Branch:** `AGRI-145-api-coverage-follow-up` | **Pull request:** [PR #92](https://github.com/KayPham05/AgriAI/pull/92) | **PR đợt tách:** [#91 đã merge](https://github.com/KayPham05/AgriAI/pull/91).
+- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** Ready for PR.
+- **Next / Blocker** — Chờ hai gate trên commit sửa review, phê duyệt backend và nghiệm thu Sheets sau merge.
 
 ## Log
 
@@ -335,6 +335,12 @@
 - **Changed** — Gia cố fixture 52→86 và các assertion API. Đồng bộ route cấp mã đổi mật khẩu giữa registry và manifest.
 - **Verified** — Chạy lại **318/318** xUnit, đối chiếu **85/85** bản ghi local, **168/168** workflow unittest và **9/9** Git hook test. Dry-run và kiểm workbook giả đạt, fixture bắt được lỗi công thức, bỏ snapshot và thiếu artifact. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-2324-0700-xác-minh-bản-sửa-sau-review-đợt-mở-rộng).
 - **Remaining** — Nghiệm thu **131/131** bản ghi CI, hai gate trên cùng SHA, publish trên `main` và readback **86/86 Passed**.
+
+### [2026-12-02 07:29 +07:00] Củng cố bằng chứng contract sau review PR #92
+
+- **Changed** — Siết bằng chứng commit journal và kiểm mã HTTP của ca GetMe sau đăng ký.
+- **Verified** — **318/318** xUnit, **85/85** bản ghi API, **168/168** workflow unittest và **9/9** Git hook đạt. Ba ca mục tiêu bắt được đúng hai sai lệch mô phỏng. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Chờ hai gate, phê duyệt backend, publish và readback sau merge.
 
 ## Còn lại
 

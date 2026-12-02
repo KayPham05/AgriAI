@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — Đợt mở rộng **52→86 ID trên 19 tab** đã qua review lại và kiểm thử local từ `529e61f`. Còn chờ nghiệm thu CI và Sheets. [PR đợt tách #91](https://github.com/KayPham05/AgriAI/pull/91).
+- **Trạng thái** — Đợt mở rộng **52→86 ID trên 19 tab** đã kiểm thử lại sau review trên [PR #92](https://github.com/KayPham05/AgriAI/pull/92). Chờ CI của commit sửa review và nghiệm thu Sheets.
 - **Nghiệm thu Sheets** — Publish `529e61f` trên `main`, attempt 1. Readback **52/52** ID API active `Passed` trên **15** tab, snapshot ẩn **95 ID, 0 pending**. [Job publish](https://github.com/KayPham05/AgriAI/actions/runs/46661445237/job/142694670141).
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch đợt PR #90](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [Kế hoạch tách 44→52 ID](../../plans/AGRI-145-api-testcase-split-plan.md) · [Kế hoạch mở rộng 52→86 ID](../../plans/AGRI-145-api-coverage-follow-up-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
@@ -395,3 +395,9 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — Kiểm công thức và số đếm `Total`/`Not run` trên workbook giả. Hai lượt sync nhập cùng artifact vào hai state mới, kiểm journal ở lượt đầu và xác nhận lượt hai sử dụng snapshot đã publish. Thêm đối chứng lưu bài sau khi gỡ liên kết, đếm probe AI theo request, ghép route cấp mã đổi mật khẩu với năm trait, cố định thứ tự đối chứng phân trang và kiểm DTO hồ sơ trên cả PUT lẫn GET. [Fixture](../../../tools/testcase-workflow/tests/test_api_follow_up_sync.py) · [Manifest](../../../backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json).
 - **Verified** — Chạy lại **318/318 xUnit** trên PostgreSQL dùng một lần và đối chiếu **85/85** bản ghi `Passed`, đủ 29 fact và 5 theory mới. Run `b850724aca544eaf9c49956bcb7a53d0`, TRX SHA-256 `f44f25199513e1517e1dc02a4dff73a861f1162beaf50afbaf04f53e5fbeeea7`. **168/168** workflow unittest, **9/9** Git hook test, kiểm cú pháp Python và `git diff --check` đạt. Dry-run khớp **129 ID, 34 thêm, 0 di chuyển, 0 ngừng dùng**. Workbook giả đạt **86 Total/Passed, 0 Failed/Blocked/Not run**, **22 GET mỗi lượt**, snapshot **129 ID, 0 pending** và Manual overlap **0**. Phép thử trong bộ nhớ bắt lỗi sửa công thức, bỏ snapshot và thiếu artifact.
 - **Remaining** — Hai gate trên cùng SHA, **131/131** bản ghi CI `Passed`, publish trên `main` và readback **86/86 Passed** trên 19 tab.
+
+### [2026-12-02 07:29 +07:00] Củng cố bằng chứng contract sau review PR #92
+
+- **Changed** — Hai ca xóa ảnh catalog kiểm journal và việc xóa bản ghi từ một DB scope riêng ngay lúc adapter nhận lệnh xóa. Ca `API-AUTH-08` yêu cầu đăng ký trả đúng HTTP 200 trước khi kiểm `/me`.
+- **Verified** — **318/318** xUnit và đúng **85/85** bản ghi API local đều đạt. Đối chiếu TRX của `API-CATALOG-03/04` và `API-AUTH-08`, mỗi ID khớp một ca Passed. Run `50156d874c074601acc49c2ba15b0c1c`, SHA-256 TRX `a4f1fdd2b9d4751cbbbc5bb58638259fdb972c8a0b1d3e4a2e30ee300de7a21c`. Ba ca chủ đích đều fail trên bản sao mô phỏng journal trễ và register trả 201. Workflow **168/168**, Git hook **9/9**, kiểm cú pháp Python và dry-run **129 ID, 34 thêm, 0 di chuyển/ngừng dùng** đạt.
+- **Remaining** — Hai gate trên commit sửa review, phê duyệt backend, rồi publish và readback **86/86** sau merge trên `main`.

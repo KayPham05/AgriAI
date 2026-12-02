@@ -70,9 +70,21 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         storage.Objects[key!].Should().Equal(Png);
         (await db.PendingImageUploads.CountAsync(item => item.Key == key)).Should().Be(0);
 
+        (bool PlantExists, bool HasCleanupEntry)? stateAtDelete = null;
+        storage.BeforeDeleteAsync = async (deleteKey, ct) =>
+        {
+            await using var observerScope = host.Services.CreateAsyncScope();
+            var observer = observerScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            stateAtDelete = (
+                await observer.Plants.AnyAsync(plant => plant.Id == id, ct),
+                await observer.PendingImageUploads.AnyAsync(item => item.Key == deleteKey, ct));
+        };
+
         using var response = await admin.DeleteAsync($"/api/admin/catalog/plants/{id:D}");
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
+        stateAtDelete.Should().Be((PlantExists: false, HasCleanupEntry: true),
+            "the catalog deletion and cleanup intent must be committed before the storage call");
         (await db.Plants.AnyAsync(plant => plant.Id == id)).Should().BeFalse();
         var action = $"DeleteCatalog_plants_{id:D}";
         var audit = await db.AdminAuditLogs.Where(item => item.Action == action).ToListAsync();

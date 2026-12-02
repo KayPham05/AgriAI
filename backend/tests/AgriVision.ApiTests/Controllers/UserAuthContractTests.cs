@@ -81,12 +81,16 @@ public class UserAuthContractTests(AgriVisionFactory factory) : IClassFixture<Ag
     public async Task Register_ReturnsPublicIdentityAndUsableSession()
     {
         using var client = factory.CreateClient();
-        var auth = await ApiTestClient.Register(client);
+        var request = new RegisterRequest("API fixture", $"api_{Guid.NewGuid():N}@example.test", ApiTestClient.Password);
+        using var registered = await client.PostAsJsonAsync("/api/auth/register", request);
+        registered.StatusCode.Should().Be(HttpStatusCode.OK);
+        var auth = (await registered.Content.ReadFromJsonAsync<AuthResponse>())!;
+        client.DefaultRequestHeaders.Authorization = new("Bearer", auth.Token);
         using var me = await client.GetAsync("/api/auth/me");
         me.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await ApiTestClient.Json(me);
         body.GetProperty("id").GetGuid().Should().Be(auth.User.Id);
-        body.GetProperty("email").GetString().Should().Be(auth.User.Email);
+        body.GetProperty("email").GetString().Should().Be(request.Email);
         body.GetProperty("role").GetString().Should().Be("User");
         body.TryGetProperty("passwordHash", out _).Should().BeFalse();
     }

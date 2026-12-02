@@ -23,6 +23,7 @@ internal sealed class StorageDouble : IImageStorage
     public bool FailUpload { get; set; }
     public bool FailDelete { get; set; }
     public bool Missing { get; set; }
+    public Func<string, CancellationToken, Task>? BeforeDeleteAsync { get; set; }
     public ConcurrentQueue<string> DeleteRequests { get; } = new();
     public ConcurrentDictionary<string, byte[]> Objects { get; } = new();
     public async Task<ImageUploadResult> UploadImageAsync(IFormFile file, ImageStorageContext context, CancellationToken cancellationToken = default)
@@ -52,11 +53,13 @@ internal sealed class StorageDouble : IImageStorage
             })
             : null);
     }
-    public Task<bool> DeleteImageAsync(string key, CancellationToken cancellationToken = default)
+    public async Task<bool> DeleteImageAsync(string key, CancellationToken cancellationToken = default)
     {
         DeleteRequests.Enqueue(key);
-        if (FailDelete) return Task.FromResult(false);
+        if (BeforeDeleteAsync is { } beforeDelete)
+            await beforeDelete(key, cancellationToken);
+        if (FailDelete) return false;
         Objects.TryRemove(key, out _);
-        return Task.FromResult(true);
+        return true;
     }
 }
