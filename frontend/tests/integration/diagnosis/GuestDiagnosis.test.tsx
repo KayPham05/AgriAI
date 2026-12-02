@@ -64,6 +64,7 @@ describe('guest diagnosis and account save', () => {
       expect.any(File),
       expect.objectContaining({ token: undefined }),
     );
+    // AGRI-145 retest: keep the guest draft unsaved until the user requests login.
     expect(readGuestPredictionDraft()?.saveRequested).toBe(false);
     expect(localStorage.getItem('agriai_guest_prediction')).toBeNull();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
