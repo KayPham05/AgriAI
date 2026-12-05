@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using AgriVision.Application.Common;
 using AgriVision.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -36,6 +37,8 @@ public class GlobalExceptionMiddleware
 
         var statusCode = exception switch
         {
+            UnsupportedSpeciesException => HttpStatusCode.UnprocessableEntity,
+            InvalidAiResponseException => HttpStatusCode.BadGateway,
             DbUpdateException { InnerException: PostgresException { SqlState: "23505", ConstraintName: "ix_plants_name" or "ix_diseases_name" } } => HttpStatusCode.BadRequest,
             AiServiceException aiServiceException => aiServiceException.StatusCode,
             ImageStorageException => HttpStatusCode.ServiceUnavailable,
@@ -49,7 +52,11 @@ public class GlobalExceptionMiddleware
         context.Response.StatusCode = (int)statusCode;
 
         object response;
-        if (exception is FluentValidation.ValidationException valEx)
+        if (exception is UnsupportedSpeciesException)
+        {
+            response = new { StatusCode = (int)statusCode, Message = exception.Message, Code = UnsupportedSpeciesException.Code };
+        }
+        else if (exception is FluentValidation.ValidationException valEx)
         {
             var errors = valEx.Errors.Select(e => new { Field = e.PropertyName, Error = e.ErrorMessage });
             response = new { StatusCode = (int)statusCode, Message = "Validation failed", Errors = errors };
