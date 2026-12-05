@@ -2,7 +2,7 @@
 
 - **Trạng thái** In Progress. Bước 3 backend .NET đã triển khai, tự review và kiểm chứng local, chờ review trước Bước 4.
 - **Nhánh** `AGRI-200-database-backend-migration`, tạo từ `origin/main` tại `91616bc35b40850a23f3724561caf9b9140c7610`.
-- **Bằng chứng hiện tại** Sau review Bước 3, backend pass 252 Unit, 82 Integration và 324 API. Build cuối sạch. Bằng chứng AI Bước 2 được giữ bên dưới. [Đặc tả](spec.md)
+- **Bằng chứng hiện tại** Sau khi chốt 502 cho predict, backend pass 252 Unit, 82 Integration và 324 API. Build cuối sạch. Bằng chứng AI Bước 2 được giữ bên dưới. [Đặc tả](spec.md)
 - **Tiếp theo** Review Bước 3 trước khi triển khai frontend theo [plan triển khai](../../plans/AGRI-200-gsmocnn-v8-plan.md).
 
 [Đặc tả để review](spec.md) · [Nhật ký công việc](../../task-logs/AGRI-200/AGRI-200-database-backend-migration.md)
@@ -106,3 +106,10 @@ dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-bu
 - **Changed** [Phạm vi cà chua](../../../backend/src/AgriVision.Application/Common/TomatoDiagnosisScope.cs) coi index 0–9 đi kèm tên khác là mapping hỏng (502), không trả 422. Index 10 hoặc cặp thuộc cây khác ngoài index 0–9 vẫn trả `UNSUPPORTED_SPECIES`. [Adapter FastAPI](../../../backend/src/AgriVision.Infrastructure/Services/FastApiPlantDiseasePredictor.cs) chuyển `400 INVALID_IMAGE`, `413 IMAGE_TOO_LARGE`, `415 UNSUPPORTED_IMAGE` thành lỗi ảnh 400. Mã khác trong nhóm 4xx vẫn trả 502. Upstream 5xx có log trước khi trả 503. Quyết định "4xx khác là sai hợp đồng" ở mục trước được thu hẹp theo thay đổi này.
 - **Verified** Build 0 warning/error. Lượt chạy mới pass **252/252 Unit** (thêm 11 ca cho phạm vi và lỗi ảnh), **82/82 Integration**, **324/324 API**. [Unit](../../../.cache/agri-200-backend-step3/review-fix-unit.log) · [Integration](../../../.cache/agri-200-backend-step3/review-fix-integration.log) · [API](../../../.cache/agri-200-backend-step3/review-fix-api.log)
 - **Remaining** Codex adversarial review bị treo sau khoảng 17 phút và đã hủy, chưa có kết quả. Điểm Codex nêu trước khi dừng đang chờ chốt: FastAPI trả 200 với index 10 hiện vẫn thành 422, trong khi plan xếp phản hồi sai hợp đồng vào 502. Guard này dùng chung với `guest/save`, nơi plan yêu cầu 422.
+
+### [2026-12-05 19:49 +07:00] Chốt 502 cho response 200 chứa lớp ngoài phạm vi
+
+- **Changed** Luồng predict dùng `TomatoDiagnosisScope.EnsureAiContract`: response FastAPI thành công chứa index 10 hoặc cặp không phải cà chua 0–9 (nhãn chính hoặc Top-K) trả **502**, vì từ chối ảnh hợp lệ phải đến qua `422 UNSUPPORTED_SPECIES` có mã. `guest/save` giữ `EnsureSupported`, token guest cũ ngoài phạm vi vẫn trả 422 có code theo plan. Bổ sung cho mục 19:42: điểm còn mở đã được người dùng chốt.
+- **Verified** Build 0 warning/error. Pass **252/252 Unit**, **82/82 Integration**, **324/324 API**. Unit và API test luồng predict đổi kỳ vọng sang 502, không có `code`, không ghi DB/R2. [Unit](../../../.cache/agri-200-backend-step3/predict502-Unit.log) · [Integration](../../../.cache/agri-200-backend-step3/predict502-Integration.log) · [API](../../../.cache/agri-200-backend-step3/predict502-Api.log)
+- **Remaining** Bước 4 frontend. CI, full stack với checkpoint thật và bộ ảnh độc lập chưa nghiệm thu.
+

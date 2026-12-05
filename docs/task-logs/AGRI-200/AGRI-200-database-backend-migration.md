@@ -2,7 +2,7 @@
 
 - **Owner** Chưa xác nhận | **Branch** `AGRI-200-database-backend-migration` | **Pull request** Pending
 - **Report** [README.md](../../reports/AGRI-200/README.md) | **Status** In Progress
-- **Next / Blocker** Chốt mã lỗi cho response 200 chứa index 10, sau đó triển khai frontend ở Bước 4.
+- **Next / Blocker** Triển khai frontend ở Bước 4.
 
 ## Log
 
@@ -95,3 +95,10 @@
 - **Changed** Index cà chua đi kèm tên sai trả 502 thay vì 422. Lỗi ảnh 400/413/415 có mã từ FastAPI trả 400. Upstream 5xx được ghi log.
 - **Verified** Build sạch, pass 252/252 Unit, 82/82 Integration, 324/324 API. Codex review treo và đã hủy, chưa có kết quả. [Bằng chứng](../../reports/AGRI-200/README.md#2026-12-05-1942-0700-review-bước-3-và-sửa-ranh-giới-lỗi)
 - **Remaining** Chốt mã lỗi khi FastAPI trả 200 với index 10, rồi sang Bước 4 frontend.
+
+### [2026-12-05 19:49 +07:00] Chốt 502 cho response 200 chứa lớp ngoài phạm vi
+
+- **Changed** Predict trả 502 khi response FastAPI thành công chứa lớp ngoài cà chua. `guest/save` giữ 422 có code cho token cũ.
+- **Verified** Build sạch, pass 252/252 Unit, 82/82 Integration, 324/324 API. [Bằng chứng](../../reports/AGRI-200/README.md)
+- **Remaining** Bước 4 frontend.
+
