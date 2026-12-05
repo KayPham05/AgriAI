@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import ExitStack
+import os
 import re
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -17,7 +18,14 @@ if str(BROWSER_DIR) not in sys.path:
     sys.path.insert(0, str(BROWSER_DIR))
 
 from e2e.live_resources import created_resource
-from e2e.support import FRONTEND_DIR, DEFAULT_BASE_URL, env_value, extract_auth_token, png_bytes, read_dialog_captcha  # noqa: E402
+from e2e.support import FRONTEND_DIR, DEFAULT_BASE_URL, env_value, extract_auth_token, read_dialog_captcha  # noqa: E402
+
+# GSMOCNN v8 only accepts tomato leaves; synthetic images are now rejected as out of scope.
+TOMATO_FIXTURE = FRONTEND_DIR / "src/assets/diagnosis/ca_chua_chay_la_som.jpg"
+HEALTHY_TOMATO_FIXTURE_ENV = "AGRIVISION_HEALTHY_TOMATO_FIXTURE"
+DEFAULT_HEALTHY_TOMATO_FIXTURE = (
+    FRONTEND_DIR.parent / "ai/tests/checkpoint/fixtures/gsmocnn_v8_demo/ca_chua_khoe_manh.jpg"
+)
 
 
 def run(base_url: str = DEFAULT_BASE_URL) -> None:
@@ -47,13 +55,7 @@ def run(base_url: str = DEFAULT_BASE_URL) -> None:
 
             # Authenticated diagnosis & result detail verification
             page.goto(f"{base_url.rstrip('/')}/diagnose", wait_until="domcontentloaded")
-            page.get_by_label("Chọn ảnh lá cây", exact=True).set_input_files(
-                {
-                    "name": "authenticated-system-e2e.png",
-                    "mimeType": "image/png",
-                    "buffer": png_bytes(224, 224),
-                }
-            )
+            page.get_by_label("Chọn ảnh lá cây", exact=True).set_input_files(TOMATO_FIXTURE)
             with created_resource(page, cleanup, extract_auth_token(page), "/api/predictions") as created:
                 page.get_by_role("button", name="Phân tích ngay", exact=True).click()
             prediction_id = UUID(created.value.json()["id"])
@@ -84,7 +86,11 @@ def run(base_url: str = DEFAULT_BASE_URL) -> None:
 
 
 def run_healthy(base_url: str = DEFAULT_BASE_URL) -> None:
-    fixture = FRONTEND_DIR / "src/assets/Bệnh lá/Ớt/ớt khỏe mạnh.jpg"
+    # Uses the tracked healthy-tomato checkpoint fixture; the env variable only overrides it.
+    configured = os.getenv(HEALTHY_TOMATO_FIXTURE_ENV, "").strip()
+    fixture = Path(configured) if configured else DEFAULT_HEALTHY_TOMATO_FIXTURE
+    if not fixture.is_file():
+        raise FileNotFoundError(f"{HEALTHY_TOMATO_FIXTURE_ENV} does not point to a file: {fixture}")
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         try:
@@ -100,13 +106,15 @@ def run_healthy(base_url: str = DEFAULT_BASE_URL) -> None:
             assert response.ok, f"Healthy fixture prediction returned HTTP {response.status}"
             result = response.json()
             disease = result["predictedPlantDisease"]["disease"]
+            assert result["predictedPlantDisease"]["className"] == "Ca_chua___Khoe_manh", result["predictedPlantDisease"]
             assert disease["conditionType"] == "Healthy", f"Expected Healthy, got {disease['conditionType']}"
             assert result["recommendedMedicines"] == [], "Healthy prediction recommended medicines"
             assert result["medication"] is None, "Healthy prediction included a medication"
             panel = page.get_by_role("region", name="Kết quả phân tích")
-            expect(panel.get_by_role("heading", name="Độ tin cậy chẩn đoán thấp", exact=True)).to_be_visible()
             expect(panel.get_by_role("heading", name="Khuyến nghị xử lý", exact=True)).to_have_count(0)
-            panel.get_by_role("button", name="Xem tạm bảng đối chiếu Top-3", exact=True).click()
+            comparison = panel.get_by_role("button", name="Xem tạm bảng đối chiếu Top-3", exact=True)
+            if comparison.count():
+                comparison.click()
             expect(panel.get_by_role("list", name="Dự đoán Top-3").get_by_role("listitem").first).to_contain_text("Khỏe mạnh")
         finally:
             browser.close()

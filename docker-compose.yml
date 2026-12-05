@@ -20,9 +20,7 @@ services:
     build: ./ai
     environment:
       AGRIVISION_DATASET_VERSION: ${AGRIVISION_DATASET_VERSION:-v1.4}
-      AGRIVISION_MODEL_VERSION: ${AGRIVISION_MODEL_VERSION:-convnext-tiny-v1.4}
-      AGRIVISION_PLANT_CHECKPOINT: /app/ai/models/checkpoints/plant/best_convnext_tiny.pth
-      AGRIVISION_DISEASE_CHECKPOINT: /app/ai/models/checkpoints/disease/best_convnext_tiny.pth
+      AGRIVISION_GSMOCNN_V8_DIR: /app/ai/models/checkpoints/gsmocnn-v8
     ports:
       - "127.0.0.1:${AI_HOST_PORT:-8000}:8000"
     volumes:

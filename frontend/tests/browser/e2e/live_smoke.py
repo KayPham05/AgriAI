@@ -16,6 +16,7 @@ if str(BROWSER_DIR) not in sys.path:
     sys.path.insert(0, str(BROWSER_DIR))
 
 from e2e.support import DEFAULT_BASE_URL, png_bytes  # noqa: E402
+from e2e.live_diagnosis import TOMATO_FIXTURE  # noqa: E402
 
 
 def run_catalog(route: str, base_url: str = DEFAULT_BASE_URL) -> None:
@@ -107,13 +108,7 @@ def run(base_url: str = DEFAULT_BASE_URL) -> None:
 
             # Guest diagnosis and client file validation
             page.goto(f"{root_url}/diagnose", wait_until="networkidle")
-            page.get_by_label("Chọn ảnh lá cây", exact=True).set_input_files(
-                {
-                    "name": "system-e2e-leaf.png",
-                    "mimeType": "image/png",
-                    "buffer": png_bytes(224, 224),
-                }
-            )
+            page.get_by_label("Chọn ảnh lá cây", exact=True).set_input_files(TOMATO_FIXTURE)
             page.get_by_role("button", name="Phân tích ngay", exact=True).click()
             result = page.get_by_role("region", name="Kết quả phân tích")
             expect(result).to_be_visible(timeout=60_000)

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using AgriVision.Application.Common;
 using AgriVision.Infrastructure.Services;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
@@ -9,6 +10,51 @@ namespace AgriVision.UnitTests.Services;
 
 public class FastApiPlantDiseasePredictorTests
 {
+    [Theory]
+    [InlineData("{\"error\":{\"code\":\"UNSUPPORTED_SPECIES\",\"message\":\"private AI detail\"}}", 422)]
+    [InlineData("{\"error\":{\"code\":\"VALIDATION_ERROR\"}}", 502)]
+    [InlineData("not-json", 502)]
+    public async Task RejectedImage_UsesStablePublicEnvelope(string body, int expectedStatus)
+    {
+        var predictor = CreatePredictor((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.UnprocessableEntity)
+        { Content = new StringContent(body, Encoding.UTF8, "application/json") }));
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+        var middleware = new AgriVision.API.Middleware.GlobalExceptionMiddleware(
+            async _ => await predictor.PredictAsync(new MemoryStream([1]), "leaf.jpg"),
+            NullLogger<AgriVision.API.Middleware.GlobalExceptionMiddleware>.Instance);
+        await middleware.InvokeAsync(context);
+        context.Response.StatusCode.Should().Be(expectedStatus);
+        context.Response.Body.Position = 0;
+        using var json = await System.Text.Json.JsonDocument.ParseAsync(context.Response.Body);
+        if (expectedStatus == 422)
+            json.RootElement.GetProperty("code").GetString().Should().Be("UNSUPPORTED_SPECIES");
+        json.RootElement.GetProperty("message").GetString().Should().NotContain("private AI detail");
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, "INVALID_IMAGE", 400)]
+    [InlineData(HttpStatusCode.RequestEntityTooLarge, "IMAGE_TOO_LARGE", 400)]
+    [InlineData(HttpStatusCode.UnsupportedMediaType, "UNSUPPORTED_IMAGE", 400)]
+    [InlineData(HttpStatusCode.BadRequest, "SOMETHING_ELSE", 502)]
+    [InlineData(HttpStatusCode.NotFound, "INVALID_IMAGE", 502)]
+    public async Task RejectedUpload_IsUserErrorOnlyForKnownImageCodes(HttpStatusCode aiStatus, string code, int expectedStatus)
+    {
+        var body = $"{{\"error\":{{\"code\":\"{code}\",\"message\":\"private AI detail\"}}}}";
+        var predictor = CreatePredictor((_, _) => Task.FromResult(new HttpResponseMessage(aiStatus)
+        { Content = new StringContent(body, Encoding.UTF8, "application/json") }));
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+        var middleware = new AgriVision.API.Middleware.GlobalExceptionMiddleware(
+            async _ => await predictor.PredictAsync(new MemoryStream([1]), "leaf.jpg"),
+            NullLogger<AgriVision.API.Middleware.GlobalExceptionMiddleware>.Instance);
+        await middleware.InvokeAsync(context);
+        context.Response.StatusCode.Should().Be(expectedStatus);
+        context.Response.Body.Position = 0;
+        using var json = await System.Text.Json.JsonDocument.ParseAsync(context.Response.Body);
+        json.RootElement.GetProperty("message").GetString().Should().NotContain("private AI detail");
+    }
+
     [Fact]
     public async Task PredictAsync_ShouldReturnServiceUnavailable_WhenAiTimesOut()
     {
@@ -46,8 +92,7 @@ public class FastApiPlantDiseasePredictorTests
 
         var act = () => predictor.PredictAsync(new MemoryStream([1, 2, 3]), "leaf.jpg");
 
-        var error = await act.Should().ThrowAsync<AiServiceException>();
-        error.Which.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        var error = await act.Should().ThrowAsync<InvalidAiResponseException>();
         error.Which.Message.Should().Contain("invalid response");
     }
 

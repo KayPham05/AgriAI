@@ -1,6 +1,15 @@
 from pydantic import BaseModel, Field
 
 
+class PredictionErrorDetail(BaseModel):
+    code: str
+    message: str
+
+
+class PredictionErrorResponse(BaseModel):
+    error: PredictionErrorDetail
+
+
 class LabelScore(BaseModel):
     label: str
     confidence: float

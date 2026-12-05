@@ -1,4 +1,5 @@
 using AgriVision.Application.Common.Interfaces.Persistence;
+using AgriVision.Application.Common;
 using AgriVision.Application.Common.Interfaces.Services;
 using AgriVision.Application.DTOs.Common;
 using AgriVision.Application.DTOs.Disease;
@@ -87,12 +88,22 @@ public class PredictionService : IPredictionService
 
         await using var predictionStream = new MemoryStream(imageBytes, writable: false);
         var aiResult = await _diseasePredictor.PredictAsync(predictionStream, file.FileName, cancellationToken);
+        TomatoDiagnosisScope.EnsureAiContract(aiResult.ClassIndex, aiResult.ClassName);
+        var topItems = aiResult.TopK?.ToArray() ?? throw new InvalidAiResponseException();
+        if (topItems.Length == 0 || !float.IsFinite(aiResult.Confidence) || aiResult.Confidence is < 0 or > 1 ||
+            topItems.Any(item => item is null || !float.IsFinite(item.Confidence) || item.Confidence is < 0 or > 1))
+            throw new InvalidAiResponseException();
+        foreach (var item in topItems)
+            TomatoDiagnosisScope.EnsureAiContract(item.ClassIndex, item.ClassName);
 
         // 3. Find matching PlantDisease in database
         var primaryPlantDisease = await _plantDiseaseRepository.GetByClassIndexAsync(aiResult.ClassIndex, cancellationToken);
-        if (primaryPlantDisease == null || primaryPlantDisease.ClassName != aiResult.ClassName)
+        if (primaryPlantDisease == null || primaryPlantDisease.Plant is null || primaryPlantDisease.Disease is null ||
+            primaryPlantDisease.ClassIndex != aiResult.ClassIndex ||
+            primaryPlantDisease.ClassName != aiResult.ClassName ||
+            $"{primaryPlantDisease.Plant.Name}___{primaryPlantDisease.Disease.Name}" != aiResult.ClassName)
         {
-            throw new InvalidOperationException("AI class index/name does not match the database catalog.");
+            throw new InvalidAiResponseException("AI class index/name does not match the database catalog.");
         }
 
         // Never replace a disabled winning class with a lower-confidence class.
@@ -112,11 +123,13 @@ public class PredictionService : IPredictionService
 
         // 5. Add prediction details (Top-K)
         int rank = 1;
-        foreach (var topItem in aiResult.TopK)
+        foreach (var topItem in topItems)
         {
             var pdItem = await _plantDiseaseRepository.GetByClassIndexAsync(topItem.ClassIndex, cancellationToken);
-            if (pdItem == null || pdItem.ClassName != topItem.ClassName)
-                throw new InvalidOperationException("AI top-k class index/name does not match the database catalog.");
+            if (pdItem == null || pdItem.Plant is null || pdItem.Disease is null ||
+                pdItem.ClassIndex != topItem.ClassIndex || pdItem.ClassName != topItem.ClassName ||
+                $"{pdItem.Plant.Name}___{pdItem.Disease.Name}" != topItem.ClassName)
+                throw new InvalidAiResponseException("AI top-k class index/name does not match the database catalog.");
 
             if (!pdItem.IsActive || !pdItem.Plant.IsActive || !pdItem.Disease.IsActive) continue;
 
@@ -130,6 +143,9 @@ public class PredictionService : IPredictionService
                 Rank = rank++
             });
         }
+
+        if (prediction.PredictionDetails.Count == 0)
+            throw new InvalidAiResponseException("AI top-k has no active catalog entries.");
 
         // Resolve recommendations before upload so a catalog failure cannot leave an orphan image.
         var medicines = await _medicineService.RecommendAsync(primaryPlantDisease.Id, aiResult.Confidence, cancellationToken);
@@ -184,6 +200,17 @@ public class PredictionService : IPredictionService
             if (entry.IsSaved)
                 throw new KeyNotFoundException("Kết quả đã được lưu trước đó và không còn trong lịch sử. Vui lòng kiểm tra lá lại.");
 
+            TomatoDiagnosisScope.EnsureSupported(entry.Result.PredictedPlantDisease.ClassIndex, entry.Result.PredictedPlantDisease.ClassName);
+            var details = entry.Result.PredictionDetails.ToArray();
+            foreach (var detail in details)
+            {
+                TomatoDiagnosisScope.EnsureSupported(detail.ClassIndex, detail.ClassName);
+                if (detail.PlantDisease != null)
+                    TomatoDiagnosisScope.EnsureSupported(detail.PlantDisease.ClassIndex, detail.PlantDisease.ClassName);
+            }
+            if (details.Length == 0)
+                throw new InvalidAiResponseException("Guest top-k is empty.");
+
             // Bind the first save attempt to its authenticated owner, including retries.
             entry.OwnerId = userId;
             var primary = await _plantDiseaseRepository.GetByIdAsync(entry.Result.PredictedPlantDisease.Id, cancellationToken);
@@ -193,7 +220,7 @@ public class PredictionService : IPredictionService
                 PredictedPlantDiseaseId = primary?.Id, Confidence = entry.Result.Confidence
             };
             var rank = 1;
-            foreach (var detail in entry.Result.PredictionDetails)
+            foreach (var detail in details)
             {
                 var pair = detail.PlantDisease == null ? null
                     : await _plantDiseaseRepository.GetByIdAsync(detail.PlantDisease.Id, cancellationToken);

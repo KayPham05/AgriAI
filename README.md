@@ -60,7 +60,7 @@
 | **Frontend** | Next.js, React, Tailwind CSS | Giao diện tải ảnh, xem chẩn đoán, tra cứu danh mục và quản lý lịch sử. |
 | **Backend** | ASP.NET Core 9, C#, EF Core | Quản lý xác thực, tài khoản, hồ sơ nông nghiệp, danh mục thuốc và API. |
 | **Database** | PostgreSQL 16 (Alpine) | Lưu trữ quan hệ nghiệp vụ, dữ liệu 59 lớp bệnh và snapshot chẩn đoán. |
-| **AI Service** | FastAPI, PyTorch, ConvNeXt-Tiny | Tiếp nhận ảnh lá cây và thực hiện suy luận phân loại bệnh. |
+| **AI Service** | FastAPI, PyTorch, ensemble GSMOCNN v8 | Chẩn đoán ảnh lá cà chua (10 tình trạng, gồm khỏe mạnh); ảnh cây khác bị từ chối bằng `422 UNSUPPORTED_SPECIES`. |
 
 ---
 
@@ -75,7 +75,13 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 > Cấu hình `POSTGRES_PASSWORD` và `JWT_SECRET` trong `.env`.  
 > Cấu hình `R2_SERVICE_URL`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` cho kho ảnh R2 private theo [hướng dẫn R2](docs/reports/AGRI-129/r2_storage.md). Không commit credential; backend không còn Cloudinary/local fallback. Health không chứng minh kết nối storage.
-> Đặt các file checkpoint mô hình `best_convnext_tiny.pth` vào đúng thư mục `ai/models/checkpoints/plant/` và `ai/models/checkpoints/disease/`.
+
+Tải checkpoint GSMOCNN v8 (`gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json`, khoảng 215 MB) vào `ai/models/checkpoints/gsmocnn-v8/`. Script cố định revision trên Hugging Face và kiểm SHA-256 từng file. Chạy từ thư mục gốc repo bằng Git Bash. Trong PowerShell, gọi `bash.exe` đi kèm Git vì lệnh `bash` trơn thường trỏ tới WSL và lỗi `execvpe(/bin/bash) failed` khi máy chưa có distro Linux:
+```powershell
+& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_gsmocnn_v8.sh
+```
+Trong Git Bash, Linux hoặc macOS: `bash .github/scripts/download_gsmocnn_v8.sh`.
+> `ai/models/` nằm ngoài Git, nên mỗi máy phải tự tải. Thiếu hoặc sai checkpoint thì AI trả `503 MODEL_UNAVAILABLE`, không healthy và backend chưa khởi động. Checkpoint ConvNeXt cũ (`plant/`, `disease/`) không còn được stack dùng. Không cần migration DB khi chuyển model.
 
 ### 2. Khởi chạy hệ thống
 ```powershell

@@ -7,6 +7,7 @@ import {
 } from '@/features/diagnosis/guestPredictionDraft';
 import {
   createPrediction,
+  PredictionApiError,
   readGuestPredictionImage,
   saveGuestPrediction,
 } from '@/services/predictionApi';
@@ -104,6 +105,21 @@ describe('guest diagnosis and account save', () => {
     expect(saveGuestPrediction).toHaveBeenCalledTimes(2);
     expect(createPrediction).not.toHaveBeenCalled();
     expect(readGuestPredictionDraft()).toBeNull();
+  });
+
+  it('drops an old out-of-scope guest draft instead of offering a retry that cannot succeed', async () => {
+    writeGuestPredictionDraft(guestResult, true);
+    vi.mocked(saveGuestPrediction).mockRejectedValueOnce(
+      new PredictionApiError('Hệ thống hiện chỉ chẩn đoán lá cà chua.', 'UNSUPPORTED_SPECIES'),
+    );
+    render(<DiagnosePage authToken="owner-token" onPredictionCreated={vi.fn()} />);
+    expect(await screen.findByText(/Vui lòng phân tích lại bằng ảnh lá cà chua/)).toBeVisible();
+    expect(readGuestPredictionDraft()).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Lưu kết quả vào tài khoản' }),
+    ).not.toBeInTheDocument();
+    expect(saveGuestPrediction).toHaveBeenCalledOnce();
+    expect(createPrediction).not.toHaveBeenCalled();
   });
 
   it('keeps the diagnosis visible if the temporary image has expired', async () => {
