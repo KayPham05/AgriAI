@@ -4,7 +4,7 @@ Repository-wide guidance. Explicit user instructions take precedence; report any
 
 ## Project and current state
 
-- Stack: Next.js (`output: 'standalone'`) → ASP.NET Core Web API (.NET 9) → PostgreSQL; FastAPI serves two-stage ConvNeXt-Tiny classification; private image storage uses Cloudflare R2 (`R2ImageStorage.cs`). Preserve dataset `v1.4` (`59` classes), agreed labels, splits, and metric semantics.
+- Stack: Next.js (`output: 'standalone'`) → ASP.NET Core Web API (.NET 9) → PostgreSQL; FastAPI serves the GSMOCNN v8 tomato-only ensemble (`ai/service/gsmocnn_v8.py`; out-of-scope images return `422 UNSUPPORTED_SPECIES`; the ConvNeXt-Tiny train/evaluate/CLI code remains for experiments and rollback); private image storage uses Cloudflare R2 (`R2ImageStorage.cs`). Preserve dataset `v1.4` (`59` classes), agreed labels, splits, and metric semantics.
 - AGRI-79 database integration was verified locally on 2026-10-07: backend image reads/writes `agrivision_db`; 33 unit and 13 PostgreSQL integration tests passed. See the [task log](docs/task-logs/AGRI-79/AGRI-79-database-migrations.md).
 - Run migrations separately with `--migrate`; HTTP startup only checks schema. Preserve migration history and DB volumes. `--expire-images` deletes expired DB images for signed-in accounts while retaining history (no external scheduler configured); guest diagnosis images reside in-memory (`GuestPredictionStore.cs`) with TTL cleanup.
 - CI `compose-smoke` and Live System E2E verify real ConvNeXt inference across FastAPI–Backend–Next.js; automated backend integration tests exclude `Category!=RealCheckpoint&Category!=RealR2` unless real credentials/checkpoints are intentionally run.
