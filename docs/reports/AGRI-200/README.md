@@ -172,3 +172,21 @@ Ghi chú thời gian: mốc 20:40 trong bản ghi trước đi trước giờ th
 - **Verified** Trong image `agriai-ai-service:agri200-step2` (`--network none`, checkpoint read-only), 12/12 ảnh đúng nhãn theo tên file; `test_real_checkpoint` pass **5/5**. Frontend typecheck/lint/build pass, 8 file / 46 test diagnosis và features pass. Backend IntegrationTests build 0 warning/0 error. Testcase workflow 168/168. [Kết quả 12 ảnh](../../../.cache/agri-200-gsmocnn-v8/fixtures-12/result-jpeg95.log) · [Checkpoint tests](../../../.cache/agri-200-gsmocnn-v8/fixtures-12/checkpoint-tests.log)
 - **Diễn biến kiểm thử** Ảnh do người dùng thay qua ba lượt: lượt đầu 8/12, sau khi thay 5 ảnh còn 11/12, sau khi thay ảnh khảm lá và ảnh khỏe đạt 12/12. Nén JPEG quality 92 làm ảnh đốm mục tiêu (417×234) giảm từ 77,7% xuống 53,5%; quality 95 không subsampling cho 80,8%, nên dùng thiết lập này.
 - **Remaining** Chưa chạy: `RealCheckpointApiTests` với FastAPI thật, `compose-smoke`, live `run_healthy`, full frontend suite. Nguồn/giấy phép 12 ảnh do người dùng xác nhận. Đây là smoke một ảnh mỗi lớp, chưa phải đánh giá độ chính xác. Chưa commit.
+
+### [2026-12-06 00:21 +07:00] Cập nhật tài liệu cài đặt theo GSMOCNN v8
+
+- **Changed** [README](../../../README.md) và [hướng dẫn Docker](../../notes/docker_run_guide.md) thay bước đặt `best_convnext_tiny.pth` vào `plant/`, `disease/` bằng bước tải ba artifact GSMOCNN v8 qua [`download_gsmocnn_v8.sh`](../../../.github/scripts/download_gsmocnn_v8.sh); ghi rõ phạm vi chỉ lá cà chua và không cần migration. Đồng bộ `AGENTS.md`, `.agents/commands/docker.md`, `.agents/references/qa-project-context.md`, `.agents/rules/directory_structure.md` và [roadmap](../../development_roadmap.md).
+- **Verified** Rà lại bằng tìm kiếm: ngoài code train/evaluate/CLI ConvNeXt và hướng dẫn Colab (vẫn đúng cho huấn luyện), không còn tài liệu cài đặt nào hướng tới checkpoint ConvNeXt. Chỉ đổi tài liệu, không chạy test.
+- **Remaining** Mã ConvNeXt cũ (`ai/predict.py`, train/evaluate) được giữ để rollback và tái lập thí nghiệm, chờ người dùng quyết định có xóa sau khi ổn định hay không. Chưa commit.
+
+### [2026-12-06 00:24 +07:00] Sửa lệnh tải checkpoint cho PowerShell
+
+- **Changed** README, hướng dẫn Docker và `.agents/commands/docker.md` gọi `bash.exe` của Git trong PowerShell, vì `bash` trơn trỏ tới WSL và lỗi `execvpe(/bin/bash) failed` khi chưa có distro.
+- **Verified** Lệnh PowerShell mới tải ba artifact vào `ai/models/checkpoints/gsmocnn-v8/` của checkout `E:\AgriAI`, cả ba `OK` khi kiểm SHA-256.
+- **Remaining** Chưa commit.
+
+### [2026-12-06 00:27 +07:00] Dọn tài nguyên local và tài liệu lỗi thời
+
+- **Changed** Xóa 12 Docker image thử nghiệm của AGRI-200 (11 image `agri200-*` và `agriai-ai-service:agri200-step2`, không có container nào đang dùng). Bảng biến môi trường trong [hướng dẫn Docker](../../notes/docker_run_guide.md) và `.agents/references/qa-project-context.md` đổi `CLOUDINARY_*`/volume `uploads` sang R2 theo cấu hình hiện có. Xóa `frontend/public/images/logo.png` và `agriai-leaf-logo.png`; giao diện chỉ dùng `agriai-leaf-mark.png`.
+- **Verified** `docker images` không còn image `agri200`. Tìm kiếm toàn repo (trừ task log/report lịch sử và skill bên thứ ba) không còn tham chiếu tới hai file logo; frontend build pass sau khi xóa.
+- **Remaining** Quy tắc tên model `convnext-tiny-v<major>.<minor>` trong `.agents/rules/project_rules.md` chưa khớp `modelVersion = "gsmocnn-v8"`; chờ nhóm quyết định. Chưa commit.

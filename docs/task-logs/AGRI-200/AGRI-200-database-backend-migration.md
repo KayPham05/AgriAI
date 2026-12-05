@@ -157,3 +157,21 @@ Ghi chú thời gian: mốc 20:40 trong bản ghi trước đi trước giờ th
 - **Changed** Đổi ảnh cháy lá sớm sang `ca_chua_chay_la_som.jpg`, thêm 9 ảnh cho các lớp còn lại gồm ảnh khỏe mạnh; test checkpoint có tham chiếu cho cả 12 ảnh, `run_healthy` không còn bị skip mặc định. Bổ sung cho mục 22:44: nhánh đã push tại `44230c4` trước lượt này.
 - **Verified** 12/12 ảnh đúng nhãn, checkpoint test 5/5, frontend typecheck/lint/build và 46 test diagnosis pass, testcase workflow 168/168. [Báo cáo](../../reports/AGRI-200/README.md)
 - **Remaining** `RealCheckpointApiTests`, `compose-smoke`, live `run_healthy` chưa chạy; nguồn/giấy phép ảnh do người dùng xác nhận. Chưa commit.
+
+### [2026-12-06 00:21 +07:00] Cập nhật tài liệu cài đặt theo GSMOCNN v8
+
+- **Changed** README, hướng dẫn Docker, AGENTS.md, tài liệu `.agents/` và roadmap chuyển sang hướng dẫn tải checkpoint GSMOCNN v8 và phạm vi chỉ lá cà chua.
+- **Verified** Tìm kiếm không còn hướng dẫn cài đặt dùng checkpoint ConvNeXt; chỉ đổi tài liệu. [Báo cáo](../../reports/AGRI-200/README.md)
+- **Remaining** Quyết định giữ hay xóa mã ConvNeXt cũ sau giai đoạn rollback. Chưa commit.
+
+### [2026-12-06 00:24 +07:00] Sửa lệnh tải checkpoint cho PowerShell
+
+- **Changed** README, hướng dẫn Docker và `.agents/commands/docker.md` gọi `bash.exe` của Git trong PowerShell, vì `bash` trơn trỏ tới WSL và lỗi `execvpe(/bin/bash) failed` khi chưa có distro.
+- **Verified** Lệnh PowerShell mới tải ba artifact vào `ai/models/checkpoints/gsmocnn-v8/` của checkout `E:\AgriAI`, cả ba `OK` khi kiểm SHA-256.
+- **Remaining** Chưa commit.
+
+### [2026-12-06 00:27 +07:00] Dọn tài nguyên local và tài liệu lỗi thời
+
+- **Changed** Xóa 12 Docker image thử nghiệm AGRI-200; đổi nhắc Cloudinary sang R2 trong hướng dẫn Docker và QA context; xóa hai file logo không còn tham chiếu.
+- **Verified** Không còn image `agri200`, không còn tham chiếu tới hai logo, frontend build pass. [Báo cáo](../../reports/AGRI-200/README.md)
+- **Remaining** Quy tắc tên model trong `project_rules.md` chờ nhóm quyết định. Chưa commit.
