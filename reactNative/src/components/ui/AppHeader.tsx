@@ -1,24 +1,12 @@
-import { StyleSheet, Text, View } from 'react-native';
-
-import { theme } from '@/theme/tokens';
+import { Box } from '@/components/ui/box';
+import { Heading } from '@/components/ui/heading';
 
 export function AppHeader({ title }: { title: string }) {
   return (
-    <View style={styles.header}>
-      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-    </View>
+    <Box className="min-h-12 justify-center px-5 pb-2">
+      <Heading size="2xl" bold className="text-foreground">
+        {title}
+      </Heading>
+    </Box>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    minHeight: theme.layout.touchMin,
-    justifyContent: 'center',
-    paddingHorizontal: theme.spacing.gutter,
-    paddingBottom: theme.spacing.sm,
-  },
-  title: {
-    ...theme.typography.headerTitle,
-    color: theme.colors.text,
-  },
-});
