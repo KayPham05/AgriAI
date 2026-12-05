@@ -1,6 +1,12 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 
 import { ActionButton } from '@/components/ui/ActionButton';
+import { Box } from '@/components/ui/box';
+import { Card } from '@/components/ui/card';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import { theme } from '@/theme/tokens';
 
 export type StatePanelKind = 'loading' | 'empty' | 'error';
@@ -31,36 +37,50 @@ export function StatePanel({
   const isLoading = kind === 'loading';
 
   return (
-    <View
+    <Card
+      variant="outline"
+      size="md"
       accessibilityLiveRegion="polite"
-      style={[styles.card, isError && styles.errorCard]}
+      className={isError ? 'border-destructive' : 'border-border'}
     >
-      <View style={styles.header}>
-        {isLoading && <ActivityIndicator size="small" color={theme.colors.primary} />}
-        {isError && (
-          <View style={styles.badge}>
-            <Text accessible={false} style={styles.badgeText}>!</Text>
-          </View>
+      <VStack space="md">
+        <HStack space="md" className="items-center">
+          {isLoading && <ActivityIndicator size="small" color={theme.colors.primary} />}
+          {isError && (
+            <Box className="w-6 h-6 rounded-full bg-destructive items-center justify-center">
+              <Text accessible={false} size="xs" bold className="text-primary-foreground">
+                !
+              </Text>
+            </Box>
+          )}
+          <Heading size="md" className="flex-1 text-foreground">
+            {title}
+          </Heading>
+        </HStack>
+        <Text
+          accessibilityRole={isError ? 'alert' : undefined}
+          size="md"
+          className="text-muted-foreground"
+        >
+          {message}
+        </Text>
+        {actionLabel && (
+          <ActionButton
+            label={actionLabel}
+            onPress={onAction}
+            busy={busy}
+            variant="primary"
+          />
         )}
-        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-      </View>
-      <Text accessibilityRole={isError ? 'alert' : undefined} style={styles.message}>{message}</Text>
-      {actionLabel && (
-        <ActionButton
-          label={actionLabel}
-          onPress={onAction}
-          busy={busy}
-          variant="primary"
-        />
-      )}
-      {secondaryActionLabel && (
-        <ActionButton
-          label={secondaryActionLabel}
-          onPress={onSecondaryAction}
-          variant="secondary"
-        />
-      )}
-    </View>
+        {secondaryActionLabel && (
+          <ActionButton
+            label={secondaryActionLabel}
+            onPress={onSecondaryAction}
+            variant="secondary"
+          />
+        )}
+      </VStack>
+    </Card>
   );
 }
 
@@ -75,43 +95,3 @@ export function EmptyState(props: Omit<StatePanelProps, 'kind'>) {
 export function ErrorState(props: Omit<StatePanelProps, 'kind'>) {
   return <StatePanel kind="error" {...props} />;
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
-    borderWidth: 1,
-    borderRadius: theme.radius.card,
-    padding: theme.spacing.md,
-    gap: theme.spacing.control,
-  },
-  errorCard: {
-    borderColor: theme.colors.error,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.control,
-  },
-  badge: {
-    width: theme.shell.iconSize,
-    height: theme.shell.iconSize,
-    borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors.error,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: {
-    ...theme.typography.label,
-    color: theme.colors.onPrimary,
-  },
-  title: {
-    ...theme.typography.subtitle,
-    flex: 1,
-    color: theme.colors.text,
-  },
-  message: {
-    ...theme.typography.body,
-    color: theme.colors.textMuted,
-  },
-});

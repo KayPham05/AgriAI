@@ -1,9 +1,15 @@
 import { useState, type ComponentRef, type RefObject } from 'react';
 import {
-  Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions, type ReturnKeyTypeOptions,
+  type KeyboardTypeOptions,
+  type ReturnKeyTypeOptions,
+  type TextInput,
   type TextInputProps,
 } from 'react-native';
 
+import { Input as GluestackInput, InputField, InputSlot } from '@/components/ui/input';
+import { Pressable } from '@/components/ui/pressable';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import { theme } from '@/theme/tokens';
 
 export interface TextFieldProps {
@@ -55,24 +61,24 @@ export function TextField({
   const hasError = Boolean(error);
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
-      <View
-        style={[
-          styles.row,
-          multiline && styles.multilineRow,
-          focused && !hasError && !disabled && styles.focused,
-          hasError && styles.invalid,
-          disabled && styles.disabledRow,
-        ]}
+    <VStack space="sm">
+      <Text size="sm" bold className="text-foreground">
+        {label}
+      </Text>
+      <GluestackInput
+        isFocused={focused && !hasError && !disabled}
+        isInvalid={hasError}
+        isDisabled={disabled}
+        multiline={multiline}
       >
-        <TextInput
+        <InputField
           ref={inputRef}
           accessibilityLabel={label}
           accessibilityHint={error ?? accessibilityHint ?? helperText}
           accessibilityState={{ disabled }}
           editable={!disabled}
           multiline={multiline}
+          isDisabled={disabled}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -88,89 +94,37 @@ export function TextField({
           maxLength={maxLength}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          style={[styles.input, multiline && styles.multilineInput, disabled && styles.disabledText]}
+          className={multiline ? 'min-h-[100px] align-top' : undefined}
         />
         {secureTextEntry && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={revealed ? `Ẩn ${label.toLowerCase()}` : `Hiện ${label.toLowerCase()}`}
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            onPress={() => setRevealed((prev) => !prev)}
-            style={styles.toggle}
-          >
-            <Text style={styles.toggleText}>{revealed ? 'Ẩn' : 'Hiện'}</Text>
-          </Pressable>
+          <InputSlot>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={revealed ? `Ẩn ${label.toLowerCase()}` : `Hiện ${label.toLowerCase()}`}
+              accessibilityState={{ disabled }}
+              disabled={disabled}
+              onPress={() => setRevealed((prev) => !prev)}
+              className="min-w-12 min-h-12 justify-center items-center px-3"
+            >
+              <Text size="sm" bold className="text-primary">
+                {revealed ? 'Ẩn' : 'Hiện'}
+              </Text>
+            </Pressable>
+          </InputSlot>
         )}
-      </View>
+      </GluestackInput>
       {(error || helperText) && (
         <Text
           accessibilityRole={hasError ? 'alert' : undefined}
           accessibilityLiveRegion="polite"
-          style={hasError ? styles.error : styles.helper}
+          size="xs"
+          className={hasError ? 'text-destructive' : 'text-muted-foreground'}
         >
           {error ?? helperText}
         </Text>
       )}
-    </View>
+    </VStack>
   );
 }
 
 export const Input = TextField;
-
-const styles = StyleSheet.create({
-  container: { gap: theme.spacing.sm },
-  label: { ...theme.typography.label, color: theme.colors.text },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: theme.layout.fieldMinHeight,
-    borderWidth: 1,
-    borderColor: theme.colors.controlOutline,
-    borderRadius: theme.radius.input,
-    backgroundColor: theme.colors.surface,
-  },
-  multilineRow: {
-    minHeight: theme.layout.multilineMinHeight,
-    alignItems: 'flex-start',
-  },
-  focused: {
-    borderColor: theme.colors.focus,
-    borderWidth: 2,
-  },
-  invalid: {
-    borderColor: theme.colors.error,
-    borderWidth: 2,
-  },
-  disabledRow: {
-    backgroundColor: theme.colors.surfaceMuted,
-    borderColor: theme.colors.border,
-  },
-  input: {
-    ...theme.typography.body,
-    color: theme.colors.text,
-    flex: 1,
-    paddingHorizontal: theme.spacing.control,
-    paddingVertical: theme.spacing.control,
-  },
-  multilineInput: {
-    minHeight: theme.layout.multilineMinHeight,
-    textAlignVertical: 'top',
-  },
-  disabledText: {
-    color: theme.colors.textMuted,
-  },
-  toggle: {
-    minWidth: theme.layout.touchMin,
-    minHeight: theme.layout.touchMin,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: theme.spacing.control,
-  },
-  toggleText: {
-    ...theme.typography.label,
-    color: theme.colors.primary,
-  },
-  helper: { ...theme.typography.caption, color: theme.colors.textMuted },
-  error: { ...theme.typography.caption, color: theme.colors.error },
-});
