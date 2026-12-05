@@ -1,10 +1,17 @@
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'react-native';
 
 import { ActionButton } from '@/components/ui/ActionButton';
-import { AppHeader } from '@/components/ui/AppHeader';
+import { Badge, BadgeText } from '@/components/ui/badge';
+import { Box } from '@/components/ui/box';
+import { Card } from '@/components/ui/card';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { StatePanel } from '@/components/ui/StatePanel';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import type { SelectedLeafImage } from '@/features/diagnosis/diagnosisDraft';
 import type { ImagePickOutcome, ImageSourceAdapter } from '@/features/diagnosis/imageSource';
 import { theme } from '@/theme/tokens';
@@ -69,35 +76,69 @@ export function DiagnosisScreen({
   const libraryAction = (onPickLibrary || adapter) ? () => void handlePick('library') : undefined;
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      <AppHeader title="Chẩn đoán" />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.content}>
-          <View style={styles.guidance}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>Chụp hoặc chọn ảnh lá</Text>
-            <Text style={styles.description}>Chọn một lá rõ nét, đủ sáng và nằm trọn trong ảnh.</Text>
-          </View>
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Image source={require('../../../../assets/shell/camera.png')} accessible={false} style={styles.icon} />
-              <Text style={styles.cardTitle}>Một ảnh mỗi lượt</Text>
-            </View>
-            <ActionButton
-              label="Chụp ảnh"
-              busy={busySource === 'camera'}
-              disabled={busySource === 'library'}
-              onPress={cameraAction}
-              accessibilityHint={cameraAction ? 'Mở máy ảnh để chụp một lá cây.' : unavailableHint}
-            />
-            <ActionButton
-              label="Chọn thư viện"
-              variant="secondary"
-              busy={busySource === 'library'}
-              disabled={busySource === 'camera'}
-              onPress={libraryAction}
-              accessibilityHint={libraryAction ? 'Chọn một ảnh lá từ thư viện thiết bị.' : unavailableHint}
-            />
-          </View>
+    <SafeAreaView edges={['top']}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+        <Box className="w-full max-w-[640px] self-center px-5 pt-2 pb-28">
+          <VStack space="md">
+            <HStack space="md" className="items-center justify-between">
+              <VStack space="xs" className="flex-1">
+                <Text size="xs" bold className="text-primary">
+                  Chẩn đoán AI
+                </Text>
+                <Heading size="xl" bold className="text-foreground">
+                  Chẩn đoán
+                </Heading>
+              </VStack>
+              <Badge action="info" variant="outline" size="md">
+                <BadgeText>1 ảnh / lượt</BadgeText>
+              </Badge>
+            </HStack>
+
+            <Card variant="filled" size="lg" className="rounded-3xl border-[1.5px] items-center py-7">
+              <VStack space="md" className="items-center w-full">
+                <Box className="w-[72px] h-[72px] rounded-full bg-primary items-center justify-center">
+                  <Image
+                    source={require('../../../../assets/shell/camera.png')}
+                    accessible={false}
+                    style={{ width: 32, height: 32, tintColor: theme.colors.onPrimary }}
+                  />
+                </Box>
+                <VStack space="xs" className="items-center px-2">
+                  <Heading size="lg" className="text-foreground text-center">
+                    Đặt 1 lá rõ nét vào giữa khung
+                  </Heading>
+                  <Text size="sm" className="text-muted-foreground text-center">
+                    Ánh sáng tự nhiên, tránh bóng tay hoặc nền rối để AI nhận diện chính xác hơn.
+                  </Text>
+                </VStack>
+              </VStack>
+            </Card>
+
+            <HStack space="sm" className="flex-wrap">
+              {['Đủ sáng', 'Lấy nét lá', 'JPEG / PNG ≤ 15MB'].map((tip) => (
+                <Badge key={tip} action="muted" variant="outline" size="sm">
+                  <BadgeText className="text-foreground">{tip}</BadgeText>
+                </Badge>
+              ))}
+            </HStack>
+
+            <VStack space="md" className="pt-1">
+              <ActionButton
+                label="Chụp ảnh"
+                busy={busySource === 'camera'}
+                disabled={busySource === 'library'}
+                onPress={cameraAction}
+                accessibilityHint={cameraAction ? 'Mở máy ảnh để chụp một lá cây.' : unavailableHint}
+              />
+              <ActionButton
+                label="Chọn thư viện"
+                variant="secondary"
+                busy={busySource === 'library'}
+                disabled={busySource === 'camera'}
+                onPress={libraryAction}
+                accessibilityHint={libraryAction ? 'Chọn một ảnh lá từ thư viện thiết bị.' : unavailableHint}
+              />
+            </VStack>
 
           {permissionNotice && (
             <StatePanel
@@ -120,36 +161,13 @@ export function DiagnosisScreen({
           )}
 
           {!cameraAction && !libraryAction && (
-            <Text style={styles.note}>Chụp và phân tích ảnh lá đang được chuẩn bị.</Text>
+            <Text size="xs" className="text-muted-foreground text-center">
+              Chụp và phân tích ảnh lá đang được chuẩn bị.
+            </Text>
           )}
-        </View>
+          </VStack>
+        </Box>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.background },
-  scrollContent: {
-    flexGrow: 1,
-    paddingTop: theme.spacing.control,
-    paddingBottom: theme.spacing.lg,
-    paddingHorizontal: theme.spacing.gutter,
-  },
-  content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.lg },
-  guidance: { gap: theme.spacing.control },
-  sectionTitle: { ...theme.typography.section, color: theme.colors.text },
-  description: { ...theme.typography.body, color: theme.colors.textMuted },
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
-    borderWidth: 1,
-    borderRadius: theme.radius.card,
-    padding: theme.spacing.md,
-    gap: theme.spacing.control,
-  },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control },
-  icon: { width: theme.shell.iconSize, height: theme.shell.iconSize, flexShrink: 0 },
-  cardTitle: { ...theme.typography.bodyStrong, flex: 1, color: theme.colors.text },
-  note: { ...theme.typography.caption, color: theme.colors.textMuted },
-});

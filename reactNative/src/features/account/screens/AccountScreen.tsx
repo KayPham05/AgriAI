@@ -1,9 +1,17 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Image, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { AppTabs } from '@/components/ui/AppTabs';
+import { Box } from '@/components/ui/box';
+import { Card } from '@/components/ui/card';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import { Pressable } from '@/components/ui/pressable';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import type { AccountResult, AccountProfile } from '@/features/account/accountApi';
 import type { GuestNotice } from '@/features/auth/StartupSession';
 import { theme } from '@/theme/tokens';
@@ -40,19 +48,21 @@ type Props={
 function Avatar({profile}:{profile:AccountProfile}) {
   const [failedUri,setFailedUri]=useState<string|null>(null);
   const initials=profile.fullName.trim().split(/\s+/).slice(-2).map(word=>Array.from(word)[0]).join('').toUpperCase();
-  return <>
-    <View style={styles.identity}>
+  return <VStack space="xs">
+    <HStack space="md" className="items-center">
       {profile.avatarUri&&profile.avatarUri!==failedUri
         ?<Image source={{uri:profile.avatarUri}} accessibilityRole="image" accessibilityLabel="Ảnh đại diện của bạn"
           style={styles.avatar} onError={()=>setFailedUri(profile.avatarUri)}/>
-        :<View style={styles.initials}><Text style={styles.initialsText}>{initials}</Text></View>}
-      <View style={styles.identityText}>
-        <Text style={styles.name}>{profile.fullName}</Text>
-        <Text selectable accessibilityLabel={`Email: ${profile.email}`} style={styles.email}>{profile.email}</Text>
-      </View>
-    </View>
-    {(profile.avatarUnavailable||failedUri)&&<Text style={styles.caption}>Chưa tải được ảnh đại diện.</Text>}
-  </>;
+        :<Box className="w-16 h-16 rounded-full bg-secondary items-center justify-center">
+          <Text size="lg" bold className="text-secondary-foreground">{initials}</Text>
+        </Box>}
+      <VStack space="xs" className="flex-1 min-w-0">
+        <Text size="lg" bold className="text-foreground">{profile.fullName}</Text>
+        <Text selectable accessibilityLabel={`Email: ${profile.email}`} size="xs" className="text-muted-foreground">{profile.email}</Text>
+      </VStack>
+    </HStack>
+    {(profile.avatarUnavailable||failedUri)&&<Text size="xs" className="text-muted-foreground">Chưa tải được ảnh đại diện.</Text>}
+  </VStack>;
 }
 
 export function AccountScreen({state,guest=true,notice=null,onLogin,onRegister,onHome,onRetry,onLogout,busy=false,logoutError=false,onOpenDestination,availableDestinations,onDeletionStatus,onSettings,onHelp}:Props = {}) {
@@ -65,46 +75,57 @@ export function AccountScreen({state,guest=true,notice=null,onLogin,onRegister,o
     return onOpenDestination&&(!availableDestinations||availableDestinations.includes(destination))
       ?()=>onOpenDestination(destination):undefined;
   };
-  return <SafeAreaView edges={['top','left','right']} style={styles.screen}>
+  return <SafeAreaView edges={['top','left','right']}>
     <StatusBar style="dark"/>
-    <View style={styles.header}><Text accessibilityRole="header" style={styles.title}>Tài khoản</Text></View>
-    <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-      <View style={styles.content}>
+    <Box className="px-5 pt-2 pb-2">
+      <Heading size="2xl" bold className="text-foreground min-h-12">Tài khoản</Heading>
+    </Box>
+    <ScrollView style={{flex:1}} contentContainerStyle={{flexGrow:1}} keyboardShouldPersistTaps="handled">
+      <Box className="w-full max-w-[640px] self-center px-5 pt-3 pb-28">
+      <VStack space="lg">
         {guest?<>
-          {notice&&<Text accessibilityRole={notice==='signed-out'?'text':'alert'} accessibilityLiveRegion="polite" style={styles.notice}>{notices[notice]}</Text>}
-          <View style={styles.card}>
-            <View style={styles.identity}>
-              <Image source={require('../../../../assets/account/guest-user.png')} accessible={false} style={styles.smallIcon}/>
-              <Text style={styles.guestTitle}>Bạn đang dùng với tư cách khách</Text>
-            </View>
-            <Text style={styles.body}>Đăng nhập để quản lý thông tin và lưu các lần chẩn đoán.</Text>
-            <ActionButton label="Đăng nhập" onPress={onLogin}/>
-            {onDeletionStatus&&<ActionButton label="Kiểm tra yêu cầu xóa tài khoản" variant="ghost" onPress={onDeletionStatus}/>}
-            <ActionButton label="Đăng ký" variant="secondary" onPress={onRegister}/>
-          </View>
+          {notice&&<Text accessibilityRole={notice==='signed-out'?'text':'alert'} accessibilityLiveRegion="polite" size="md" className="text-foreground">{notices[notice]}</Text>}
+          <Card variant="outline" size="md">
+            <VStack space="md">
+              <HStack space="md" className="items-center">
+                <Image source={require('../../../../assets/account/guest-user.png')} accessible={false} style={styles.smallIcon}/>
+                <Text size="lg" bold className="text-foreground flex-1">Bạn đang dùng với tư cách khách</Text>
+              </HStack>
+              <Text size="md" className="text-muted-foreground">Đăng nhập để quản lý thông tin và lưu các lần chẩn đoán.</Text>
+              <ActionButton label="Đăng nhập" onPress={onLogin}/>
+              {onDeletionStatus&&<ActionButton label="Kiểm tra yêu cầu xóa tài khoản" variant="ghost" onPress={onDeletionStatus}/>}
+              <ActionButton label="Đăng ký" variant="secondary" onPress={onRegister}/>
+            </VStack>
+          </Card>
         </>:<>
-          {loading?<View style={styles.loading}><ActivityIndicator color={theme.colors.primary}/>
-            <Text accessibilityLiveRegion="polite" style={styles.body}>{busy?'Đang đăng xuất…':'Đang tải tài khoản…'}</Text></View>
-            :loaded?<View style={styles.card}><Avatar profile={loaded}/></View>
-              :error?<View style={styles.card}><Text accessibilityRole="alert" style={styles.error}>{error}</Text>
-                <ActionButton label="Thử lại" onPress={onRetry}/></View>:null}
-          {logoutError&&!busy&&<Text accessibilityRole="alert" style={styles.error}>{errors.storage}</Text>}
+          {loading?<VStack space="md" className="items-center p-6"><ActivityIndicator color={theme.colors.primary}/>
+            <Text accessibilityLiveRegion="polite" size="md" className="text-muted-foreground">{busy?'Đang đăng xuất…':'Đang tải tài khoản…'}</Text></VStack>
+            :loaded?<Card variant="outline" size="md"><Avatar profile={loaded}/></Card>
+              :error?<Card variant="outline" size="md"><VStack space="md"><Text accessibilityRole="alert" size="md" className="text-destructive">{error}</Text>
+                <ActionButton label="Thử lại" onPress={onRetry}/></VStack></Card>:null}
+          {logoutError&&!busy&&<Text accessibilityRole="alert" size="md" className="text-destructive">{errors.storage}</Text>}
         </>}
-        {(guest||loaded)&&!busy&&<View>
-          {destinations.filter(item=>!guest||item.public).map(item=><Pressable key={item.id}
-            accessibilityRole="button" accessibilityLabel={item.title}
-            accessibilityHint={destinationAction(item.id)?item.subtitle:'Chức năng chưa sẵn sàng.'}
-            accessibilityState={{disabled:!destinationAction(item.id)}}
-            disabled={!destinationAction(item.id)}
-            onPress={destinationAction(item.id)}
-            style={({pressed})=>[styles.row,pressed&&styles.rowPressed]}>
-            <View style={styles.rowText}><Text style={styles.rowTitle}>{item.title}</Text><Text style={styles.caption}>{item.subtitle}</Text></View>
-            <Image source={require('../../../../assets/account/chevron.png')} accessible={false} style={styles.smallIcon}/>
-          </Pressable>)}
+        {(guest||loaded)&&!busy&&<VStack space="md">
+          <Card variant="outline" size="sm" className="p-0 overflow-hidden">
+            {destinations.filter(item=>!guest||item.public).map(item=><Pressable key={item.id}
+              accessibilityRole="button" accessibilityLabel={item.title}
+              accessibilityHint={destinationAction(item.id)?item.subtitle:'Chức năng chưa sẵn sàng.'}
+              accessibilityState={{disabled:!destinationAction(item.id)}}
+              disabled={!destinationAction(item.id)}
+              onPress={destinationAction(item.id)}
+              className="min-h-[72px] flex-row items-center px-4 py-2 gap-3 border-b border-border active:bg-muted">
+              <VStack space="xs" className="flex-1 min-w-0">
+                <Text size="md" bold className="text-foreground">{item.title}</Text>
+                <Text size="xs" className="text-muted-foreground">{item.subtitle}</Text>
+              </VStack>
+              <Image source={require('../../../../assets/account/chevron.png')} accessible={false} style={styles.smallIcon}/>
+            </Pressable>)}
+          </Card>
           {!guest&&<ActionButton label="Đăng xuất" variant="ghost" onPress={onLogout} busy={busy}/>}
-        </View>}
+        </VStack>}
         {!guest&&(!loaded||busy)&&<ActionButton label="Đăng xuất" variant="ghost" onPress={onLogout} busy={busy}/>}
-      </View>
+      </VStack>
+      </Box>
     </ScrollView>
     {onHome&&<AppTabs selected="account" onHome={onHome} busy={busy}/>}
   </SafeAreaView>;

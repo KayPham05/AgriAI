@@ -1,10 +1,14 @@
 import { Fragment } from 'react';
-import { ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { type ImageSourcePropType } from 'react-native';
 
 import { AppHeader } from '@/components/ui/AppHeader';
+import { Box } from '@/components/ui/box';
+import { Card } from '@/components/ui/card';
 import { ListRow } from '@/components/ui/ListRow';
-import { theme } from '@/theme/tokens';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import type { CatalogCategory } from '../catalogApi';
 
 export type { CatalogCategory } from '../catalogApi';
@@ -21,42 +25,33 @@ const categories: readonly {
   { id: 'documents', title: 'Tài liệu', subtitle: 'Đọc hướng dẫn và kiến thức', icon: require('../../../../assets/shell/file-text.png') },
 ];
 
+/** S26 Catalog landing screen built with Gluestack UI v5 semantic tokens. */
 export function CatalogScreen({ onSelectCategory }: { onSelectCategory: (category: CatalogCategory) => void }) {
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
+    <SafeAreaView edges={['top']}>
       <AppHeader title="Tra cứu" />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.content}>
-          <Text style={styles.intro}>Tìm thông tin về cây trồng, tình trạng và hướng chăm sóc.</Text>
-          <View style={styles.list}>
-            {categories.map((item, index) => (
-              <Fragment key={item.id}>
-                {index > 0 && <View style={styles.separator} />}
-                <ListRow
-                  title={item.title}
-                  subtitle={item.subtitle}
-                  icon={item.icon}
-                  onPress={() => onSelectCategory(item.id)}
-                />
-              </Fragment>
-            ))}
-          </View>
-        </View>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+        <Box className="w-full max-w-[640px] self-center px-5 pt-3 pb-28">
+          <VStack space="lg">
+            <Text size="md" className="text-muted-foreground">
+              Tìm thông tin về cây trồng, tình trạng và hướng chăm sóc.
+            </Text>
+            <Card variant="outline" size="sm" className="p-0 overflow-hidden">
+              {categories.map((item, index) => (
+                <Fragment key={item.id}>
+                  {index > 0 && <Box className="h-px bg-border" />}
+                  <ListRow
+                    title={item.title}
+                    subtitle={item.subtitle}
+                    icon={item.icon}
+                    onPress={() => onSelectCategory(item.id)}
+                  />
+                </Fragment>
+              ))}
+            </Card>
+          </VStack>
+        </Box>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.background },
-  scrollContent: {
-    flexGrow: 1,
-    paddingTop: theme.spacing.control,
-    paddingBottom: theme.spacing.lg,
-    paddingHorizontal: theme.spacing.gutter,
-  },
-  content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.lg },
-  intro: { ...theme.typography.body, color: theme.colors.textMuted },
-  list: { width: '100%' },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
-});
