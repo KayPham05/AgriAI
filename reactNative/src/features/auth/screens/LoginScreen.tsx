@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
 import { ActionButton } from '@/components/ui/ActionButton';
+import { useNavigationSwipe } from '@/components/navigation/SwipeNavigation';
 import type { PasswordRecoveryActions } from '@/features/auth/screens/PasswordRecoverySteps';
 import { ForgotPasswordScreen } from '@/features/auth/screens/ForgotPasswordScreen';
 import { RegistrationConsent } from '@/features/auth/screens/RegistrationConsent';
@@ -189,6 +190,7 @@ export function LoginScreen({ initialMode='login', notice, onBack, onSubmit, onR
     request.current?.abort();
     onBack();
   }
+  const swipeBack = useNavigationSwipe('back', back, !recovering);
 
   function switchMode(next: AuthMode) {
     if (next === mode || request.current) return;
@@ -223,7 +225,7 @@ export function LoginScreen({ initialMode='login', notice, onBack, onSubmit, onR
   if (completion?.kind === 'authenticated') title = registering ? 'Đã tạo tài khoản' : 'Đã đăng nhập';
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.screen} {...swipeBack}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>

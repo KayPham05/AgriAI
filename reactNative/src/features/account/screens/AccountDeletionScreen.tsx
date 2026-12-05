@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { useNavigationSwipe } from '@/components/navigation/SwipeNavigation';
 import type { AccountDependencies } from '@/features/account/accountApi';
 import { confirmDeletion, deletionCapability, deletionStatus, issueDeletion, resendDeletion,
   type DeletionReceipt, type DeletionOutcome } from '@/features/account/accountDeletionApi';
@@ -105,7 +106,8 @@ export function AccountDeletionScreen({userId,dependencies,storage,onCompleted,o
   if(receipt)await apply(await confirmDeletion(receipt,code,ack,latest.current.storage.save,deps()),receipt);
  });
  const check=()=>run(async()=>{if(receipt)await apply(await deletionStatus(receipt,deps()),receipt);});
- return <SafeAreaView style={styles.page}>
+ const swipeBack = useNavigationSwipe('back', onBack, !busy);
+ return <SafeAreaView style={styles.page} {...swipeBack}>
   <KeyboardAvoidingView style={styles.page} behavior={Platform.OS==='ios'?'padding':undefined}>
    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
     <ActionButton label="Quay lại" variant="ghost" onPress={!busy?onBack:undefined}/>
