@@ -1,6 +1,5 @@
-import { fetch } from 'expo/fetch';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,10 +9,10 @@ import { theme } from '@/theme/tokens';
 
 import type { CatalogCategory } from './catalogApi';
 import { readableCatalogText, safeExternalLink } from './catalogContent';
-import { fetchCatalogDetail, type DetailResult, type CatalogPair } from './catalogDetailApi';
 import { CatalogRelations } from './CatalogRelations';
 import { CatalogPhoto } from './CatalogPhoto';
-import { diseaseReferencePhoto, plantReferencePhoto } from './catalogPhotos';
+import { localDiseasePhoto, plantReferencePhoto } from './catalogPhotos';
+import { localCatalogDetail } from './localCatalog';
 
 const titles = { plants: 'Cây trồng', diseases: 'Bệnh và tình trạng', medicines: 'Thuốc tham khảo', documents: 'Tài liệu' };
 
@@ -31,19 +30,10 @@ function SourceLink({ value }: { value: string }) {
 }
 
 export function CatalogDetail({ category, id }: { category: CatalogCategory; id: string }) {
-  const [result, setResult] = useState<DetailResult | null>(null);
-  const [reload, setReload] = useState(0);
-  const [photoPairs, setPhotoPairs] = useState<CatalogPair[]>([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetchCatalogDetail({ category, id, apiOrigin: process.env.EXPO_PUBLIC_API_URL, allowHttp: __DEV__, request: fetch, signal: controller.signal }).then((response) => {
-      if (!controller.signal.aborted && response.kind !== 'cancelled') setResult(response);
-    });
-    return () => controller.abort();
-  }, [category, id, reload]);
+  const result = localCatalogDetail(category, id);
   const backToList = () => router.replace(`/catalog/${category}`);
   const detail = result?.kind === 'loaded' ? result.detail : null;
-  const reference = detail && (category === 'plants' ? plantReferencePhoto(detail.photoName ?? '', detail.title) : diseaseReferencePhoto(id, photoPairs));
+  const reference = detail && (category === 'plants' ? plantReferencePhoto(detail.photoName ?? '', detail.title) : localDiseasePhoto(id));
   return <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
     <View style={styles.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" style={styles.back} onPress={() => router.canGoBack() ? router.back() : backToList()}>
@@ -52,12 +42,11 @@ export function CatalogDetail({ category, id }: { category: CatalogCategory; id:
       <Text accessibilityRole="header" style={styles.headerTitle}>{titles[category]}</Text>
     </View>
     <ScrollView contentContainerStyle={styles.content}>
-      {!result && <StatePanel kind="loading" title="Đang tải nội dung" message="Vui lòng chờ…" />}
       {result?.kind === 'not-found' && <StatePanel kind="empty" title="Nội dung không khả dụng" message="Nội dung không tồn tại hoặc không còn công khai." actionLabel="Về danh sách" onAction={backToList} />}
-      {result?.kind === 'error' && <StatePanel kind="error" title="Không thể tải chi tiết" message="Kiểm tra kết nối và thử lại." actionLabel="Thử lại" onAction={() => { setResult(null); setReload((value) => value + 1); }} />}
       {detail && <>
         <Text accessibilityRole="header" style={styles.title}>{detail.title}</Text>
-        {(category === 'plants' || category === 'diseases') && <CatalogPhoto key={`${id}:${reference?.key}`} category={category} id={id} title={detail.title} imageUrl={detail.imageUrl} reference={reference || undefined} />}
+        <Text style={styles.note}>Nội dung tham khảo có sẵn trong ứng dụng.</Text>
+        {(category === 'plants' || category === 'diseases') && <CatalogPhoto key={`${id}:${reference?.key}`} category={category} id={id} title={detail.title} imageUrl={detail.imageUrl} reference={reference || undefined} local={detail.local} />}
         {category === 'diseases' && detail.approved && <Text style={styles.note}>Nội dung đã được duyệt</Text>}
         {category === 'medicines' && <Text style={styles.note}>Thông tin chỉ để tham khảo. Thực hiện theo nhãn sản phẩm và hướng dẫn chuyên môn.</Text>}
         {detail.sections.map((section) => <View key={section.title} style={styles.section}>
@@ -65,7 +54,7 @@ export function CatalogDetail({ category, id }: { category: CatalogCategory; id:
           <Text selectable style={styles.text}>{readableCatalogText(section.content) || 'Đang cập nhật.'}</Text>
         </View>)}
         {(category === 'medicines' || category === 'documents') && <SourceLink value={detail.sourceUrl} />}
-        {(category === 'plants' || category === 'diseases' || detail.pairIds.length > 0 || detail.uses.length > 0) && <CatalogRelations key={`${category}:${id}`} detail={detail} onPairsChange={setPhotoPairs} />}
+        {(category === 'plants' || category === 'diseases' || detail.pairIds.length > 0 || detail.uses.length > 0) && <CatalogRelations key={`${category}:${id}`} detail={detail} />}
         <ActionButton label="Về danh sách" variant="ghost" onPress={backToList} />
       </>}
     </ScrollView>
