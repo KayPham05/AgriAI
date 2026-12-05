@@ -2,7 +2,7 @@
 
 - **Owner** Chưa xác nhận | **Branch** `AGRI-200-database-backend-migration` | **Pull request** Pending
 - **Report** [README.md](../../reports/AGRI-200/README.md) | **Status** In Progress
-- **Next / Blocker** Đóng gói commit và push theo yêu cầu, sau đó kiểm chứng CI GitHub. Thiếu ảnh cà chua khỏe có giấy phép.
+- **Next / Blocker** Commit bộ 12 ảnh fixture khi được yêu cầu, chạy live `run_healthy`, rồi tạo PR và kiểm chứng CI GitHub. Nguồn/giấy phép ảnh do người dùng xác nhận.
 
 ## Log
 
@@ -151,3 +151,9 @@ Ghi chú thời gian: mốc 20:40 trong bản ghi trước đi trước giờ th
 - **Changed** Commit frontend `05a7771`, chuẩn bị commit riêng Tests/CI và push nhánh AGRI-200. Loại file bàn giao local khỏi staging.
 - **Verified** Frontend typecheck/lint/build pass, full suite 585/585 sau khi chạy lại timeout AdminOverview. Backend build sạch, testcase workflow 168/168, cú pháp Python/YAML/JSON/shell hợp lệ. [Báo cáo](../../reports/AGRI-200/README.md)
 - **Remaining** Xác nhận remote sau push. CI GitHub và các giới hạn Live Playwright đã ghi ở mục trước cần theo dõi riêng.
+
+### [2026-12-06 00:11 +07:00] Bộ fixture 12 ảnh, mỗi lớp cà chua một ảnh
+
+- **Changed** Đổi ảnh cháy lá sớm sang `ca_chua_chay_la_som.jpg`, thêm 9 ảnh cho các lớp còn lại gồm ảnh khỏe mạnh; test checkpoint có tham chiếu cho cả 12 ảnh, `run_healthy` không còn bị skip mặc định. Bổ sung cho mục 22:44: nhánh đã push tại `44230c4` trước lượt này.
+- **Verified** 12/12 ảnh đúng nhãn, checkpoint test 5/5, frontend typecheck/lint/build và 46 test diagnosis pass, testcase workflow 168/168. [Báo cáo](../../reports/AGRI-200/README.md)
+- **Remaining** `RealCheckpointApiTests`, `compose-smoke`, live `run_healthy` chưa chạy; nguồn/giấy phép ảnh do người dùng xác nhận. Chưa commit.

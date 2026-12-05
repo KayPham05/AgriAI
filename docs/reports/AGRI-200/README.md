@@ -3,6 +3,7 @@
 - **Trạng thái** In Progress. Bước 4 và Tests/CI đã triển khai, kiểm chứng local và đóng gói commit theo yêu cầu. GitHub Actions chờ kiểm chứng sau push.
 - **Nhánh** `AGRI-200-database-backend-migration`, tạo từ `origin/main` tại `91616bc35b40850a23f3724561caf9b9140c7610`.
 - **Bằng chứng hiện tại** Sau khi chốt 502 cho predict, backend pass 252 Unit, 82 Integration và 324 API. Build cuối sạch. Bằng chứng AI Bước 2 được giữ bên dưới. [Đặc tả](spec.md)
+- **Fixture** Bộ 12 ảnh demo (một ảnh cho mỗi lớp cà chua 0–9 và 2 ảnh ngoài phạm vi) khớp nhãn 12/12 và test checkpoint thật pass 5/5 ngày 2026-12-06; chưa commit.
 - **Tiếp theo** Theo dõi CI trên GitHub sau push và xử lý các điều kiện nghiệm thu còn mở theo [plan triển khai](../../plans/AGRI-200-gsmocnn-v8-plan.md).
 
 [Đặc tả để review](spec.md) · [Nhật ký công việc](../../task-logs/AGRI-200/AGRI-200-database-backend-migration.md)
@@ -164,3 +165,10 @@ Ghi chú thời gian: mốc 20:40 trong bản ghi trước đi trước giờ th
 - **Verified** Lượt kiểm tra trước commit pass typecheck, lint, **84 file / 585 test frontend** và build Next.js. Backend build **0 warning, 0 error**. Testcase workflow chạy từ thư mục package pass **168/168**. Python AST, YAML của hai workflow, JSON runtime và `bash -n` downloader đều hợp lệ. Hook commit frontend đã chạy kiểm tra bí mật và báo không có leak.
 - **Diễn biến kiểm thử** Lượt full frontend đầu tiên có timeout 5 giây ở `AdminOverview` khi cùng chạy build backend và testcase workflow. Chạy riêng `AdminOverview` pass 2/2, sau đó full suite pass 585/585. Bộ test không được sửa để né timeout. Lượt testcase workflow đầu chạy sai cwd gây lỗi import, đã chạy lại từ đúng thư mục package.
 - **Remaining** GitHub Actions cần được kiểm tra sau push. Giữ các giới hạn Live Playwright đã ghi trước đó gồm hai ca catalog thuốc/tài liệu fail vì DB test thiếu dữ liệu và một ca cà chua khỏe skip vì thiếu ảnh được cấp phép.
+
+### [2026-12-06 00:11 +07:00] Bộ fixture 12 ảnh, mỗi lớp cà chua một ảnh
+
+- **Changed** Thay `ca_chua_chay_la.jpg` bằng `ca_chua_chay_la_som.jpg` (fixture checkpoint và ảnh mẫu frontend, cùng byte). Thêm 9 ảnh `ca_chua_<tình trạng>.jpg` cho index 1–9, gồm `ca_chua_khoe_manh.jpg`; giữ nguyên `la_lua.jpg`, `la_xoai.jpg`. Ảnh WEBP/PNG được chuyển sang JPEG thật (`convert("RGB")`, quality 95, không subsampling, cạnh dài tối đa 1280). [Test checkpoint](../../../ai/tests/checkpoint/test_real_checkpoint.py) có điểm tham chiếu Top-3 cho cả 12 ảnh và kiểm hợp đồng HTTP cho cả 10 ảnh cà chua. `run_healthy` mặc định dùng `ca_chua_khoe_manh.jpg`, biến môi trường chỉ để ghi đè. Cập nhật đường dẫn ảnh mẫu trong `DiagnosePage.tsx`, `ci.yml`, `runtime.json`, live E2E và `RealCheckpointApiTests`.
+- **Verified** Trong image `agriai-ai-service:agri200-step2` (`--network none`, checkpoint read-only), 12/12 ảnh đúng nhãn theo tên file; `test_real_checkpoint` pass **5/5**. Frontend typecheck/lint/build pass, 8 file / 46 test diagnosis và features pass. Backend IntegrationTests build 0 warning/0 error. Testcase workflow 168/168. [Kết quả 12 ảnh](../../../.cache/agri-200-gsmocnn-v8/fixtures-12/result-jpeg95.log) · [Checkpoint tests](../../../.cache/agri-200-gsmocnn-v8/fixtures-12/checkpoint-tests.log)
+- **Diễn biến kiểm thử** Ảnh do người dùng thay qua ba lượt: lượt đầu 8/12, sau khi thay 5 ảnh còn 11/12, sau khi thay ảnh khảm lá và ảnh khỏe đạt 12/12. Nén JPEG quality 92 làm ảnh đốm mục tiêu (417×234) giảm từ 77,7% xuống 53,5%; quality 95 không subsampling cho 80,8%, nên dùng thiết lập này.
+- **Remaining** Chưa chạy: `RealCheckpointApiTests` với FastAPI thật, `compose-smoke`, live `run_healthy`, full frontend suite. Nguồn/giấy phép 12 ảnh do người dùng xác nhận. Đây là smoke một ảnh mỗi lớp, chưa phải đánh giá độ chính xác. Chưa commit.
