@@ -1,5 +1,7 @@
 # AGRI-183 — Public mobile catalog
 
+2026-12-05 integration follow-up: [Resolve conflicts with updated mobile base `faf2f9e`](base-conflict-resolution.md), preserving team Home/diagnosis updates and AGRI-183 gestures/support destinations.
+
 2026-12-05 local delivery: [Follow-up commit scope and fresh verification](follow-up-delivery.md). The user now authorizes commits; older no-commit statements below describe their original stages. No new push is requested.
 
 2026-12-05 authenticated recheck: [Standalone Home/Account gesture fix and physical results](navigation-gestures.md#authenticated-recheck--2026-12-05) passed the tab sweep, search retention, list scrolling and read-only Account/Security Back checks while retaining the user's session. Fresh full 335 tests/50 suites, typecheck, lint and Android/iOS exports passed; native busy-state and iOS acceptance remain pending.

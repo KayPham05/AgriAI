@@ -9,7 +9,7 @@ type NativeTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tab
 export function TabGestureBar({ state, descriptors, emitter, navigateToTab, controllerRef }: NativeTabBarProps & {
   controllerRef: RefObject<TabNavigation | null>;
 }) {
-  const navigation = useMemo<ShellTabBarProps['navigation']>(() => ({
+  const navigation = useMemo<NonNullable<ShellTabBarProps['navigation']>>(() => ({
     emit: (event) => {
       if (event.type === 'tabPress') {
         const result = emitter.emit({ type: 'tabPress', target: event.target, canPreventDefault: true });

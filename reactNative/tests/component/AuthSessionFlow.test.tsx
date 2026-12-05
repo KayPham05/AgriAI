@@ -2,9 +2,9 @@ import { fireEvent, render, screen, userEvent } from '@testing-library/react-nat
 import { fetch } from 'expo/fetch';
 import { getItemAsync, setItemAsync } from 'expo-secure-store';
 
-import HomeRoute from '@/app/home';
 import LoginRoute from '@/app/login';
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
+import { UserHomeScreen } from '@/features/home/screens/UserHomeScreen';
 import { sessionTokenKey } from '@/lib/storage/sessionToken';
 import { fillCaptcha } from './captchaInput';
 
@@ -20,7 +20,7 @@ jest.mock('expo-secure-store', () => ({
 function AuthFlow() {
   const { session } = useStartupSession();
   if (session.status === 'guest') return <LoginRoute />;
-  return <HomeRoute />;
+  return session.status === 'user' ? <UserHomeScreen key={session.userId} fullName={session.fullName} /> : null;
 }
 
 const testProfile = { id: 'sample-user', fullName: 'Mai Anh', role: 'User' };

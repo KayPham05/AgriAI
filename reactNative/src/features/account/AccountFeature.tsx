@@ -33,7 +33,7 @@ function MemberAccount({userId,embedded}:{userId:string;embedded:boolean}) {
   const logout=async()=>{if(await signOut())router.replace('/account');};
   return <AccountScreen guest={false} state={state} notice={null} onRetry={()=>{refresh();}}
     onLogout={()=>void logout()} busy={isEndingSession} logoutError={signOutError}
-    onHome={embedded?undefined:()=>router.replace('/home')} onLogin={()=>{}} onRegister={()=>{}}
+    onHome={embedded?undefined:()=>router.replace('/(tabs)/home')} onLogin={()=>{}} onRegister={()=>{}}
     availableDestinations={['edit-account','security','profiles','notifications','settings','help']}
     onSettings={()=>router.push('/device-settings')} onHelp={()=>router.push('/help')}
     onOpenDestination={destination=>destination==='notifications'?router.push('/notifications'):destination==='profiles'?router.push('/profiles'):

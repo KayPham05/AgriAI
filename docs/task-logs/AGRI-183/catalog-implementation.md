@@ -1,5 +1,7 @@
 # AGRI-183 — Mobile catalog
 
+- 2026-12-05 updated-base integration: resolved root layout/Account conflicts against `faf2f9e`; retained team Home/diagnosis work and AGRI-183 gestures/support links. Corrected the adapter type and isolated native-animation test fixture. [Fresh checks and evidence](../../reports/AGRI-183/base-conflict-resolution.md).
+
 - 2026-12-05 local delivery: user-authorized commits separate the resolved base merge, offline catalog, AppShell support, Welcome and gestures. Fresh 335 tests/50 suites, typecheck, lint, both exports, catalog snapshot, commitlint and changed-file secret scan passed. [Verification and remaining limits](../../reports/AGRI-183/follow-up-delivery.md). No push requested.
 
 - 2026-12-05 authenticated gesture recheck: added the missing standalone Home/Account swipe handoff. Physical checks passed tab traversal/bounds, search retention, vertical scrolling and read-only Account/Security Back; session preserved. Fresh full 335 tests/50 suites, typecheck, lint and Android/iOS exports passed. Native busy/OTP/iOS cases remain unrun. [Evidence](../../reports/AGRI-183/navigation-gestures.md#authenticated-recheck--2026-12-05). No commit/push.

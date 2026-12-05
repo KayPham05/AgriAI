@@ -3,17 +3,27 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ui/ActionButton';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { MediaPreview } from '@/components/ui/MediaPreview';
+import { ProfilePickerSheet } from '@/components/ui/ProfilePickerSheet';
 import { formatConfidencePercent, ResultSummary } from '@/components/ui/ResultSummary';
 import { StatePanel } from '@/components/ui/StatePanel';
 import type { SaveGuestPredictionResult } from '@/features/diagnosis/saveGuestPrediction';
-import type { PredictionResult } from '@/features/diagnosis/submitPrediction';
+import {
+  resolveMedicineInfo,
+  resolvePlantDiseaseInfo,
+  type PredictionResult,
+} from '@/features/diagnosis/submitPrediction';
+import type { MutationResult } from '@/features/history/predictionDetailApi';
+import type { AgriculturalProfileItem } from '@/features/profiles/fetchAgriculturalProfiles';
 import { theme } from '@/theme/tokens';
 
 export interface DiagnosisResultScreenProps {
   result: PredictionResult | null;
   localImageUri?: string;
   isAuthenticated: boolean;
+  profiles?: readonly AgriculturalProfileItem[];
+  onAssignProfile?: (profileId: string) => Promise<MutationResult>;
   onNewDiagnosis: () => void;
   onLoginToSave?: () => void;
   onSaveGuest?: (guestToken: string) => Promise<SaveGuestPredictionResult>;
@@ -32,6 +42,8 @@ export function DiagnosisResultScreen({
   result,
   localImageUri,
   isAuthenticated,
+  profiles = [],
+  onAssignProfile,
   onNewDiagnosis,
   onLoginToSave,
   onSaveGuest,
@@ -39,6 +51,11 @@ export function DiagnosisResultScreen({
   onBack,
 }: DiagnosisResultScreenProps) {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'expired' | 'error'>('idle');
+  const [assignedProfileId, setAssignedProfileId] = useState<string | null>(null);
+  const [pendingExit, setPendingExit] = useState<(() => void) | null>(null);
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const [assignBusy, setAssignBusy] = useState(false);
+  const [assignError, setAssignError] = useState<string>();
 
   if (!result) {
     return (
@@ -56,11 +73,52 @@ export function DiagnosisResultScreen({
     );
   }
 
-  const pd = result.predictedPlantDisease;
-  const plantName = pd.plantVietnameseName?.trim() || pd.plantName;
-  const diseaseName = pd.diseaseVietnameseName?.trim() || pd.diseaseName;
+  const pd = resolvePlantDiseaseInfo(result.predictedPlantDisease);
+  const plantName = pd.plantName;
+  const diseaseName = pd.diseaseName;
   const allowMedicines = result.confidence > 0.8 && !result.warning && result.recommendedMedicines.length > 0;
   const guestExpired = saveStatus === 'expired' || isGuestExpired(result.guestExpiresAt);
+  const currentProfileId = assignedProfileId ?? result.agriculturalProfileId ?? null;
+  const shouldPromptProfileOnExit = isAuthenticated && !currentProfileId && Boolean(onAssignProfile);
+
+  function requestExit(exitAction: () => void) {
+    if (shouldPromptProfileOnExit) {
+      setAssignError(undefined);
+      setPendingExit(() => exitAction);
+      return;
+    }
+    exitAction();
+  }
+
+  function dismissPromptAndExit() {
+    const exit = pendingExit;
+    setPickerVisible(false);
+    setPendingExit(null);
+    setAssignError(undefined);
+    exit?.();
+  }
+
+  async function handleSelectProfile(profileId: string | null) {
+    if (!profileId) {
+      dismissPromptAndExit();
+      return;
+    }
+    if (!onAssignProfile || assignBusy) return;
+    setAssignBusy(true);
+    setAssignError(undefined);
+    const res = await onAssignProfile(profileId);
+    setAssignBusy(false);
+    if (res.kind === 'ok') {
+      setAssignedProfileId(profileId);
+      const exit = pendingExit;
+      setPickerVisible(false);
+      setPendingExit(null);
+      exit?.();
+    } else {
+      setPickerVisible(false);
+      setAssignError('Chưa thể lưu vào hồ sơ lúc này. Vui lòng thử lại.');
+    }
+  }
 
   async function handleSaveGuest() {
     if (!result?.guestToken || !onSaveGuest || saveStatus === 'saving' || saveStatus === 'saved') return;
@@ -74,7 +132,7 @@ export function DiagnosisResultScreen({
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={() => requestExit(onBack)} style={styles.backBtn}>
           <Text style={styles.backText}>← Quay lại</Text>
         </Pressable>
         <Text accessibilityRole="header" style={styles.headerTitle}>Kết quả</Text>
@@ -100,7 +158,8 @@ export function DiagnosisResultScreen({
             <View style={styles.card}>
               <Text accessibilityRole="header" style={styles.cardTitle}>Top-K nhận diện</Text>
               {result.predictionDetails.map((detail, idx) => {
-                const label = detail.plantDisease?.diseaseVietnameseName?.trim() || detail.className;
+                const detailInfo = resolvePlantDiseaseInfo(detail.plantDisease);
+                const label = detailInfo.diseaseName || detail.className;
                 return (
                   <Text key={`${detail.classIndex}-${idx}`} style={styles.bodyText}>
                     {`${idx + 1}. ${label} (${formatConfidencePercent(detail.confidence)})`}
@@ -123,15 +182,18 @@ export function DiagnosisResultScreen({
           {allowMedicines && (
             <View style={styles.card}>
               <Text accessibilityRole="header" style={styles.cardTitle}>Thuốc tham khảo</Text>
-              {result.recommendedMedicines.map((med) => (
-                <View key={med.id} style={styles.medItem}>
-                  <Text style={styles.medName}>{med.name}</Text>
-                  {med.activeIngredient && <Text style={styles.caption}>{`Hoạt chất: ${med.activeIngredient}`}</Text>}
-                  {med.usageInstructions && <Text style={styles.bodyText}>{med.usageInstructions}</Text>}
-                  {med.warnings && <Text style={styles.caption}>{`Lưu ý: ${med.warnings}`}</Text>}
-                  {med.source && <Text style={styles.caption}>{`Nguồn: ${med.source}`}</Text>}
-                </View>
-              ))}
+              {result.recommendedMedicines.map((item, idx) => {
+                const med = resolveMedicineInfo(item, idx);
+                return (
+                  <View key={med.key} style={styles.medItem}>
+                    <Text style={styles.medName}>{med.name}</Text>
+                    {med.activeIngredient && <Text style={styles.caption}>{`Hoạt chất: ${med.activeIngredient}`}</Text>}
+                    {med.usageInstructions && <Text style={styles.bodyText}>{med.usageInstructions}</Text>}
+                    {med.warnings && <Text style={styles.caption}>{`Lưu ý: ${med.warnings}`}</Text>}
+                    {med.source && <Text style={styles.caption}>{`Nguồn: ${med.source}`}</Text>}
+                  </View>
+                );
+              })}
             </View>
           )}
 
@@ -175,9 +237,32 @@ export function DiagnosisResultScreen({
             </View>
           )}
 
-          <ActionButton label="Chẩn đoán mới" variant="secondary" onPress={onNewDiagnosis} />
+          <ActionButton label="Chẩn đoán mới" variant="secondary" onPress={() => requestExit(onNewDiagnosis)} />
         </View>
       </ScrollView>
+
+      {shouldPromptProfileOnExit && (
+        <>
+          <ConfirmDialog
+            visible={pendingExit !== null && !pickerVisible}
+            title="Lưu vào hồ sơ nông nghiệp?"
+            message="Kết quả chẩn đoán này chưa được gắn vào hồ sơ nào. Bạn có muốn chọn hồ sơ để lưu lại không?"
+            confirmLabel="Chọn hồ sơ"
+            cancelLabel="Thoát không lưu"
+            busy={assignBusy}
+            error={assignError}
+            onConfirm={() => setPickerVisible(true)}
+            onCancel={dismissPromptAndExit}
+          />
+          <ProfilePickerSheet
+            visible={pickerVisible}
+            profiles={profiles}
+            selectedProfileId={currentProfileId}
+            onSelect={(id) => void handleSelectProfile(id)}
+            onClose={() => setPickerVisible(false)}
+          />
+        </>
+      )}
     </SafeAreaView>
   );
 }

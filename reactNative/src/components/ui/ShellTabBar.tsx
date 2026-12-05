@@ -6,10 +6,14 @@ import { theme } from '@/theme/tokens';
 export interface ShellTabBarProps {
   state: { index: number; routes: readonly { key: string; name: string; params?: object }[] };
   descriptors: Record<string, { options: { title?: string } }>;
-  navigation: {
+  navigation?: {
     emit: (event: { type: 'tabPress' | 'tabLongPress'; target: string; canPreventDefault?: boolean }) => { defaultPrevented?: boolean };
     navigate: (name: string, params?: object) => void;
   };
+  emitter?: {
+    emit: (event: { type: 'tabPress' | 'tabLongPress'; target: string; canPreventDefault?: boolean }) => { defaultPrevented?: boolean };
+  };
+  navigateToTab?: (routeKey: string) => void;
 }
 
 const tabIcons: Record<string, ImageSourcePropType> = {
@@ -20,9 +24,10 @@ const tabIcons: Record<string, ImageSourcePropType> = {
   account: require('../../../assets/shell/tab-account.png'),
 };
 
-export function ShellTabBar({ state, descriptors, navigation }: ShellTabBarProps) {
+export function ShellTabBar({ state, descriptors, navigation, emitter, navigateToTab }: ShellTabBarProps) {
   const insets = useSafeAreaInsets();
   const paddingBottom = Math.max(insets.bottom, theme.spacing.lg);
+  const emitTabEvent = navigation?.emit ?? emitter?.emit;
 
   return (
     <View style={[styles.container, { paddingBottom }]}>
@@ -35,9 +40,13 @@ export function ShellTabBar({ state, descriptors, navigation }: ShellTabBarProps
           const icon = tabIcons[route.name];
 
           function handlePress() {
-            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!focused && !event.defaultPrevented) {
-              navigation.navigate(route.name, route.params);
+            const event = emitTabEvent?.({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!focused && !event?.defaultPrevented) {
+              if (navigateToTab) {
+                navigateToTab(route.key);
+              } else {
+                navigation?.navigate(route.name, route.params);
+              }
             }
           }
 
@@ -48,7 +57,7 @@ export function ShellTabBar({ state, descriptors, navigation }: ShellTabBarProps
               accessibilityLabel={label}
               accessibilityState={{ selected: focused }}
               onPress={handlePress}
-              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+              onLongPress={() => emitTabEvent?.({ type: 'tabLongPress', target: route.key })}
               style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
             >
               <View style={[
