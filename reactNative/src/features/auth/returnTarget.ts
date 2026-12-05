@@ -7,6 +7,7 @@ export const ALLOWED_RETURN_TARGETS = [
   '/diagnosis/result',
   '/home',
   '/account',
+  '/notifications',
 ] as const;
 
 export type AllowedReturnTarget = (typeof ALLOWED_RETURN_TARGETS)[number];

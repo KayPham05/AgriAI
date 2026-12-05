@@ -34,8 +34,9 @@ function MemberAccount({userId,embedded}:{userId:string;embedded:boolean}) {
   return <AccountScreen guest={false} state={state} notice={null} onRetry={()=>{refresh();}}
     onLogout={()=>void logout()} busy={isEndingSession} logoutError={signOutError}
     onHome={embedded?undefined:()=>router.replace('/home')} onLogin={()=>{}} onRegister={()=>{}}
-    availableDestinations={['edit-account','security','profiles']}
-    onOpenDestination={destination=>destination==='profiles'?router.push('/profiles'):
+    availableDestinations={['edit-account','security','profiles','notifications','settings','help']}
+    onSettings={()=>router.push('/device-settings')} onHelp={()=>router.push('/help')}
+    onOpenDestination={destination=>destination==='notifications'?router.push('/notifications'):destination==='profiles'?router.push('/profiles'):
       router.push({pathname:'/account-settings',params:{section:destination==='edit-account'?'edit':'security'}})}/>;
 }
 
@@ -46,6 +47,7 @@ export function AccountFeature({embedded=false}:{embedded?:boolean} = {}) {
   if(session.status!=='guest')return null;
   const authenticate=(mode:'login'|'register')=>router.push({pathname:'/login',params:{returnTo:embedded?'/(tabs)/account':'account',mode}});
   return <AccountScreen guest notice={guestNotice} onHome={embedded?undefined:()=>router.replace('/')}
+    onSettings={()=>router.push('/device-settings')} onHelp={()=>router.push('/help')}
     onDeletionStatus={()=>router.push('/account-deletion')}
     onLogin={()=>authenticate('login')} onRegister={()=>authenticate('register')}/>;
 }
