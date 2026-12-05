@@ -1,9 +1,9 @@
 # AGRI-200 — Database and Backend migration
 
-- **Trạng thái** In Progress. Bước 3 backend .NET đã triển khai, tự review và kiểm chứng local, chờ review trước Bước 4.
+- **Trạng thái** In Progress. Bước 4 và Tests/CI đã triển khai, kiểm chứng local và đóng gói commit theo yêu cầu. GitHub Actions chờ kiểm chứng sau push.
 - **Nhánh** `AGRI-200-database-backend-migration`, tạo từ `origin/main` tại `91616bc35b40850a23f3724561caf9b9140c7610`.
 - **Bằng chứng hiện tại** Sau khi chốt 502 cho predict, backend pass 252 Unit, 82 Integration và 324 API. Build cuối sạch. Bằng chứng AI Bước 2 được giữ bên dưới. [Đặc tả](spec.md)
-- **Tiếp theo** Review Bước 3 trước khi triển khai frontend theo [plan triển khai](../../plans/AGRI-200-gsmocnn-v8-plan.md).
+- **Tiếp theo** Theo dõi CI trên GitHub sau push và xử lý các điều kiện nghiệm thu còn mở theo [plan triển khai](../../plans/AGRI-200-gsmocnn-v8-plan.md).
 
 [Đặc tả để review](spec.md) · [Nhật ký công việc](../../task-logs/AGRI-200/AGRI-200-database-backend-migration.md)
 
@@ -113,3 +113,54 @@ dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-bu
 - **Verified** Build 0 warning/error. Pass **252/252 Unit**, **82/82 Integration**, **324/324 API**. Unit và API test luồng predict đổi kỳ vọng sang 502, không có `code`, không ghi DB/R2. [Unit](../../../.cache/agri-200-backend-step3/predict502-Unit.log) · [Integration](../../../.cache/agri-200-backend-step3/predict502-Integration.log) · [API](../../../.cache/agri-200-backend-step3/predict502-Api.log)
 - **Remaining** Bước 4 frontend. CI, full stack với checkpoint thật và bộ ảnh độc lập chưa nghiệm thu.
 
+### [2026-12-05 20:11 +07:00] Đưa ba ảnh demo vào fixture checkpoint
+
+- **Changed** Thêm `ca_chua_chay_la.jpg`, `la_lua.jpg`, `la_xoai.jpg` (byte-identical với bản chạy tham chiếu) vào `ai/tests/checkpoint/fixtures/gsmocnn_v8_demo/`. [Test checkpoint](../../../ai/tests/checkpoint/test_real_checkpoint.py) mặc định đọc thư mục này, biến `AGRIVISION_GSMOCNN_V8_SMOKE_DIR` chỉ để ghi đè. Bỏ `ca_chua_khoe_manh.jpg` vì ảnh có watermark và số điện thoại của website bên thứ ba.
+- **Verified** Trong image `agriai-ai-service:agri200-step2` (mount repo chỉ đọc, `--network none`), checkpoint test pass **5/5** không cần biến môi trường. [Log](../../../.cache/agri-200-gsmocnn-v8/fixtures/checkpoint-3-images.log)
+- **Remaining** Cần ảnh cà chua khỏe có giấy phép rõ ràng cho test và ảnh mẫu frontend. Nguồn và quyền sử dụng của ba ảnh đã thêm do người dùng chịu trách nhiệm xác nhận. Chưa commit theo yêu cầu.
+
+### [2026-12-05 20:40 +07:00] Bước 4 frontend chỉ chẩn đoán cà chua
+
+- **Changed** Frontend giữ khóa catalog gốc (`catalogKey = record.name`); hộp thoại cây hỗ trợ ở Diagnose chỉ lấy `Ca_chua` qua [`diagnosisScope.ts`](../../../frontend/src/features/diagnosis/diagnosisScope.ts), danh mục tra cứu vẫn đa cây. Trang Diagnose và luồng nhúng hiển thị “Hiện chỉ hỗ trợ chẩn đoán lá cà chua.”. `422 UNSUPPORTED_SPECIES` hiện hướng dẫn chọn ảnh lá cà chua. `guest/save` giữ `code`; token cũ ngoài phạm vi bị xóa khỏi bản nháp và người dùng được hướng dẫn phân tích lại, lỗi dịch vụ vẫn cho retry. Ảnh mẫu đổi sang `frontend/src/assets/diagnosis/ca_chua_chay_la.jpg` (cùng byte với fixture checkpoint), vẫn không tự gửi suy luận.
+- **Verified** `typecheck`, `lint` sạch; `test:coverage` 82 file, 583 test pass, branch coverage 74,13%; `build` thành công.
+- **Remaining** Ảnh cà chua khỏe có giấy phép; Bước 5 Tests & CI, full stack với checkpoint thật. Chưa commit.
+
+### [2026-12-05 20:38 +07:00] Bổ sung test hộp thoại Diagnose qua route
+
+- **Changed** Thêm [integration test hộp thoại cấp trang](../../../frontend/tests/integration/diagnosis/DiagnoseSupportedPlants.test.tsx). Render `DiagnoseRoute` với provider thật, đi qua `useActivePlants` và `getPlants`, cấp response catalog gồm cà chua/cà phê/lúa. Sau lỗi ảnh ngoài phạm vi, thao tác mở hộp thoại và assert đúng một mục cà chua, không có cà phê hoặc lúa.
+- **Verified** Test mới pass. Đã tạm bypass bộ lọc trong riêng file test mới để kiểm tra độ nhạy, test fail đúng vì thấy 3 mục thay vì 1, sau đó khôi phục nguyên trạng. Full frontend suite pass **83 file, 584/584 test**. `corepack pnpm typecheck` và `corepack pnpm lint` pass. [Log full suite local](../../../.cache/agri-200-dialog-test/full-suite.log) · [Log kiểm tra bypass](../../../.cache/agri-200-dialog-test/filter-bypass.log)
+- **Phạm vi** Test dùng API giả lập và Image decoder giả lập trong jsdom, kiểm việc nối route/hook/API mapper/bộ lọc/hộp thoại. Lượt trình duyệt trước đã kiểm trực tiếp catalog thật 10 cây, hộp thoại chỉ có cà chua và inference thật với ảnh demo. Các phần đăng nhập/lưu tài khoản chưa được kiểm trên trình duyệt trong lượt này.
+- **Remaining** Review Bước 4 trước Bước 5 Tests & CI. Coverage không đo lại trong lượt chỉ thêm test này.
+
+Ghi chú thời gian: mốc 20:40 trong bản ghi trước đi trước giờ thực tế của lượt kiểm thử này. Giữ nguyên bản ghi cũ và ghi lượt mới theo giờ thực tế.
+
+### [2026-12-05 21:01 +07:00] Bước 5 Tests, CI và smoke GSMOCNN v8
+
+- **Changed** Thêm [`download_gsmocnn_v8.sh`](../../../.github/scripts/download_gsmocnn_v8.sh) tải `gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json` từ revision `ca3603b…` và kiểm SHA-256; `compose-smoke` và `live-contract` dùng chung script thay cho gói ConvNeXt cũ. `compose-smoke` kiểm ảnh `ca_chua_chay_la.jpg` trả `200` với nhãn/Top-K cà chua hợp lệ và `rice-leaf-cutout.png` trả `422 UNSUPPORTED_SPECIES` ở FastAPI và qua Next.js proxy → backend; thêm cấu hình R2 giả vì backend từ chối dự đoán khi thiếu cấu hình R2 (luồng khách không upload). `runtime.json`, `live_smoke.py`, `live_diagnosis.py`, `live_prediction_profile.py` đổi ảnh PNG tổng hợp/ảnh ớt sang ảnh cà chua. `LIVE-DIAGNOSIS-HEALTHY` bị skip có lý do cho tới khi có ảnh cà chua khỏe được cấp phép qua `AGRIVISION_HEALTHY_TOMATO_FIXTURE`. `RealCheckpointApiTests` dùng ảnh cà chua cho ca thành công và thêm ca `422` không ghi DB.
+- **Verified** Script tải chạy sạch vào thư mục tạm, cả ba artifact `OK`. Bước `compose-smoke` chạy local trên Compose project cô lập (cổng AI 28000, shim `python3`) exit `0`. [Log](../../../.cache/agri-200-gsmocnn-v8/step5/compose-smoke.log) · [Artifact](../../../.cache/agri-200-gsmocnn-v8/step5/compose-artifacts/). `RealCheckpoint` với FastAPI loopback: 2/2 pass. [Log](../../../.cache/agri-200-gsmocnn-v8/step5/real-checkpoint.log). Adapter `API-PRED-GUEST-01` trên stack Compose: `Passed`. Unit test testcase workflow 168 pass, `sync --dry-run` chạy được.
+- **Remaining** GitHub Actions chưa chạy. Live Playwright (`live_*`) chưa chạy vì cần mật khẩu demo user. Thiếu ảnh cà chua khỏe có giấy phép và bộ ảnh độc lập để quyết định bật model. Chưa commit.
+
+### [2026-12-05 21:30 +07:00] Live Playwright trên stack Compose cô lập
+
+- **Changed** Không đổi mã. Dựng stack cô lập (Compose project `agri200-live`, cổng 55433/28001) với migration riêng, seed demo user bằng override ngoài repo (`ASPNETCORE_ENVIRONMENT=Development` chỉ cho stack này) và Mailpit từ `docker-compose.e2e.yml`. Mật khẩu demo lấy từ `.env`, không ghi vào file tracked.
+- **Verified** `run_live_suite.py`: 13 test, 10 pass, 1 skip có lý do (`run_healthy`, chưa có ảnh cà chua khỏe được cấp phép), 2 fail. Pass gồm: `live_smoke`, `live_account`, `live_diagnosis`, `live_prediction_profile`, `live_agricultural_profile`, `live_admin`, `live_catalog_admin`, `live_email_auth`, `run_catalog[plants]`, `run_catalog[diseases]`.
+- **Remaining** Hai fail `run_catalog[medicines]` và `run_catalog[knowledge]` vì DB mới có 0 thuốc và 0 tài liệu kiến thức (chỉ có 10 cây); cần dữ liệu catalog trước khi chạy lại. `run_healthy` cần ảnh cà chua khỏe có giấy phép. Chưa commit.
+
+### [2026-12-05 22:00 +07:00] Mở app thật kiểm tra Bước 4 trên trình duyệt
+
+- **Changed** Không đổi mã. Dựng lại stack cô lập và mở `/diagnose` trong trình duyệt tích hợp của app.
+- **Verified** Trang hiển thị "Hiện chỉ hỗ trợ chẩn đoán lá cà chua." Ảnh mẫu cà chua tải đúng, chỉ phân tích sau khi bấm "Phân tích ngay". Kết quả: Cà chua · Chay la som 69.4%, Top-3 Moc suong 1.4%, Dom la Septoria 1.0%, khớp tham chiếu. Ảnh lá lúa bị từ chối với thông báo "Hệ thống chỉ chẩn đoán lá cà chua. Vui lòng chọn ảnh lá cà chua rõ nét.", kèm nút "Xem danh sách cây hỗ trợ" và "Chọn mẫu thử". Hộp thoại danh sách chỉ có "Cà chua". Bằng chứng là nội dung trang đọc qua trình duyệt, không lưu ảnh chụp.
+- **Remaining** Phần "Triệu chứng nhận diện" và "Khuyến nghị xử lý" hiện "Thông tin đang được cập nhật" vì DB test chưa có dữ liệu mô tả. Dòng "0.0 MB" của ảnh mẫu là lỗi hiển thị nhỏ, cần sửa để làm tròn kích thước. Chưa commit.
+
+### [2026-12-05 22:20 +07:00] Sửa hiển thị dung lượng ảnh nhỏ
+
+- **Changed** Thêm `formatImageSize` ([mã](../../../frontend/src/features/diagnosis/formatImageSize.ts)): dưới 0,1 MB hiển thị KB thay vì "0.0 MB".
+- **Verified** Typecheck sạch; unit test định dạng và test chẩn đoán pass; full suite và build chạy lại theo kết quả trong lượt này. Chưa kiểm tra lại trên trình duyệt.
+- **Remaining** Dữ liệu mô tả và khuyến nghị bệnh trong DB test. Chưa commit.
+
+### [2026-12-05 22:44 +07:00] Kiểm chứng trước commit và push
+
+- **Changed** Frontend Bước 4 được commit tại `05a7771` (`feat(web): AGRI-200 limit diagnosis UI to tomato leaves`). Gom riêng thay đổi fixture, kiểm thử checkpoint thật, live E2E, workflow và downloader GSMOCNN v8 vào commit CI tiếp theo. File bàn giao local được loại khỏi staging theo yêu cầu.
+- **Verified** Lượt kiểm tra trước commit pass typecheck, lint, **84 file / 585 test frontend** và build Next.js. Backend build **0 warning, 0 error**. Testcase workflow chạy từ thư mục package pass **168/168**. Python AST, YAML của hai workflow, JSON runtime và `bash -n` downloader đều hợp lệ. Hook commit frontend đã chạy kiểm tra bí mật và báo không có leak.
+- **Diễn biến kiểm thử** Lượt full frontend đầu tiên có timeout 5 giây ở `AdminOverview` khi cùng chạy build backend và testcase workflow. Chạy riêng `AdminOverview` pass 2/2, sau đó full suite pass 585/585. Bộ test không được sửa để né timeout. Lượt testcase workflow đầu chạy sai cwd gây lỗi import, đã chạy lại từ đúng thư mục package.
+- **Remaining** GitHub Actions cần được kiểm tra sau push. Giữ các giới hạn Live Playwright đã ghi trước đó gồm hai ca catalog thuốc/tài liệu fail vì DB test thiếu dữ liệu và một ca cà chua khỏe skip vì thiếu ảnh được cấp phép.

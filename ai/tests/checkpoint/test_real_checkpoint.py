@@ -1,4 +1,4 @@
-"""Explicit artifact-backed parity checks using the local GSMOCNN v8 demo set."""
+"""Explicit artifact-backed parity checks using the GSMOCNN v8 demo fixtures."""
 
 import io
 import os
@@ -13,9 +13,9 @@ from ai.service.app import create_app
 from ai.service.gsmocnn_v8 import CLASS_NAMES, OUTSIDE_INDEX
 
 ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "gsmocnn_v8_demo"
 REFERENCE_TOP_THREE = {
     "ca_chua_chay_la.jpg": ((0, 0.693585), (10, 0.261890), (6, 0.014143)),
-    "ca_chua_khoe_manh.jpg": ((4, 0.607182), (8, 0.302041), (9, 0.030047)),
     "la_lua.jpg": ((10, 0.999635), (0, 0.000058), (1, 0.000048)),
     "la_xoai.jpg": ((10, 0.999881), (0, 0.000023), (2, 0.000016)),
 }
@@ -24,9 +24,7 @@ REFERENCE_TOP_THREE = {
 class RealCheckpointTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        fixture_dir = os.getenv("AGRIVISION_GSMOCNN_V8_SMOKE_DIR")
-        if not fixture_dir:
-            raise AssertionError("Set AGRIVISION_GSMOCNN_V8_SMOKE_DIR to the AGRI-200 demo directory")
+        fixture_dir = os.getenv("AGRIVISION_GSMOCNN_V8_SMOKE_DIR") or DEFAULT_FIXTURE_DIR
         cls.images = {name: Path(fixture_dir) / name for name in REFERENCE_TOP_THREE}
         for image in cls.images.values():
             if not image.is_file():
@@ -65,7 +63,7 @@ class RealCheckpointTests(unittest.TestCase):
         return scores
 
     def test_tomato_jpegs_match_reference_and_both_http_contracts(self):
-        for name in ("ca_chua_chay_la.jpg", "ca_chua_khoe_manh.jpg"):
+        for name in ("ca_chua_chay_la.jpg",):
             with self.subTest(fixture=name):
                 image = self.images[name]
                 scores = self.assert_reference(image)[:10]

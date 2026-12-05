@@ -2,7 +2,7 @@
 
 - **Owner** Chưa xác nhận | **Branch** `AGRI-200-database-backend-migration` | **Pull request** Pending
 - **Report** [README.md](../../reports/AGRI-200/README.md) | **Status** In Progress
-- **Next / Blocker** Triển khai frontend ở Bước 4.
+- **Next / Blocker** Đóng gói commit và push theo yêu cầu, sau đó kiểm chứng CI GitHub. Thiếu ảnh cà chua khỏe có giấy phép.
 
 ## Log
 
@@ -102,3 +102,52 @@
 - **Verified** Build sạch, pass 252/252 Unit, 82/82 Integration, 324/324 API. [Bằng chứng](../../reports/AGRI-200/README.md)
 - **Remaining** Bước 4 frontend.
 
+### [2026-12-05 20:11 +07:00] Đưa ba ảnh demo vào fixture checkpoint
+
+- **Changed** Ba ảnh demo không watermark vào fixture repo; test checkpoint mặc định dùng fixture này. Bỏ ảnh cà chua khỏe có watermark.
+- **Verified** Checkpoint test pass 5/5 trong image AI Bước 2. [Bằng chứng](../../reports/AGRI-200/README.md)
+- **Remaining** Ảnh cà chua khỏe có giấy phép rõ ràng; Bước 4 frontend. Chưa commit.
+
+### [2026-12-05 20:40 +07:00] Bước 4 frontend chỉ chẩn đoán cà chua
+
+- **Changed** Lọc cây chẩn đoán theo `catalogKey === 'Ca_chua'`, thông báo phạm vi ở trang và luồng nhúng, copy lỗi `UNSUPPORTED_SPECIES`, xử lý guest/save bị từ chối, đổi ảnh mẫu sang ảnh cà chua đã kiểm chứng.
+- **Verified** Frontend typecheck, lint, 583 test (coverage nhánh 74,13%) và build pass. [Bằng chứng](../../reports/AGRI-200/README.md)
+- **Remaining** Bước 5 Tests & CI. Chưa commit.
+
+### [2026-12-05 20:38 +07:00] Bổ sung test hộp thoại Diagnose qua route
+
+- **Changed** Bổ sung integration test render trang với catalog nhiều cây, mở hộp thoại và kiểm chỉ có cà chua qua route/hook/mapper thật.
+- **Verified** Test mới pass và bắt được bypass bộ lọc (3 mục thay vì 1). Full frontend suite 83 file, 584/584 test pass, typecheck/lint sạch. [Bằng chứng](../../reports/AGRI-200/README.md)
+- **Remaining** Review Bước 4 trước Bước 5. Integration test dùng API giả lập; lượt browser inference thật được thực hiện trước đó.
+
+Ghi chú thời gian: mốc 20:40 trong bản ghi trước đi trước giờ thực tế của lượt kiểm thử này. Giữ nguyên bản ghi cũ và ghi lượt mới theo giờ thực tế.
+
+### [2026-12-05 21:01 +07:00] Bước 5 Tests, CI và smoke GSMOCNN v8
+
+- **Changed** Script tải/kiểm checksum GSMOCNN v8 dùng chung cho `compose-smoke` và `live-contract`; smoke kiểm `200` cà chua và `422 UNSUPPORTED_SPECIES` ở FastAPI lẫn proxy; fixture live/testcase chuyển sang ảnh cà chua; RealCheckpoint thêm ca từ chối.
+- **Verified** Compose smoke local exit 0, RealCheckpoint 2/2, `API-PRED-GUEST-01` Passed, 168 test workflow pass. [Bằng chứng](../../reports/AGRI-200/README.md)
+- **Remaining** CI GitHub, live Playwright, ảnh cà chua khỏe có giấy phép. Chưa commit.
+
+### [2026-12-05 21:30 +07:00] Live Playwright trên stack Compose cô lập
+
+- **Changed** Không đổi mã; chạy live suite trên stack cô lập có seed demo user và Mailpit.
+- **Verified** 10/13 pass, 1 skip có lý do. Hai fail catalog medicines/knowledge do DB mới rỗng. [Bằng chứng](../../reports/AGRI-200/README.md)
+- **Remaining** Dữ liệu catalog thuốc/kiến thức; ảnh cà chua khỏe có giấy phép. Chưa commit.
+
+### [2026-12-05 22:00 +07:00] Kiểm tra Bước 4 trên app thật
+
+- **Changed** Không đổi mã; kiểm tra thủ công trên trình duyệt tích hợp.
+- **Verified** Ảnh mẫu cà chua 69.4% Chay la som; ảnh lúa bị từ chối với thông báo hướng dẫn chọn ảnh cà chua; hộp thoại cây hỗ trợ chỉ có Cà chua. [Bằng chứng](../../reports/AGRI-200/README.md)
+- **Remaining** Dữ liệu mô tả bệnh và khuyến nghị trong DB test; hiển thị "0.0 MB" của ảnh mẫu. Chưa commit.
+
+### [2026-12-05 22:20 +07:00] Sửa hiển thị dung lượng ảnh nhỏ
+
+- **Changed** Ảnh dưới 0,1 MB hiển thị KB thay vì "0.0 MB".
+- **Verified** Typecheck, unit test và integration test diagnosis pass; full suite và build chạy lại trong lượt này. [Bằng chứng](../../reports/AGRI-200/README.md)
+- **Remaining** Dữ liệu mô tả bệnh trong DB test. Chưa commit.
+
+### [2026-12-05 22:44 +07:00] Kiểm chứng trước commit và push
+
+- **Changed** Commit frontend `05a7771`, chuẩn bị commit riêng Tests/CI và push nhánh AGRI-200. Loại file bàn giao local khỏi staging.
+- **Verified** Frontend typecheck/lint/build pass, full suite 585/585 sau khi chạy lại timeout AdminOverview. Backend build sạch, testcase workflow 168/168, cú pháp Python/YAML/JSON/shell hợp lệ. [Báo cáo](../../reports/AGRI-200/README.md)
+- **Remaining** Xác nhận remote sau push. CI GitHub và các giới hạn Live Playwright đã ghi ở mục trước cần theo dõi riêng.
