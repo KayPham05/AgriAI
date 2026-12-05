@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { AccessibilityInfo, Animated, PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 
 import { LoginScreen } from '@/features/auth/screens/LoginScreen';
 import type { LoginResult } from '@/features/auth/submitLogin';
@@ -7,6 +7,25 @@ import { fillCaptcha } from './captchaInput';
 import { readRegistrationTerms } from './readRegistrationTerms';
 
 afterEach(() => jest.restoreAllMocks());
+
+it('returns from OTP to Login through the existing cancellation action on an edge swipe', async () => {
+  const gestures = jest.spyOn(PanResponder, 'create');
+  const onBack = jest.fn();
+  await render(<LoginScreen onBack={onBack}
+    onSubmit={async () => ({ kind: 'otp-required', challengeId: 'gesture-challenge' })}
+    otp={{ verify: jest.fn(), resend: jest.fn() }} />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'guest@example.test');
+  await fireEvent.changeText(screen.getByLabelText('Mật khẩu'), 'password');
+  await fillCaptcha();
+  await userEvent.setup().press(screen.getByRole('button', { name: 'Đăng nhập' }));
+  expect(screen.getByLabelText('Mã xác minh 8 số')).toBeVisible();
+  const handlers = gestures.mock.calls[0][0];
+  await act(() => handlers.onPanResponderRelease?.({} as GestureResponderEvent,
+    { x0: 10, dx: 100, dy: 0, vx: 0.3, numberActiveTouches: 0 } as PanResponderGestureState));
+  expect(screen.queryByLabelText('Mã xác minh 8 số')).toBeNull();
+  expect(screen.getByLabelText('Email')).toBeVisible();
+  expect(onBack).not.toHaveBeenCalled();
+});
 
 it('animates the opening and the new fields when switching tabs', async () => {
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);

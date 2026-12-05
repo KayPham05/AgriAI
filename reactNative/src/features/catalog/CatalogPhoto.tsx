@@ -3,26 +3,22 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '@/theme/tokens';
 
-import { catalogOrigin } from './catalogApi';
-import { serverCatalogPhoto, type ReferencePhoto } from './catalogPhotos';
+import type { ReferencePhoto } from './catalogPhotos';
 
-export function CatalogPhoto({ category, id, title, imageUrl, reference, thumbnail = false }: {
+export function CatalogPhoto({ category, title, reference, thumbnail = false }: {
   category: 'plants' | 'diseases'; id: string; title: string; imageUrl?: string | null;
-  reference?: ReferencePhoto; thumbnail?: boolean;
+  reference?: ReferencePhoto; thumbnail?: boolean; local?: boolean;
 }) {
-  const [remoteFailed, setRemoteFailed] = useState(false);
   const [referenceFailed, setReferenceFailed] = useState(false);
-  const remote = serverCatalogPhoto(catalogOrigin(process.env.EXPO_PUBLIC_API_URL, __DEV__), category, id, imageUrl);
-  const useRemote = remote && !remoteFailed;
-  const source = useRemote ? remote : !referenceFailed ? reference?.source : undefined;
+  const source = !referenceFailed ? reference?.source : undefined;
   if (!source) return thumbnail
     ? <Image accessible={false} source={category === 'plants' ? require('../../../assets/shell/sprout.png') : require('../../../assets/shell/bug.png')} style={styles.icon} />
     : <Text style={styles.note}>Ảnh chưa có hoặc không thể tải.</Text>;
   return <View style={thumbnail ? styles.thumbnail : styles.frame}>
-    <Image accessibilityLabel={`Ảnh ${title}`} accessibilityHint={!useRemote ? reference?.note : undefined} source={source}
+    <Image accessibilityLabel={`Ảnh ${title}`} accessibilityHint={reference?.note} source={source}
       style={thumbnail ? styles.smallPhoto : styles.photo} resizeMode={thumbnail ? 'cover' : 'contain'}
-      onError={() => useRemote ? setRemoteFailed(true) : setReferenceFailed(true)} />
-    {!thumbnail && !useRemote && reference?.note && <Text style={styles.note}>{reference.note}</Text>}
+      onError={() => setReferenceFailed(true)} />
+    {!thumbnail && reference?.note && <Text style={styles.note}>{reference.note}</Text>}
   </View>;
 }
 

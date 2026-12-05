@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { useNavigationSwipe } from '@/components/navigation/SwipeNavigation';
 import { DeleteAccountPreview } from '@/features/account/screens/DeleteAccountPreview';
 import {
   loadAccount, updateAccountName, uploadAccountAvatar, getAccountSecurity,
@@ -57,7 +58,8 @@ function Field({label,value,onChange,secure=false,code=false,disabled=false,help
 }
 
 function Page({section,onBack,children,footer}: {section:AccountSection;onBack:()=>void;children:ReactNode;footer?:ReactNode}) {
-  return <SafeAreaView style={styles.page}>
+  const swipeBack = useNavigationSwipe('back', onBack);
+  return <SafeAreaView style={styles.page} {...swipeBack}>
     <View style={styles.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.back}>
         <Image accessible={false} source={require('../../../../assets/login/back.png')} style={styles.icon}/>
