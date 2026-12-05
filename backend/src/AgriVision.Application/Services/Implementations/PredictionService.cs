@@ -88,13 +88,13 @@ public class PredictionService : IPredictionService
 
         await using var predictionStream = new MemoryStream(imageBytes, writable: false);
         var aiResult = await _diseasePredictor.PredictAsync(predictionStream, file.FileName, cancellationToken);
-        TomatoDiagnosisScope.EnsureSupported(aiResult.ClassIndex, aiResult.ClassName);
+        TomatoDiagnosisScope.EnsureAiContract(aiResult.ClassIndex, aiResult.ClassName);
         var topItems = aiResult.TopK?.ToArray() ?? throw new InvalidAiResponseException();
         if (topItems.Length == 0 || !float.IsFinite(aiResult.Confidence) || aiResult.Confidence is < 0 or > 1 ||
             topItems.Any(item => item is null || !float.IsFinite(item.Confidence) || item.Confidence is < 0 or > 1))
             throw new InvalidAiResponseException();
         foreach (var item in topItems)
-            TomatoDiagnosisScope.EnsureSupported(item.ClassIndex, item.ClassName);
+            TomatoDiagnosisScope.EnsureAiContract(item.ClassIndex, item.ClassName);
 
         // 3. Find matching PlantDisease in database
         var primaryPlantDisease = await _plantDiseaseRepository.GetByClassIndexAsync(aiResult.ClassIndex, cancellationToken);

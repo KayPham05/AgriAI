@@ -10,6 +10,13 @@ public static class TomatoDiagnosisScope
         "Ca_chua___Virus_xoan_vang_la"
     ];
 
+    // A successful FastAPI response must only carry tomato classes; rejection arrives as a coded 422 instead.
+    public static void EnsureAiContract(int index, string? className)
+    {
+        if (index is < 0 or >= 10 || className != ClassNames[index])
+            throw new InvalidAiResponseException("AI class index/name does not match the tomato contract.");
+    }
+
     public static void EnsureSupported(int? index, string? className)
     {
         // A tomato index paired with any other name is a broken mapping, not a user-facing rejection.

@@ -25,7 +25,7 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public async Task OutsideSpecies_InPrimaryOrTopK_Returns422WithoutSideEffects(bool authenticated, bool secondary)
+    public async Task OutsideSpeciesInSuccessfulAiResponse_Returns502WithoutSideEffects(bool authenticated, bool secondary)
     {
         var predictor = new PredictDouble
         {
@@ -44,10 +44,10 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         var pendingCount = await db.PendingImageUploads.CountAsync();
         using var form = Image();
         using var response = await client.PostAsync("/api/predictions", form);
-        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
         var error = await ApiTestClient.Json(response);
-        error.GetProperty("statusCode").GetInt32().Should().Be(422);
-        error.GetProperty("code").GetString().Should().Be("UNSUPPORTED_SPECIES");
+        error.GetProperty("statusCode").GetInt32().Should().Be(502);
+        error.TryGetProperty("code", out _).Should().BeFalse();
         error.TryGetProperty("guestToken", out _).Should().BeFalse();
         storage.Uploads.Should().Be(0);
         (await db.Predictions.CountAsync()).Should().Be(before);

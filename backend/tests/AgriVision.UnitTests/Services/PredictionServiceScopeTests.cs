@@ -122,7 +122,7 @@ public partial class PredictionServiceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task OutsideClassInPrimaryOrTopK_IsRejectedBeforeCatalogOrSideEffects(bool secondary)
+    public async Task OutsideClassInSuccessfulAiResponse_IsInvalidContractBeforeCatalogOrSideEffects(bool secondary)
     {
         var catalog = new Mock<IPlantDiseaseRepository>(MockBehavior.Strict);
         var storage = new Mock<IImageStorage>(MockBehavior.Strict);
@@ -136,7 +136,7 @@ public partial class PredictionServiceTests
 
         var error = await FluentActions.Invoking(() => service.PredictAsync(CreateFile(), null))
             .Should().ThrowAsync<Exception>();
-        error.Which.GetType().Name.Should().Be("UnsupportedSpeciesException");
+        error.Which.GetType().Name.Should().Be("InvalidAiResponseException");
         catalog.Invocations.Should().BeEmpty();
         storage.Invocations.Should().BeEmpty();
         medicines.Invocations.Should().BeEmpty();
