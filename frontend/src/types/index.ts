@@ -106,6 +106,8 @@ export interface DiseaseSummary {
 export interface Plant {
   id: string;
   backendId?: string;
+  /** Stable backend catalog key, e.g. `Ca_chua`. */
+  catalogKey?: string;
   name: string;
   scientificName: string;
   category:

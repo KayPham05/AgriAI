@@ -111,6 +111,22 @@ describe('guest prediction API transport', () => {
     expect(saved.diagnosis.plant).toBe('Cà chua');
   });
 
+  it('keeps the rejection code when an old guest result is outside the tomato scope', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ statusCode: 422, message: 'Chỉ cà chua', code: 'UNSUPPORTED_SPECIES' }),
+          { status: 422, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+    await expect(saveGuestPrediction('guest-secret', 'owner-jwt')).rejects.toMatchObject({
+      message: 'Chỉ cà chua',
+      code: 'UNSUPPORTED_SPECIES',
+    });
+  });
+
   it('keeps the preview token out of the URL and disables caching', async () => {
     const fetchMock = vi
       .fn()
