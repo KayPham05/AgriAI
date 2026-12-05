@@ -2,5 +2,5 @@
   "state_file": ".cache/testcase-workflow/state.json",
   "health_url": "http://localhost:5080/api/health",
   "guest_prediction_url": "http://localhost:5080/api/predictions",
-  "guest_fixture": "frontend/src/assets/diagnosis/ca_chua_chay_la.jpg"
+  "guest_fixture": "frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg"
 }

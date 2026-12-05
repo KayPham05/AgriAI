@@ -13,7 +13,7 @@ python tools/testcase-workflow/workflow.py run screen
 python tools/testcase-workflow/workflow.py run api
 python tools/testcase-workflow/workflow.py run playwright
 python tools/testcase-workflow/workflow.py check-health --url http://localhost:5000/api/health
-python tools/testcase-workflow/workflow.py check-guest-prediction --url http://localhost:5080/api/predictions --file frontend/src/assets/diagnosis/ca_chua_chay_la.jpg
+python tools/testcase-workflow/workflow.py check-guest-prediction --url http://localhost:5080/api/predictions --file frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg
 ```
 
 The workflow uses stable IDs and preserves summary, template, and legacy tabs. Local state is stored in `.cache/testcase-workflow/state.json`, resolved from `config/runtime.json` against the repository root, and ignored by Git. State writers and locks create missing parent directories. Google Sheets writing is isolated behind explicit per-kind mappings: API -> `Report bug`, Screen -> `Report`, Viewpoint -> `Overview`.

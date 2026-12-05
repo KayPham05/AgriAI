@@ -15,10 +15,21 @@ from ai.service.gsmocnn_v8 import CLASS_NAMES, OUTSIDE_INDEX
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "gsmocnn_v8_demo"
 REFERENCE_TOP_THREE = {
-    "ca_chua_chay_la.jpg": ((0, 0.693585), (10, 0.261890), (6, 0.014143)),
+    "ca_chua_chay_la_som.jpg": ((0, 0.932458), (2, 0.020536), (6, 0.013260)),
+    "ca_chua_dom_la_septoria.jpg": ((1, 0.933012), (0, 0.021754), (3, 0.015348)),
+    "ca_chua_dom_muc_tieu.jpg": ((2, 0.807551), (10, 0.114262), (1, 0.016342)),
+    "ca_chua_dom_vi_khuan.jpg": ((3, 0.868714), (1, 0.072513), (2, 0.042839)),
+    "ca_chua_khoe_manh.jpg": ((4, 0.983455), (7, 0.002820), (6, 0.002354)),
+    "ca_chua_moc_la.jpg": ((5, 0.965595), (6, 0.006796), (3, 0.005442)),
+    "ca_chua_moc_suong.jpg": ((6, 0.961774), (5, 0.009959), (3, 0.005934)),
+    "ca_chua_nhen_do.jpg": ((7, 0.976670), (1, 0.003991), (4, 0.003335)),
+    "ca_chua_virus_kham_la.jpg": ((8, 0.919723), (9, 0.043605), (7, 0.016931)),
+    "ca_chua_virus_xoan_vang_la.jpg": ((9, 0.965758), (8, 0.008196), (7, 0.005303)),
     "la_lua.jpg": ((10, 0.999635), (0, 0.000058), (1, 0.000048)),
     "la_xoai.jpg": ((10, 0.999881), (0, 0.000023), (2, 0.000016)),
 }
+# One accepted fixture per tomato class, so each index 0-9 has a real-image regression.
+TOMATO_FIXTURES = tuple(name for name in REFERENCE_TOP_THREE if name.startswith("ca_chua_"))
 
 
 class RealCheckpointTests(unittest.TestCase):
@@ -63,7 +74,7 @@ class RealCheckpointTests(unittest.TestCase):
         return scores
 
     def test_tomato_jpegs_match_reference_and_both_http_contracts(self):
-        for name in ("ca_chua_chay_la.jpg",):
+        for name in TOMATO_FIXTURES:
             with self.subTest(fixture=name):
                 image = self.images[name]
                 scores = self.assert_reference(image)[:10]
@@ -116,7 +127,7 @@ class RealCheckpointTests(unittest.TestCase):
                         }])
 
     def test_tomato_png_matches_jpeg_and_is_stable_on_repeated_requests(self):
-        image = self.images["ca_chua_chay_la.jpg"]
+        image = self.images["ca_chua_chay_la_som.jpg"]
         with Image.open(image) as decoded:
             output = io.BytesIO()
             decoded.convert("RGB").save(output, format="PNG")

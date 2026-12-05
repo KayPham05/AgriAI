@@ -5,7 +5,6 @@ from __future__ import annotations
 from contextlib import ExitStack
 import os
 import re
-import unittest
 from urllib.parse import urlsplit
 from uuid import UUID
 import sys
@@ -22,8 +21,11 @@ from e2e.live_resources import created_resource
 from e2e.support import FRONTEND_DIR, DEFAULT_BASE_URL, env_value, extract_auth_token, read_dialog_captcha  # noqa: E402
 
 # GSMOCNN v8 only accepts tomato leaves; synthetic images are now rejected as out of scope.
-TOMATO_FIXTURE = FRONTEND_DIR / "src/assets/diagnosis/ca_chua_chay_la.jpg"
+TOMATO_FIXTURE = FRONTEND_DIR / "src/assets/diagnosis/ca_chua_chay_la_som.jpg"
 HEALTHY_TOMATO_FIXTURE_ENV = "AGRIVISION_HEALTHY_TOMATO_FIXTURE"
+DEFAULT_HEALTHY_TOMATO_FIXTURE = (
+    FRONTEND_DIR.parent / "ai/tests/checkpoint/fixtures/gsmocnn_v8_demo/ca_chua_khoe_manh.jpg"
+)
 
 
 def run(base_url: str = DEFAULT_BASE_URL) -> None:
@@ -84,11 +86,9 @@ def run(base_url: str = DEFAULT_BASE_URL) -> None:
 
 
 def run_healthy(base_url: str = DEFAULT_BASE_URL) -> None:
-    # No licensed healthy-tomato image is tracked yet, so this journey stays skipped until one is supplied.
+    # Uses the tracked healthy-tomato checkpoint fixture; the env variable only overrides it.
     configured = os.getenv(HEALTHY_TOMATO_FIXTURE_ENV, "").strip()
-    if not configured:
-        raise unittest.SkipTest(f"Set {HEALTHY_TOMATO_FIXTURE_ENV} to a verified healthy tomato leaf image.")
-    fixture = Path(configured)
+    fixture = Path(configured) if configured else DEFAULT_HEALTHY_TOMATO_FIXTURE
     if not fixture.is_file():
         raise FileNotFoundError(f"{HEALTHY_TOMATO_FIXTURE_ENV} does not point to a file: {fixture}")
     with sync_playwright() as playwright:

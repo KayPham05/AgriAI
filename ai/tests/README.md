@@ -25,12 +25,13 @@ python -m unittest ai.tests.checkpoint.test_real_checkpoint -v
 
 The checkpoint command uses `ai/models/checkpoints/gsmocnn-v8/` by default.
 Set `AGRIVISION_GSMOCNN_V8_DIR` to use another local directory for the same pinned
-revision. The demo images `ca_chua_chay_la.jpg`, `la_lua.jpg` and `la_xoai.jpg`
-live in `ai/tests/checkpoint/fixtures/gsmocnn_v8_demo/`; set
+revision. The demo images live in `ai/tests/checkpoint/fixtures/gsmocnn_v8_demo/`:
+one `ca_chua_<condition>.jpg` per tomato class (indices 0–9, including
+`ca_chua_khoe_manh.jpg`) plus the out-of-scope `la_lua.jpg` and `la_xoai.jpg`. Set
 `AGRIVISION_GSMOCNN_V8_SMOKE_DIR` only to use another directory with the same files.
 The test requires those fixtures plus `ensemble.json` and both checkpoints with their
-pinned SHA-256. It performs local smoke and parity checks; a healthy-tomato fixture
-is not included yet.
+pinned SHA-256. It performs local smoke and parity checks with one image per class;
+it is not an accuracy evaluation.
 `python -m unittest discover -s ai/tests -t .` includes every automated group,
 including checkpoint tests, and therefore needs those artifacts.
 

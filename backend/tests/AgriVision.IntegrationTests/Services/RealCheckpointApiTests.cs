@@ -116,7 +116,7 @@ public class RealCheckpointApiTests(AgriVisionFactory factory) : IClassFixture<A
 
     // Fixtures verified against the reference pipeline: tomato early blight is accepted, the rice leaf is rejected.
     private static readonly (string Folder, string Name, string MediaType) TomatoImage =
-        ("diagnosis", "ca_chua_chay_la.jpg", "image/jpeg");
+        ("diagnosis", "ca_chua_chay_la_som.jpg", "image/jpeg");
     private static readonly (string Folder, string Name, string MediaType) OutsideImage =
         ("banner-leaves", "rice-leaf-cutout.png", "image/png");
 

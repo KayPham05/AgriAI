@@ -96,7 +96,7 @@ jobs:
           python3 -c 'import json,sys; h=json.load(sys.stdin); assert h["status"] == "Healthy" and h["checks"]["database"] == "Healthy", h' < .cache/compose/api-health.json
           curl --fail --silent --show-error --max-time 15 http://127.0.0.1:5080/api/health/deps > .cache/compose/ai-health.json
           python3 -c 'import json,sys; assert json.load(sys.stdin)["checks"]["aiService"] == "Healthy"' < .cache/compose/ai-health.json
-          tomato='frontend/src/assets/diagnosis/ca_chua_chay_la.jpg'
+          tomato='frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg'
           outside='frontend/src/assets/banner-leaves/rice-leaf-cutout.png'
           curl --fail --silent --show-error --max-time 60 \
             --form "file=@${tomato};type=image/jpeg" \

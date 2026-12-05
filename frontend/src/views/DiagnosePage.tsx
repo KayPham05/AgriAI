@@ -26,7 +26,7 @@ import {
   isInputIssue,
   type DiagnosisIssue,
 } from '@/features/diagnosis/diagnosisIssues';
-import sampleLeaf from '@/assets/diagnosis/ca_chua_chay_la.jpg';
+import sampleLeaf from '@/assets/diagnosis/ca_chua_chay_la_som.jpg';
 import { DIAGNOSIS_SCOPE_NOTICE } from '@/features/diagnosis/diagnosisScope';
 import { formatImageSize } from '@/features/diagnosis/formatImageSize';
 import {
