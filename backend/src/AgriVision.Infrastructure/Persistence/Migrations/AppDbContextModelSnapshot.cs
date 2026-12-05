@@ -22,6 +22,63 @@ namespace AgriVision.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AgriVision.Domain.Entities.AccountDeletionReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ChallengeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("challenge_id");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("secret_hash");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("account_deletion_receipts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_deletion_receipt_completed", "state <> 'completed' OR (user_id IS NULL AND completed_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_deletion_receipt_expiry", "expires_at > created_at");
+
+                            t.HasCheckConstraint("ck_deletion_receipt_hash", "secret_hash ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_deletion_receipt_state", "state IN ('pending','failed','completed')");
+                        });
+                });
+
             modelBuilder.Entity("AgriVision.Domain.Entities.AdminAuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -805,7 +862,7 @@ namespace AgriVision.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_user_action_tokens_hash", "token_hash ~ '^[0-9a-f]{64}$'");
 
-                            t.HasCheckConstraint("ck_user_action_tokens_purpose", "purpose IN ('EmailVerification', 'PasswordReset', 'TwoFactorSetup', 'TwoFactorDisable', 'TwoFactorLogin', 'PasswordChange')");
+                            t.HasCheckConstraint("ck_user_action_tokens_purpose", "purpose IN ('EmailVerification', 'PasswordReset', 'TwoFactorSetup', 'TwoFactorDisable', 'TwoFactorLogin', 'PasswordChange', 'AccountDeletion')");
                         });
                 });
 
@@ -944,6 +1001,16 @@ namespace AgriVision.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_user_sessions_revocation", "revoked_at IS NULL OR revoked_at >= created_at");
                         });
+                });
+
+            modelBuilder.Entity("AgriVision.Domain.Entities.AccountDeletionReceipt", b =>
+                {
+                    b.HasOne("AgriVision.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("AgriVision.Domain.Entities.AdminAuditLog", b =>

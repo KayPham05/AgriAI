@@ -6,6 +6,13 @@ import { DiagnosisScreen } from '@/features/diagnosis/screens/DiagnosisScreen';
 import { HistoryScreen } from '@/features/history/screens/HistoryScreen';
 
 describe('App shell screens', () => {
+  it('preserves Settings and Help callbacks on the shared Guest account view',async()=>{
+    const onSettings=jest.fn();const onHelp=jest.fn();
+    await render(<AccountScreen onSettings={onSettings} onHelp={onHelp}/>);
+    const user=userEvent.setup();await user.press(screen.getByRole('button',{name:'Cài đặt'}));
+    await user.press(screen.getByRole('button',{name:'Trợ giúp'}));
+    expect(onSettings).toHaveBeenCalledTimes(1);expect(onHelp).toHaveBeenCalledTimes(1);
+  });
   it('renders the four public catalog categories and hands selection to the navigation boundary', async () => {
     const onSelectCategory = jest.fn();
     await render(<CatalogScreen onSelectCategory={onSelectCategory} />);

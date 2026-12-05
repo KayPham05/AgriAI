@@ -20,6 +20,7 @@ public class AppDbContext : DbContext
     public DbSet<PredictionImage> PredictionImages => Set<PredictionImage>();
     public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();
     public DbSet<UserActionToken> UserActionTokens => Set<UserActionToken>();
+    public DbSet<AccountDeletionReceipt> AccountDeletionReceipts => Set<AccountDeletionReceipt>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<AdminAuditLog> AdminAuditLogs => Set<AdminAuditLog>();
     public DbSet<KnowledgeDocument> KnowledgeDocuments => Set<KnowledgeDocument>();

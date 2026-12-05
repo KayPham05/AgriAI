@@ -2,10 +2,11 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { theme } from '@/theme/tokens';
+import { AppTabs } from '@/components/ui/AppTabs';
 
-export function UserHomeScreen({ fullName }: { fullName: string }) {
+export function UserHomeScreen({ fullName,onAccount }: { fullName: string;onAccount?:()=>void }) {
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView edges={['top','left','right']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
           <Text accessibilityRole="header" style={styles.title}>Trang chủ</Text>
@@ -15,6 +16,7 @@ export function UserHomeScreen({ fullName }: { fullName: string }) {
           </View>
         </View>
       </ScrollView>
+      <AppTabs selected="home" onAccount={onAccount}/>
     </SafeAreaView>
   );
 }

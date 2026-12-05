@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { theme } from '@/theme/tokens';
 
-export type WelcomeIntent = 'guest-diagnosis' | 'login' | 'catalog';
+export type WelcomeIntent = 'guest-diagnosis' | 'login' | 'catalog' | 'account';
 
 interface WelcomeScreenProps {
   onNavigate?: (intent: WelcomeIntent) => void;
@@ -85,6 +85,7 @@ export function WelcomeScreen({ onNavigate, availableIntents }: WelcomeScreenPro
               onPress={login}
               accessibilityHint={login ? 'Mở màn hình đăng nhập.' : unavailableHint}
             />
+            {availableIntents?.includes('account')&&<ActionButton label="Tài khoản" variant="secondary" onPress={action('account')}/>}
             <ActionButton
               label="Tra cứu"
               variant="secondary"

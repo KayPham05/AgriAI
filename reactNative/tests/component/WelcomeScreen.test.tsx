@@ -3,6 +3,12 @@ import { fireEvent, render, screen, userEvent } from '@testing-library/react-nat
 import { WelcomeScreen } from '@/features/onboarding/screens/WelcomeScreen';
 
 describe('S02 welcome', () => {
+  it('exposes the installed Guest Account destination without starting authentication', async () => {
+    const onNavigate=jest.fn();
+    await render(<WelcomeScreen onNavigate={onNavigate} availableIntents={['login','account']} />);
+    await userEvent.setup().press(screen.getByRole('button',{name:'Tài khoản'}));
+    expect(onNavigate).toHaveBeenCalledWith('account');
+  });
   it.each([
     ['Chẩn đoán ngay', 'guest-diagnosis'],
     ['Đăng nhập', 'login'],

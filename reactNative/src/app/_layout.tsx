@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useState } from 'react';
 
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
 import { DiagnosisDraftProvider } from '@/features/diagnosis/diagnosisDraft';
@@ -21,8 +22,13 @@ function SessionStack() {
       <Stack.Protected guard={session.status === 'guest'} redirectTo={signedIn ? '/home' : '/'}>
         <Stack.Screen name="login" />
       </Stack.Protected>
+      <Stack.Protected guard={session.status === 'guest' || signedIn} redirectTo="/">
+        <Stack.Screen name="account" />
+        <Stack.Screen name="account-deletion" />
+      </Stack.Protected>
       <Stack.Protected guard={signedIn} redirectTo="/">
         <Stack.Screen name="home" />
+        <Stack.Screen name="account-settings" />
       </Stack.Protected>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="diagnosis/preview" />
@@ -37,14 +43,25 @@ function SessionStack() {
   );
 }
 
+function SessionExperience() {
+  const { session } = useStartupSession();
+  const owner = session.status === 'user' ? session.userId : null;
+  const [scope, setScope] = useState({ owner, generation: 0 });
+  if (scope.owner !== owner) {
+    // Preserve the Guest result through login-to-save. Leaving/changing an
+    // authenticated owner resets both private navigation and diagnosis memory
+    // before the next owner can render the previous owner's data.
+    setScope({ owner, generation: scope.generation + (scope.owner === null ? 0 : 1) });
+  }
+  return <DiagnosisDraftProvider key={scope.generation}><SessionStack /></DiagnosisDraftProvider>;
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <StartupSessionProvider>
-        <DiagnosisDraftProvider>
-          <SessionStack />
-        </DiagnosisDraftProvider>
+        <SessionExperience />
       </StartupSessionProvider>
     </SafeAreaProvider>
   );
