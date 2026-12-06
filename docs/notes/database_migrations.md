@@ -1,5 +1,9 @@
 # PostgreSQL và migration riêng trong Docker
 
+## Cập nhật AGRI-200 — 2026-12-06
+
+Theo quyết định của nhóm, migration `20261206110000_TomatoOnlyCatalog` xóa 9 cây dataset v1.4 không phải cà chua (theo tên), các cặp, công dụng thuốc, liên kết tài liệu và bệnh mồ côi của chúng; trên DB dataset (như DB chính đã kiểm chứng) catalog còn 1 cây `Ca_chua`, 10 cặp (index `0–9`) và 10 bệnh; cây có tên khác 9 tên dataset (ví dụ do admin thêm) được giữ cùng các cặp của nó. Migration một chiều (`Down` ném lỗi): sao lưu bằng `pg_dump -Fc` và restore thử trước `--migrate`; muốn quay lại phải restore bản đó. Migration dừng, không đổi gì, nếu cây bị xóa còn ảnh lưu hoặc snapshot lịch sử thiếu tên cây/bệnh/Top-K. Lịch sử cây cũ đọc qua `result_snapshot`. Đã áp dụng lên DB chính sau khi sao lưu; xem [task log AGRI-200](../task-logs/AGRI-200/AGRI-200-database-backend-migration.md). Mapping 59 lớp v1.4 chỉ còn dùng cho thí nghiệm ConvNeXt-Tiny.
+
 ## Cập nhật AGRI-127 — 2026-10-17
 
 Source bổ sung `20261017084014_DatabaseImprovement` và `20261017084202_OptionalAgriculturalProfiles`: tổng 5 migration, 16 bảng nghiệp vụ. Hai migration mới forward-only để giữ dữ liệu; chạy bằng `--migrate` riêng sau khi backup, HTTP startup không thay đổi. Xem [thiết kế và bằng chứng AGRI-127](../reports/AGRI-127/database_improvement_implementation.md). Các số bảng/test ở phần lịch sử bên dưới thuộc lần chạy AGRI-79, không phải kết quả mới.
@@ -32,10 +36,12 @@ Normal startup không gọi `MigrateAsync()` hoặc seed. Nó đọc lịch sử
 khởi động khi còn migration thiếu. `--migrate` dùng chính assembly đã publish
 trong image, chạy một lần rồi thoát; chạy lại chỉ áp dụng migration chưa có.
 Không cần .NET SDK/EF CLI trên máy triển khai. Migration `DatasetV14Catalog`
-nạp 59 lớp active v1.4 trong mọi môi trường; DB mới không cần import riêng.
-[SQL import](../../database/import_dataset_v1_4_catalog.sql) là tùy chọn đồng bộ
-riêng. Nội dung catalog mới chưa được duyệt; demo seeding chỉ còn tài khoản
-Development khi có cấu hình password rõ.
+nạp 59 lớp active v1.4, sau đó `TomatoOnlyCatalog` thu gọn catalog dataset còn 10 cặp
+cà chua; DB mới không cần import riêng. Không chạy
+[SQL import](../../database/import_dataset_v1_4_catalog.sql) sau `TomatoOnlyCatalog`
+vì nó nạp lại 59 lớp. Nội dung thuốc/tài liệu cà chua nạp bằng
+`--import-catalog-content` (chỉ mục `approved`); hiện chưa mục nào được duyệt.
+Demo seeding chỉ còn tài khoản Development khi có cấu hình password rõ.
 Xem [hướng dẫn migration dùng chung](../docker_database_guide.md) và
 [bằng chứng catalog](../reports/AGRI-79/dataset_v1_4_catalog.md).
 
@@ -133,7 +139,8 @@ email/Google/reset hoặc scheduler. Các phần dữ liệu hỗ trợ chức n
 Ngày 07/10/2026, catalog v1.4 đã được bổ sung qua migration và kiểm tra đủ
 59 lớp; bộ backend đạt 33 unit + 30 integration tests. Xem
 [báo cáo migration catalog](../reports/AGRI-79/catalog_ef_migration.md).
-Kết quả này chưa xác nhận inference thật hoặc GitHub Actions.
+Kết quả này chưa xác nhận inference thật hoặc GitHub Actions. Từ 2026-12-06,
+catalog 59 lớp này đã được `TomatoOnlyCatalog` thu gọn (xem mục cập nhật AGRI-200).
 
 Phần tích hợp database hiện được ghi nhận tại Jira `AGRI-79` và nhánh `AGRI-79-database-integration`. Xem
 [task log AGRI-79](../task-logs/AGRI-79/AGRI-79-database-migrations.md). Giữ output local

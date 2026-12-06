@@ -28,7 +28,7 @@
 **AgriVision AI** là giải pháp công nghệ hỗ trợ nhà nông và kỹ sư nông nghiệp nhận diện sớm bệnh trên lá cây thông qua hình ảnh. Hệ thống kết hợp mô hình thị giác máy tính hiện đại với nền tảng ứng dụng web trực quan, cho phép quản lý lịch sử chẩn đoán theo từng thửa ruộng/khu vực canh tác và tra cứu giải pháp xử lý, thuốc bảo vệ thực vật chính xác.
 
 - **Dữ liệu huấn luyện:** Chuẩn bộ dữ liệu `v1.4` (88.000 ảnh lá cây chất lượng cao).
-- **Mô hình AI:** ConvNeXt-Tiny phân loại đồng thời **10 loại cây** và **59 lớp cây + tình trạng bệnh**.
+- **Mô hình AI:** Dịch vụ chẩn đoán dùng ensemble GSMOCNN v8 cho **10 lớp lá cà chua** (ảnh ngoài phạm vi bị từ chối); catalog dataset trong DB chỉ còn cà chua. ConvNeXt-Tiny (**10 loại cây**, **59 lớp** dataset v1.4) được giữ cho thí nghiệm.
 
 ---
 
