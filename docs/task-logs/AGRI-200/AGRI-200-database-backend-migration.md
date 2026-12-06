@@ -1,8 +1,8 @@
 # AGRI-200 — Database and Backend migration
 
-- **Owner** Chưa xác nhận | **Branch** `AGRI-200-database-backend-migration` | **Pull request** https://github.com/KayPham05/AgriAI/pull/98
+- **Owner** Chưa xác nhận | **Branch** `AGRI-200-database-backend-migration` | **Pull request** https://github.com/KayPham05/AgriAI/pull/100 (PR #98 đã merged)
 - **Report** [README.md](../../reports/AGRI-200/README.md) | **Status** In Progress
-- **Next / Blocker** Chọn người duyệt thật ký `approved` kèm `contentHash` (6 thuốc ưu tiên + `Regalia 12SL`, cùng `Dom_vi_khuan`/`Khoe_manh`) rồi Giai đoạn 4; điều kiện bật model còn lại trong plan v8 chỉ là bộ ảnh độc lập và mức lỗi chấp nhận được (đang tìm ảnh); cập nhật mô tả PR #98.
+- **Next / Blocker** Chọn người duyệt thật ký `approved` kèm `contentHash` (6 thuốc ưu tiên + `Regalia 12SL`, cùng `Dom_vi_khuan`/`Khoe_manh`) rồi Giai đoạn 4; điều kiện bật model còn lại trong plan v8 chỉ là bộ ảnh độc lập và mức lỗi chấp nhận được (đang tìm ảnh); kéo 8 ảnh UI vào mô tả PR #100.
 
 ## Log
 

@@ -110,11 +110,13 @@ snake_case; names must explain their purpose.
 
 ### 3.2. `reports/AGRI-XXX/` structure
 
-Each task has exactly one directory under `reports/`. Its `README.md` is the single entry point and must include:
+Each task has exactly one directory under `reports/`. Its `README.md` must stay **short and simple** (status, key results/tables, source paths — no long prose or raw logs) and include:
 - DoD status (complete or incomplete).
-- Key results or metrics with their source files.
-- Links to detail files in the same directory.
-- Paths to the related source code under `ai/`.
+- Key results or metrics with their source files (short bullets or compact tables).
+- Links to existing detail files in the same directory, if any.
+- Paths to the related source code (under `ai/`, `backend/`, `frontend/`, etc.).
+
+Keep `README.md` concise (typically 1–3 brief bullets or a compact table per update); do **not** create extra `.md` files unnecessarily just to dump verbose notes.
 
 ```text
 docs/reports/AGRI-21/

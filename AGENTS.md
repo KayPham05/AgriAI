@@ -21,7 +21,7 @@ Repository-wide guidance. Explicit user instructions take precedence; report any
 ## Documentation, Jira, and task logs
 
 - Keep secrets, datasets, checkpoints, uploads, backups, generated artifacts, `state.json`, and User Story drafts/interview notes out of Git per `.gitignore`; keep migrations, tests, and task logs tracked. Never invent Jira keys, owners, reviewers, branches, metrics, or experiment results.
-- For every confirmed Jira key, use `docs/reports/AGRI-XXX/README.md` for technical evidence and `docs/task-logs/AGRI-XXX/` for task logs. Never create `README.md` (or any README file) inside `docs/task-logs/<JIRA-KEY>/`.
+- For every confirmed Jira key, keep `docs/reports/AGRI-XXX/README.md` short and simple (status, key metrics/tables, source paths — avoid long prose and do not create extra detail `.md` files unless genuinely needed) and use `docs/task-logs/AGRI-XXX/` for task logs. Never create `README.md` (or any README file) inside `docs/task-logs/<JIRA-KEY>/`.
 - Before handing off changes, opening a PR, or moving Jira to `Done`, update the technical report and task log per `.agents/rules/project_rules.md` (§4): refresh only the top 4–5 line status block, append a chronological `### [YYYY-MM-DD HH:MM +07:00] <Title>` entry (`Changed`, `Verified`, `Remaining`) without deleting or rewriting past entries, link detailed evidence instead of pasting long outputs, and never present an earlier test run as fresh evidence.
 
 ## Git, conventions, and delivery
