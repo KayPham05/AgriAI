@@ -59,6 +59,7 @@ public class CatalogContentFileTests
         result.Errors.Should().BeEmpty();
         var content = result.Content!;
         content.Diseases.Should().HaveCount(10);
+        content.Diseases.Should().OnlyContain(d => d.HasContent, "every tomato class, including Dom_vi_khuan and Khoe_manh, has its own content");
         content.Medicines.Should().HaveCount(23);
         content.Medicines.Sum(m => m.Uses.Count).Should().Be(23);
         content.Documents.Should().HaveCount(10);
@@ -141,12 +142,19 @@ public class CatalogContentFileTests
     }
 
     [Fact]
-    public void Parse_SharedDiseaseRows_MayOnlyCarryConditionType()
+    public void Parse_FormerlySharedDiseaseRows_AcceptFullContent_ButNotPartialContent()
     {
-        var shared = Disease("Ca_chua___Dom_vi_khuan", 3);
-        shared["conditionType"] = "Disease";
+        // The catalog is tomato-only, so these rows may carry tomato content; the import still refuses a row another plant shares.
+        foreach (var (name, index, condition) in new[] { ("Ca_chua___Dom_vi_khuan", 3, "Disease"), ("Ca_chua___Khoe_manh", 4, "Healthy") })
+        {
+            var full = Disease(name, index);
+            full["conditionType"] = condition;
+            CatalogContentFile.Parse(File(disease: full)).Errors.Should().BeEmpty();
 
-        CatalogContentFile.Parse(File(disease: shared)).Errors.Should().Contain(e => e.Contains("shared disease row"));
+            var partial = Disease(name, index);
+            partial.Remove("treatment");
+            CatalogContentFile.Parse(File(disease: partial)).Errors.Should().Contain(e => e.Contains("must be given together"));
+        }
 
         var onlyCondition = new JsonObject
         {

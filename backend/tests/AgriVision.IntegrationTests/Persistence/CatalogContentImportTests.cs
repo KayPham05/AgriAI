@@ -230,6 +230,64 @@ public class CatalogContentImportTests(AgriVisionFactory factory) : IClassFixtur
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SharedDiseaseContent_IsRefusedWhileAnotherPlantSharesTheRow_AndWrittenOnceOnlyTomatoUsesIt(bool sharerActive)
+    {
+        var suffix = Suffix();
+        await using var restore = await Restore.CaptureAsync(Services, suffix);
+        var root = Content(suffix, "Ca_chua___Dom_vi_khuan", 3);
+        root["diseases"]![0]!["conditionType"] = "Disease";
+        root["medicines"] = new JsonArray();
+        root["documents"] = new JsonArray();
+        var path = WriteApproved(root);
+
+        var sharer = $"Shared_{suffix}";
+        Guid sharerPlantId;
+        string? descriptionBefore;
+        await using (var scope = Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var tomatoPair = await db.PlantDiseases.Include(p => p.Disease).SingleAsync(p => p.ClassName == "Ca_chua___Dom_vi_khuan");
+            descriptionBefore = tomatoPair.Disease.Description;
+            var plant = new Plant { Name = sharer };
+            // An inactive pair still owns the row, so it must block the write as well.
+            db.PlantDiseases.Add(new PlantDisease { Plant = plant, DiseaseId = tomatoPair.DiseaseId, IsActive = sharerActive });
+            await db.SaveChangesAsync();
+            sharerPlantId = plant.Id;
+        }
+
+        try
+        {
+            foreach (var dryRun in new[] { true, false })
+            {
+                var refused = await RunAsync(Services, path, dryRun: dryRun);
+                refused.Code.Should().Be(1, refused.Output);
+                refused.Output.Should().Contain("is shared with other plants");
+            }
+            await using var verify = Services.CreateAsyncScope();
+            (await verify.ServiceProvider.GetRequiredService<AppDbContext>().PlantDiseases.AsNoTracking()
+                .Where(p => p.ClassIndex == 3).Select(p => p.Disease.Description).SingleAsync())
+                .Should().Be(descriptionBefore, "content must not overwrite a row another plant still uses");
+        }
+        finally
+        {
+            await using var cleanup = Services.CreateAsyncScope();
+            var cleanupDb = cleanup.ServiceProvider.GetRequiredService<AppDbContext>();
+            await cleanupDb.PlantDiseases.Where(p => p.PlantId == sharerPlantId).ExecuteDeleteAsync();
+            await cleanupDb.Plants.Where(p => p.Id == sharerPlantId).ExecuteDeleteAsync();
+        }
+
+        var written = await RunAsync(Services, path);
+
+        written.Code.Should().Be(0, written.Output);
+        await using var after = Services.CreateAsyncScope();
+        var disease = await after.ServiceProvider.GetRequiredService<AppDbContext>().PlantDiseases.AsNoTracking()
+            .Where(p => p.ClassIndex == 3).Select(p => p.Disease).SingleAsync();
+        disease.Should().Match<Disease>(d => d.Description == $"Mo ta {suffix}" && d.IsContentApproved && d.ConditionType == "Disease");
+    }
+
     [Fact]
     public async Task FailureBetweenThePhases_RollsBackEverything()
     {

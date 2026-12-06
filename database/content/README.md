@@ -1,4 +1,4 @@
-# Nội dung thuốc BVTV và kiến thức cho 9 bệnh cà chua
+# Nội dung thuốc BVTV và kiến thức cho cà chua (9 bệnh và lá khỏe mạnh)
 
 `tomato_catalog_content.json` là bản nháp có nguồn (66 mục: 10 bệnh, 23 thuốc, 23 công dụng thuốc, 10 tài liệu). Mọi mục đang ở `review.status: "draft"`. Lệnh import chỉ ghi mục đã được **người thật** duyệt đúng phiên bản nội dung.
 
@@ -32,8 +32,8 @@ Một mục chỉ được ghi khi đủ ba điều kiện: `status` là `approv
 
 - **Regalia 12SL:** người phụ trách đã ghi nhận xác minh ở trang 252, STT 769 Phụ lục I Thông tư 75/2025/TT-BNNMT. Hãy đối chiếu lại với bao bì hoặc app Cục BVTV trước khi ký.
 - **Số đăng ký:** danh mục không có cột số đăng ký, nên cần đối chiếu số đăng ký trên nhãn sản phẩm. Không điền liều lượng hay thời gian cách ly ngoài nhãn.
-- **Dòng bệnh dùng chung** `Dom_vi_khuan` và `Khoe_manh` chỉ ghi `conditionType`; nội dung riêng cho cà chua nằm trong tài liệu kiến thức.
-- **Điều kiện gợi ý thuốc:** backend chỉ gợi ý thuốc khi bệnh có `ConditionType = Disease`. File đặt `conditionType` cho 8 bệnh cà chua riêng (`Disease`) và hai dòng dùng chung (`Dom_vi_khuan` là `Disease`, `Khoe_manh` là `Healthy`). Khi import, giá trị này chỉ ghi nếu mục tương ứng đã duyệt; dry-run in cảnh báo `Warnings` nếu một bệnh có thuốc mà chưa là `Disease`.
+- **`Dom_vi_khuan` và `Khoe_manh`:** sau migration `TomatoOnlyCatalog` hai dòng bệnh này chỉ còn cà chua dùng, nên file có đủ mô tả, triệu chứng, xử lý, phòng ngừa như 8 bệnh khác. Lệnh import vẫn từ chối ghi nội dung nếu DB đích còn cây khác dùng chung dòng bệnh đó (ví dụ DB chưa chạy migration hoặc có cây tự thêm), để không ghi đè nội dung của cây đó.
+- **Điều kiện gợi ý thuốc:** backend chỉ gợi ý thuốc khi bệnh có `ConditionType = Disease`. File đặt `conditionType` là `Disease` cho 9 bệnh (gồm `Dom_vi_khuan`) và `Healthy` cho `Khoe_manh`. Khi import, giá trị này chỉ ghi nếu mục tương ứng đã duyệt; dry-run in cảnh báo `Warnings` nếu một bệnh có thuốc mà chưa là `Disease`.
 
 ## Chạy thật
 

@@ -75,14 +75,59 @@
       "className": "Ca_chua___Dom_vi_khuan",
       "classIndex": 3,
       "conditionType": "Disease",
-      "sources": [],
+      "description": "Bệnh đốm vi khuẩn trên cà chua do nhóm vi khuẩn thuộc chi Xanthomonas gây ra (phức hợp gồm Xanthomonas perforans, Xanthomonas euvesicatoria, Xanthomonas vesicatoria và Xanthomonas hortorum pv. gardneri; trước đây thường gọi chung là Xanthomonas campestris pv. vesicatoria). Bệnh hại lá, cuống lá, thân và quả, có thể gây rụng lá nặng ở cây con.",
+      "symptoms": "Trên cây lớn, bệnh thường xuất hiện trước ở lá già phía dưới với các đốm nhỏ úng nước, chuyển vàng hoặc xanh nhạt rồi hóa nâu sẫm đến đen; vết già màu đen, hơi nổi và có thể tạo mảng loang ở mép lá. Cuống lá và thân cũng có thể có đốm nâu đen. Trên quả xanh xuất hiện đốm nhỏ hơi lõm hoặc hơi gồ có quầng úng nước, sau lớn dần, chuyển nâu và sần sùi như ghẻ.",
+      "treatment": "Hiện chưa có thuốc chữa khỏi các vết đốm vi khuẩn đã hình thành. Loại bỏ cây con có triệu chứng ngay ở vườn ươm, ngắt bỏ lá bệnh và thu gom, tiêu hủy tàn dư; không tỉa cành, buộc giàn hay thu hoạch khi tán lá còn ướt để tránh lây lan. Thuốc bảo vệ thực vật (gồm thuốc hóa học và chế phẩm sinh học kích kháng) chủ yếu có tác dụng phòng ngừa và hạn chế bệnh lan rộng khi xử lý sớm. Khi cần dùng thuốc, chỉ chọn thuốc có trong Danh mục thuốc bảo vệ thực vật được phép sử dụng tại Việt Nam đăng ký cho đối tượng đốm lá vi khuẩn trên cà chua, luân phiên khác nhóm cơ chế tác động và tuân thủ chặt chẽ nhãn thuốc.",
+      "prevention": "Dùng hạt giống và cây con sạch bệnh là cách phòng hiệu quả nhất; kiểm tra kỹ cây con trước khi trồng. Vệ sinh, khử trùng khay ươm và dụng cụ giữa các vụ. Tránh tưới phun mưa, ưu tiên tưới gốc hoặc nhỏ giọt. Thu dọn sạch tàn dư, không để đống cây bỏ gần ruộng hay nhà ươm, diệt cỏ họ cà và cây cà chua mọc tự phát, luân canh với cây không thuộc họ cà. Bệnh phát sinh mạnh khi ẩm độ cao, lá ướt kéo dài, trời mưa gió và nhiệt độ ấm nóng (tối thích khoảng 24–30°C); vi khuẩn lây qua hạt giống, cây con, nước bắn và khi chạm vào cây còn ướt, nên cần thăm ruộng sát sau các đợt mưa.",
+      "sources": [
+        {
+          "title": "Bacterial Spot (Tomato Pest Management Guidelines)",
+          "publisher": "UC Statewide IPM Program, UC ANR",
+          "url": "https://ipm.ucanr.edu/agriculture/tomato/bacterial-spot/",
+          "publishedAt": null,
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Bacterial Spot of Pepper and Tomato",
+          "publisher": "NC State Extension (Vegetable Pathology Factsheets)",
+          "url": "https://content.ces.ncsu.edu/bacterial-spot-of-pepper-and-tomato",
+          "publishedAt": "2019-02-14",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Định danh vi khuẩn gây bệnh đốm lá cà chua (Xanthomonas sp.)",
+          "publisher": "Học viện Nông nghiệp Việt Nam, Khoa Nông học",
+          "url": "https://nonghoc.vnua.edu.vn/tin-tuc/nghien-cuu-khoa-hoc/dinh-danh-vi-khuan-gay-benh-dom-la-ca-chua-xanthomonas-sp.-53317",
+          "publishedAt": "2024-05-14",
+          "accessedAt": "2026-12-06"
+        }
+      ],
       "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
     },
     {
       "className": "Ca_chua___Khoe_manh",
       "classIndex": 4,
       "conditionType": "Healthy",
-      "sources": [],
+      "description": "Lá cà chua trong ảnh không có dấu hiệu bệnh. Kết quả này chỉ áp dụng cho lá được chụp, chưa đủ để kết luận cả cây hoặc cả ruộng không bị bệnh. Phần lớn bệnh trên cà chua được hạn chế nhờ chăm sóc đúng kỹ thuật và theo dõi ruộng thường xuyên.",
+      "symptoms": "Lá có màu xanh đều, không có đốm, vết mốc, khảm hay cuốn xoăn bất thường.",
+      "treatment": "Lá trong ảnh không cần xử lý bằng thuốc bảo vệ thực vật. Trước khi quyết định không xử lý, kiểm tra thêm các lá khác, thân, quả và các cây xung quanh; tiếp tục theo dõi định kỳ mặt trên và mặt dưới lá. Nếu thấy dấu hiệu bất thường, chụp ảnh lá đó để chẩn đoán hoặc liên hệ cán bộ bảo vệ thực vật địa phương.",
+      "prevention": "Chọn hạt giống và cây con sạch bệnh; lên luống cao, thoát nước tốt. Ưu tiên tưới gốc hoặc tưới nhỏ giọt, giữ ẩm đều khi cây ra hoa và đậu quả, tránh tưới phun mưa làm ướt tán lá vào chiều tối. Bón lót phân hữu cơ đã ủ hoai mục (không dùng phân chuồng tươi), bón thúc cân đối theo từng giai đoạn sinh trưởng. Vun gốc, làm giàn, tỉa cành và tỉa lá già vàng để tán cây thông thoáng. Khi thấy cây héo xanh hoặc nghi nhiễm virus, nhổ bỏ sớm và đưa ra khỏi ruộng. Luân canh với cây không thuộc họ cà và thu dọn sạch tàn dư sau thu hoạch.",
+      "sources": [
+        {
+          "title": "Sách hướng dẫn đào tạo sản xuất rau an toàn theo VietGAP (phần cà chua)",
+          "publisher": "Bộ Nông nghiệp và Phát triển nông thôn, Trung tâm Khuyến nông Quốc gia",
+          "url": "https://khuyennongvn.gov.vn/portals/0/tailieu/2020/12/hangweb/rau_an_toan_vietgap_huyen.pdf",
+          "publishedAt": "2020-12",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Tomato Diseases & Disorders (HGIC 2217)",
+          "publisher": "Clemson Cooperative Extension, Home & Garden Information Center",
+          "url": "https://hgic.clemson.edu/factsheet/tomato-diseases-disorders/",
+          "publishedAt": "2025-07-11",
+          "accessedAt": "2026-12-06"
+        }
+      ],
       "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
     },
     {

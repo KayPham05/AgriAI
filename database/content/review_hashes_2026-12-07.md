@@ -1,16 +1,16 @@
 # Mã băm các mục nội dung cà chua (dry-run)
 
-- File: `database/content/tomato_catalog_content.json`, SHA-256 `581de73569a9f7df5b64c5cd9ac548c75a7dbbb77bf850fdb892ab9585727f24`, 733 dòng.
-- Nguồn: `--import-catalog-content --dry-run` trên stack cô lập `agri200-live` (Postgres cổng 55433), 2026-12-07. DB không bị ghi (rollback), chưa commit.
-- Kết quả: 0 approved, 66 pending, 0 changes. Mã băm cũng được tính độc lập bằng Python và khớp 66/66.
+- File: `database/content/tomato_catalog_content.json`, SHA-256 `545250150df1524f8f00b9af742bf25d9e481ea8c387d700283f099406889af9`, 778 dòng.
+- Nguồn: Cập nhật ngày 2026-12-06 sau khi bổ sung nội dung cho `Ca_chua___Dom_vi_khuan` (`#4`) và `Ca_chua___Khoe_manh` (`#5`) theo migration `TomatoOnlyCatalog`. 64/66 mã băm giữ nguyên từ `--dry-run` trên `agri200-live`; 2 mã `#4`, `#5` đã đối chiếu khớp trực tiếp giữa `CatalogContentFile.Parse` (`.NET`) và Python. Sau đó thêm nguồn Clemson HGIC vào mục bệnh `#5` nên mã `#5` đổi; dry-run lại trên `agri200-live`, 65 mã còn lại giữ nguyên. Python khớp lại 10/10 mã bệnh.
+- Kết quả: 0 approved, 66 pending, 0 changes. Khớp 66/66 giữa `.NET` và Python.
 
 | # | Loại | Mục | contentHash (SHA-256) |
 |---|---|---|---|
 | 1 | Bệnh | Ca_chua___Chay_la_som | `e7f57e5c5de7f59bae8df0713db3517f4851b0fce280886bdb061ba8150fc54b` |
 | 2 | Bệnh | Ca_chua___Dom_la_Septoria | `ce458a743ef2e83fce0e074e3f9da978a8d4ea81cbf95458ff9ae586b82c1f0b` |
 | 3 | Bệnh | Ca_chua___Dom_muc_tieu | `c410877b31f05fa445f1ff96bdedf3e3c124c0db30c1bf03fa4d501556fb0b4a` |
-| 4 | Bệnh | Ca_chua___Dom_vi_khuan | `eb4912909d180f01d83cdfe20ae77add9f133fe3da43c6c80e156e79480244ce` |
-| 5 | Bệnh | Ca_chua___Khoe_manh | `e38a02be4d9a4e5b4ee72ef1bab0a22ff0739c3c692c95a90e7dc41d4b26c5bc` |
+| 4 | Bệnh | Ca_chua___Dom_vi_khuan | `4b8020bdaed1638a890a5bf560c58bb3d3bb2fb3e2b0c9be99a468c21137d149` |
+| 5 | Bệnh | Ca_chua___Khoe_manh | `dc87868aad35d04e55c5e4cbb1522096a4e10f63b870e78aa840f9ea2422a473` |
 | 6 | Bệnh | Ca_chua___Moc_la | `cd5833a95e43e8b88306244430de5f76fe7b08e00a6f531b851b8369352ad7cc` |
 | 7 | Bệnh | Ca_chua___Moc_suong | `bfda30bb5dd6ace957a96ee7bd3b7394be37dd7ff96af867bdbb920581879dd6` |
 | 8 | Bệnh | Ca_chua___Nhen_do | `3ca328d7a5ebdb7ca41619f632b474dd13db39825a1cdf0581c0d9d2f3883b6a` |

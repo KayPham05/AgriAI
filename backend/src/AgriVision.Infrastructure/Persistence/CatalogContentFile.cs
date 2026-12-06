@@ -36,7 +36,6 @@ public sealed record CatalogContentParseResult(CatalogContent? Content, IReadOnl
 public static class CatalogContentFile
 {
     public const string ReviewerClaude = "Claude";
-    private static readonly HashSet<string> SharedDiseases = ["Ca_chua___Dom_vi_khuan", "Ca_chua___Khoe_manh"];
     private static readonly JsonSerializerOptions HashJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static CatalogContentParseResult Parse(string json)
@@ -106,16 +105,14 @@ public static class CatalogContentFile
         if (node is not JsonObject obj) { errors.Add($"{path} must be an object."); return null; }
         Unknown(obj, path, ["className", "classIndex", "conditionType", "description", "symptoms", "treatment", "prevention", "sources", "review"], errors);
         var (name, index) = ClassPair(obj, path, errors);
-        var shared = name != null && SharedDiseases.Contains(name);
         string? Optional(string key) => obj.ContainsKey(key) ? Text(obj, key, path, errors) : null;
         var entry = new DiseaseEntry(name ?? "", index, Optional("conditionType"), Optional("description"), Optional("symptoms"),
             Optional("treatment"), Optional("prevention"), Review(obj, path, errors, "disease", name ?? "?", Hash(obj)));
         if (entry.ConditionType is not (null or "Disease" or "Healthy"))
             errors.Add($"{path}.conditionType must be 'Disease' or 'Healthy'.");
-        // Shared rows belong to other plants too: only the condition type may be written there.
-        if (shared && entry.HasContent) errors.Add($"{path}: the shared disease row '{name}' must not carry description/symptoms/treatment/prevention.");
         // Approval marks the whole disease content as reviewed, so a partial entry would approve fields nobody read.
-        if (!shared && entry.HasContent && (entry.Description == null || entry.Symptoms == null || entry.Treatment == null || entry.Prevention == null))
+        // Whether another plant still shares the disease row is a database fact, checked by the import.
+        if (entry.HasContent && (entry.Description == null || entry.Symptoms == null || entry.Treatment == null || entry.Prevention == null))
             errors.Add($"{path}: description, symptoms, treatment and prevention must be given together.");
         if (obj["sources"] is JsonArray sources)
         {
