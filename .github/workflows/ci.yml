@@ -64,6 +64,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install Newman
+        run: npm install --global newman@6
+      - name: Check Newman
+        run: newman --version
       - name: Download and verify real inference checkpoints
         run: |
           set -euo pipefail
@@ -104,6 +111,12 @@ jobs:
           python3 -c 'import json,sys; h=json.load(sys.stdin); assert h["status"] == "Healthy" and h["checks"]["database"] == "Healthy", h' < .cache/compose/api-health.json
           curl --fail --silent --show-error --max-time 15 http://127.0.0.1:5080/api/health/deps > .cache/compose/ai-health.json
           python3 -c 'import json,sys; assert json.load(sys.stdin)["checks"]["aiService"] == "Healthy"' < .cache/compose/ai-health.json
+          mkdir -p .cache/postman
+          newman run postman/AgriVision-API.postman_collection.json \
+            --folder "00 - Health" \
+            --env-var base_url=http://127.0.0.1:5080 \
+            --reporters cli,junit \
+            --reporter-junit-export .cache/postman/results.xml
           curl --fail --silent --show-error --max-time 60 \
             --form 'file=@frontend/src/assets/banner-leaves/rice-leaf-cutout.png;type=image/png' \
             http://127.0.0.1:8000/predict > .cache/compose/ai-prediction.json
@@ -133,11 +146,21 @@ jobs:
           grep -q 'AgriAI' .cache/compose/frontend.html
           curl --fail --silent --show-error --max-time 15 http://127.0.0.1:3000/api/health > .cache/compose/proxy-health.json
           python3 -c 'import json,sys; assert json.load(sys.stdin)["status"] == "Healthy"' < .cache/compose/proxy-health.json
+      - name: Publish Newman test results
+        if: ${{ !cancelled() && hashFiles('.cache/postman/results.xml') != '' }}
+        uses: dorny/test-reporter@v3
+        with:
+          name: Postman API tests
+          path: .cache/postman/results.xml
+          reporter: java-junit
+          fail-on-error: true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: compose-smoke-results
-          path: .cache/compose/
+          path: |
+            .cache/compose/
+            .cache/postman/
           retention-days: 14
 
   python-tests:

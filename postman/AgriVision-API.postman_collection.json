@@ -1,0 +1,4063 @@
+{
+  "info": {
+    "_postman_id": "agrivision-api-tests-all",
+    "name": "AgriVision - All APIs (from API tests)",
+    "description": "Generated from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json. Select the AgriVision Local environment before running. Requests requiring an authenticated user or admin token use {{auth_token}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "value": "http://localhost:5080",
+      "key": "base_url"
+    },
+    {
+      "value": "postman_user@example.com",
+      "key": "login_email"
+    },
+    {
+      "value": "",
+      "key": "login_password"
+    },
+    {
+      "value": "",
+      "key": "auth_token"
+    },
+    {
+      "value": "",
+      "key": "user_id"
+    },
+    {
+      "value": "",
+      "key": "admin_user_id"
+    },
+    {
+      "value": "",
+      "key": "plant_id"
+    },
+    {
+      "value": "",
+      "key": "disease_id"
+    },
+    {
+      "value": "",
+      "key": "profile_id"
+    },
+    {
+      "value": "",
+      "key": "prediction_id"
+    },
+    {
+      "value": "",
+      "key": "image_id"
+    },
+    {
+      "value": "",
+      "key": "id"
+    },
+    {
+      "value": "plants",
+      "key": "kind"
+    },
+    {
+      "value": "",
+      "key": "medicine_id"
+    },
+    {
+      "value": "",
+      "key": "document_id"
+    },
+    {
+      "value": "",
+      "key": "plant_disease_id"
+    },
+    {
+      "value": "",
+      "key": "challenge_id"
+    },
+    {
+      "value": "",
+      "key": "guest_token"
+    },
+    {
+      "value": "",
+      "key": "avatar_key"
+    },
+    {
+      "value": "",
+      "key": "sample_image_path"
+    }
+  ],
+  "item": [
+    {
+      "name": "05 - Predictions",
+      "item": [
+        {
+          "name": "DELETE /api/predictions/{id:guid}/agricultural-profile/{profileId:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/predictions/{{id}}/agricultural-profile/{{profile_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predictions",
+                "{{id}}",
+                "agricultural-profile",
+                "{{profile_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- profiles.detach_prediction"
+        },
+        {
+          "name": "PUT /api/predictions/{id:guid}/agricultural-profile",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/predictions/{{id}}/agricultural-profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predictions",
+                "{{id}}",
+                "agricultural-profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"agriculturalProfileId\": \"{{profile_id}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- profiles.attach_prediction\n- profiles.attach_prediction_access"
+        },
+        {
+          "name": "POST /api/predictions",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/predictions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predictions"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "src": "{{sample_image_path}}",
+                  "type": "file"
+                },
+                {
+                  "key": "agriculturalProfileId",
+                  "type": "text",
+                  "value": "{{profile_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- predictions.server.request_limit\n- predictions.server.timeout\n- existing.GuestPredictionsControllerTests.Prediction_ShouldRejectInvalidCredentials_InsteadOfRunningAsGuest\n- existing.GuestPredictionsControllerTests.GuestPrediction_ShouldReturnFullResult_WithoutStorageOrChangesToUserHistory\n- existing.GuestPredictionsControllerTests.InvalidGuestUpload_ShouldFailBeforeInferenceOrStorage\n- predictions.guest.ai_unavailable\n- predictions.guest.ai_bad_gateway\n- existing.GuestPredictionsControllerTests.GuestMappingMismatch_ShouldNotPersistData\n- existing.PredictionsControllerTests.CreatePrediction_ShouldReturnCreatedAndPersistPrediction_WhenImageIsValid\n- existing.PredictionsControllerTests.GuestPrediction_ShouldNotCreatePersonalHistory\n- existing.PredictionsControllerTests.CreatePrediction_ShouldReturnBadRequest_WhenFileExtensionIsInvalid\n- existing.PredictionsControllerTests.CreatePrediction_ShouldReturn503_WhenAiIsUnavailable\n- existing.AgriculturalProfilesControllerTests.Diagnosis_CanSelectOwnedProfile_AndDeletionPreservesHistorySnapshotAndImages\n- existing.AgriculturalProfilesControllerTests.Diagnosis_RejectsForeignOrMissingProfile_WithoutPersisting\n- existing.AgriculturalProfilesControllerTests.Guest_CannotSelectProfileForDiagnosis\n- existing.StorageSecurityTests.GuestBudget_RejectsSecondRequest_WithRetryAfter\n- existing.StorageSecurityTests.ConcurrencyBudget_RejectsNinthInference_AndReleasesPermits\n- existing.StorageSecurityTests.Quota_RejectsSecondStoredImage_WithoutLeavingPendingUpload\n- predictions.invalid_multipart\n- predictions.multipart_section_limit\n- predictions.image_formats_contract\n- predictions.ai_failure_no_persistence\n- predictions.storage_failure_no_persistence\n- predictions.rate_same_user_sessions\n- predictions.unexpected_error_redaction\n- predictions.exact_upload_limit\n- knowledge.prediction_snapshot\n- history.persistence_reload\n- history.snapshot_expiry\n- history.guest_no_persistence\n- history.upload_failure\n- history.ai_failure\n- history.atomic_rollback\n- history.profile_lifecycle\n- history.invalid_profile\n- history.unavailable_profile\n- history.profile_deleted_during_upload\n- predictions.guest.save_rate_limit\n- existing.SecurityAuthorizationTests.History_ShouldIsolateAccounts_AndRejectForeignOrGuestDeletion\n- existing.PredictionsControllerTests.PrivateImage_RequiresOwnerAndLiveImage_AndDisablesCaching\n- predictions.guest.saved_delete_replay\n- existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
+        },
+        {
+          "name": "GET /api/predictions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/predictions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predictions"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.GuestPredictionsControllerTests.MissingUserIdentity_ShouldNotAccessHistory\n- existing.PredictionsControllerTests.GetFilteredHistory_WithUnspecifiedTimezoneQueryParams_ShouldSucceed\n- existing.PredictionsControllerTests.GetFilteredHistory_ShouldReturnBadRequest_WhenFromDateGreaterThanToDate\n- existing.SecurityAuthorizationTests.History_ShouldIsolateAccounts_AndRejectForeignOrGuestDeletion\n- predictions.history_filters_and_pagination\n- predictions.history_invalid_filter\n- history.persistence_reload\n- history.stable_pagination\n- history.snapshot_expiry\n- history.guest_no_persistence\n- history.atomic_rollback\n- history.profile_lifecycle\n- history.profile_deleted_during_upload\n- existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints\n- predictions.ai_failure_no_persistence\n- predictions.storage_failure_no_persistence\n- predictions.deleted_image\n- existing.SecurityAuthorizationTests.ProtectedEndpoints_ShouldRejectInvalidBearer"
+        },
+        {
+          "name": "GET /api/predictions/{id:guid}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/predictions/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predictions",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.PredictionsControllerTests.StoredSnapshot_ShouldSurviveCatalogChangesAndExpiry_AndRequireOwner\n- existing.SecurityAuthorizationTests.ProtectedEndpoints_ShouldRejectInvalidBearer\n- predictions.admin_delete_without_read\n- predictions.missing_object\n- knowledge.prediction_snapshot\n- history.persistence_reload\n- history.stable_pagination\n- history.snapshot_expiry\n- history.guest_no_persistence\n- history.profile_lifecycle\n- existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints\n- existing.SecurityAuthorizationTests.History_ShouldIsolateAccounts_AndRejectForeignOrGuestDeletion\n- catalog.permanent-delete\n- predictions.guest.save_rate_limit\n- predictions.delete_retry_preserves_history"
+        },
+        {
+          "name": "DELETE /api/predictions/{id:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/predictions/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predictions",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.SecurityAuthorizationTests.History_ShouldIsolateAccounts_AndRejectForeignOrGuestDeletion\n- predictions.admin_delete_without_read\n- existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints\n- existing.SecurityAuthorizationTests.ProtectedEndpoints_ShouldRejectInvalidBearer\n- predictions.guest.saved_delete_replay\n- predictions.delete_retry_preserves_history"
+        },
+        {
+          "name": "GET /api/predictions/{id:guid}/images/{imageid:guid}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/predictions/{{id}}/images/{{image_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predictions",
+                "{{id}}",
+                "images",
+                "{{image_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.PredictionsControllerTests.PrivateImage_RequiresOwnerAndLiveImage_AndDisablesCaching\n- existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession\n- predictions.image_formats_contract\n- predictions.missing_object\n- predictions.deleted_image\n- predictions.admin_delete_without_read\n- predictions.delete_retry_preserves_history"
+        },
+        {
+          "name": "POST /api/predictions/guest/save",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/predictions/guest/save",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predictions",
+                "guest",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"guestToken\": \"{{guest_token}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- predictions.guest.save_roundtrip\n- predictions.guest.save_invalid_token\n- predictions.guest.save_unknown_token\n- predictions.guest.save_rate_limit\n- predictions.guest.saved_delete_replay"
+        },
+        {
+          "name": "GET /api/predictions/guest/image",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/predictions/guest/image",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predictions",
+                "guest",
+                "image"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- predictions.guest.save_roundtrip\n- predictions.guest.preview_missing"
+        }
+      ]
+    },
+    {
+      "name": "01 - Auth",
+      "item": [
+        {
+          "name": "POST /api/auth/register",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"email\": \"{{login_email}}\",\r\n  \"fullName\": \"Postman User\",\r\n  \"password\": \"{{login_password}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.token) pm.environment.set('auth_token', json.token);",
+                  "  if (json.user && json.user.id) pm.environment.set('user_id', json.user.id);",
+                  "  if (json.challengeId) pm.environment.set('challenge_id', json.challengeId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.register.contract\n- auth.register.validation\n- auth.register.name_boundary\n- auth.register.duplicate\n- auth.malformed_body\n- existing.AuthControllerTests.RegisterAndLogin_ShouldSucceed_WhenValidDataProvided\n- existing.AuthImprovementTests.Scenario7_RegisterAtomic_Success_ShouldCreateExactlyOneUserAndSession\n- existing.SecurityAuthorizationTests.Registration_ShouldIgnoreInjectedRole_AndNeverExposePasswordHash\n- existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive"
+        },
+        {
+          "name": "POST /api/auth/login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"email\": \"{{login_email}}\",\r\n  \"password\": \"{{login_password}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.token) pm.environment.set('auth_token', json.token);",
+                  "  if (json.user && json.user.id) pm.environment.set('user_id', json.user.id);",
+                  "  if (json.challengeId) pm.environment.set('challenge_id', json.challengeId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.login.validation\n- auth.malformed_body\n- existing.SecurityAuthorizationTests.Login_ShouldRejectWrongPasswordAndUnknownAccount_WithSamePublicError\n- existing.AuthImprovementTests.Scenario5_Race_PasswordChangeBeforeLogin_ShouldRejectLoginWithOldPassword\n- existing.AuthImprovementTests.Scenario6_Race_LoginBeforePasswordChange_ShouldRevokeNewlyIssuedToken\n- auth.rate_limit\n- existing.AuthControllerTests.RegisterAndLogin_ShouldSucceed_WhenValidDataProvided\n- auth.two_factor.lifecycle\n- auth.password_reset\n- auth.password_reset.negative\n- admin.deactivate_revokes_and_audits\n- admin.role_change_revokes_and_audits\n- predictions.rate_same_user_sessions\n- profiles.foreign_admin\n- predictions.guest.save_rate_limit\n- existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive\n- existing.AuthImprovementTests.Scenario4_ChangePassword_ShouldRevokeAllExistingSessions_AndRequireNewPassword\n- users.password.missing_challenge_fields\n- users.password.wrong_code\n- admin.logout_all.revokes_target\n- existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
+        },
+        {
+          "name": "GET /api/auth/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.policy.session\n- auth.register.contract\n- existing.SecurityAuthorizationTests.ProtectedEndpoints_ShouldRejectInvalidBearer\n- existing.SecurityAuthorizationTests.LegacyTokenWithoutSid_ShouldBeRejected_EvenWhenNewActiveSessionExists\n- existing.SecurityAuthorizationTests.SessionRevocation_AfterLogout_ShouldRejectSubsequentRequestsWithSameToken\n- existing.SecurityAuthorizationTests.SessionRevocation_AfterUserDeactivation_ShouldRejectSubsequentRequests\n- existing.SecurityAuthorizationTests.SessionRevocation_AfterRoleChange_ShouldRejectSubsequentRequests\n- existing.AuthImprovementTests.Scenario2_SessionScope_ShouldRejectInvalidOrCrossUserSid\n- existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints\n- auth.two_factor.lifecycle\n- auth.password_reset.revokes_sessions\n- admin.deactivate_revokes_and_audits\n- admin.role_change_revokes_and_audits\n- admin.invalid_role\n- existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive\n- existing.AuthImprovementTests.Scenario4_ChangePassword_ShouldRevokeAllExistingSessions_AndRequireNewPassword\n- existing.AuthImprovementTests.Scenario6_Race_LoginBeforePasswordChange_ShouldRevokeNewlyIssuedToken\n- users.password.missing_challenge_fields\n- users.password.wrong_code\n- admin.logout_all.revokes_target\n- admin.logout_all.guest\n- admin.logout_all.self\n- admin.logout_all.missing_target\n- admin.logout_all.ordinary_user\n- admin.logout_all.other_admin\n- existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
+        },
+        {
+          "name": "POST /api/auth/logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive\n- existing.AuthImprovementTests.Scenario3_ConcurrentLogout_ShouldNotCorruptOrThrow_AndEndInRevokedState\n- auth.revocation_ahead_clock\n- existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
+        },
+        {
+          "name": "POST /api/auth/forgot-password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/forgot-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"email\": \"{{login_email}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.password_reset\n- auth.password_reset.negative\n- auth.password_reset.revokes_sessions\n- auth.password_reset.acceptance_privacy"
+        },
+        {
+          "name": "POST /api/auth/reset-password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/reset-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "reset-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"email\": \"{{login_email}}\",\r\n  \"code\": \"000000\",\r\n  \"newPassword\": \"NewPassword123!\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.password_reset\n- auth.password_reset.negative\n- auth.password_reset.revokes_sessions"
+        },
+        {
+          "name": "POST /api/auth/reset-password/verify",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/reset-password/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "reset-password",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"code\": \"000000\",\r\n  \"email\": \"{{login_email}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.password_reset\n- auth.password_reset.negative"
+        },
+        {
+          "name": "POST /api/auth/two-factor/setup/resend",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/two-factor/setup/resend",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "two-factor",
+                "setup",
+                "resend"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"challengeId\": \"{{challenge_id}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.two_factor.resend"
+        },
+        {
+          "name": "POST /api/auth/two-factor/login/resend",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/two-factor/login/resend",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "two-factor",
+                "login",
+                "resend"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"challengeId\": \"{{challenge_id}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.two_factor.resend"
+        },
+        {
+          "name": "POST /api/auth/google",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/google",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "google"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"credential\": \"replace-with-google-credential\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.google.invalid"
+        },
+        {
+          "name": "GET /api/auth/two-factor",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/two-factor",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "two-factor"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.two_factor.lifecycle"
+        },
+        {
+          "name": "POST /api/auth/two-factor/setup",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/two-factor/setup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "two-factor",
+                "setup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.two_factor.lifecycle"
+        },
+        {
+          "name": "POST /api/auth/two-factor/setup/verify",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/two-factor/setup/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "two-factor",
+                "setup",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"code\": \"000000\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.two_factor.lifecycle"
+        },
+        {
+          "name": "POST /api/auth/two-factor/login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/two-factor/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "two-factor",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"code\": \"000000\",\r\n  \"challengeId\": \"{{challenge_id}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- auth.two_factor.lifecycle"
+        }
+      ]
+    },
+    {
+      "name": "02 - Users",
+      "item": [
+        {
+          "name": "GET /api/users/profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "profile"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- users.profile.contract\n- users.profile.name_boundary\n- users.profile.guest_denied\n- users.profile.account_isolation"
+        },
+        {
+          "name": "PUT /api/users/profile",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"fullName\": \"Postman Updated User\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- users.profile.contract\n- users.profile.name_boundary\n- existing.SecurityAuthorizationTests.UpdateProfile_ShouldRejectNameExceeding60Characters\n- users.profile.guest_denied\n- users.profile.account_isolation"
+        },
+        {
+          "name": "POST /api/users/change-password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/change-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "change-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"confirmPassword\": \"NewPassword123!\",\r\n  \"currentPassword\": \"{{login_password}}\",\r\n  \"newPassword\": \"NewPassword123!\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- users.password.invalid\n- users.password.minimum\n- existing.AuthImprovementTests.Scenario4_ChangePassword_ShouldRevokeAllExistingSessions_AndRequireNewPassword\n- auth.revocation_ahead_clock\n- existing.AuthImprovementTests.Scenario5_Race_PasswordChangeBeforeLogin_ShouldRejectLoginWithOldPassword\n- existing.AuthImprovementTests.Scenario6_Race_LoginBeforePasswordChange_ShouldRevokeNewlyIssuedToken\n- users.password.missing_challenge_fields\n- users.password.wrong_code"
+        },
+        {
+          "name": "POST /api/users/avatar",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/avatar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "avatar"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "src": "{{sample_image_path}}",
+                  "type": "file"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- user.avatar.lifecycle\n- user.avatar.validation\n- user.avatar.storage_failure"
+        },
+        {
+          "name": "GET /api/users/avatar/{*key}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/avatar/{{avatar_key}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "avatar",
+                "{{avatar_key}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- user.avatar.lifecycle"
+        },
+        {
+          "name": "GET /api/users/notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "notifications"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle\n- admin.workspace.validation"
+        },
+        {
+          "name": "PUT /api/users/notifications/{id:guid}/read",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/notifications/{{id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "notifications",
+                "{{id}}",
+                "read"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle"
+        },
+        {
+          "name": "DELETE /api/users/notifications/{id:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/notifications/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "notifications",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle"
+        },
+        {
+          "name": "PUT /api/users/notifications/read",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/notifications/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "notifications",
+                "read"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle\n- admin.workspace.validation"
+        },
+        {
+          "name": "DELETE /api/users/notifications",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "notifications"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle\n- admin.workspace.validation"
+        },
+        {
+          "name": "POST /api/users/change-password/code",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/change-password/code",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "change-password",
+                "code"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"code\": \"000000\",\r\n  \"challengeId\": \"{{challenge_id}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- users.password.verification\n- existing.AuthImprovementTests.Scenario4_ChangePassword_ShouldRevokeAllExistingSessions_AndRequireNewPassword\n- existing.AuthImprovementTests.Scenario5_Race_PasswordChangeBeforeLogin_ShouldRejectLoginWithOldPassword\n- existing.AuthImprovementTests.Scenario6_Race_LoginBeforePasswordChange_ShouldRevokeNewlyIssuedToken\n- users.password.missing_challenge_fields\n- users.password.wrong_code"
+        },
+        {
+          "name": "POST /api/users/change-password/code/resend",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/change-password/code/resend",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "change-password",
+                "code",
+                "resend"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- users.password.verification"
+        }
+      ]
+    },
+    {
+      "name": "03 - Catalog",
+      "item": [
+        {
+          "name": "GET /api/plants",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/plants",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "plants"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.soft_delete\n- knowledge.catalog_visibility"
+        },
+        {
+          "name": "GET /api/plants/{id:guid}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/plants/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "plants",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.create_and_read\n- catalog.missing_id\n- catalog.soft_delete\n- knowledge.catalog_visibility"
+        },
+        {
+          "name": "POST /api/plants",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/plants",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "plants"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"scientificName\": \"Plantus testus\",\r\n  \"name\": \"Postman Plant\",\r\n  \"category\": \"Other\",\r\n  \"vietnameseName\": \"Cây mẫu\",\r\n  \"description\": \"Postman API test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.create_and_read\n- catalog.create_empty_name\n- catalog.create_name_boundary\n- catalog.write_authorization\n- existing.SecurityAuthorizationTests.CatalogWrites_ShouldRejectGuestAndRegularUser\n- catalog.plant_duplicate\n- existing.SecurityAuthorizationTests.AdminCatalogWrite_ShouldWork_WithTokenIssuedAfterRoleAssignment\n- catalog.optional_field_boundaries\n- knowledge.catalog_visibility\n- existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints\n- existing.SecurityAuthorizationTests.ProtectedEndpoints_ShouldRejectInvalidBearer"
+        },
+        {
+          "name": "PUT /api/plants/{id:guid}",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/plants/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "plants",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"scientificName\": \"Plantus testus\",\r\n  \"name\": \"Postman Plant\",\r\n  \"category\": \"Other\",\r\n  \"vietnameseName\": \"Cây mẫu\",\r\n  \"description\": \"Postman API test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.update\n- catalog.update_invalid_name\n- catalog.missing_id\n- catalog.write_authorization\n- catalog.duplicate_update\n- catalog.optional_field_boundaries\n- knowledge.catalog_visibility"
+        },
+        {
+          "name": "DELETE /api/plants/{id:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/plants/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "plants",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.soft_delete\n- catalog.missing_id\n- catalog.write_authorization\n- knowledge.catalog_visibility"
+        },
+        {
+          "name": "GET /api/diseases",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/diseases",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "diseases"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.soft_delete\n- knowledge.catalog_visibility"
+        },
+        {
+          "name": "GET /api/diseases/{id:guid}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/diseases/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "diseases",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.create_and_read\n- catalog.missing_id\n- catalog.soft_delete\n- knowledge.catalog_visibility"
+        },
+        {
+          "name": "POST /api/diseases",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/diseases",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "diseases"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"symptoms\": \"Test symptoms\",\r\n  \"name\": \"Postman Disease\",\r\n  \"vietnameseName\": \"Bệnh mẫu\",\r\n  \"description\": \"Postman API test\",\r\n  \"prevention\": \"Test prevention\",\r\n  \"treatment\": \"Test treatment\",\r\n  \"conditionType\": \"Other\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.create_and_read\n- catalog.create_empty_name\n- catalog.create_name_boundary\n- catalog.write_authorization\n- existing.SecurityAuthorizationTests.CatalogWrites_ShouldRejectGuestAndRegularUser\n- catalog.disease_duplicate\n- catalog.optional_field_boundaries\n- knowledge.catalog_visibility\n- existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints"
+        },
+        {
+          "name": "PUT /api/diseases/{id:guid}",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/diseases/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "diseases",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"symptoms\": \"Test symptoms\",\r\n  \"name\": \"Postman Disease\",\r\n  \"vietnameseName\": \"Bệnh mẫu\",\r\n  \"description\": \"Postman API test\",\r\n  \"prevention\": \"Test prevention\",\r\n  \"treatment\": \"Test treatment\",\r\n  \"conditionType\": \"Other\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.update\n- knowledge.classification\n- catalog.update_invalid_name\n- catalog.missing_id\n- catalog.write_authorization\n- catalog.optional_field_boundaries\n- catalog.duplicate_update\n- knowledge.catalog_visibility"
+        },
+        {
+          "name": "DELETE /api/diseases/{id:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/diseases/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "diseases",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.soft_delete\n- catalog.missing_id\n- catalog.write_authorization\n- knowledge.catalog_visibility"
+        },
+        {
+          "name": "GET /api/plant-diseases",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/plant-diseases",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "plant-diseases"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.pair_availability"
+        },
+        {
+          "name": "GET /api/catalog/{kind}/{id:guid}/image",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/catalog/{{kind}}/{{id}}/image",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "catalog",
+                "{{kind}}",
+                "{{id}}",
+                "image"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.images.lifecycle\n- catalog.images.size-boundary\n- catalog.images.missing-record"
+        },
+        {
+          "name": "PUT /api/catalog/{kind}/{id:guid}/image",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/catalog/{{kind}}/{{id}}/image",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "catalog",
+                "{{kind}}",
+                "{{id}}",
+                "image"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.images.lifecycle\n- catalog.images.validation\n- catalog.images.size-boundary\n- catalog.images.missing-record\n- catalog.permanent-delete.image_cleanup\n- catalog.permanent-delete.image_cleanup_retry"
+        },
+        {
+          "name": "DELETE /api/catalog/{kind}/{id:guid}/image",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/catalog/{{kind}}/{{id}}/image",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "catalog",
+                "{{kind}}",
+                "{{id}}",
+                "image"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.images.lifecycle\n- catalog.images.missing-record"
+        }
+      ]
+    },
+    {
+      "name": "06 - Admin",
+      "item": [
+        {
+          "name": "GET /api/admin/users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.authorization.guest\n- admin.authorization.user\n- admin.list_filters_paging\n- admin.invalid_paging\n- admin.role_change_revokes_and_audits"
+        },
+        {
+          "name": "GET /api/admin/users/{id:guid}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.authorization.guest\n- admin.authorization.user\n- admin.detail\n- admin.missing_user\n- admin.invalid_role\n- admin.deactivate_revokes_and_audits\n- admin.role_change_revokes_and_audits"
+        },
+        {
+          "name": "PUT /api/admin/users/{id:guid}/status",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/{{id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{id}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"reason\": \"Postman test\",\r\n  \"isActive\": false\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.authorization.guest\n- admin.authorization.user\n- admin.self_protection\n- admin.noop\n- admin.deactivate_revokes_and_audits\n- admin.reactivate\n- admin.missing_user"
+        },
+        {
+          "name": "PUT /api/admin/users/{id:guid}/role",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/{{id}}/role",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{id}}",
+                "role"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"role\": \"User\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.authorization.guest\n- admin.authorization.user\n- admin.invalid_role\n- admin.self_protection\n- admin.noop\n- admin.role_change_revokes_and_audits\n- admin.missing_user"
+        },
+        {
+          "name": "GET /api/admin/users/audit-logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/audit-logs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "audit-logs"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.authorization.guest\n- admin.authorization.user\n- admin.invalid_paging\n- admin.noop\n- admin.deactivate_revokes_and_audits\n- admin.role_change_revokes_and_audits"
+        },
+        {
+          "name": "GET /api/admin/audit-logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/audit-logs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "audit-logs"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.authorization.guest\n- admin.authorization.user\n- admin.invalid_paging\n- admin.noop\n- admin.deactivate_revokes_and_audits\n- admin.role_change_revokes_and_audits"
+        },
+        {
+          "name": "GET /api/admin/medicines",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/medicines",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "medicines"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.lifecycle\n- knowledge.authorization"
+        },
+        {
+          "name": "GET /api/admin/medicines/{id:guid}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/medicines/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "medicines",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.lifecycle\n- knowledge.authorization\n- knowledge.validation\n- knowledge.medicine.hidden_from_public"
+        },
+        {
+          "name": "POST /api/admin/medicines",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/medicines",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "medicines"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"targetUse\": \"Test use\",\r\n  \"productName\": \"Postman Medicine\",\r\n  \"safetyWarning\": \"Test warning\",\r\n  \"sourceUrl\": \"https://example.com/source\",\r\n  \"labelReference\": \"Test label\",\r\n  \"activeIngredient\": \"Test ingredient\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.medicine_optional_target\n- knowledge.lifecycle\n- knowledge.authorization\n- knowledge.validation\n- knowledge.medicine.public_detail"
+        },
+        {
+          "name": "PUT /api/admin/medicines/{id:guid}",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/medicines/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "medicines",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"targetUse\": \"Test use\",\r\n  \"productName\": \"Postman Medicine\",\r\n  \"safetyWarning\": \"Test warning\",\r\n  \"sourceUrl\": \"https://example.com/source\",\r\n  \"labelReference\": \"Test label\",\r\n  \"activeIngredient\": \"Test ingredient\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.medicine_optional_target\n- knowledge.lifecycle\n- knowledge.authorization"
+        },
+        {
+          "name": "PUT /api/admin/medicines/{id:guid}/publication",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/medicines/{{id}}/publication",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "medicines",
+                "{{id}}",
+                "publication"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"targetUse\": \"Test use\",\r\n  \"productName\": \"Postman Medicine\",\r\n  \"safetyWarning\": \"Test warning\",\r\n  \"sourceUrl\": \"https://example.com/source\",\r\n  \"labelReference\": \"Test label\",\r\n  \"activeIngredient\": \"Test ingredient\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.lifecycle\n- knowledge.authorization\n- knowledge.medicine.public_detail"
+        },
+        {
+          "name": "DELETE /api/admin/medicines/{id:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/medicines/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "medicines",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.lifecycle\n- knowledge.authorization\n- knowledge.medicine.hidden_from_public"
+        },
+        {
+          "name": "GET /api/admin/knowledge-documents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/knowledge-documents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "knowledge-documents"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.document_lifecycle\n- knowledge.authorization"
+        },
+        {
+          "name": "GET /api/admin/knowledge-documents/{id:guid}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/knowledge-documents/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "knowledge-documents",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.document_lifecycle\n- knowledge.authorization\n- knowledge.validation\n- knowledge.document.public_active_links\n- knowledge.document_links"
+        },
+        {
+          "name": "POST /api/admin/knowledge-documents",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/knowledge-documents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "knowledge-documents"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"title\": \"Postman Knowledge Document\",\r\n  \"content\": \"Postman API test content\",\r\n  \"sourceUrl\": \"https://example.com/source\",\r\n  \"plantDiseaseIds\": [\r\n    \"{{plant_disease_id}}\"\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.document_lifecycle\n- knowledge.authorization\n- knowledge.validation\n- knowledge.document.public_active_links"
+        },
+        {
+          "name": "PUT /api/admin/knowledge-documents/{id:guid}",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/knowledge-documents/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "knowledge-documents",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"title\": \"Postman Knowledge Document\",\r\n  \"content\": \"Postman API test content\",\r\n  \"sourceUrl\": \"https://example.com/source\",\r\n  \"plantDiseaseIds\": [\r\n    \"{{plant_disease_id}}\"\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.document_lifecycle\n- knowledge.authorization\n- knowledge.document_links\n- knowledge.document_atomicity"
+        },
+        {
+          "name": "PUT /api/admin/knowledge-documents/{id:guid}/publication",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/knowledge-documents/{{id}}/publication",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "knowledge-documents",
+                "{{id}}",
+                "publication"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"title\": \"Postman Knowledge Document\",\r\n  \"content\": \"Postman API test content\",\r\n  \"sourceUrl\": \"https://example.com/source\",\r\n  \"plantDiseaseIds\": [\r\n    \"{{plant_disease_id}}\"\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.document_lifecycle\n- knowledge.authorization\n- knowledge.document.public_active_links"
+        },
+        {
+          "name": "DELETE /api/admin/knowledge-documents/{id:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/knowledge-documents/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "knowledge-documents",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.document_lifecycle\n- knowledge.authorization"
+        },
+        {
+          "name": "PUT /api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/medicines/{{id}}/uses/{{plant_disease_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "medicines",
+                "{{id}}",
+                "uses",
+                "{{plant_disease_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"labelDirections\": \"Use according to label\",\r\n  \"isApproved\": true\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.classification\n- knowledge.authorization\n- knowledge.relations\n- knowledge.label_edit\n- knowledge.medicine.public_detail"
+        },
+        {
+          "name": "DELETE /api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/medicines/{{id}}/uses/{{plant_disease_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "medicines",
+                "{{id}}",
+                "uses",
+                "{{plant_disease_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.classification\n- knowledge.authorization\n- knowledge.relations"
+        },
+        {
+          "name": "PUT /api/admin/diseases/{id:guid}/approval",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/diseases/{{id}}/approval",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "diseases",
+                "{{id}}",
+                "approval"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"isContentApproved\": true\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.disease_approval"
+        },
+        {
+          "name": "GET /api/admin/plant-diseases",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/plant-diseases",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "plant-diseases"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.classification\n- knowledge.pair_availability"
+        },
+        {
+          "name": "PUT /api/admin/plant-diseases/{id:guid}/availability",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/plant-diseases/{{id}}/availability",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "plant-diseases",
+                "{{id}}",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"isActive\": true\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.pair_availability\n- knowledge.document.public_active_links"
+        },
+        {
+          "name": "GET /api/admin/images",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/images",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "images"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle\n- admin.workspace.authorization\n- admin.workspace.validation"
+        },
+        {
+          "name": "GET /api/admin/sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/sessions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "sessions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle\n- admin.workspace.authorization\n- admin.workspace.validation"
+        },
+        {
+          "name": "GET /api/admin/images/{id:guid}/content",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/images/{{id}}/content",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "images",
+                "{{id}}",
+                "content"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle\n- admin.workspace.authorization"
+        },
+        {
+          "name": "DELETE /api/admin/images/{id:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/images/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "images",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle\n- admin.workspace.authorization"
+        },
+        {
+          "name": "POST /api/admin/images/{id:guid}/warnings",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/images/{{id}}/warnings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "images",
+                "{{id}}",
+                "warnings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"message\": \"Postman warning test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle\n- admin.workspace.authorization"
+        },
+        {
+          "name": "POST /api/admin/users/{id:guid}/warnings",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/{{id}}/warnings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{id}}",
+                "warnings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"message\": \"Postman warning test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle\n- admin.workspace.authorization\n- admin.workspace.validation"
+        },
+        {
+          "name": "POST /api/admin/users/{id:guid}/logout-all",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/{{id}}/logout-all",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{id}}",
+                "logout-all"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.workspace.lifecycle\n- admin.workspace.authorization\n- admin.workspace.validation\n- admin.logout_all.revokes_target\n- admin.logout_all.guest\n- admin.logout_all.self\n- admin.logout_all.missing_target\n- admin.logout_all.ordinary_user\n- admin.logout_all.other_admin"
+        },
+        {
+          "name": "POST /api/admin/plant-diseases",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/plant-diseases",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "plant-diseases"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"plantId\": \"{{plant_id}}\",\r\n  \"classIndex\": 0,\r\n  \"diseaseId\": \"{{disease_id}}\",\r\n  \"className\": \"postman-class\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- admin.policy.pairs"
+        },
+        {
+          "name": "DELETE /api/admin/catalog/{kind}/{id:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/catalog/{{kind}}/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "catalog",
+                "{{kind}}",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- catalog.permanent-delete\n- catalog.permanent-delete.medicine\n- catalog.permanent-delete.image_cleanup\n- catalog.permanent-delete.image_cleanup_retry"
+        }
+      ]
+    },
+    {
+      "name": "04 - Agricultural Profiles",
+      "item": [
+        {
+          "name": "GET /api/agricultural-profiles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/agricultural-profiles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "agricultural-profiles"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.AgriculturalProfilesControllerTests.Owner_CanCreateListReadUpdateAndDeleteProfile\n- existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles\n- profiles.foreign_user\n- profiles.foreign_admin\n- existing.AgriculturalProfilesControllerTests.NameBoundary_Allows150CharactersAndRejects151"
+        },
+        {
+          "name": "GET /api/agricultural-profiles/{id:guid}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/agricultural-profiles/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "agricultural-profiles",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.AgriculturalProfilesControllerTests.Owner_CanCreateListReadUpdateAndDeleteProfile\n- existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles\n- profiles.foreign_user\n- profiles.foreign_admin\n- existing.AgriculturalProfilesControllerTests.NameBoundary_Allows150CharactersAndRejects151"
+        },
+        {
+          "name": "POST /api/agricultural-profiles",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/agricultural-profiles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "agricultural-profiles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"name\": \"Postman Profile\",\r\n  \"description\": \"Postman API test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.AgriculturalProfilesControllerTests.Owner_CanCreateListReadUpdateAndDeleteProfile\n- existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles\n- existing.AgriculturalProfilesControllerTests.CreateAndUpdate_RejectEmptyNames\n- existing.AgriculturalProfilesControllerTests.NameBoundary_Allows150CharactersAndRejects151"
+        },
+        {
+          "name": "PUT /api/agricultural-profiles/{id:guid}",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/agricultural-profiles/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "agricultural-profiles",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"name\": \"Postman Profile\",\r\n  \"description\": \"Postman API test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.AgriculturalProfilesControllerTests.Owner_CanCreateListReadUpdateAndDeleteProfile\n- existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles\n- profiles.foreign_user\n- profiles.foreign_admin\n- existing.AgriculturalProfilesControllerTests.CreateAndUpdate_RejectEmptyNames\n- existing.AgriculturalProfilesControllerTests.NameBoundary_Allows150CharactersAndRejects151\n- history.profile_lifecycle"
+        },
+        {
+          "name": "DELETE /api/agricultural-profiles/{id:guid}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/agricultural-profiles/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "agricultural-profiles",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{auth_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.AgriculturalProfilesControllerTests.Owner_CanCreateListReadUpdateAndDeleteProfile\n- existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles\n- profiles.foreign_user\n- profiles.foreign_admin\n- history.profile_lifecycle\n- history.profile_deleted_during_upload"
+        }
+      ]
+    },
+    {
+      "name": "00 - Health",
+      "item": [
+        {
+          "name": "GET /api/health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.HealthControllerTests.GetHealth_ShouldReportDatabaseReady_WithoutAiService\n- health.database.unavailable\n- health.dependencies.healthy\n- health.dependencies.http_failure\n- health.dependencies.transport_failure\n- health.dependencies.independent_from_database"
+        },
+        {
+          "name": "GET /api/health/deps",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health/deps",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health",
+                "deps"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- existing.HealthControllerTests.GetDependencies_ShouldReportUnavailableAi\n- health.dependencies.healthy\n- health.dependencies.http_failure\n- health.dependencies.transport_failure\n- health.dependencies.independent_from_database"
+        }
+      ]
+    },
+    {
+      "name": "07 - Knowledge and Medicines",
+      "item": [
+        {
+          "name": "GET /api/medicines",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/medicines",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "medicines"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.classification\n- knowledge.lifecycle\n- knowledge.validation\n- knowledge.medicine.combined_filters\n- knowledge.medicine.public_detail\n- knowledge.medicine.hidden_from_public\n- knowledge.medicine.public_paging"
+        },
+        {
+          "name": "GET /api/medicines/{id:guid}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/medicines/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "medicines",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.classification\n- knowledge.lifecycle\n- knowledge.medicine.public_detail\n- knowledge.medicine.hidden_from_public"
+        },
+        {
+          "name": "GET /api/knowledge-documents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/knowledge-documents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "knowledge-documents"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.document_lifecycle\n- knowledge.validation\n- knowledge.document.public_active_links"
+        },
+        {
+          "name": "GET /api/knowledge-documents/{id:guid}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/knowledge-documents/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "knowledge-documents",
+                "{{id}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.test('Response received', function () { pm.expect(pm.response.code).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "description": "API test cases from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json:\n- knowledge.document_lifecycle\n- knowledge.document_links\n- knowledge.document.public_active_links"
+        }
+      ]
+    }
+  ]
+}
