@@ -21,6 +21,74 @@ namespace AgriVision.ApiTests.Controllers;
 public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<AgriVisionFactory>
 {
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task OutsideSpeciesInSuccessfulAiResponse_Returns502WithoutSideEffects(bool authenticated, bool secondary)
+    {
+        var predictor = new PredictDouble
+        {
+            Run = _ => Task.FromResult(secondary
+                ? new AiPredictionResult(0, "Ca_chua___Chay_la_som", .7f, [new(0, "Ca_chua___Chay_la_som", .7f), new(10, "Ca_phe___Dom_chay_phoma", .2f)])
+                : new AiPredictionResult(10, "Ca_phe___Dom_chay_phoma", .8f, [new(10, "Ca_phe___Dom_chay_phoma", .8f)]))
+        };
+        var storage = new StorageDouble();
+        using var app = App(predictor, storage);
+        using var client = app.CreateClient();
+        if (authenticated) await ApiTestClient.Register(client);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var before = await db.Predictions.CountAsync();
+        var imageCount = await db.PredictionImages.CountAsync();
+        var pendingCount = await db.PendingImageUploads.CountAsync();
+        using var form = Image();
+        using var response = await client.PostAsync("/api/predictions", form);
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        var error = await ApiTestClient.Json(response);
+        error.GetProperty("statusCode").GetInt32().Should().Be(502);
+        error.TryGetProperty("code", out _).Should().BeFalse();
+        error.TryGetProperty("guestToken", out _).Should().BeFalse();
+        storage.Uploads.Should().Be(0);
+        (await db.Predictions.CountAsync()).Should().Be(before);
+        (await db.PredictionImages.CountAsync()).Should().Be(imageCount);
+        (await db.PendingImageUploads.CountAsync()).Should().Be(pendingCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OutsideLegacyGuestSave_Returns422BeforeBindingOwner(bool secondary)
+    {
+        var storage = new StorageDouble();
+        using var app = App(new PredictDouble(), storage);
+        using var client = app.CreateClient();
+        using var form = Image();
+        using var response = await client.PostAsync("/api/predictions", form);
+        response.EnsureSuccessStatusCode();
+        var guest = (await response.Content.ReadFromJsonAsync<PredictionResultDto>())!;
+        var outside = guest.PredictedPlantDisease with { ClassIndex = 10, ClassName = "Ca_phe___Dom_chay_phoma" };
+        var legacyResult = secondary
+            ? guest with { PredictionDetails = [new(10, outside.ClassName!, .2, outside)] }
+            : guest with { PredictedPlantDisease = outside };
+        using var scope = app.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IGuestPredictionStore>();
+        var legacy = store.Store(legacyResult, [1, 2], "guest.jpg");
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var before = await db.Predictions.CountAsync();
+        var pendingCount = await db.PendingImageUploads.CountAsync();
+        await ApiTestClient.Register(client);
+        using var saved = await client.PostAsJsonAsync("/api/predictions/guest/save", new SaveGuestPredictionRequest(legacy.GuestToken!));
+        saved.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await ApiTestClient.Json(saved)).GetProperty("code").GetString().Should().Be("UNSUPPORTED_SPECIES");
+        store.Find(legacy.GuestToken!)!.OwnerId.Should().BeNull();
+        store.Find(legacy.GuestToken!)!.IsSaved.Should().BeFalse();
+        storage.Uploads.Should().Be(0);
+        (await db.Predictions.CountAsync()).Should().Be(before);
+        (await db.PendingImageUploads.CountAsync()).Should().Be(pendingCount);
+    }
+
+    [Theory]
     [InlineData("missing")]
     [InlineData("empty")]
     [InlineData("extension")]

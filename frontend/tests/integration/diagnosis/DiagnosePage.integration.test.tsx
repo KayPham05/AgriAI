@@ -159,7 +159,7 @@ describe('DiagnosePage prediction flow', () => {
     renderDiagnosePage();
     await userEvent.click(screen.getByRole('button', { name: 'Chọn mẫu thử' }));
     expect(await screen.findByRole('img', { name: 'Ảnh xem trước: anh-la-mau.jpg' })).toBeVisible();
-    expect(screen.getByText(/Ảnh mẫu minh họa từ cẩm nang/)).toBeVisible();
+    expect(screen.getByText(/Ảnh mẫu lá cà chua/)).toBeVisible();
     expect(createPrediction).not.toHaveBeenCalled();
   });
 
@@ -208,6 +208,40 @@ describe('DiagnosePage prediction flow', () => {
     expect(previews[0]).toBeVisible();
     expect(screen.getByText('CẦN KIỂM TRA')).toBeVisible();
     expect(screen.queryByText('ĐÃ HOÀN TẤT')).toBeNull();
+  });
+
+  it.each([false, true])(
+    'tells the user only tomato leaves are diagnosed (embedded: %s)',
+    async (embedded) => {
+      vi.mocked(createPrediction).mockRejectedValue(
+        new PredictionApiError(
+          'Hệ thống hiện chỉ chẩn đoán lá cà chua. Vui lòng gửi ảnh lá cà chua rõ nét.',
+          'UNSUPPORTED_SPECIES',
+        ),
+      );
+      render(<DiagnosePage embedded={embedded} onPredictionCreated={vi.fn()} />);
+      expect(screen.getByText(/Hiện chỉ hỗ trợ chẩn đoán lá cà chua\./)).toBeVisible();
+      await uploadValidImage(screen.getByLabelText(/Chọn ảnh lá cây/i) as HTMLInputElement);
+      await userEvent.click(screen.getByRole('button', { name: 'Phân tích ngay' }));
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        'Hệ thống chỉ chẩn đoán lá cà chua. Vui lòng chọn ảnh lá cà chua rõ nét.',
+      );
+      expect(alert).not.toHaveTextContent('Vui lòng gửi ảnh');
+      expect(screen.getByRole('button', { name: 'Chọn mẫu thử' })).toBeVisible();
+    },
+  );
+
+  it('keeps service failures retryable', async () => {
+    vi.mocked(createPrediction)
+      .mockRejectedValueOnce(new PredictionApiError('Backend trả về lỗi 503.'))
+      .mockResolvedValueOnce(successfulPrediction);
+    const { fileInput } = renderDiagnosePage();
+    await uploadValidImage(fileInput);
+    await userEvent.click(screen.getByRole('button', { name: 'Phân tích ngay' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Phân tích lại ngay' }));
+    await waitFor(() => expect(createPrediction).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('ĐÃ HOÀN TẤT')).toBeVisible();
   });
 
   it('gates low confidence results and only reveals a provisional comparison on request', async () => {

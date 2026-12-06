@@ -61,20 +61,20 @@ public partial class PredictionServiceTests : IDisposable
         _imageStorage.UploadResult = uploadResult;
 
         var aiPredictionResult = new AiPredictionResult(
-            ClassIndex: 5,
-            ClassName: "Tomato___Bacterial_spot",
+            ClassIndex: 3,
+            ClassName: "Ca_chua___Dom_vi_khuan",
             Confidence: 0.958f,
             TopK: new List<AiPredictionTopKItem>
             {
-                new(5, "Tomato___Bacterial_spot", 0.958f),
-                new(6, "Tomato___Early_blight", 0.032f)
+                new(3, "Ca_chua___Dom_vi_khuan", 0.958f),
+                new(0, "Ca_chua___Chay_la_som", 0.032f)
             }
         );
 
         _diseasePredictor.Result = aiPredictionResult;
 
-        var plant = new Plant { Id = Guid.NewGuid(), Name = "Tomato", VietnameseName = "Cà chua" };
-        var disease = new Disease { Id = Guid.NewGuid(), Name = "Bacterial spot", VietnameseName = "Đốm vi khuẩn" };
+        var plant = new Plant { Id = Guid.NewGuid(), Name = "Ca_chua", VietnameseName = "Cà chua" };
+        var disease = new Disease { Id = Guid.NewGuid(), Name = "Dom_vi_khuan", VietnameseName = "Đốm vi khuẩn" };
         var plantDisease = new PlantDisease
         {
             Id = Guid.NewGuid(),
@@ -82,13 +82,13 @@ public partial class PredictionServiceTests : IDisposable
             Plant = plant,
             DiseaseId = disease.Id,
             Disease = disease,
-            ClassIndex = 5,
-            ClassName = "Tomato___Bacterial_spot"
+            ClassIndex = 3,
+            ClassName = "Ca_chua___Dom_vi_khuan"
         };
 
         _plantDiseaseRepository.PlantDiseases = [plantDisease, new PlantDisease
         {
-            Id = Guid.NewGuid(), ClassIndex = 6, ClassName = "Tomato___Early_blight", Plant = plant, Disease = disease
+            Id = Guid.NewGuid(), ClassIndex = 0, ClassName = "Ca_chua___Chay_la_som", Plant = plant, Disease = new Disease { Name = "Chay_la_som" }
         }];
 
         // Act
@@ -98,9 +98,9 @@ public partial class PredictionServiceTests : IDisposable
         result.Should().NotBeNull();
         result.ImagePath.Should().Be($"/api/predictions/{result.Id}/images/{result.Images.Single().Id}");
         result.Confidence.Should().Be(0.958f);
-        result.PredictedPlantDisease.ClassName.Should().Be("Tomato___Bacterial_spot");
-        result.PredictedPlantDisease.Plant.Name.Should().Be("Tomato");
-        result.PredictedPlantDisease.Disease.Name.Should().Be("Bacterial spot");
+        result.PredictedPlantDisease.ClassName.Should().Be("Ca_chua___Dom_vi_khuan");
+        result.PredictedPlantDisease.Plant.Name.Should().Be("Ca_chua");
+        result.PredictedPlantDisease.Disease.Name.Should().Be("Dom_vi_khuan");
         _imageStorage.UploadedImageBytes.Should().Equal(expectedImageBytes);
         _diseasePredictor.PredictedImageBytes.Should().Equal(expectedImageBytes);
         _imageStorage.ReceivedStream.Should().NotBeSameAs(_diseasePredictor.ReceivedStream);
@@ -163,7 +163,7 @@ public partial class PredictionServiceTests : IDisposable
     {
         ConfigureHealthyClass();
         var result = await _predictionService.PredictAsync(CreateFile(), null);
-        result.PredictedPlantDisease.ClassName.Should().Be("Tomato___Healthy");
+        result.PredictedPlantDisease.ClassName.Should().Be("Ca_chua___Khoe_manh");
         result.HasHistoricalSnapshot.Should().BeFalse();
         _predictionRepository.AddedPredictions.Should().BeEmpty();
         _imageStorage.UploadCount.Should().Be(0);
@@ -270,9 +270,9 @@ public partial class PredictionServiceTests : IDisposable
     public async Task TopKMappingMismatch_ShouldFailBeforeStorage()
     {
         ConfigureHealthyClass();
-        _diseasePredictor.Result = new(0, "Tomato___Healthy", 1, [new(99, "WrongClass", 0.1f)]);
+        _diseasePredictor.Result = new(4, "Ca_chua___Khoe_manh", 1, [new(1, "Ca_chua___Khoe_manh", 0.1f)]);
         var act = () => _predictionService.PredictAsync(CreateFile(), Guid.NewGuid());
-        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*top-k*");
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*does not match*");
         _predictionRepository.AddedPredictions.Should().BeEmpty();
         _imageStorage.UploadCount.Should().Be(0);
     }
@@ -353,7 +353,7 @@ public partial class PredictionServiceTests : IDisposable
         disease.Medication = "Medication must not be shown";
         disease.Description = "Saved description";
         disease.Treatment = "Saved treatment";
-        _diseasePredictor.Result = new(0, "Tomato___Healthy", 0.95f, [new(0, "Tomato___Healthy", 0.95f)]);
+        _diseasePredictor.Result = new(4, "Ca_chua___Khoe_manh", 0.95f, [new(4, "Ca_chua___Khoe_manh", 0.95f)]);
         var result = await _predictionService.PredictAsync(CreateFile(), null);
         result.PredictedPlantDisease.Disease.IsContentApproved.Should().Be(approved);
         result.PredictedPlantDisease.Disease.ConditionType.Should().Be(condition);
@@ -375,7 +375,7 @@ public partial class PredictionServiceTests : IDisposable
         entity.Images.Single().ExpiresAt = DateTime.UtcNow.AddSeconds(-1);
 
         var stored = await _predictionService.GetPredictionByIdAsync(result.Id, userId: owner);
-        stored!.PredictedPlantDisease.Plant.Name.Should().Be("Tomato");
+        stored!.PredictedPlantDisease.Plant.Name.Should().Be("Ca_chua");
         stored.ImagePath.Should().BeEmpty();
         stored.Images.Single().IsExpired.Should().BeTrue();
         stored.Images.Single().ImagePath.Should().BeNull();
@@ -396,7 +396,7 @@ public partial class PredictionServiceTests : IDisposable
         if (inactive == "pair") pair.IsActive = false;
         if (inactive == "plant") pair.Plant.IsActive = false;
         if (inactive == "disease") pair.Disease.IsActive = false;
-        _diseasePredictor.Result = new(0, "Tomato___Healthy", 0.95f, [new(0, "Tomato___Healthy", 0.95f)]);
+        _diseasePredictor.Result = new(4, "Ca_chua___Khoe_manh", 0.95f, [new(4, "Ca_chua___Khoe_manh", 0.95f)]);
         var action = () => _predictionService.PredictAsync(CreateFile(), Guid.NewGuid());
         await action.Should().ThrowAsync<ArgumentException>().WithMessage("*ngừng hoạt động*");
         _imageStorage.UploadCount.Should().Be(0);
@@ -413,7 +413,7 @@ public partial class PredictionServiceTests : IDisposable
         disease.ConditionType = "Disease";
         disease.IsContentApproved = true;
         disease.Medication = "Reviewed medication";
-        _diseasePredictor.Result = new(0, "Tomato___Healthy", confidence, []);
+        _diseasePredictor.Result = new(4, "Ca_chua___Khoe_manh", confidence, [new(4, "Ca_chua___Khoe_manh", confidence)]);
         var result = await _predictionService.PredictAsync(CreateFile(), null);
         (result.Warning != null).Should().Be(warning);
         result.Medication.Should().BeNull("legacy disease text alone is not a verified medicine use");
@@ -548,7 +548,7 @@ public partial class PredictionServiceTests : IDisposable
         var result = await _predictionService.GetPredictionByIdAsync(prediction.Id, userId: owner);
 
         result!.HasHistoricalSnapshot.Should().BeFalse();
-        result.PredictionDetails.Select(item => item.ClassIndex).Should().Equal(0, 1);
+        result.PredictionDetails.Select(item => item.ClassIndex).Should().Equal(4, 1);
         result.PredictionDetails.Select(item => item.Confidence).Should().Equal(0.9, 0.1);
     }
 
@@ -642,7 +642,7 @@ public partial class PredictionServiceTests : IDisposable
 
 
     private void ConfigureHealthyClass() => _plantDiseaseRepository.PlantDiseases =
-    [new PlantDisease { ClassIndex = 0, ClassName = "Tomato___Healthy", Plant = new Plant { Name = "Tomato" }, Disease = new Disease { Name = "Healthy" } }];
+    [new PlantDisease { ClassIndex = 4, ClassName = "Ca_chua___Khoe_manh", Plant = new Plant { Name = "Ca_chua" }, Disease = new Disease { Name = "Khoe_manh" } }];
 
     private static FormFile CreateFile()
     {
@@ -888,7 +888,7 @@ public partial class PredictionServiceTests : IDisposable
     {
         public Exception? Error { get; set; }
         public AiPredictionResult Result { get; set; } =
-            new(0, "Tomato___Healthy", 1, []);
+            new(4, "Ca_chua___Khoe_manh", 1, [new(4, "Ca_chua___Khoe_manh", 1)]);
 
         public int PredictCount { get; private set; }
         public Stream? ReceivedStream { get; private set; }
