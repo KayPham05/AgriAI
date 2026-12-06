@@ -285,15 +285,16 @@ public class CatalogImportTests
             await database.Database.ExecuteSqlRawAsync(await ReadImportSqlAsync());
         var beforeIds = await database.PlantDiseases.OrderBy(p => p.ClassIndex).Select(p => p.Id).ToListAsync();
 
-        await database.Database.MigrateAsync();
+        // Stop before TomatoOnlyCatalog: this test is about the v1.4 catalog migration, not the later removal.
+        await MigrateToLastCatalogEraAsync(database);
         var afterIds = await database.PlantDiseases.OrderBy(p => p.ClassIndex).Select(p => p.Id).ToListAsync();
         if (alreadyImported) afterIds.Should().Equal(beforeIds);
-        await database.Database.MigrateAsync();
+        await MigrateToLastCatalogEraAsync(database);
         (await database.PlantDiseases.OrderBy(p => p.ClassIndex).Select(p => p.Id).ToListAsync()).Should().Equal(afterIds);
         (await database.PlantDiseases.Where(p => p.IsActive).OrderBy(p => p.ClassIndex).Select(p => p.ClassName).ToListAsync())
             .Should().Equal(ExpectedLabels);
         var appliedMigrations = (await database.Database.GetAppliedMigrationsAsync()).ToArray();
-        appliedMigrations.Should().Equal(database.Database.GetMigrations())
+        appliedMigrations.Should().Equal(database.Database.GetMigrations().TakeWhile(m => m != "20261206110000_TomatoOnlyCatalog"))
             .And.Contain("20261007032722_DatasetV14Catalog");
 
         // The current schema rejects downgrade at its forward-only boundary before removing data.
@@ -301,9 +302,12 @@ public class CatalogImportTests
         var downgrade = () => MigrateToPreCatalogAsync(database);
         await downgrade.Should().ThrowAsync<NotSupportedException>().WithMessage("*forward-only*");
         (await CaptureStateAsync(database)).Should().Be(state);
-        await database.Database.MigrateAsync();
+        await MigrateToLastCatalogEraAsync(database);
         (await database.Database.GetAppliedMigrationsAsync()).Should().Equal(appliedMigrations);
     }
+
+    private static Task MigrateToLastCatalogEraAsync(AppDbContext database) =>
+        database.GetService<IMigrator>().MigrateAsync("20261107134812_PasswordChangeTokenPurpose");
 
     private static Task MigrateToPreCatalogAsync(AppDbContext database) =>
         database.GetService<IMigrator>().MigrateAsync("20261006161042_ConfirmedRequirementsSchema");
