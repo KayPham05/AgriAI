@@ -44,9 +44,11 @@ const ORB_TOP = -21;
 // Idle icon center in 68px dock: 34. Lift delta = 14 - 34 = -20.
 const ORB_LIFT_Y = -20;
 const DEFAULT_BAR_WIDTH = 358;
-const TRANSITION_MS = 280;
+const TRANSITION_MS = 320;
 const SILKY_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 const IDLE_ICON_COLOR = '#738076';
+const IDLE_ICON_SCALE = 0.84;
+const ACTIVE_ICON_SCALE = 1.22;
 
 interface DockTabItemProps {
   label: string;
@@ -58,6 +60,7 @@ interface DockTabItemProps {
 
 function DockTabItem({ label, focused, icon, onPress, onLongPress }: DockTabItemProps) {
   const [liftY] = useState(() => new Animated.Value(focused ? ORB_LIFT_Y : 0));
+  const [iconScale] = useState(() => new Animated.Value(focused ? ACTIVE_ICON_SCALE : IDLE_ICON_SCALE));
 
   useEffect(() => {
     Animated.timing(liftY, {
@@ -66,7 +69,49 @@ function DockTabItem({ label, focused, icon, onPress, onLongPress }: DockTabItem
       easing: SILKY_EASING,
       useNativeDriver: true,
     }).start();
-  }, [focused, liftY]);
+
+    if (focused) {
+      Animated.sequence([
+        Animated.timing(iconScale, {
+          toValue: 0.62,
+          duration: 90,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.spring(iconScale, {
+          toValue: ACTIVE_ICON_SCALE,
+          tension: 260,
+          friction: 9,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      Animated.timing(iconScale, {
+        toValue: IDLE_ICON_SCALE,
+        duration: 220,
+        easing: SILKY_EASING,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [focused, liftY, iconScale]);
+
+  function handlePressIn() {
+    Animated.timing(iconScale, {
+      toValue: 0.76,
+      duration: 90,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }
+
+  function handlePressOut() {
+    Animated.spring(iconScale, {
+      toValue: focused ? ACTIVE_ICON_SCALE : IDLE_ICON_SCALE,
+      tension: 220,
+      friction: 10,
+      useNativeDriver: true,
+    }).start();
+  }
 
   return (
     <Pressable
@@ -75,9 +120,16 @@ function DockTabItem({ label, focused, icon, onPress, onLongPress }: DockTabItem
       accessibilityState={{ selected: focused }}
       onPress={onPress}
       onLongPress={onLongPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
       style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
     >
-      <Animated.View style={[styles.iconSlot, { transform: [{ translateY: liftY }] }]}>
+      <Animated.View
+        style={[
+          styles.iconSlot,
+          { transform: [{ translateY: liftY }, { scale: iconScale }] },
+        ]}
+      >
         {icon && (
           <Image
             source={icon}
@@ -93,7 +145,7 @@ function DockTabItem({ label, focused, icon, onPress, onLongPress }: DockTabItem
   );
 }
 
-/** Icon-only floating dock with a silky easeOutQuint morphing active orb. */
+/** Icon-only floating dock with a silky easeOutQuint morphing active orb and zoom-pop icons. */
 export function ShellTabBar({ state, descriptors, navigation, emitter, navigateToTab }: ShellTabBarProps) {
   const insets = useSafeAreaInsets();
   const paddingBottom = Math.max(insets.bottom, theme.spacing.md);
@@ -103,15 +155,32 @@ export function ShellTabBar({ state, descriptors, navigation, emitter, navigateT
   const slotWidth = barWidth / routeCount;
   const targetOrbX = state.index * slotWidth + (slotWidth - ORB_GROUP_SIZE) / 2;
   const [orbX] = useState(() => new Animated.Value(targetOrbX));
+  const [orbScale] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
-    Animated.timing(orbX, {
-      toValue: targetOrbX,
-      duration: TRANSITION_MS,
-      easing: SILKY_EASING,
-      useNativeDriver: true,
-    }).start();
-  }, [orbX, targetOrbX]);
+    Animated.parallel([
+      Animated.timing(orbX, {
+        toValue: targetOrbX,
+        duration: TRANSITION_MS,
+        easing: SILKY_EASING,
+        useNativeDriver: true,
+      }),
+      Animated.sequence([
+        Animated.timing(orbScale, {
+          toValue: 0.68,
+          duration: 130,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.spring(orbScale, {
+          toValue: 1,
+          tension: 220,
+          friction: 9,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]).start();
+  }, [orbX, orbScale, targetOrbX]);
 
   function handleBarLayout(event: LayoutChangeEvent) {
     const nextWidth = event.nativeEvent.layout.width;
@@ -129,7 +198,7 @@ export function ShellTabBar({ state, descriptors, navigation, emitter, navigateT
       >
         <Animated.View
           pointerEvents="none"
-          style={[styles.orbGroup, { transform: [{ translateX: orbX }] }]}
+          style={[styles.orbGroup, { transform: [{ translateX: orbX }, { scale: orbScale }] }]}
         >
           <View style={styles.orbGlow} />
           <View style={styles.orbCutout} />
