@@ -1,0 +1,733 @@
+{
+  "diseases": [
+    {
+      "className": "Ca_chua___Chay_la_som",
+      "classIndex": 0,
+      "conditionType": "Disease",
+      "description": "Bệnh cháy lá sớm (còn gọi là đốm vòng) trên cà chua do nấm Alternaria solani (theo phân loại hiện đại gồm cả Alternaria linariae, đồng nghĩa Alternaria tomatophila) gây ra. Bệnh tạo các đốm có vòng đồng tâm trên lá, có thể lan sang thân và quả.",
+      "symptoms": "Vết bệnh màu nâu đến đen, đường kính khoảng 6–12 mm, có các vòng đồng tâm rõ và đôi khi có quầng vàng xung quanh. Vết trên lá hơi dai như da, xuất hiện trước ở lá già phía dưới. Thân và quả cũng có vết nâu đen, trong đó vết trên quả lõm, khô và thường gặp gần cuống quả. Bệnh nặng làm rụng lá gốc, khiến quả lộ ra ngoài và dễ bị cháy nắng.",
+      "treatment": "Ngắt bỏ các lá bệnh nặng phía dưới và thu gom, tiêu hủy tàn dư bệnh (không cần nhổ cả cây khi bệnh mới xuất hiện nhẹ ở lá chân). Loại bỏ cây cà chua, khoai tây mọc tự phát và cỏ họ cà quanh ruộng. Khi cần dùng thuốc, phun kịp thời lúc bệnh mới chớm và chỉ chọn thuốc có trong Danh mục thuốc bảo vệ thực vật được phép sử dụng tại Việt Nam đăng ký cho đối tượng đốm vòng hoặc cháy sớm trên cà chua. Luân phiên hoạt chất khác nhóm cơ chế tác động (FRAC) để hạn chế nấm kháng thuốc và tuân thủ đúng nhãn thuốc.",
+      "prevention": "Luân canh 2–3 năm với cây không thuộc họ cà để tàn dư bệnh phân hủy. Thu dọn, tiêu hủy tàn dư sau thu hoạch và diệt cỏ họ cà cùng cây cà chua, khoai tây mọc tự phát. Làm giàn, tỉa lá gốc tạo tán thông thoáng, che phủ luống để hạn chế đất bắn lên lá và tưới gốc hoặc tưới nhỏ giọt thay cho tưới phun mưa làm ướt lá kéo dài. Bón phân cân đối giúp cây khỏe vì cây suy dinh dưỡng dễ nhiễm bệnh nặng hơn. Nấm phát triển mạnh khi thời tiết ấm ẩm (khoảng 24–29°C) có mưa hoặc sương đọng kéo dài trên lá và lây theo gió, nước bắn nên cần thăm ruộng sát sau các đợt mưa ẩm.",
+      "sources": [
+        {
+          "title": "Early Blight (Tomato Pest Management Guidelines)",
+          "publisher": "UC Statewide IPM Program, UC ANR",
+          "url": "https://ipm.ucanr.edu/agriculture/tomato/early-blight/",
+          "publishedAt": "2013-12",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Early Blight of Tomato",
+          "publisher": "NC State Extension (Vegetable Pathology Factsheets)",
+          "url": "https://content.ces.ncsu.edu/early-blight-of-tomato",
+          "publishedAt": "2025-04-24",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Sách hướng dẫn đào tạo sản xuất rau an toàn theo VietGAP (mục Bệnh đốm vòng - Alternaria solani, tr. 107)",
+          "publisher": "Bộ Nông nghiệp và Phát triển nông thôn, Trung tâm Khuyến nông Quốc gia",
+          "url": "https://khuyennongvn.gov.vn/portals/0/tailieu/2020/12/hangweb/rau_an_toan_vietgap_huyen.pdf",
+          "publishedAt": "2020-12",
+          "accessedAt": "2026-12-06"
+        }
+      ],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "className": "Ca_chua___Dom_la_Septoria",
+      "classIndex": 1,
+      "conditionType": "Disease",
+      "description": "Bệnh đốm lá Septoria trên cà chua do nấm Septoria lycopersici gây ra. Bệnh thường bắt đầu ở lá phía dưới rồi lan dần lên trên.",
+      "symptoms": "Đốm tròn nhỏ (đường kính thường dưới 3 mm) màu nâu vàng đến xám, viền nâu sẫm, đôi khi có quầng vàng và giữa vết có các chấm đen li ti là ổ bào tử nấm. Bệnh khởi phát ở lá dưới và thân rồi lan lên trên, nặng có thể làm cháy và rụng lá. Cuống lá và đài hoa có thể bị hại, còn quả ít khi bị. Khác với bệnh cháy lá sớm có vết lớn hơn và có vòng đồng tâm, vết đốm lá Septoria nhỏ và không có vòng đồng tâm.",
+      "treatment": "Hiện hệ thống chưa có thuốc bảo vệ thực vật được xác nhận đăng ký riêng cho đối tượng đốm lá Septoria trên cà chua trong Danh mục, vì vậy chưa gợi ý thuốc cụ thể. Khi bệnh mới xuất hiện, ngắt bỏ các lá bệnh phía dưới (tránh ngắt quá nhiều làm cây suy) và nhổ bỏ, tiêu hủy cây bị nặng. Thu gom tiêu hủy tàn dư bệnh, vệ sinh dụng cụ sau khi làm việc và liên hệ cán bộ bảo vệ thực vật địa phương để được tư vấn hướng xử lý phù hợp.",
+      "prevention": "Luân canh, không trồng lại cà chua trên cùng đất ít nhất 2 năm. Diệt cỏ họ cà và thu dọn sạch tàn dư cây sau thu hoạch. Làm giàn, che phủ luống để lá không chạm đất và ưu tiên tưới gốc, tránh tưới phun mưa lên tán lá nhằm giảm thời gian lá ướt. Tránh vào ruộng chăm sóc khi tán lá còn ướt. Nấm phát triển mạnh khi ẩm độ cao và thời tiết ấm, lây qua giọt nước bắn, người và dụng cụ làm việc.",
+      "sources": [
+        {
+          "title": "Septoria Leaf Spot of Tomato",
+          "publisher": "NC State Extension (Vegetable Pathology Factsheets)",
+          "url": "https://content.ces.ncsu.edu/septoria-leaf-spot-of-tomato",
+          "publishedAt": "2021-09-22",
+          "accessedAt": "2026-12-06"
+        }
+      ],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "className": "Ca_chua___Dom_muc_tieu",
+      "classIndex": 2,
+      "conditionType": "Disease",
+      "description": "Bệnh đốm mục tiêu (target spot) trên cà chua do nấm Corynespora cassiicola gây ra. Nấm có phổ ký chủ rộng nên dễ tồn tại lâu ngoài đồng ruộng.",
+      "symptoms": "Vết bệnh trên lá bắt đầu là chấm nâu sẫm nhỏ, giai đoạn đầu dễ nhầm với đốm vi khuẩn, sau lớn dần với tâm nâu nhạt đến xám, có các vòng đồng tâm sẫm màu và đôi khi có quầng vàng (dễ nhầm với cháy lá sớm hoặc đốm lá xám). Bệnh thường khởi phát sâu bên trong tán lá rồi lan ra ngoài, gây cháy và rụng lá sớm. Trên thân và cuống lá xuất hiện vết nâu sẫm hình bầu dục. Trên quả xanh hoặc quả chín có đốm nâu nhỏ hơi lõm (hay gặp ở mặt quả quay vào trong tán), sau mở rộng thành vết rỗ sâu phát triển nhanh khi quả chín, thường có vết nứt hình chữ X hoặc hình sao và dễ gây thối quả sau thu hoạch.",
+      "treatment": "Hiện hệ thống chưa có thuốc bảo vệ thực vật được xác nhận đăng ký riêng cho đối tượng đốm mục tiêu trên cà chua trong Danh mục, vì vậy chưa gợi ý thuốc cụ thể. Thu gom và tiêu hủy kịp thời lá, quả và tàn dư cây bệnh, đồng thời liên hệ cán bộ bảo vệ thực vật địa phương để được hướng dẫn xử lý phù hợp.",
+      "prevention": "Bắt đầu vụ trồng bằng cây giống sạch bệnh, khỏe mạnh và luân canh với cây không thuộc họ cà. Diệt cỏ dại (đặc biệt cỏ họ cà), cây cà chua mọc tự phát và thu dọn sạch tàn dư ngay sau thu hoạch. Giữ tán lá thông thoáng, hạn chế tưới phun mưa và bón phân cân đối để tránh tán quá rậm giữ ẩm kéo dài. Bệnh phát triển mạnh khi thời tiết nóng ẩm (khoảng 28–32°C, tương đương 83–90°F), ẩm độ cao và bề mặt lá ướt liên tục 16–44 giờ. Lá già dễ nhiễm hơn lá non nên cần vạch tán kiểm tra bên trong thường xuyên. Hiện phần lớn giống cà chua thương phẩm chưa có tính kháng rõ rệt với bệnh đốm mục tiêu nên cần ưu tiên biện pháp canh tác phòng ngừa.",
+      "sources": [
+        {
+          "title": "Target Spot of Tomato in Florida (EDIS PP351)",
+          "publisher": "UF/IFAS Extension (EDIS Journal)",
+          "url": "https://journals.flvc.org/edis/article/view/108766",
+          "publishedAt": "2019-11-06",
+          "accessedAt": "2026-12-06"
+        }
+      ],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "className": "Ca_chua___Dom_vi_khuan",
+      "classIndex": 3,
+      "conditionType": "Disease",
+      "sources": [],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "className": "Ca_chua___Khoe_manh",
+      "classIndex": 4,
+      "conditionType": "Healthy",
+      "sources": [],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "className": "Ca_chua___Moc_la",
+      "classIndex": 5,
+      "conditionType": "Disease",
+      "description": "Bệnh mốc lá trên cà chua do nấm Passalora fulva (đồng nghĩa Fulvia fulva, tên cũ Cladosporium fulvum) gây ra. Bệnh phát triển mạnh khi ẩm độ không khí cao, thường gặp nhất trong nhà màng, nhà kính.",
+      "symptoms": "Mặt trên lá xuất hiện đốm xanh nhạt đến vàng không rõ viền, bắt đầu từ lá già phía dưới. Mặt dưới lá, ngay dưới vết vàng, có lớp mốc nhung màu xanh ô liu đến nâu. Về sau vết chuyển hoại tử, lá héo và rụng. Cần phân biệt với thiếu magiê (gây vàng đều phần thịt lá giữa các gân lá và không có lớp mốc nhung ở mặt dưới lá) và bệnh mốc đen lá do Pseudocercospora fuligena (lớp mốc mặt dưới màu xám đen đậm hơn, hay gặp ngoài đồng nóng ẩm).",
+      "treatment": "Hiện hệ thống chưa có thuốc bảo vệ thực vật được xác nhận đăng ký riêng cho đối tượng mốc lá trên cà chua trong Danh mục, vì vậy chưa gợi ý thuốc cụ thể. Nếu bệnh mới xuất hiện cục bộ ở vài cây, nhổ bỏ và tiêu hủy sớm để tránh lây lan. Nếu bệnh đã xuất hiện rải rác trên lá già phía dưới, cắt tỉa thu gom tiêu hủy lá bệnh, tăng thông gió hoặc vén màng để hạ ẩm độ không khí xuống dưới 85%, vệ sinh dụng cụ và liên hệ cán bộ bảo vệ thực vật địa phương để được hướng dẫn.",
+      "prevention": "Bào tử nảy mầm khi ẩm độ không khí trên 85%, vì vậy cần giữ tán lá thông thoáng, tăng thông gió hoặc dùng quạt đối lưu trong nhà màng, tỉa lá gốc và tưới nhỏ giọt vào buổi sáng thay cho tưới phun mưa hay tưới chiều tối. Dùng hạt giống sạch bệnh, luân canh với cây không phải họ cà và thu dọn sạch tàn dư sau thu hoạch vì nấm tồn tại trên tàn dư, trong đất và trên hạt. Có thể chọn giống có gen kháng (ký hiệu Pf hoặc Ff trên bao bì hạt giống), nhưng nấm có nhiều nòi nên vẫn cần kết hợp kiểm soát ẩm độ và vệ sinh đồng ruộng.",
+      "sources": [
+        {
+          "title": "Tomato Leaf Mold",
+          "publisher": "Cornell Vegetable Program, Cornell Cooperative Extension",
+          "url": "https://www.vegetables.cornell.edu/pest-management/disease-factsheets/tomato-leaf-mold/",
+          "publishedAt": null,
+          "accessedAt": "2026-12-06"
+        }
+      ],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "className": "Ca_chua___Moc_suong",
+      "classIndex": 6,
+      "conditionType": "Disease",
+      "description": "Bệnh mốc sương (còn gọi là sương mai) trên cà chua do tác nhân giống nấm thuộc nhóm nấm trứng (oomycete) Phytophthora infestans gây ra. Vì thuộc nhóm nấm trứng chứ không phải nấm thật, nhiều thuốc trừ nấm thông thường không có hiệu lực. Bệnh bùng phát rất nhanh khi trời mát ẩm (khoảng 15–25°C), ẩm độ trên 90%, trời âm u có mưa phùn hoặc sương mù.",
+      "symptoms": "Trên lá, bệnh có thể tấn công mọi tầng lá kể cả lá non và ngọn, vết bệnh bắt đầu ở mép hoặc chóp lá màu xám xanh úng nước rồi chuyển nâu đen, quanh vết ở mặt dưới lá có lớp mốc trắng mịn như sương thấy rõ vào sáng sớm và lá chết nhanh. Trên thân và cuống có vết thối nâu đen từng đoạn khiến thân dễ gãy. Trên quả, vết bệnh có thể xuất hiện ở mọi vị trí (thường ở nửa trên hoặc vai quả nơi bào tử rơi xuống, hoặc ở đuôi quả nơi đọng sương), ban đầu là mảng xanh xám úng nước sau chuyển nâu đen nhờn như da nhưng thịt quả vẫn cứng và không lõm (khác với thối đít quả do thiếu canxi làm lõm đen khô ở đáy quả), chỉ thối mềm khi bội nhiễm vi khuẩn. Hoa có vết nâu đen ở đài và cuống, hoa dễ rụng.",
+      "treatment": "Kiểm tra ruộng thường xuyên khi thời tiết mát ẩm hoặc có sương mù, phát hiện ổ bệnh sớm thì ngắt bỏ và tiêu hủy ngay cây bệnh, tàn dư xa ruộng (không chất đống gần ruộng hay ủ làm phân tươi). Khi cần dùng thuốc, phun phòng sớm hoặc ngay khi chớm bệnh và chỉ chọn thuốc có trong Danh mục thuốc bảo vệ thực vật được phép sử dụng tại Việt Nam đăng ký cho bệnh mốc sương (hoặc sương mai) trên cà chua. Luân phiên hoạt chất khác nhóm cơ chế tác động (FRAC) để hạn chế kháng thuốc và tuân thủ đúng nhãn thuốc.",
+      "prevention": "Chọn giống có tính kháng hoặc ít nhiễm bệnh. Làm đất kỹ, lên luống cao, rãnh rộng thoát nước tốt, bón vôi và phân hữu cơ đã ủ hoai mục, tăng kali và lân, tránh bón thừa đạm. Chọn nơi cao ráo làm vườn ươm, không trồng gần hoặc luân canh kế cận với khoai tây. Ưu tiên tưới gốc hoặc tưới nhỏ giọt, tránh tưới phun mưa làm ướt tán lá kéo dài. Thu dọn và tiêu hủy sạch tàn dư cây bệnh sau thu hoạch.",
+      "sources": [
+        {
+          "title": "Một số loại bệnh hại trên cây cà chua và biện pháp phòng trừ (Kỳ 1)",
+          "publisher": "Trung tâm Khuyến nông Quốc gia (nguồn: Viện Bảo vệ thực vật, Bản tin KNVN số 3/2018)",
+          "url": "https://khuyennongvn.gov.vn/khoa-hoc-cong-nghe/khcn-trong-nuoc/mot-so-loai-benh-hai-tren-cay-ca-chua-va-bien-phap-phong-tru-ky-1-17784.html",
+          "publishedAt": "2018-11-07",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Late Blight (Tomato Pest Management Guidelines)",
+          "publisher": "UC Statewide IPM Program, UC ANR",
+          "url": "https://ipm.ucanr.edu/agriculture/tomato/late-blight/",
+          "publishedAt": null,
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Tomato Late Blight",
+          "publisher": "NC State Extension (Vegetable Pathology Factsheets)",
+          "url": "https://content.ces.ncsu.edu/tomato-late-blight",
+          "publishedAt": "2023-01-09",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Sách hướng dẫn đào tạo sản xuất rau an toàn theo VietGAP (mục Bệnh sương mai - Phytophthora infestans, tr. 108)",
+          "publisher": "Bộ Nông nghiệp và Phát triển nông thôn, Trung tâm Khuyến nông Quốc gia",
+          "url": "https://khuyennongvn.gov.vn/portals/0/tailieu/2020/12/hangweb/rau_an_toan_vietgap_huyen.pdf",
+          "publishedAt": "2020-12",
+          "accessedAt": "2026-12-06"
+        }
+      ],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "className": "Ca_chua___Nhen_do",
+      "classIndex": 7,
+      "conditionType": "Disease",
+      "description": "Nhện đỏ (chi Tetranychus, phổ biến nhất là nhện đỏ hai chấm Tetranychus urticae và có thể gặp nhện đỏ cà chua Tetranychus evansi) là nhóm nhện rất nhỏ chích hút dịch tế bào ở mặt dưới lá cà chua. Nhện có vòng đời ngắn (chỉ 5–7 ngày trong thời tiết nóng, khô, nhiều bụi) nên mật độ tăng rất nhanh.",
+      "symptoms": "Thường khởi phát ở lá già phía dưới gần gốc hoặc hàng biên sát đường nhiều bụi với nhiều chấm nhỏ li ti sáng màu hay mảng loang vàng trên mặt lá, sau ngả vàng hoặc đỏ đồng, khô và rụng làm quả dễ bị cháy nắng. Mặt dưới lá có các ổ nhện nhỏ di động và trứng, khi mật độ cao có mạng nhện mỏng phủ mặt dưới lá, ngọn và quả làm thuốc khó tiếp xúc. Nếu lá và thân gốc hóa màu đồng bóng nhưng không có mạng tơ và không thấy nhện bằng kính lúp 10x, cần phân biệt với nhện gỉ sắt cà chua.",
+      "treatment": "Kiểm tra mặt dưới lá bằng kính lúp 10x hoặc gõ nhẹ lá lên tờ giấy trắng để xác nhận còn nhện sống trước khi xử lý, ưu tiên xử lý cục bộ ngay tại ổ hoặc hàng biên mới phát sinh. Ngừng bón thúc thêm đạm khi ruộng đang bị nhện. Chỉ cân nhắc phun rửa nước áp lực vừa phải vào mặt dưới lá vào buổi sáng sớm những ngày nắng nóng, khô hanh để tán lá nhanh khô, tuyệt đối không phun lên tán lá vào chiều tối hoặc khi ruộng đang có bệnh nấm, vi khuẩn (như mốc sương, đốm vi khuẩn, cháy lá sớm). Tránh dùng thuốc trừ sâu phổ rộng không đặc trị nhện (như nhóm pyrethroid, lân hữu cơ) vì giết thiên địch và làm nhện bùng phát. Khi cần dùng thuốc, chỉ chọn thuốc có trong Danh mục thuốc bảo vệ thực vật được phép sử dụng tại Việt Nam đăng ký trừ nhện đỏ trên cà chua, phun đủ nước ướt đều mặt dưới lá, luân phiên hoạt chất khác nhóm cơ chế tác động (IRAC) để hạn chế kháng thuốc và tuân thủ đúng nhãn thuốc.",
+      "prevention": "Kiểm tra kỹ cây giống sạch nhện trước khi trồng. Tưới đủ ẩm tránh để cây khô hạn và hạn chế bụi quanh ruộng bằng cách tưới đường đi hoặc che phủ luống. Bón phân cân đối, tránh thừa đạm. Vệ sinh cỏ dại ký chủ và thu dọn tàn dư sau thu hoạch. Bảo vệ thiên địch như nhện bắt mồi (Phytoseiulus, Amblyseius), bọ rùa nhỏ và ấu trùng cánh lưới. Thăm ruộng kiểm tra mặt dưới lá định kỳ 1–2 lần mỗi tuần vào mùa nóng khô.",
+      "sources": [
+        {
+          "title": "Nhện hại cây trồng và biện pháp quản lý",
+          "publisher": "Chi cục Trồng trọt và Bảo vệ thực vật tỉnh Nghệ An",
+          "url": "https://chicuctrongtrotbvtvna.gov.vn/tin-tuc-tong-hop/nhen-hai-cay-trong-va-bien-phap-quan-ly-355.html",
+          "publishedAt": "2025-02-18",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Tính kháng thuốc trừ nhện của các quần thể nhện đỏ hai chấm (Tetranychus urticae Koch) thu trên cây rau ăn quả tại vùng Đồng bằng sông Hồng",
+          "publisher": "Tạp chí Khoa học Nông nghiệp Việt Nam (Học viện Nông nghiệp Việt Nam)",
+          "url": "https://vie.vjas.vn/index.php/vjasvn/article/view/2723",
+          "publishedAt": "2026-10-30",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Biological Control of Spider Mites in Tomatoes",
+          "publisher": "NC State Extension (Entomology)",
+          "url": "https://entomology.ces.ncsu.edu/biological-control-of-spider-mites-in-tomatoes/",
+          "publishedAt": "2026-03-26",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Expect to See Two Spotted Spider Mites on Vegetables",
+          "publisher": "University of Delaware / University of Maryland Cooperative Extension",
+          "url": "https://sites.udel.edu/weeklycropupdate/?p=24734",
+          "publishedAt": "2024-06-28",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Spider mite management",
+          "publisher": "Ohio State University Extension (VegNet News)",
+          "url": "https://u.osu.edu/vegnetnews/2019/08/17/spider-mite-management/",
+          "publishedAt": "2023-08-28",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Spider Mites (Pest Notes, Home and Landscape)",
+          "publisher": "UC Statewide IPM Program, UC ANR (UC ANR Publication 7405)",
+          "url": "https://ipm.ucanr.edu/home-and-landscape/spider-mites/",
+          "publishedAt": "2011-12",
+          "accessedAt": "2026-12-06"
+        }
+      ],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "className": "Ca_chua___Virus_kham_la",
+      "classIndex": 8,
+      "conditionType": "Disease",
+      "description": "Virus khảm lá cà chua (Tomato mosaic virus, ToMV) thuộc nhóm tobamovirus, lây chủ yếu qua tiếp xúc cơ học (tay, dụng cụ, cọc, giàn), hạt giống và cây giống nhiễm bệnh. Ngoài đồng, triệu chứng khảm lá của ToMV rất khó phân biệt bằng mắt thường với các tobamovirus khác như TMV hay ToBRFV.",
+      "symptoms": "Lá khảm loang lổ xanh đậm xanh nhạt, có thể vàng, biến dạng và đọt còi cọc. Quả chín không đều, nhăn, có đốm nâu hoặc vòng đốm làm giảm giá trị thương phẩm. Bệnh hiếm khi làm chết cây nhưng làm giảm rõ rệt năng suất và chất lượng quả.",
+      "treatment": "Không có thuốc bảo vệ thực vật chữa được cây đã nhiễm virus. Nhổ bỏ sớm cây bệnh, cho vào túi kín và tiêu hủy ngoài ruộng (không ủ làm phân). Khử trùng kéo và dụng cụ bằng dung dịch nước tẩy gia dụng pha loãng 10% (tráng sạch và lau khô kim loại sau khi dùng), Virkon S 2% hoặc trisodium phosphate (TSP) 10%. Lưu ý cồn 70% và rửa xà phòng thường đơn lẻ không đủ bất hoạt nhóm tobamovirus. Khi chăm sóc cây nên đeo găng tay dùng một lần (thay ngay sau khi chạm cây bệnh) hoặc rửa tay kỹ bằng xà phòng kết hợp nhúng tay và kéo vào dung dịch sữa bột tách béo pha 20%.",
+      "prevention": "Dùng hạt giống và cây giống sạch bệnh từ nguồn uy tín. Chọn giống mang gen kháng ToMV và TMV (Tm-1, Tm-2, Tm-2²), nhưng lưu ý một số chủng tobamovirus mới như ToBRFV có thể phá vỡ gen Tm-2² nên vẫn phải giữ vệ sinh cơ học nghiêm ngặt. Khử trùng dụng cụ, khay ươm, giàn và cọc giữa các vụ. Luôn chăm sóc, tỉa cành và thu hoạch cây khỏe trước rồi mới đến khu vực có cây nghi bệnh, đồng thời tránh chạm vào cây sau khi tiếp xúc sản phẩm thuốc lá. Luân canh với cây không phải họ cà, diệt cỏ dại và thu dọn sạch tàn dư vì virus có thể tồn tại tới 2 năm trong tàn dư ở đất khô.",
+      "sources": [
+        {
+          "title": "Tobamoviruses that affect tomato (TMV, ToMV, ToBRFV)",
+          "publisher": "NC State Extension (Vegetable Pathology Factsheets)",
+          "url": "https://content.ces.ncsu.edu/tobamoviruses-that-affect-tomato-tmv-tomv-tobrfv",
+          "publishedAt": "2024-01-10",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Evaluation of disinfectants to prevent mechanical transmission of viruses and a viroid in greenhouse tomato production",
+          "publisher": "USDA-ARS & Ohio State University (Virology Journal, 12:5)",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4312592/",
+          "publishedAt": "2015-01-27",
+          "accessedAt": "2026-12-06"
+        }
+      ],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "className": "Ca_chua___Virus_xoan_vang_la",
+      "classIndex": 9,
+      "conditionType": "Disease",
+      "description": "Bệnh xoăn vàng lá cà chua do virus Tomato yellow leaf curl virus (TYLCV, nhóm begomovirus) gây ra. Virus do bọ phấn trắng trưởng thành (Bemisia tabaci) truyền bền vững từ cây bệnh sang cây khỏe (không lây qua tiếp xúc cơ học) và có thể lan xa qua cây giống nhiễm chưa biểu hiện triệu chứng.",
+      "symptoms": "Lá non vàng giữa các gân và ở mép lá, nhăn nhúm, cuốn lên hình lòng thuyền hoặc cuốn xuống. Cây còi cọc, mọc bụi do lóng ngắn, hoa rụng trước khi đậu quả làm năng suất giảm mạnh. Triệu chứng có thể xuất hiện chậm tới khoảng 3 tuần sau khi nhiễm. Bệnh thường xuất hiện lác đác trong ruộng, khác với thiếu dinh dưỡng thường biểu hiện đồng đều.",
+      "treatment": "Không có thuốc bảo vệ thực vật chữa được cây đã nhiễm virus. Khi tỷ lệ bệnh còn thấp, cần nhổ bỏ và tiêu hủy cây bệnh càng sớm càng tốt, đồng thời trùm túi kín cây bệnh tại chỗ trước khi nhổ để hạn chế bọ phấn bay sang cây khỏe. Thuốc bảo vệ thực vật chỉ dùng để diệt bọ phấn trắng (côn trùng truyền virus), không chữa được virus. Khi cần dùng thuốc, chỉ chọn thuốc có trong Danh mục thuốc bảo vệ thực vật được phép sử dụng tại Việt Nam đăng ký trừ bọ phấn trên cà chua, phun ướt đều mặt dưới lá, luân phiên hoạt chất khác nhóm cơ chế tác động (IRAC) để hạn chế kháng thuốc và tuân thủ đúng nhãn thuốc.",
+      "prevention": "Chọn giống kháng hoặc ít nhiễm TYLCV, vẫn cần bảo vệ cây con sớm vì nhiễm sớm làm giảm hiệu lực kháng. Dùng cây giống sạch virus và không có bọ phấn, che chắn vườn ươm bằng lưới chắn côn trùng mắt dày cỡ 50 mesh. Phủ màng phủ nông nghiệp mặt bạc (phản quang) trên luống trước trồng, đặt bẫy dính màu vàng theo dõi bọ phấn và quây lưới vườn. Vệ sinh đồng ruộng, diệt cỏ dại ký chủ và thu dọn, tiêu hủy tàn dư sau thu hoạch. Luân canh với cây không phải họ cà và tránh trồng gần ruộng cà chua già, ớt hoặc đậu đang nhiễm. Trong nhà màng, thiên địch bọ xít bắt mồi (chi Orius) và nhện bắt mồi (chi Amblyseius) đã được thử nghiệm trên cà chua bi để hạn chế bọ phấn.",
+      "sources": [
+        {
+          "title": "Tomato Yellow Leaf Curl (Tomato Pest Management Guidelines)",
+          "publisher": "UC Statewide IPM Program, UC ANR (UC ANR Publication 3470)",
+          "url": "https://ipm.ucanr.edu/agriculture/tomato/tomato-yellow-leaf-curl/",
+          "publishedAt": "2013-12",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Tomato Yellow Leaf Curl Virus",
+          "publisher": "NC State Extension (Plant Disease Factsheets)",
+          "url": "https://content.ces.ncsu.edu/tomato-yellow-leaf-curl-virus",
+          "publishedAt": "2023-07-14",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Một số loại bệnh hại trên cây cà chua và biện pháp phòng trừ (Tiếp theo và hết)",
+          "publisher": "Trung tâm Khuyến nông Quốc gia (nguồn: Viện Bảo vệ thực vật, Bản tin KNVN số 3/2018)",
+          "url": "https://khuyennongvn.gov.vn/khoa-hoc-cong-nghe/khcn-trong-nuoc/mot-so-loai-benh-hai-tren-cay-ca-chua-va-bien-phap-phong-tru-tiep-theo-va-het-17810.html",
+          "publishedAt": "2018-11-12",
+          "accessedAt": "2026-12-06"
+        },
+        {
+          "title": "Diệt bọ phấn trắng trên cây cà chua bằng thiên địch",
+          "publisher": "Viện Khoa học Nông nghiệp Việt Nam (vaas.vn)",
+          "url": "https://vaas.vn/vi/khoa-hoc-cong-nghe/diet-bo-phan-trang-tren-cay-ca-chua-bang-thien-dich",
+          "publishedAt": "2021-09-06",
+          "accessedAt": "2026-12-06"
+        }
+      ],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    }
+  ],
+  "medicines": [
+    {
+      "productName": "Dithane M-45 80WP",
+      "activeIngredient": "Mancozeb 800 g/kg",
+      "targetUse": "Bệnh mốc sương trên cà chua (đối tượng đăng ký trong Danh mục: mốc sương/cà chua, dạng 80WP).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: mốc sương/cà chua (chỉ áp dụng đúng dạng 80WP). Kiểm tra số đăng ký (CNĐKT-BVTV), tên đơn vị chịu trách nhiệm, hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC M03 — tiếp xúc đa điểm) để hạn chế kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Moc_suong",
+          "classIndex": 6,
+          "labelDirections": "Chọn đúng dạng thuốc 80WP (các dạng khác không đăng ký cho cà chua). Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Insuran 50WG",
+      "activeIngredient": "Dimethomorph 50% w/w",
+      "targetUse": "Bệnh mốc sương trên cà chua (đối tượng đăng ký trong Danh mục: mốc sương/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: mốc sương/cà chua. Tổ chức đăng ký: Công ty CP Tập đoàn Lộc Trời. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC 40 — tránh dùng liên tiếp với thuốc cùng nhóm như Avatop 60WG hoặc Revus Opti 440SC) để hạn chế kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Moc_suong",
+          "classIndex": 6,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Infinito 687.5SC",
+      "activeIngredient": "Fluopicolide 62.5 g/l + Propamocarb hydrochloride 625 g/l",
+      "targetUse": "Bệnh mốc sương trên cà chua (đối tượng đăng ký trong Danh mục: mốc sương/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: mốc sương/cà chua. Tổ chức đăng ký: Bayer Vietnam Ltd (BVL). Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC 43 + 28 — tránh dùng liên tiếp với thuốc cùng chứa Fluopicolide như Profiler 711.1WG) để hạn chế kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Moc_suong",
+          "classIndex": 6,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Perolis 170SC",
+      "activeIngredient": "Azoxystrobin 155 g/l + Oxathiapiprolin 15 g/l",
+      "targetUse": "Bệnh mốc sương trên cà chua (đối tượng đăng ký trong Danh mục: mốc sương/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: mốc sương/cà chua. Tổ chức đăng ký: Công ty TNHH Syngenta Việt Nam. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Hoạt chất thuộc nhóm FRAC 11 + 49 có nguy cơ kháng thuốc cao — bắt buộc luân phiên với hoạt chất khác nhóm FRAC và không phun liên tiếp với thuốc cùng chứa nhóm FRAC 11 (như Avatop 60WG, Amistar 250 SC, Ortiva 600SC, Triforce 500WG) trên cùng vụ cà chua. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Moc_suong",
+          "classIndex": 6,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Cyfarost 100SC",
+      "activeIngredient": "Cyazofamid 100 g/l",
+      "targetUse": "Bệnh mốc sương trên cà chua (đối tượng đăng ký bổ sung trong Danh mục: mốc sương/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (bổ sung đối tượng mốc sương/cà chua tại Phụ lục II Thông tư 28/2026/TT-BNNMT ngày 30/06/2026, hiệu lực 15/08/2026, sửa đổi, bổ sung Thông tư 75/2025/TT-BNNMT). Tổ chức đăng ký: Công ty CP Kiên Nam. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và đảm bảo bao bì thuộc lô nhãn sau ngày 15/08/2026 đã in hướng dẫn cho cà chua trước khi mua và sử dụng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC 21 — nguy cơ kháng trung bình đến cao) để hạn chế kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/26.07.03_PL%20TT28__01072026152914_signed.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Moc_suong",
+          "classIndex": 6,
+          "labelDirections": "Kiểm tra trên nhãn chai (lô nhãn cập nhật sau ngày 15/08/2026) có ghi rõ hướng dẫn cho bệnh mốc sương trên cà chua trước khi dùng. Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Avatop 60WG",
+      "activeIngredient": "Azoxystrobin 20% w/w + Dimethomorph 40% w/w",
+      "targetUse": "Bệnh mốc sương trên cà chua (đối tượng đăng ký bổ sung trong Danh mục: mốc sương/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (bổ sung đối tượng mốc sương/cà chua tại Phụ lục II Thông tư 28/2026/TT-BNNMT ngày 30/06/2026, hiệu lực 15/08/2026, sửa đổi, bổ sung Thông tư 75/2025/TT-BNNMT). Tổ chức đăng ký: Beijing Bioseen Crop Sciences Co., Ltd. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và đảm bảo bao bì thuộc lô nhãn sau ngày 15/08/2026 đã in hướng dẫn cho cà chua trước khi mua và sử dụng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Hoạt chất thuộc nhóm FRAC 11 + 40 có nguy cơ kháng thuốc cao — luân phiên với hoạt chất khác nhóm FRAC và không phun liên tiếp với thuốc cùng nhóm (như Perolis 170SC, Insuran 50WG, Revus Opti 440SC). Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/26.07.03_PL%20TT28__01072026152914_signed.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Moc_suong",
+          "classIndex": 6,
+          "labelDirections": "Kiểm tra trên nhãn gói (lô nhãn cập nhật sau ngày 15/08/2026) có ghi rõ hướng dẫn cho bệnh mốc sương trên cà chua trước khi dùng. Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Revus Opti 440SC",
+      "activeIngredient": "Chlorothalonil 400 g/l + Mandipropamid 40 g/l",
+      "targetUse": "Bệnh mốc sương (sương mai) trên cà chua (đối tượng đăng ký trong Danh mục: sương mai/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: sương mai/cà chua. Tổ chức đăng ký: Công ty TNHH Syngenta Việt Nam. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC M05 + 40 — tránh dùng liên tiếp với thuốc cùng nhóm FRAC 40 như Insuran 50WG hoặc Avatop 60WG) để hạn chế kháng thuốc. Sản phẩm chứa Chlorothalonil có thể gây kích ứng mắt, da, đường hô hấp và độc cao với sinh vật thủy sinh — mang kính, khẩu trang và đồ bảo hộ đầy đủ khi pha, phun và giữ khoảng cách an toàn với ao hồ, nguồn nước. Không phun khi sắp mưa, gió to hoặc nắng gắt; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Moc_suong",
+          "classIndex": 6,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho đối tượng sương mai (mốc sương) trên cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "BM Bordeaux M 25WP",
+      "activeIngredient": "Bordeaux mixture (Cu 25% w/w)",
+      "targetUse": "Bệnh mốc sương (sương mai) trên cà chua (đối tượng đăng ký trong Danh mục: sương mai/cà chua, dạng 25WP).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: sương mai/cà chua (chỉ áp dụng đúng dạng 25WP). Tổ chức đăng ký: Công ty TNHH Ngân Anh. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC M01 — gốc đồng tiếp xúc đa điểm) để tăng hiệu quả quản lý bệnh. Lưu ý thuốc gốc đồng: không pha chung với thuốc gốc lưu huỳnh hoặc sản phẩm có tính kiềm, axit mạnh dễ kết tủa hay cháy lá; tránh phun lúc nắng nóng gắt hoặc khi cây đang nở hoa rộ để hạn chế cháy lá và ảnh hưởng đậu quả; độc với cá và sinh vật thủy sinh, tuyệt đối không rửa bình hay để thuốc chảy xuống ao hồ, nguồn nước. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Moc_suong",
+          "classIndex": 6,
+          "labelDirections": "Chọn đúng dạng thuốc 25WP (dạng 25WG không đăng ký cho cà chua). Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho đối tượng sương mai (mốc sương) trên cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Profiler 711.1WG",
+      "activeIngredient": "Fluopicolide 44.4 g/kg + Fosetyl-aluminium 666.7 g/kg",
+      "targetUse": "Bệnh mốc sương (sương mai) trên cà chua (đối tượng đăng ký trong Danh mục: sương mai/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: sương mai/cà chua. Tổ chức đăng ký: Bayer Vietnam Ltd (BVL). Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC 43 + P07 — lưu ý trùng hoạt chất Fluopicolide nhóm FRAC 43 với Infinito 687.5SC, không phun liên tiếp hai sản phẩm này) để hạn chế kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Moc_suong",
+          "classIndex": 6,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho đối tượng sương mai (mốc sương) trên cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Amistar 250 SC",
+      "activeIngredient": "Azoxystrobin 250 g/l",
+      "targetUse": "Bệnh đốm vòng (cháy lá sớm) trên cà chua (đối tượng đăng ký trong Danh mục: đốm vòng/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: đốm vòng/cà chua (và sương mai/cà chua). Tổ chức đăng ký: Công ty TNHH Syngenta Việt Nam. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Hoạt chất thuộc nhóm FRAC 11 có nguy cơ kháng thuốc cao — bắt buộc luân phiên với hoạt chất khác nhóm FRAC và không phun liên tiếp với thuốc cùng nhóm (như Ortiva 600SC, Triforce 500WG, Perolis 170SC, Avatop 60WG). Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Chay_la_som",
+          "classIndex": 0,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Ortiva 600SC",
+      "activeIngredient": "Azoxystrobin 100 g/l + Chlorothalonil 500 g/l",
+      "targetUse": "Bệnh đốm vòng (cháy lá sớm) trên cà chua (đối tượng đăng ký trong Danh mục: đốm vòng/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: thán thư, đốm vòng, sương mai/cà chua; đốm lá/cà chua. Tổ chức đăng ký: Công ty TNHH Syngenta Việt Nam. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC 11 + M05 — không phun liên tiếp với thuốc cùng chứa nhóm FRAC 11 như Amistar 250 SC, Triforce 500WG) để hạn chế kháng thuốc. Sản phẩm chứa Chlorothalonil có thể gây kích ứng mắt, da, đường hô hấp và độc cao với sinh vật thủy sinh — mang kính, khẩu trang và đồ bảo hộ đầy đủ khi pha, phun và giữ khoảng cách an toàn với ao hồ, nguồn nước. Không phun khi sắp mưa, gió to hoặc nắng gắt; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Chay_la_som",
+          "classIndex": 0,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Cevya 400SC",
+      "activeIngredient": "Mefentrifluconazole 400 g/l",
+      "targetUse": "Bệnh đốm vòng (cháy lá sớm) trên cà chua (đối tượng đăng ký trong Danh mục: đốm vòng/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: đốm vòng/cà chua. Tổ chức đăng ký: BASF Vietnam Co., Ltd. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC 3 — nguy cơ kháng trung bình) để hạn chế kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Chay_la_som",
+          "classIndex": 0,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Polyram 80WG",
+      "activeIngredient": "Metiram complex 800 g/kg",
+      "targetUse": "Bệnh đốm vòng (cháy lá sớm) trên cà chua (đối tượng đăng ký trong Danh mục: đốm vòng/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: đốm vòng/cà chua. Tổ chức đăng ký: BASF Vietnam Co., Ltd. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC M03 — tiếp xúc đa điểm) để hạn chế kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Chay_la_som",
+          "classIndex": 0,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Triforce 500WG",
+      "activeIngredient": "Trifloxystrobin 500 g/kg",
+      "targetUse": "Bệnh đốm vòng (cháy lá sớm) trên cà chua (đối tượng đăng ký trong Danh mục: đốm vòng/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: đốm vòng/cà chua. Tổ chức đăng ký: Công ty TNHH Danken Việt Nam. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Hoạt chất thuộc nhóm FRAC 11 có nguy cơ kháng thuốc cao — bắt buộc luân phiên với hoạt chất khác nhóm FRAC và không phun liên tiếp với thuốc cùng nhóm (như Amistar 250 SC, Ortiva 600SC). Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Chay_la_som",
+          "classIndex": 0,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Antracol 70WP",
+      "activeIngredient": "Propineb 700 g/kg",
+      "targetUse": "Bệnh cháy lá sớm trên cà chua (đối tượng đăng ký trong Danh mục: cháy sớm/cà chua, dạng 70WP).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: cháy sớm/cà chua (chỉ áp dụng đúng dạng 70WP). Tổ chức đăng ký: Bayer Vietnam Ltd (BVL). Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC M03 — tiếp xúc đa điểm) để hạn chế kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Chay_la_som",
+          "classIndex": 0,
+          "labelDirections": "Chọn đúng dạng thuốc 70WP (dạng 70WG không đăng ký cho cà chua). Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Anti-xo 200WP",
+      "activeIngredient": "Bismerthiazol 200 g/kg",
+      "targetUse": "Bệnh đốm lá vi khuẩn trên cà chua (đối tượng đăng ký trong Danh mục: đốm lá vi khuẩn/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: đốm lá vi khuẩn/cà chua. Tổ chức đăng ký: Công ty TNHH Phú Nông. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Thuốc thuộc nhóm FRAC P03 chủ yếu có tác dụng phòng ngừa và hạn chế bệnh lây lan khi phun sớm — không phun lặp liên tục một hoạt chất, cần luân phiên khác nhóm cơ chế tác động (như FRAC P05) và kết hợp biện pháp canh tác sạch bệnh. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Dom_vi_khuan",
+          "classIndex": 3,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Regalia 12SL",
+      "activeIngredient": "Reynoutria sachalinensis (chiết xuất cốt khí củ) 12%",
+      "targetUse": "Bệnh đốm lá vi khuẩn trên cà chua (chế phẩm sinh học kích kháng; đối tượng đăng ký trong Danh mục: đốm lá vi khuẩn/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: đốm lá vi khuẩn/cà chua. Tổ chức đăng ký: Công ty CP Hợp Trí Summit. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và hướng dẫn thời gian cách ly ghi trên nhãn. Chế phẩm sinh học kích hoạt hệ thống đề kháng tự nhiên của cây (nhóm FRAC P05), chủ yếu có tác dụng phòng ngừa và hạn chế bệnh lây lan khi phun sớm trước hoặc ngay khi bệnh mới chớm — không chữa khỏi các vết đốm vi khuẩn đã hình thành; cần kết hợp canh tác sạch bệnh và luân phiên khác nhóm cơ chế tác động (như FRAC P03). Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Dom_vi_khuan",
+          "classIndex": 3,
+          "labelDirections": "Chế phẩm sinh học kích kháng dùng phun phòng sớm hoặc ngay khi bệnh mới chớm (không chữa khỏi vết đốm vi khuẩn đã hình thành). Liều lượng, cách pha, số lần phun và hướng dẫn thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Anmite 40SC",
+      "activeIngredient": "Bifenazate 20% w/w + Spirodiclofen 20% w/w",
+      "targetUse": "Nhện đỏ trên cà chua (đối tượng đăng ký trong Danh mục: nhện đỏ/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: nhện đỏ/cà chua. Tổ chức đăng ký: Công ty CP Tập đoàn Lộc Trời. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm IRAC 20D + 23 — lưu ý trùng nhóm IRAC 23 với thuốc trừ bọ phấn Movento 150OD nếu dùng trên cùng vụ cà chua) để hạn chế nhện kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Nhen_do",
+          "classIndex": 7,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Agrovertin 50EC",
+      "activeIngredient": "Abamectin 50 g/l",
+      "targetUse": "Nhện đỏ trên cà chua (đối tượng đăng ký trong Danh mục: nhện đỏ/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: nhện đỏ/cà chua. Tổ chức đăng ký: Công ty TNHH Việt Hoá Nông. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "LƯU Ý ĐỘ ĐỘC: Sản phẩm thuộc nhóm độc trung bình (GHS 3), độc cao với ong, cá, sinh vật thủy sinh và thiên địch — bắt buộc mang đầy đủ đồ bảo hộ (găng tay, khẩu trang, kính, quần áo dài), tránh phun khi ong đang hoạt động và tuyệt đối không để thuốc hay bao bì rơi vãi xuống ao hồ, nguồn nước. Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Nhện đỏ rất nhanh kháng Abamectin (nhóm IRAC 6) nếu phun lặp — cần luân phiên hoạt chất khác nhóm cơ chế tác động. Không phun khi sắp mưa, gió to hoặc nắng gắt; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Nhen_do",
+          "classIndex": 7,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Prev-AM 5.4ME",
+      "activeIngredient": "D-limonene (tinh dầu cam) 5.4% w/w",
+      "targetUse": "Nhện đỏ trên cà chua (đối tượng đăng ký trong Danh mục: bọ trĩ, nhện đỏ/cà chua).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: bọ trĩ, nhện đỏ/cà chua. Tổ chức đăng ký: Oro Agri International B.V. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và hướng dẫn thời gian cách ly ghi trên nhãn. Chế phẩm sinh học gốc tinh dầu cam tác động tiếp xúc — nên phun vào sáng sớm (khi ráo sương) hoặc chiều mát, tránh phun khi trời nắng nóng gắt giữa trưa để hạn chế táp, cháy lá; kiểm tra hướng dẫn phối trộn trên nhãn và luân phiên với thuốc trừ nhện khác cơ chế tác động. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa hoặc gió to; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Nhen_do",
+          "classIndex": 7,
+          "labelDirections": "Liều lượng, cách pha, số lần phun và hướng dẫn thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Mallot 50DC",
+      "activeIngredient": "Afidopyropen 50 g/l",
+      "targetUse": "Chỉ trừ bọ phấn trắng, côn trùng truyền virus xoăn vàng lá cà chua (TYLCV) (đối tượng đăng ký trong Danh mục: bọ phấn trắng/cà chua). Không chữa được virus trên cây đã nhiễm.",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: bọ phấn trắng/cà chua. Tổ chức đăng ký: BASF Vietnam Co., Ltd. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "LƯU Ý: Thuốc KHÔNG chữa được cây đã nhiễm virus xoăn vàng lá (TYLCV); chỉ dùng trừ bọ phấn trắng (côn trùng truyền bệnh), cây đã nhiễm virus cần nhổ bỏ và tiêu hủy sớm. Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm IRAC 9D) để hạn chế bọ phấn kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Virus_xoan_vang_la",
+          "classIndex": 9,
+          "labelDirections": "LƯU Ý: Thuốc KHÔNG chữa được cây cà chua đã nhiễm virus xoăn vàng lá (TYLCV); chỉ dùng để diệt bọ phấn trắng (côn trùng truyền virus) và cần nhổ bỏ, tiêu hủy sớm cây đã nhiễm bệnh. Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Movento 150OD",
+      "activeIngredient": "Spirotetramat 150 g/l",
+      "targetUse": "Chỉ trừ bọ phấn, côn trùng truyền virus xoăn vàng lá cà chua (TYLCV) (đối tượng đăng ký trong Danh mục: bọ trĩ, sâu đục quả, bọ phấn/cà chua). Không chữa được virus trên cây đã nhiễm.",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: bọ trĩ, sâu đục quả, bọ phấn/cà chua. Tổ chức đăng ký: Bayer Vietnam Ltd (BVL). Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "LƯU Ý: Thuốc KHÔNG chữa được cây đã nhiễm virus xoăn vàng lá (TYLCV); chỉ dùng trừ bọ phấn (côn trùng truyền bệnh), cây đã nhiễm virus cần nhổ bỏ và tiêu hủy sớm. Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm IRAC 23 — lưu ý trùng nhóm IRAC 23 với thuốc trừ nhện Anmite 40SC nếu dùng trên cùng vụ cà chua) để hạn chế kháng thuốc. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Virus_xoan_vang_la",
+          "classIndex": 9,
+          "labelDirections": "LƯU Ý: Thuốc KHÔNG chữa được cây cà chua đã nhiễm virus xoăn vàng lá (TYLCV); chỉ dùng để diệt bọ phấn (côn trùng truyền virus) và cần nhổ bỏ, tiêu hủy sớm cây đã nhiễm bệnh. Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    },
+    {
+      "productName": "Oshin 20WP",
+      "activeIngredient": "Dinotefuran 20% w/w",
+      "targetUse": "Chỉ trừ bọ phấn, côn trùng truyền virus xoăn vàng lá cà chua (TYLCV) (đối tượng đăng ký trong Danh mục: bọ phấn/cà chua, dạng 20WP). Không chữa được virus trên cây đã nhiễm.",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026). Đối tượng đăng ký: bọ phấn/cà chua (chỉ áp dụng đúng dạng 20WP). Tổ chức đăng ký: Mitsui Chemicals Crop & Life Solutions, Inc. Kiểm tra số đăng ký (CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "LƯU Ý: Thuốc KHÔNG chữa được cây đã nhiễm virus xoăn vàng lá (TYLCV); chỉ dùng trừ bọ phấn (côn trùng truyền bệnh), cây đã nhiễm virus cần nhổ bỏ và tiêu hủy sớm. Hoạt chất nhóm Neonicotinoid (IRAC 4A) độc cao với ong và côn trùng thụ phấn — tránh phun khi cà chua đang nở hoa rộ hoặc khi ong đang hoạt động; luân phiên hoạt chất khác nhóm IRAC 4A để hạn chế bọ phấn kháng thuốc. Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn. Mang đầy đủ đồ bảo hộ khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" },
+      "uses": [
+        {
+          "className": "Ca_chua___Virus_xoan_vang_la",
+          "classIndex": 9,
+          "labelDirections": "LƯU Ý: Thuốc KHÔNG chữa được cây cà chua đã nhiễm virus xoăn vàng lá (TYLCV); chỉ dùng để diệt bọ phấn (côn trùng truyền virus) và cần nhổ bỏ, tiêu hủy sớm cây đã nhiễm bệnh. Chọn đúng dạng thuốc 20WP (một số dạng khác cùng tên Oshin như 100SL không đăng ký cho cà chua). Liều lượng, cách pha, số lần phun và thời gian cách ly thực hiện đúng theo nhãn sản phẩm đã đăng ký cho cà chua. Thông tin này không thay thế nhãn thuốc.",
+          "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+        }
+      ]
+    }
+  ],
+  "documents": [
+    {
+      "title": "Cà chua: bệnh cháy lá sớm (đốm vòng) do Alternaria solani",
+      "content": "Cháy lá sớm, còn gọi là đốm vòng, là bệnh nấm do Alternaria solani gây ra (theo phân loại hiện đại, tác nhân chính trên cà chua gồm cả Alternaria linariae, đồng nghĩa Alternaria tomatophila). Vết bệnh màu nâu đến đen, đường kính khoảng 6–12 mm, có các vòng đồng tâm rõ và đôi khi có quầng vàng xung quanh; trên lá vết hơi dai như da và thường xuất hiện trước ở lá già phía dưới. Thân và quả cũng có vết nâu đen, trong đó vết trên quả lõm, khô và hay gặp gần cuống quả. Bệnh nặng làm rụng lá gốc, khiến quả lộ ra ngoài và dễ bị cháy nắng.\n\nNấm lây theo gió và nước bắn, cần nước tự do trên lá để nảy mầm và xâm nhiễm. Bệnh phát triển mạnh khi thời tiết ấm ẩm (khoảng 24–29°C) có mưa hoặc sương đọng kéo dài trên lá, và chững lại khi trời nóng, khô.\n\nBiện pháp phòng ngừa và phi hóa học: luân canh 2–3 năm với cây không thuộc họ cà để tàn dư bệnh phân hủy; thu dọn và tiêu hủy tàn dư sau thu hoạch; loại bỏ cây cà chua, khoai tây mọc tự phát và cỏ họ cà quanh ruộng; làm giàn, tỉa lá gốc tạo tán thông thoáng, che phủ luống để hạn chế đất bắn lên lá; tưới gốc hoặc tưới nhỏ giọt thay cho tưới phun mưa; bón phân cân đối giữ cây khỏe vì cây suy dinh dưỡng dễ nhiễm nặng hơn.\n\nXử lý: ngắt bỏ các lá bệnh nặng phía dưới và thu gom, tiêu hủy tàn dư bệnh (không cần nhổ cả cây khi bệnh mới xuất hiện nhẹ ở lá chân). Khi cần dùng thuốc, phun kịp thời lúc bệnh mới chớm; chọn thuốc trong Danh mục thuốc bảo vệ thực vật được phép sử dụng tại Việt Nam đăng ký cho đối tượng đốm vòng hoặc cháy sớm trên cà chua, luân phiên hoạt chất khác nhóm cơ chế tác động (FRAC) để hạn chế kháng thuốc và tuân thủ đúng nhãn thuốc.\n\nNguồn tham khảo: UC Statewide IPM Program, Early Blight (Tomato Pest Management Guidelines), https://ipm.ucanr.edu/agriculture/tomato/early-blight/; NC State Extension, Early Blight of Tomato (24/04/2025), https://content.ces.ncsu.edu/early-blight-of-tomato; Bộ NN&PTNT – Trung tâm Khuyến nông Quốc gia, Sách hướng dẫn đào tạo sản xuất rau an toàn theo VietGAP (12/2020, tr. 107), https://khuyennongvn.gov.vn/portals/0/tailieu/2020/12/hangweb/rau_an_toan_vietgap_huyen.pdf.",
+      "sourceUrl": "https://content.ces.ncsu.edu/early-blight-of-tomato",
+      "classNames": ["Ca_chua___Chay_la_som"],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "title": "Cà chua: bệnh đốm lá Septoria do Septoria lycopersici",
+      "content": "Bệnh đốm lá Septoria do nấm Septoria lycopersici gây ra. Triệu chứng đặc trưng là các đốm tròn nhỏ (đường kính thường dưới 3 mm) màu nâu vàng đến xám, viền nâu sẫm, đôi khi có quầng vàng, giữa vết có các chấm đen li ti là ổ bào tử nấm. Bệnh khởi phát ở lá và thân phía dưới rồi lan dần lên trên; nặng có thể làm cháy và rụng lá. Cuống lá và đài hoa có thể bị hại, còn quả ít khi bị. Cần phân biệt với bệnh cháy lá sớm (vết bệnh lớn hơn và có vòng đồng tâm) và bệnh đốm lá xám do Stemphylium (tâm vết thường nứt hoặc rụng thủng).\n\nBệnh phát triển mạnh khi ẩm độ cao và thời tiết ấm, lây qua giọt nước bắn, người và dụng cụ làm việc khi cây còn ướt. Nấm tồn tại trên tàn dư cà chua và một số cỏ họ cà.\n\nBiện pháp phòng ngừa và phi hóa học: luân canh, không trồng lại cà chua trên cùng đất ít nhất 2 năm; diệt cỏ họ cà; thu dọn sạch tàn dư sau thu hoạch; làm giàn và che phủ luống để lá không chạm đất; ưu tiên tưới gốc, tránh tưới phun mưa lên tán lá nhằm giảm thời gian lá ướt; tránh vào ruộng chăm sóc khi tán lá còn ướt.\n\nXử lý: hiện hệ thống chưa có thuốc bảo vệ thực vật được xác nhận đăng ký riêng cho đối tượng đốm lá Septoria trên cà chua trong Danh mục, vì vậy chưa gợi ý thuốc cụ thể. Khi bệnh mới xuất hiện, có thể ngắt bỏ lá bệnh phía dưới (tránh ngắt quá nhiều làm cây suy), nhổ bỏ và tiêu hủy cây bị nặng, thu gom tàn dư, vệ sinh dụng cụ và liên hệ cán bộ bảo vệ thực vật địa phương để được tư vấn hướng xử lý phù hợp.\n\nNguồn tham khảo: NC State Extension, Septoria Leaf Spot of Tomato (cập nhật 22/09/2021), https://content.ces.ncsu.edu/septoria-leaf-spot-of-tomato.",
+      "sourceUrl": "https://content.ces.ncsu.edu/septoria-leaf-spot-of-tomato",
+      "classNames": ["Ca_chua___Dom_la_Septoria"],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "title": "Cà chua: bệnh đốm mục tiêu do Corynespora cassiicola",
+      "content": "Đốm mục tiêu (target spot) do nấm Corynespora cassiicola gây ra, loài nấm có phổ ký chủ rộng (hơn 500 loài thực vật) nên dễ tồn tại lâu ngoài đồng ruộng. Vết bệnh trên lá bắt đầu là chấm nâu sẫm nhỏ, giai đoạn đầu rất dễ nhầm với đốm vi khuẩn; sau lớn dần với tâm nâu nhạt đến xám, có các vòng đồng tâm sẫm màu và đôi khi có quầng vàng (dễ nhầm với cháy lá sớm hoặc đốm lá xám). Bệnh thường khởi phát sâu bên trong tán lá rồi lan ra ngoài, gây cháy và rụng lá sớm. Trên thân và cuống lá có vết nâu sẫm hình bầu dục. Trên quả xanh hoặc quả chín có đốm nâu nhỏ hơi lõm (hay gặp ở mặt quả quay vào trong tán), sau mở rộng thành vết rỗ sâu phát triển nhanh khi quả chín, thường tạo vết nứt hình chữ X hoặc hình sao và dễ gây thối quả sau thu hoạch.\n\nBệnh phát triển mạnh khi thời tiết nóng ẩm (khoảng 28–32°C, tương đương 83–90°F), ẩm độ cao và đặc biệt là bề mặt lá ướt liên tục 16–44 giờ. Lá già dễ nhiễm hơn lá non nên cần vạch tán kiểm tra bên trong thường xuyên. Hiện phần lớn giống cà chua thương phẩm chưa có tính kháng rõ rệt với bệnh đốm mục tiêu.\n\nBiện pháp phòng ngừa và phi hóa học: bắt đầu vụ trồng bằng cây giống sạch bệnh, khỏe mạnh; luân canh với cây không thuộc họ cà; diệt cỏ dại (nhất là cỏ họ cà), cây cà chua mọc tự phát và thu dọn, tiêu hủy sạch tàn dư ngay sau thu hoạch; giữ tán lá thông thoáng, hạn chế tưới phun mưa và bón phân cân đối để tránh tán quá rậm giữ ẩm kéo dài.\n\nXử lý: hiện hệ thống chưa có thuốc bảo vệ thực vật được xác nhận đăng ký riêng cho đối tượng đốm mục tiêu trên cà chua trong Danh mục, vì vậy chưa gợi ý thuốc cụ thể. Thu gom và tiêu hủy kịp thời lá, quả và tàn dư cây bệnh, đồng thời liên hệ cán bộ bảo vệ thực vật địa phương để được hướng dẫn xử lý phù hợp.\n\nNguồn tham khảo: UF/IFAS Extension (EDIS Journal), Target Spot of Tomato in Florida (EDIS PP351, 06/11/2019), https://journals.flvc.org/edis/article/view/108766.",
+      "sourceUrl": "https://journals.flvc.org/edis/article/view/108766",
+      "classNames": ["Ca_chua___Dom_muc_tieu"],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "title": "Cà chua: bệnh đốm vi khuẩn do Xanthomonas",
+      "content": "Bệnh đốm vi khuẩn trên cà chua do nhóm vi khuẩn thuộc chi Xanthomonas gây ra (gồm phức hợp 4 loài/chủng là Xanthomonas perforans, Xanthomonas euvesicatoria, Xanthomonas vesicatoria và Xanthomonas hortorum pv. gardneri; trước đây thường gọi chung là Xanthomonas campestris pv. vesicatoria). Trên cây con, bệnh có thể gây rụng lá nặng. Trên cây lớn, bệnh thường xuất hiện trước ở lá già phía dưới với các đốm nhỏ úng nước, chuyển vàng hoặc xanh nhạt rồi hóa nâu sẫm đến đen; vết già màu đen, hơi nổi và có thể tạo mảng loang ở mép lá. Cuống lá và thân cũng có thể có đốm nâu đen. Trên quả xanh xuất hiện đốm nhỏ hơi lõm hoặc hơi gồ có quầng úng nước, sau lớn dần, chuyển nâu và sần sùi như ghẻ.\n\nBệnh phát sinh mạnh khi ẩm độ cao và lá có nước tự do kéo dài, đặc biệt khi trời mưa gió và nhiệt độ ấm nóng tối thích khoảng 24–30°C (triệu chứng bắt đầu phát triển nhanh từ khoảng 20°C trở lên; đêm lạnh từ 16°C trở xuống làm bệnh chậm lại). Vi khuẩn mang theo hạt giống, cây con và lây nhanh qua nước bắn từ mưa hoặc tưới phun mưa, cũng như khi chạm vào cây còn ướt; vi khuẩn tồn tại trên tàn dư cây bệnh, cây cà chua mọc tự phát và cỏ họ cà.\n\nBiện pháp phòng ngừa và phi hóa học: dùng hạt giống và cây con sạch bệnh là cách phòng hiệu quả nhất; kiểm tra kỹ và loại bỏ cây con có triệu chứng ngay ở vườn ươm; vệ sinh, khử trùng khay ươm và dụng cụ giữa các vụ; tránh tưới phun mưa (ưu tiên tưới gốc hoặc nhỏ giọt); không tỉa cành, buộc giàn, chăm sóc hay thu hoạch khi tán lá còn ướt; thu dọn sạch tàn dư, không để đống cây bỏ gần ruộng hay nhà ươm; diệt cỏ họ cà và luân canh với cây không phải họ cà.\n\nXử lý: hiện chưa có thuốc chữa khỏi các vết đốm vi khuẩn đã hình thành; thuốc bảo vệ thực vật (gồm thuốc hóa học và sinh học kích kháng) chủ yếu có tác dụng phòng ngừa và hạn chế bệnh lan rộng khi xử lý sớm. Khi cần dùng thuốc, chỉ chọn thuốc có trong Danh mục thuốc bảo vệ thực vật được phép sử dụng tại Việt Nam đăng ký cho đối tượng đốm lá vi khuẩn trên cà chua, luân phiên khác nhóm cơ chế tác động và tuân thủ chặt chẽ nhãn thuốc.\n\nNguồn tham khảo: UC Statewide IPM Program, Bacterial Spot (Tomato Pest Management Guidelines), https://ipm.ucanr.edu/agriculture/tomato/bacterial-spot/; NC State Extension, Bacterial Spot of Pepper and Tomato (14/02/2019), https://content.ces.ncsu.edu/bacterial-spot-of-pepper-and-tomato; Học viện Nông nghiệp Việt Nam (Khoa Nông học), Định danh vi khuẩn gây bệnh đốm lá cà chua (Xanthomonas sp.) (14/05/2024), https://nonghoc.vnua.edu.vn/tin-tuc/nghien-cuu-khoa-hoc/dinh-danh-vi-khuan-gay-benh-dom-la-ca-chua-xanthomonas-sp.-53317.",
+      "sourceUrl": "https://content.ces.ncsu.edu/bacterial-spot-of-pepper-and-tomato",
+      "classNames": ["Ca_chua___Dom_vi_khuan"],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "title": "Cà chua: chăm sóc cây khỏe mạnh và theo dõi sâu bệnh",
+      "content": "Lá cà chua khỏe mạnh có màu xanh đều, không có đốm, vết mốc, khảm hay cuốn xoăn bất thường. Phần lớn bệnh trên cà chua được hạn chế nhờ chăm sóc đúng kỹ thuật và theo dõi ruộng thường xuyên, vì vậy cây khỏe không cần dùng thuốc bảo vệ thực vật.\n\nĐất và làm đất: ưu tiên đất pha cát nhiều mùn hoặc đất phù sa, giữ ẩm và thoát nước tốt, pH khoảng 6,0–6,5 (đất chua cần bón thêm vôi). Cày bừa phơi ải trước khi lên luống; lên luống cao, có rãnh thoát nước, nhất là trong vụ mưa.\n\nGiống, trồng và chăm sóc: chọn hạt giống và cây con sạch bệnh, đồng đều (tại vùng đất dễ nhiễm bệnh héo xanh có thể cân nhắc sử dụng cây cà chua ghép trên gốc cà tím kháng bệnh). Trồng cây con vào buổi chiều mát và tưới ngay sau trồng. Ưu tiên tưới gốc hoặc tưới nhỏ giọt, giữ ẩm đều khi cây ra hoa và đậu quả; tránh tưới phun mưa làm ướt tán lá vào chiều tối để hạn chế bệnh nấm và vi khuẩn lá. Bón lót phân hữu cơ đã ủ hoai mục (tuyệt đối không dùng phân chuồng tươi), lân và NPK, sau đó bón thúc cân đối theo từng giai đoạn sinh trưởng (sau trồng, khi có nụ, khi hoa rộ, sau thu quả đầu). Vun gốc, làm giàn, tỉa cành và tỉa lá già vàng giúp tán cây thông thoáng.\n\nTheo dõi và vệ sinh đồng ruộng: kiểm tra mặt trên và mặt dưới lá định kỳ; khi thấy cây héo xanh hoặc nghi nhiễm virus cần nhổ bỏ sớm, đưa ra khỏi ruộng và liên hệ cán bộ bảo vệ thực vật địa phương để xác định bệnh và hướng xử lý đất; luân canh với cây không thuộc họ cà; thu dọn sạch tàn dư sau thu hoạch. Thu hoạch khi quả chuyển màu hồng hoặc đỏ, tránh dập nát.\n\nNguồn tham khảo: Bộ NN&PTNT – Trung tâm Khuyến nông Quốc gia, Sách hướng dẫn đào tạo sản xuất rau an toàn theo VietGAP (12/2020), https://khuyennongvn.gov.vn/portals/0/tailieu/2020/12/hangweb/rau_an_toan_vietgap_huyen.pdf; Clemson Cooperative Extension HGIC, Tomato Diseases & Disorders (11/07/2025), https://hgic.clemson.edu/factsheet/tomato-diseases-disorders/; Viện Khoa học Nông nghiệp Việt Nam (VAAS), Giống cà chua VT3 (07/06/2021), https://vaas.vn/vi/giong/giong-ca-chua-vt3.",
+      "sourceUrl": "https://khuyennongvn.gov.vn/portals/0/tailieu/2020/12/hangweb/rau_an_toan_vietgap_huyen.pdf",
+      "classNames": ["Ca_chua___Khoe_manh"],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "title": "Cà chua: bệnh mốc lá do Passalora fulva",
+      "content": "Bệnh mốc lá trên cà chua do nấm Passalora fulva (đồng nghĩa Fulvia fulva, tên cũ Cladosporium fulvum) gây ra. Mặt trên lá xuất hiện đốm xanh nhạt đến vàng không rõ viền, bắt đầu từ lá già phía dưới; mặt dưới lá, ngay dưới vết vàng, có lớp mốc nhung màu xanh ô liu đến nâu. Về sau vết chuyển hoại tử, lá héo và rụng. Cần phân biệt với thiếu magiê (làm vàng đều phần thịt lá giữa các gân lá và không có lớp mốc nhung ở mặt dưới lá) và bệnh mốc đen lá do Pseudocercospora fuligena (lớp mốc mặt dưới màu xám đen đậm hơn, hay gặp ngoài đồng nóng ẩm).\n\nBào tử nảy mầm khi ẩm độ không khí trên 85%, vì vậy bệnh hay gặp trong nhà màng, nhà kính và ít gặp hơn ngoài đồng. Nấm tồn tại trên tàn dư cây bệnh, trong đất và trên hạt giống.\n\nBiện pháp phòng ngừa và phi hóa học: giữ tán lá thông thoáng và hạ ẩm độ dưới 85% (mở thông gió, vén màng, dùng quạt đối lưu trong nhà màng, tỉa lá gốc); tưới nhỏ giọt vào buổi sáng, tránh tưới phun mưa và tránh tưới chiều tối; dùng hạt giống sạch bệnh; luân canh với cây không phải họ cà và thu dọn sạch tàn dư sau thu hoạch. Có thể chọn giống mang gen kháng (ký hiệu Pf hoặc Ff trên bao bì hạt giống), nhưng nấm có nhiều nòi nên vẫn cần kết hợp kiểm soát ẩm độ và vệ sinh đồng ruộng.\n\nXử lý: hiện hệ thống chưa có thuốc bảo vệ thực vật được xác nhận đăng ký riêng cho đối tượng mốc lá trên cà chua trong Danh mục, vì vậy chưa gợi ý thuốc cụ thể. Nếu bệnh mới xuất hiện cục bộ ở vài cây, nhổ bỏ và tiêu hủy sớm; nếu bệnh đã xuất hiện rải rác trên lá già phía dưới, cắt tỉa thu gom tiêu hủy lá bệnh, tăng thông gió hạ ẩm độ dưới 85%, vệ sinh dụng cụ và liên hệ cán bộ bảo vệ thực vật địa phương để được hướng dẫn.\n\nNguồn tham khảo: Cornell Vegetable Program, Cornell Cooperative Extension, Tomato Leaf Mold, https://www.vegetables.cornell.edu/pest-management/disease-factsheets/tomato-leaf-mold/.",
+      "sourceUrl": "https://www.vegetables.cornell.edu/pest-management/disease-factsheets/tomato-leaf-mold/",
+      "classNames": ["Ca_chua___Moc_la"],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "title": "Cà chua: bệnh mốc sương (sương mai) do Phytophthora infestans",
+      "content": "Mốc sương, còn gọi là sương mai, do tác nhân giống nấm thuộc nhóm nấm trứng (oomycete) Phytophthora infestans gây ra. Vì là nấm trứng chứ không phải nấm thật, nhiều thuốc trừ nấm thông thường không có hiệu lực với bệnh này. Bệnh bùng phát rất nhanh khi trời mát ẩm (khoảng 15–25°C), ẩm độ không khí trên 90%, mưa nhiều, mưa nắng xen kẽ hoặc trời âm u có sương mù; ruộng trũng thoát nước kém, bón thừa đạm và mất cân đối làm bệnh nặng hơn.\n\nTriệu chứng: bệnh có thể tấn công mọi tầng lá kể cả lá non và ngọn. Trên lá, vết bệnh bắt đầu ở mép hoặc chóp lá màu xám xanh úng nước rồi chuyển nâu đen, quanh vết ở mặt dưới lá có lớp mốc trắng mịn như sương thấy rõ vào sáng sớm, lá chết nhanh. Trên thân và cuống có vết thối nâu đen từng đoạn khiến thân dễ gãy. Trên quả, vết bệnh có thể xuất hiện ở mọi vị trí (thường ở nửa trên hoặc vai quả nơi bào tử rơi xuống, hoặc ở đuôi quả nơi đọng sương), ban đầu là mảng xanh xám úng nước sau chuyển nâu đen nhờn như da nhưng thịt quả vẫn cứng và không lõm (khác với thối đít quả do thiếu canxi làm lõm đen khô ở đáy quả), chỉ thối mềm khi bội nhiễm vi khuẩn. Hoa có vết nâu đen ở đài và cuống, dễ rụng.\n\nPhòng ngừa: chọn giống có tính kháng hoặc ít nhiễm bệnh; bón vôi và phân hữu cơ đã ủ hoai mục trước khi trồng, tăng kali và lân, tránh thừa đạm; lên luống cao, rãnh rộng thoát nước tốt; chọn nơi cao ráo làm vườn ươm; không trồng gần hoặc luân canh kế cận với khoai tây; ưu tiên tưới gốc hoặc nhỏ giọt, tránh tưới phun mưa; thu dọn và tiêu hủy sạch tàn dư sau thu hoạch. Có thể trộn chế phẩm nấm đối kháng Trichoderma với phân chuồng đã ủ hoai mục, ủ thêm 7–10 ngày trước khi bón lót để tăng sức khỏe rễ và cải tạo đất (lưu ý biện pháp này chỉ hỗ trợ nền đất, không thay thế quản lý ẩm độ tán lá và phòng trừ bệnh mốc sương lây qua không khí trên thân lá).\n\nXử lý: kiểm tra ruộng thường xuyên khi trời mát ẩm hoặc có sương mù; phát hiện ổ bệnh sớm thì ngắt bỏ và tiêu hủy ngay cây bệnh, tàn dư xa ruộng (không chất đống gần ruộng hay ủ làm phân tươi). Khi cần dùng thuốc, phun phòng sớm hoặc ngay khi chớm bệnh; chỉ chọn thuốc có trong Danh mục thuốc bảo vệ thực vật được phép sử dụng tại Việt Nam đăng ký cho bệnh mốc sương (hoặc sương mai) trên cà chua, luân phiên hoạt chất khác nhóm cơ chế tác động (FRAC) để hạn chế kháng thuốc và tuân thủ đúng nhãn thuốc.\n\nNguồn tham khảo: Trung tâm Khuyến nông Quốc gia (nguồn Viện Bảo vệ thực vật, Bản tin KNVN số 3/2018), Một số loại bệnh hại trên cây cà chua và biện pháp phòng trừ (Kỳ 1, 07/11/2018), https://khuyennongvn.gov.vn/khoa-hoc-cong-nghe/khcn-trong-nuoc/mot-so-loai-benh-hai-tren-cay-ca-chua-va-bien-phap-phong-tru-ky-1-17784.html; UC Statewide IPM Program, Late Blight (Tomato Pest Management Guidelines), https://ipm.ucanr.edu/agriculture/tomato/late-blight/; NC State Extension, Tomato Late Blight (09/01/2023), https://content.ces.ncsu.edu/tomato-late-blight; Bộ NN&PTNT – Trung tâm Khuyến nông Quốc gia, Sách hướng dẫn đào tạo sản xuất rau an toàn theo VietGAP (12/2020, tr. 108), https://khuyennongvn.gov.vn/portals/0/tailieu/2020/12/hangweb/rau_an_toan_vietgap_huyen.pdf.",
+      "sourceUrl": "https://khuyennongvn.gov.vn/khoa-hoc-cong-nghe/khcn-trong-nuoc/mot-so-loai-benh-hai-tren-cay-ca-chua-va-bien-phap-phong-tru-ky-1-17784.html",
+      "classNames": ["Ca_chua___Moc_suong"],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "title": "Cà chua: nhện đỏ (Tetranychus) hại lá",
+      "content": "Nhện đỏ thuộc chi Tetranychus (phổ biến nhất trên cà chua là nhện đỏ hai chấm Tetranychus urticae và có thể gặp nhện đỏ cà chua Tetranychus evansi), sống chủ yếu ở mặt dưới lá và chích hút dịch tế bào cây. Nhện bùng phát rất mạnh khi thời tiết nóng, khô, nhiều bụi và khi cây thiếu nước; vòng đời ngắn chỉ khoảng 5–7 ngày nên mật độ tăng nhanh nếu phát hiện muộn.\n\nTriệu chứng: thường khởi phát từ lá già phía dưới gần gốc hoặc các hàng biên sát đường nhiều bụi. Mặt trên lá xuất hiện nhiều chấm nhỏ li ti sáng màu hay mảng loang vàng, sau ngả vàng hoặc đỏ đồng, khô và rụng làm quả phơi nắng dễ bị cháy nắng. Mặt dưới lá có các ổ nhện nhỏ di động và trứng; khi mật độ cao nhện giăng mạng tơ mỏng phủ mặt dưới lá, ngọn và quả khiến thuốc phun khó tiếp xúc. Cần phân biệt với nhện gỉ sắt cà chua (Aculops lycopersici): nhện gỉ sắt làm lá và thân gốc chuyển màu đồng bóng như dính dầu từ gốc lên nhưng không có mạng tơ và không thấy chấm nhện bằng kính lúp 10x.\n\nBiện pháp phòng ngừa và phi hóa học: kiểm tra kỹ cây giống sạch nhện trước khi trồng; tưới đủ ẩm tránh để cây khô hạn; hạn chế bụi quanh ruộng bằng cách tưới đường đi hoặc che phủ luống; bón phân cân đối, tránh thừa đạm; vệ sinh cỏ dại ký chủ và tàn dư sau thu hoạch; bảo vệ thiên địch như nhện bắt mồi (Phytoseiulus, Amblyseius), bọ rùa nhỏ và ấu trùng cánh lưới; thăm ruộng kiểm tra mặt dưới lá định kỳ 1–2 lần mỗi tuần vào mùa nóng khô.\n\nXử lý: kiểm tra mặt dưới lá bằng kính lúp 10x hoặc gõ nhẹ lá lên tờ giấy trắng để xác nhận còn nhện sống trước khi xử lý; ưu tiên xử lý cục bộ ngay tại ổ hoặc hàng biên mới phát sinh và ngừng bón thúc thêm đạm khi ruộng đang bị nhện. Chỉ cân nhắc phun rửa nước áp lực vừa phải vào mặt dưới lá vào buổi sáng sớm những ngày nắng nóng, khô hanh để tán lá nhanh khô; tuyệt đối không phun lên tán lá vào chiều tối hoặc khi ruộng đang có bệnh nấm, vi khuẩn (như mốc sương, đốm vi khuẩn, cháy lá sớm). Tránh dùng thuốc trừ sâu phổ rộng không đặc trị nhện (như nhóm pyrethroid, lân hữu cơ) vì giết thiên địch và làm nhện bùng phát. Khi cần dùng thuốc, chỉ chọn thuốc có trong Danh mục thuốc bảo vệ thực vật được phép sử dụng tại Việt Nam đăng ký trừ nhện đỏ trên cà chua, phun đủ nước ướt đều mặt dưới lá, luân phiên hoạt chất khác nhóm cơ chế tác động (IRAC) để hạn chế kháng thuốc và tuân thủ đúng nhãn thuốc.\n\nNguồn tham khảo: Chi cục Trồng trọt và Bảo vệ thực vật tỉnh Nghệ An, Nhện hại cây trồng và biện pháp quản lý (18/02/2025), https://chicuctrongtrotbvtvna.gov.vn/tin-tuc-tong-hop/nhen-hai-cay-trong-va-bien-phap-quan-ly-355.html; Tạp chí Khoa học Nông nghiệp Việt Nam (VNUA), Tính kháng thuốc trừ nhện của các quần thể nhện đỏ hai chấm (Tetranychus urticae Koch) trên cây rau ăn quả vùng Đồng bằng sông Hồng (30/10/2026), https://vie.vjas.vn/index.php/vjasvn/article/view/2723; NC State Extension, Biological Control of Spider Mites in Tomatoes (26/03/2026), https://entomology.ces.ncsu.edu/biological-control-of-spider-mites-in-tomatoes/; University of Delaware / UMD Extension, Expect to See Two Spotted Spider Mites on Vegetables (28/06/2024), https://sites.udel.edu/weeklycropupdate/?p=24734; Ohio State University Extension, Spider mite management (28/08/2023), https://u.osu.edu/vegnetnews/2019/08/17/spider-mite-management/; UC Statewide IPM Program, Spider Mites (12/2011), https://ipm.ucanr.edu/home-and-landscape/spider-mites/.",
+      "sourceUrl": "https://chicuctrongtrotbvtvna.gov.vn/tin-tuc-tong-hop/nhen-hai-cay-trong-va-bien-phap-quan-ly-355.html",
+      "classNames": ["Ca_chua___Nhen_do"],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "title": "Cà chua: virus khảm lá (ToMV)",
+      "content": "Virus khảm lá cà chua (Tomato mosaic virus, ToMV) thuộc nhóm tobamovirus. Lá khảm loang lổ xanh đậm xanh nhạt, có thể vàng, biến dạng và đọt còi cọc. Quả chín không đều, nhăn, có đốm nâu hoặc vòng đốm, giảm giá trị thương phẩm. Bệnh hiếm khi làm chết cây nhưng làm giảm rõ rệt năng suất và chất lượng. Ngoài đồng, triệu chứng khảm lá của ToMV rất khó phân biệt bằng mắt thường với các tobamovirus khác như TMV hay ToBRFV.\n\nVirus lây chủ yếu qua tiếp xúc cơ học (tay, dụng cụ, cọc, giàn khi tỉa cành, buộc cây, thu hoạch), hạt giống và cây giống nhiễm; thường không lây qua côn trùng. Virus rất bền vững, có thể tồn tại tới 2 năm trong tàn dư cây ở đất khô.\n\nXử lý: không có thuốc bảo vệ thực vật chữa được cây đã nhiễm virus. Nhổ bỏ sớm cây bệnh, cho vào túi kín và tiêu hủy ngoài ruộng (không ủ làm phân). Khử trùng kéo và dụng cụ bằng dung dịch nước tẩy gia dụng pha loãng 10% (tráng sạch và lau khô kim loại sau khi dùng), Virkon S 2% hoặc trisodium phosphate (TSP) 10%; lưu ý cồn 70% và rửa xà phòng thường đơn lẻ không đủ bất hoạt nhóm tobamovirus. Khi chăm sóc cây nên đeo găng tay dùng một lần (thay ngay sau khi chạm cây bệnh) hoặc rửa tay kỹ bằng xà phòng kết hợp nhúng tay và kéo vào dung dịch sữa bột tách béo pha 20%.\n\nPhòng ngừa: dùng hạt giống và cây giống sạch bệnh từ nguồn uy tín; chọn giống mang gen kháng ToMV và TMV (Tm-1, Tm-2, Tm-2²), nhưng lưu ý một số chủng tobamovirus mới như ToBRFV có thể phá vỡ gen Tm-2² nên vẫn phải giữ vệ sinh cơ học nghiêm ngặt; khử trùng dụng cụ, khay ươm, giàn và cọc giữa các vụ; luôn chăm sóc, tỉa cành và thu hoạch cây khỏe trước rồi mới đến khu vực có cây nghi bệnh; tránh chạm tay vào cây sau khi tiếp xúc sản phẩm thuốc lá; luân canh với cây không phải họ cà; diệt cỏ dại và thu dọn sạch tàn dư sau thu hoạch.\n\nNguồn tham khảo: NC State Extension, Tobamoviruses that affect tomato (TMV, ToMV, ToBRFV) (10/01/2024), https://content.ces.ncsu.edu/tobamoviruses-that-affect-tomato-tmv-tomv-tobrfv; USDA-ARS & Ohio State University (Virology Journal, 2015), Evaluation of disinfectants to prevent mechanical transmission of viruses and a viroid in greenhouse tomato production, https://pmc.ncbi.nlm.nih.gov/articles/PMC4312592/.",
+      "sourceUrl": "https://content.ces.ncsu.edu/tobamoviruses-that-affect-tomato-tmv-tomv-tobrfv",
+      "classNames": ["Ca_chua___Virus_kham_la"],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    },
+    {
+      "title": "Cà chua: bệnh xoăn vàng lá do virus TYLCV và bọ phấn trắng",
+      "content": "Xoăn vàng lá cà chua do virus TYLCV (Tomato yellow leaf curl virus, nhóm begomovirus) gây ra. Virus do bọ phấn trắng trưởng thành (Bemisia tabaci) truyền bền vững từ cây bệnh sang cây khỏe (không lây qua tiếp xúc cơ học). Cây giống nhiễm nhưng chưa biểu hiện triệu chứng cũng làm bệnh lan xa.\n\nTriệu chứng: lá non vàng giữa các gân và ở mép lá, nhăn nhúm, cuốn lên hình lòng thuyền hoặc cuốn xuống; cây còi cọc, mọc bụi do lóng ngắn; hoa rụng trước khi đậu quả, năng suất giảm mạnh. Triệu chứng có thể xuất hiện chậm tới khoảng 3 tuần sau khi nhiễm. Bệnh thường xuất hiện lác đác trong ruộng, khác với thiếu dinh dưỡng thường biểu hiện đồng đều.\n\nXử lý: không có thuốc bảo vệ thực vật chữa được cây đã nhiễm virus. Khi tỷ lệ nhiễm còn thấp, cần nhổ bỏ và tiêu hủy cây bệnh càng sớm càng tốt; nên trùm túi kín cây bệnh tại chỗ trước khi nhổ để hạn chế bọ phấn mang virus bay sang cây khỏe. Thuốc bảo vệ thực vật chỉ dùng để diệt bọ phấn trắng (côn trùng truyền virus), không chữa được virus; chỉ chọn thuốc có trong Danh mục thuốc bảo vệ thực vật được phép sử dụng tại Việt Nam đăng ký trừ bọ phấn trên cà chua, phun ướt đều mặt dưới lá, luân phiên hoạt chất khác nhóm cơ chế tác động (IRAC) để hạn chế kháng thuốc và tuân thủ đúng nhãn thuốc.\n\nPhòng ngừa: chọn giống kháng hoặc ít nhiễm TYLCV (vẫn cần bảo vệ cây con sớm vì nhiễm sớm làm giảm hiệu lực kháng); dùng cây giống sạch virus và không có bọ phấn, che chắn vườn ươm bằng lưới chắn côn trùng mắt dày cỡ 50 mesh; phủ màng phủ nông nghiệp mặt bạc (phản quang) trên luống trước trồng, đặt bẫy dính màu vàng theo dõi bọ phấn và quây lưới vườn; vệ sinh đồng ruộng, diệt cỏ dại ký chủ và thu dọn, tiêu hủy tàn dư sau thu hoạch; luân canh với cây không phải họ cà và tránh trồng gần ruộng cà chua già, ớt hoặc đậu đang nhiễm. Trong nhà màng, thiên địch bọ xít bắt mồi (chi Orius) và nhện bắt mồi (chi Amblyseius) đã được thử nghiệm trên cà chua bi để hạn chế bọ phấn.\n\nNguồn tham khảo: UC Statewide IPM Program, Tomato Yellow Leaf Curl (Tomato Pest Management Guidelines), https://ipm.ucanr.edu/agriculture/tomato/tomato-yellow-leaf-curl/; NC State Extension, Tomato Yellow Leaf Curl Virus (14/07/2023), https://content.ces.ncsu.edu/tomato-yellow-leaf-curl-virus; Trung tâm Khuyến nông Quốc gia (nguồn Viện Bảo vệ thực vật, Bản tin KNVN số 3/2018), Một số loại bệnh hại trên cây cà chua và biện pháp phòng trừ (Tiếp theo và hết, 12/11/2018), https://khuyennongvn.gov.vn/khoa-hoc-cong-nghe/khcn-trong-nuoc/mot-so-loai-benh-hai-tren-cay-ca-chua-va-bien-phap-phong-tru-tiep-theo-va-het-17810.html; Viện Khoa học Nông nghiệp Việt Nam (vaas.vn), Diệt bọ phấn trắng trên cây cà chua bằng thiên địch (06/09/2021), https://vaas.vn/vi/khoa-hoc-cong-nghe/diet-bo-phan-trang-tren-cay-ca-chua-bang-thien-dich.",
+      "sourceUrl": "https://ipm.ucanr.edu/agriculture/tomato/tomato-yellow-leaf-curl/",
+      "classNames": ["Ca_chua___Virus_xoan_vang_la"],
+      "review": { "status": "draft", "reviewer": null, "reviewedAt": null, "contentHash": "" }
+    }
+  ]
+}
