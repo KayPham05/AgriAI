@@ -7,6 +7,7 @@ export interface CatalogItem {
   searchText: string;
   photoName?: string;
   imageUrl?: string;
+  local?: boolean;
 }
 
 export interface CatalogPage {

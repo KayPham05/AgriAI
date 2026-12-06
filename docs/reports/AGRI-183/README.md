@@ -1,5 +1,23 @@
 # AGRI-183 — Public mobile catalog
 
+2026-12-05 integration follow-up: [Resolve conflicts with updated mobile base `faf2f9e`](base-conflict-resolution.md), preserving team Home/diagnosis updates and AGRI-183 gestures/support destinations.
+
+2026-12-05 local delivery: [Follow-up commit scope and fresh verification](follow-up-delivery.md). The user now authorizes commits; older no-commit statements below describe their original stages. No new push is requested.
+
+2026-12-05 authenticated recheck: [Standalone Home/Account gesture fix and physical results](navigation-gestures.md#authenticated-recheck--2026-12-05) passed the tab sweep, search retention, list scrolling and read-only Account/Security Back checks while retaining the user's session. Fresh full 335 tests/50 suites, typecheck, lint and Android/iOS exports passed; native busy-state and iOS acceptance remain pending.
+
+2026-12-05 reconnection follow-up: [Physical gesture checks and SDK tab adapter correction](navigation-gestures.md#native-execution--2026-12-05) verified the five tab directions/bounds, Login/recovery/detail Back and vertical list scrolling on Android. Fresh 332 tests/50 suites passed; final typecheck, lint and Android/iOS exports passed. Authenticated gesture acceptance and iOS runtime remain unrun.
+
+2026-12-05: [Navigation gestures follow-up](navigation-gestures.md) implements the user-authorized edge Back and main-tab swipes. Fresh 329 tests/49 suites, typecheck, lint and Android/iOS exports passed. Physical gesture acceptance is pending because ADB no longer lists a handset; bundle success does not establish native acceptance.
+
+2026-12-04 reference refinement: [Current mobile introduction](introduction-alignment.md#current-screenshot-reference--2026-12-04) follows the user's supplied image, with a two-column hero, foliage map and film strip; large text stacks the layout. Normal/200% text inspected on the connected Android phone, then original font scale restored.
+
+2026-12-04: [Native introduction aligned with the first web page](introduction-alignment.md), per the user's explicit selection, using existing photos and sourced crop geography. The offline catalog and prior routing withdrawal remain intact.
+
+2026-12-04 follow-up: [All four catalog categories now use bundled content](bundled-catalog.md#all-categories-offline--2026-12-04-follow-up), including local filters, paging and UUID not-found handling. Future medicine/document records are added through the supplemental JSON and require an updated app bundle. This supersedes the two-category/API exception below.
+
+2026-12-04: [Bundled plant/condition content](bundled-catalog.md) replaces API-backed browsing for these two categories at the user's request; the older API-first evidence below remains historical. Medicine/document and UUID-link contracts remain server-backed.
+
 Branch: `AGRI-183-mobile-catalog`. Base: `origin/AGRI-199-initial-mobile-app` at `26aaedb`. Work started and verified on 2026-11-29. No commit, push or PR was requested for this work.
 
 **DoD: incomplete for full acceptance.** S26, the four public lists and four detail screens (AGRI-183–191) are implemented on this branch. The user subsequently authorized the related detail tasks. Populated medicine/document behavior has now passed real HTTP/PostgreSQL QA fixtures and bounded physical Android smoke checks. Production catalog-content acceptance, iOS runtime and assistive-technology acceptance remain unrun. Do not infer full Jira acceptance from the bounded QA checks.
@@ -19,6 +37,8 @@ Branch: `AGRI-183-mobile-catalog`. Base: `origin/AGRI-199-initial-mobile-app` at
 Source: `reactNative/src/app/(tabs)/catalog.tsx`, `reactNative/src/app/catalog/*.tsx`, `reactNative/src/features/catalog/`, `reactNative/src/components/ui/{FilterSheet,ShellTabBar}.tsx`. Tests: `reactNative/tests/component/{CatalogNavigation,CatalogList}.test.tsx`, `reactNative/tests/unit/catalogApi.test.ts`, `reactNative/tests/integration/catalogPublicApi.test.mjs`.
 
 ## Verification
+
+User-authorized same-branch extension after the push: [AppShell missing destinations](appshell-follow-up.md). Integrated the account baseline without committing and added Notifications, Device Settings and Help. This extends the original catalog-only scope explicitly; see the current verification and merge state in that report.
 
 The user subsequently authorized a local commit (without push). [Pre-commit checks and delivery scope](commit-validation.md) record the fresh checks; earlier statements about no commit authorization describe previous stages.
 

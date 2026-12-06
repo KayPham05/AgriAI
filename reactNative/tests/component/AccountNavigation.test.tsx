@@ -1,4 +1,4 @@
-import { act,screen,userEvent } from '@testing-library/react-native';
+import { act,screen,userEvent,waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { fetch } from 'expo/fetch';
@@ -12,7 +12,7 @@ import AccountSettingsRoute from '@/app/account-settings';
 import AccountDeletionRoute from '@/app/account-deletion';
 import TabsLayout from '@/app/(tabs)/_layout';
 import TabAccountRoute from '@/app/(tabs)/account';
-import { Text } from 'react-native';
+import { Animated,Text } from 'react-native';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { useStartupSession } from '@/features/auth/StartupSession';
 import { useDiagnosisDraft } from '@/features/diagnosis/diagnosisDraft';
@@ -21,6 +21,18 @@ jest.mock('expo/fetch',()=>({fetch:jest.fn()}));
 jest.mock('expo-secure-store',()=>({getItemAsync:jest.fn(),deleteItemAsync:jest.fn(),setItemAsync:jest.fn()}));
 jest.mock('expo-image-picker',()=>({launchImageLibraryAsync:jest.fn()}));
 jest.mock('expo-file-system',()=>({File:jest.fn()}));
+
+beforeEach(() => {
+ jest.mocked(fetch).mockReset();
+ jest.mocked(getItemAsync).mockReset();
+ jest.mocked(setItemAsync).mockReset();
+ jest.mocked(deleteItemAsync).mockReset();
+ // The native animation driver is unavailable in Jest. Settle transitions
+ // using RN's own mock while retaining the real routes and visibility checks.
+ jest.spyOn(Animated,'timing').mockImplementation(jest.requireActual('react-native/Libraries/Animated/AnimatedMock').default.timing);
+});
+
+afterEach(() => jest.restoreAllMocks());
 
 // Account tests use the actual account/tab layouts. Unrelated destinations are
 // registered without mounting their network features in this component fixture.
@@ -56,7 +68,7 @@ it('the base tab Account exposes the verified member with exactly one tab bar',a
  try{
   await renderRouter(routes,{initialUrl:'/'});
   await screen.findByText('Chào Mai Anh');await act(()=>router.replace('/(tabs)/account'));
-  expect(await screen.findByText('mai@example.test')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('mai@example.test')).toBeVisible());
   expect(screen.getAllByRole('tab')).toHaveLength(5);
  }finally{delete process.env.EXPO_PUBLIC_API_URL;}
 });
@@ -90,7 +102,7 @@ it('S20-T2 uses the real protected router: Back after logout cannot restore a pr
   await screen.findByText('Chào Mai Anh');
   const user=userEvent.setup();
   await user.press(screen.getByRole('tab',{name:'Tài khoản'}));
-  expect(await screen.findByText('mai@example.test')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('mai@example.test')).toBeVisible());
   await user.press(screen.getByRole('button',{name:'Đăng xuất'}));
   expect(await screen.findByText('Bạn đang dùng với tư cách khách')).toBeVisible();
   expect(stored).toBeNull();

@@ -36,6 +36,11 @@ export function diseaseReferencePhoto(diseaseId: string, pairs: readonly Catalog
   return undefined;
 }
 
+export function localDiseasePhoto(id: string): ReferencePhoto | undefined {
+  const photo = leafPhotos.find((item) => item.key === id);
+  return photo ? { key: photo.key, source: photo.source, note: LEAF_PHOTO_NOTE } : undefined;
+}
+
 export function serverCatalogPhoto(origin: string | null, category: 'plants' | 'diseases', id: string, imageUrl?: string | null): { uri: string } | undefined {
   const expected = `/api/catalog/${category}/${encodeURIComponent(id)}/image`;
   return origin && imageUrl === expected ? { uri: `${origin}${expected}` } : undefined;

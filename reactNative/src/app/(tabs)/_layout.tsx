@@ -1,32 +1,43 @@
-import { router, Tabs, usePathname } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Animated, Easing, PanResponder, StyleSheet, View } from 'react-native';
+import { Tabs } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Keyboard, PanResponder, StyleSheet, View } from 'react-native';
 
-import { ShellTabBar, type ShellTabBarProps } from '@/components/ui/ShellTabBar';
+import { navigateAdjacentTab, type SwipeDirection, type TabNavigation } from '@/components/navigation/gesturePolicy';
+import { TabGestureBar } from '@/components/navigation/TabGestureBar';
 
-const TAB_ROUTES = ['home', 'catalog', 'diagnosis', 'history', 'account'] as const;
+const SWIPE_EDGE_GUARD = 24;
 const SWIPE_MIN_DX = 44;
 const SWIPE_VELOCITY_THRESHOLD = 0.3;
 const SWIPE_VELOCITY_MIN_DX = 20;
 const SILKY_EASING = Easing.bezier(0.16, 1, 0.3, 1);
 
-function resolveTabIndex(pathname: string): number {
-  const segment = pathname.split('/').filter(Boolean).pop() ?? 'home';
-  const idx = TAB_ROUTES.indexOf(segment as (typeof TAB_ROUTES)[number]);
-  return idx >= 0 ? idx : 0;
-}
-
 export default function TabsLayout() {
-  const pathname = usePathname();
-  const activeIndex = resolveTabIndex(pathname);
+  const controllerRef = useRef<TabNavigation | null>(null);
+  const startX = useRef<number | null>(null);
+  const multipleTouches = useRef(false);
   const [dragX] = useState(() => new Animated.Value(0));
 
   const panResponder = useMemo(
     () =>
+      // eslint-disable-next-line react-hooks/refs -- PanResponder callbacks only execute on native touch events.
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_evt, gesture) =>
-          Math.abs(gesture.dx) > 16 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4,
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: (event) => {
+          startX.current = event.nativeEvent.pageX;
+          multipleTouches.current = event.nativeEvent.touches.length > 1;
+          return false;
+        },
+        onMoveShouldSetPanResponder: (_evt, gesture) => {
+          if (multipleTouches.current || gesture.numberActiveTouches !== 1) return false;
+          const originX = startX.current ?? gesture.x0;
+          if (originX <= SWIPE_EDGE_GUARD) return false;
+          return Math.abs(gesture.dx) > 16 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.6;
+        },
+        onPanResponderStart: (_evt, gesture) => {
+          if (gesture.numberActiveTouches > 1) multipleTouches.current = true;
+        },
         onPanResponderMove: (_evt, gesture) => {
+          if (multipleTouches.current) return;
           const clamped = Math.max(-120, Math.min(120, gesture.dx));
           dragX.setValue(clamped);
         },
@@ -42,12 +53,14 @@ export default function TabsLayout() {
             useNativeDriver: true,
           }).start();
 
-          if (swipedLeft && activeIndex < TAB_ROUTES.length - 1) {
-            router.navigate(`/(tabs)/${TAB_ROUTES[activeIndex + 1]}`);
-          } else if (swipedRight && activeIndex > 0) {
-            router.navigate(`/(tabs)/${TAB_ROUTES[activeIndex - 1]}`);
+          if (multipleTouches.current) return;
+          const direction: SwipeDirection | null = swipedLeft ? 'next' : swipedRight ? 'previous' : null;
+          if (direction && controllerRef.current) {
+            Keyboard.dismiss();
+            navigateAdjacentTab(controllerRef.current, direction);
           }
         },
+        onPanResponderTerminationRequest: () => true,
         onPanResponderTerminate: () => {
           Animated.timing(dragX, {
             toValue: 0,
@@ -57,7 +70,7 @@ export default function TabsLayout() {
           }).start();
         },
       }),
-    [activeIndex, dragX],
+    [dragX],
   );
 
   const dragTranslateX = dragX.interpolate({
@@ -70,62 +83,65 @@ export default function TabsLayout() {
   });
 
   return (
-    <View style={styles.container} {...panResponder.panHandlers}>
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          transitionSpec: {
-            animation: 'timing',
-            config: {
-              duration: 420,
-              easing: SILKY_EASING,
-            },
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        transitionSpec: {
+          animation: 'timing',
+          config: {
+            duration: 420,
+            easing: SILKY_EASING,
           },
-          sceneStyleInterpolator: ({ current }) => ({
-            sceneStyle: {
-              opacity: current.progress.interpolate({
-                inputRange: [-1, 0, 1],
-                outputRange: [0.25, 1, 0.25],
-              }),
-              transform: [
-                { perspective: 1100 },
-                {
-                  translateX: Animated.add(
-                    current.progress.interpolate({
-                      inputRange: [-1, 0, 1],
-                      outputRange: [-130, 0, 130],
-                    }),
-                    dragTranslateX,
-                  ),
-                },
-                {
-                  rotateY: current.progress.interpolate({
+        },
+        sceneStyleInterpolator: ({ current }) => ({
+          sceneStyle: {
+            opacity: current.progress.interpolate({
+              inputRange: [-1, 0, 1],
+              outputRange: [0.25, 1, 0.25],
+            }),
+            transform: [
+              { perspective: 1100 },
+              {
+                translateX: Animated.add(
+                  current.progress.interpolate({
                     inputRange: [-1, 0, 1],
-                    outputRange: ['-26deg', '0deg', '26deg'],
+                    outputRange: [-130, 0, 130],
                   }),
-                },
-                {
-                  scale: Animated.multiply(
-                    current.progress.interpolate({
-                      inputRange: [-1, 0, 1],
-                      outputRange: [0.82, 1, 0.82],
-                    }),
-                    dragScale,
-                  ),
-                },
-              ],
-            },
-          }),
-        }}
-        tabBar={(props) => <ShellTabBar {...(props as unknown as ShellTabBarProps)} />}
-      >
-        <Tabs.Screen name="home" options={{ title: 'Trang chủ' }} />
-        <Tabs.Screen name="catalog" options={{ title: 'Tra cứu' }} />
-        <Tabs.Screen name="diagnosis" options={{ title: 'Chẩn đoán' }} />
-        <Tabs.Screen name="history" options={{ title: 'Lịch sử' }} />
-        <Tabs.Screen name="account" options={{ title: 'Tài khoản' }} />
-      </Tabs>
-    </View>
+                  dragTranslateX,
+                ),
+              },
+              {
+                rotateY: current.progress.interpolate({
+                  inputRange: [-1, 0, 1],
+                  outputRange: ['-26deg', '0deg', '26deg'],
+                }),
+              },
+              {
+                scale: Animated.multiply(
+                  current.progress.interpolate({
+                    inputRange: [-1, 0, 1],
+                    outputRange: [0.82, 1, 0.82],
+                  }),
+                  dragScale,
+                ),
+              },
+            ],
+          },
+        }),
+      }}
+      screenLayout={({ children }) => (
+        <View style={styles.container} {...panResponder.panHandlers}>
+          {children}
+        </View>
+      )}
+      tabBar={(props) => <TabGestureBar {...props} controllerRef={controllerRef} />}
+    >
+      <Tabs.Screen name="home" options={{ title: 'Trang chủ' }} />
+      <Tabs.Screen name="catalog" options={{ title: 'Tra cứu' }} />
+      <Tabs.Screen name="diagnosis" options={{ title: 'Chẩn đoán' }} />
+      <Tabs.Screen name="history" options={{ title: 'Lịch sử' }} />
+      <Tabs.Screen name="account" options={{ title: 'Tài khoản' }} />
+    </Tabs>
   );
 }
 

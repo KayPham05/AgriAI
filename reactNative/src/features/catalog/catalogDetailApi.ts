@@ -13,6 +13,7 @@ export interface CatalogDetailData {
   uses: MedicineUse[];
   photoName?: string;
   imageUrl?: string;
+  local?: boolean;
 }
 export interface CatalogPair {
   id: string; plantId: string; diseaseId: string; plantName: string; diseaseName: string;

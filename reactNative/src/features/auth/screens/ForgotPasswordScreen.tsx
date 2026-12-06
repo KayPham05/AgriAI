@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
 import { ActionButton } from '@/components/ui/ActionButton';
+import { useNavigationSwipe } from '@/components/navigation/SwipeNavigation';
 import { PasswordRecoverySteps, type PasswordRecoveryActions } from '@/features/auth/screens/PasswordRecoverySteps';
 import { useAuthMotion } from '@/features/auth/screens/useAuthMotion';
 import type { LoginError, LoginFieldErrors, PasswordResetRequestResult } from '@/features/auth/submitLogin';
@@ -39,6 +40,7 @@ export function ForgotPasswordScreen({ initialEmail = '', onBack, onRequestReset
     Keyboard.dismiss();
     onBack();
   }, [onBack]);
+  const swipeBack = useNavigationSwipe('back', back);
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
@@ -68,7 +70,7 @@ export function ForgotPasswordScreen({ initialEmail = '', onBack, onRequestReset
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.screen} {...swipeBack}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>

@@ -4,9 +4,9 @@ import { StyleSheet } from 'react-native';
 import { CatalogPhoto } from '@/features/catalog/CatalogPhoto';
 import { diseaseReferencePhoto, plantReferencePhoto, LEAF_PHOTO_NOTE } from '@/features/catalog/catalogPhotos';
 
-describe('catalog backend and web-reference photo selection', () => {
+describe('bundled catalog photo selection', () => {
   it.each(['plants', 'diseases'] as const)('bounds the %s detail photo independently of the source image dimensions', async (category) => {
-    await render(<CatalogPhoto category={category} id="photo" title="Chi tiết" imageUrl={`/api/catalog/${category}/photo/image`} />);
+    await render(<CatalogPhoto category={category} id="photo" title="Chi tiết" reference={plantReferencePhoto('rice')} />);
     const photo = screen.getByLabelText('Ảnh Chi tiết');
     const style = StyleSheet.flatten(photo.props.style);
     expect(photo.props.resizeMode).toBe('contain');
@@ -19,12 +19,10 @@ describe('catalog backend and web-reference photo selection', () => {
   beforeEach(() => { process.env.EXPO_PUBLIC_API_URL = 'https://api.example.test'; });
   afterAll(() => { if (originalOrigin === undefined) delete process.env.EXPO_PUBLIC_API_URL; else process.env.EXPO_PUBLIC_API_URL = originalOrigin; });
 
-  it('prefers the uploaded backend image, falls back to the web photo, then handles both failing', async () => {
+  it('uses the bundled photo even when a backend URL is supplied, then handles a local asset failure', async () => {
     const reference = plantReferencePhoto('Lúa');
     expect(reference).toBeDefined();
     await render(<CatalogPhoto category="plants" id="id" title="Lúa" imageUrl="/api/catalog/plants/id/image" reference={reference} />);
-    expect(screen.getByLabelText('Ảnh Lúa').props.source).toEqual({ uri: 'https://api.example.test/api/catalog/plants/id/image' });
-    await fireEvent(screen.getByLabelText('Ảnh Lúa'), 'error');
     expect(screen.getByLabelText('Ảnh Lúa').props.source).toEqual(reference?.source);
     await fireEvent(screen.getByLabelText('Ảnh Lúa'), 'error');
     expect(screen.getByText('Ảnh chưa có hoặc không thể tải.')).toBeVisible();
