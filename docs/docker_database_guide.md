@@ -173,7 +173,7 @@ dotnet ef migrations remove --project backend/src/AgriVision.Infrastructure --st
 - Không dùng `docker compose down -v`: lệnh này xóa cả volume chứa dữ liệu.
 - Khi API/DB lỗi, xem `docker compose logs --tail 80 backend postgres`.
 - Dự án mới: copy `.env.example` thành `.env`, điền `POSTGRES_PASSWORD` và `JWT_SECRET` (ít nhất 32 UTF-8 bytes); chạy `docker compose build`, làm mục 1 (bỏ backup nếu DB mới), rồi `docker compose up -d --wait` để mở cả web/API/DB.
-- Migration `DatasetV14Catalog` đã nạp 59 lớp active v1.4; không cần import catalog SQL thêm.
+- Migration `DatasetV14Catalog` nạp 59 lớp v1.4, rồi `TomatoOnlyCatalog` xóa 9 cây dataset không phải cà chua nên danh mục dataset chỉ còn 10 lớp cà chua (cây có tên khác 9 tên dataset được giữ); không cần import catalog SQL thêm. `TomatoOnlyCatalog` cũng không hỗ trợ rollback: muốn khôi phục phải dùng backup. Migration dừng (không đổi gì) nếu cây bị xóa có ảnh lưu hoặc có lượt chẩn đoán chưa có snapshot.
 
 ## 4. Các trường hợp khác khi làm việc nhóm
 

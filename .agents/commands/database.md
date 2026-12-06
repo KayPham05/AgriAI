@@ -46,7 +46,7 @@ SELECT table_name, column_name, data_type, is_nullable FROM information_schema.c
 if ($LASTEXITCODE -ne 0) { throw 'Schema query failed' }
 ~~~
 
-Current source includes three migrations: InitialCreate, ConfirmedRequirementsSchema and DatasetV14Catalog. There are nine business tables plus __EFMigrationsHistory.
+Current source includes the migrations from InitialCreate through TomatoOnlyCatalog (see the Migrations folder). DatasetV14Catalog seeds the 59-class catalog and TomatoOnlyCatalog then removes the nine non-tomato dataset plants.
 
 ## Apply with dotnet EF on the host
 
@@ -61,6 +61,8 @@ dotnet ef migrations list --project backend/src/AgriVision.Infrastructure --star
 The host uses 127.0.0.1 and the published PostgreSQL port; keep its connection string out of Git/logs. DatasetV14Catalog adopts an already-imported catalog without changing IDs, and is forward-only to protect history.
 
 ## Import the dataset v1.4 catalog separately
+
+Do not run this import after `TomatoOnlyCatalog` (forward-only): the catalog is tomato-only and the SQL would add the other nine plants back.
 
 The reviewed [catalog SQL](../../database/import_dataset_v1_4_catalog.sql)
 is an optional data import, separate from EF history and HTTP startup. The default now uses DatasetV14Catalog via dotnet EF or --migrate. Back up the

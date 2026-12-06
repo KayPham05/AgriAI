@@ -59,7 +59,7 @@
 |---|---|---|
 | **Frontend** | Next.js, React, Tailwind CSS | Giao diện tải ảnh, xem chẩn đoán, tra cứu danh mục và quản lý lịch sử. |
 | **Backend** | ASP.NET Core 9, C#, EF Core | Quản lý xác thực, tài khoản, hồ sơ nông nghiệp, danh mục thuốc và API. |
-| **Database** | PostgreSQL 16 (Alpine) | Lưu trữ quan hệ nghiệp vụ, dữ liệu 59 lớp bệnh và snapshot chẩn đoán. |
+| **Database** | PostgreSQL 16 (Alpine) | Lưu trữ quan hệ nghiệp vụ, dữ liệu 10 lớp cà chua và snapshot chẩn đoán (lịch sử các cây cũ vẫn đọc được từ snapshot). |
 | **AI Service** | FastAPI, PyTorch, ensemble GSMOCNN v8 | Chẩn đoán ảnh lá cà chua (10 tình trạng, gồm khỏe mạnh); ảnh cây khác bị từ chối bằng `422 UNSUPPORTED_SPECIES`. |
 
 ---

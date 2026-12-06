@@ -227,6 +227,10 @@ powershell -NoProfile -File .agents/commands/verify_database.ps1
 # Dọn ảnh hết hạn, giữ lịch sử và snapshot; lịch chạy tự động chưa cấu hình
 docker compose run --rm --no-deps backend --expire-images
 
+# Nạp thuốc và kiến thức cà chua đã được duyệt: dry-run trước (không ghi gì), rồi bỏ --dry-run để ghi thật.
+# Cần đã chạy --migrate. Hướng dẫn duyệt và mã băm: database/content/README.md
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json --dry-run
+
 # Xem log gần nhất
 docker compose logs --tail 100 backend frontend postgres
 

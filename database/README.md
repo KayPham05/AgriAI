@@ -15,7 +15,7 @@ Nguồn: [ERD](../docs/reports/AGRI-76/diagrams/erd.svg), [source ERD](../docs/r
 
 ## File và phạm vi
 
-- [import_dataset_v1_4_catalog.sql](import_dataset_v1_4_catalog.sql): tùy chọn đồng bộ SQL riêng; mặc định dùng [migration DatasetV14Catalog](../backend/src/AgriVision.Infrastructure/Persistence/Migrations/20261007032722_DatasetV14Catalog.cs) để tạo 59 lớp active trong `agrivision_db`. Giữ legacy inactive và ID/history/snapshot. Không chạy tự động khi mở API.
+- [import_dataset_v1_4_catalog.sql](import_dataset_v1_4_catalog.sql): tùy chọn đồng bộ SQL riêng; mặc định dùng [migration DatasetV14Catalog](../backend/src/AgriVision.Infrastructure/Persistence/Migrations/20261007032722_DatasetV14Catalog.cs) để tạo 59 lớp active, rồi [migration TomatoOnlyCatalog](../backend/src/AgriVision.Infrastructure/Persistence/Migrations/20261206110000_TomatoOnlyCatalog.cs) xóa 9 cây dataset không phải cà chua, nên danh mục dataset chỉ còn 10 lớp cà chua trong `agrivision_db` (cây có tên khác 9 tên dataset được giữ). Không chạy file SQL này sau `TomatoOnlyCatalog`: nó nạp lại 59 lớp. Không chạy tự động khi mở API.
 - [postgres_schema.sql](postgres_schema.sql): sáu bảng nghiệp vụ, đủ kiểu/độ dài/nullability/default, PK/FK, CHECK và các index theo ERD baseline. Áp dụng vào database ERD trống trong một transaction; lỗi sẽ rollback.
 - [verify_schema.sql](verify_schema.sql): truy vấn metadata để đối chiếu, không xuất dữ liệu tài khoản hoặc prediction.
 - `generated/`: SQL EF xuất để đọc/review trên máy local, được Git ignore; không thay thế C# migration source.
