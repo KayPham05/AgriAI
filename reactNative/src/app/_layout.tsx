@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useState } from 'react';
@@ -6,33 +6,44 @@ import { useState } from 'react';
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
 import { DiagnosisDraftProvider } from '@/features/diagnosis/diagnosisDraft';
 import { theme } from '@/theme/tokens';
+import { RouteBackGesture } from '@/components/navigation/SwipeNavigation';
+import { standaloneTabTarget } from '@/components/navigation/gesturePolicy';
 
 function SessionStack() {
   const { session } = useStartupSession();
   const signedIn = session.status === 'user';
 
   return (
-    <Stack screenOptions={{
+    <Stack screenLayout={({ children, navigation, route }) => (
+      <RouteBackGesture routeName={route.name} canGoBack={navigation.canGoBack()} onBack={() => navigation.goBack()}
+        onTabSwipe={(direction) => {
+          const target = standaloneTabTarget(route.name, direction);
+          if (target) router.navigate(target);
+        }}>
+        {children}
+      </RouteBackGesture>
+    )} screenOptions={{
       headerShown: false,
+      gestureEnabled: true,
       contentStyle: { backgroundColor: theme.colors.background },
     }}>
       <Stack.Protected guard={!signedIn} redirectTo="/(tabs)/home">
         <Stack.Screen name="index" />
       </Stack.Protected>
       <Stack.Protected guard={session.status === 'guest'} redirectTo={signedIn ? '/(tabs)/home' : '/'}>
-        <Stack.Screen name="login" />
+        <Stack.Screen name="login" options={{ gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={session.status === 'guest' || signedIn} redirectTo="/">
         <Stack.Screen name="account" />
-        <Stack.Screen name="account-deletion" />
+        <Stack.Screen name="account-deletion" options={{ gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn} redirectTo="/">
         <Stack.Screen name="home" />
-        <Stack.Screen name="account-settings" />
+        <Stack.Screen name="account-settings" options={{ gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="diagnosis/preview" />
-      <Stack.Screen name="diagnosis/analyzing" />
+      <Stack.Screen name="diagnosis/analyzing" options={{ gestureEnabled: false }} />
       <Stack.Screen name="diagnosis/result" />
       <Stack.Screen name="prediction/[id]" />
       <Stack.Screen name="profiles/index" />

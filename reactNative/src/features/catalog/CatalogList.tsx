@@ -8,11 +8,9 @@ import { StatePanel } from '@/components/ui/StatePanel';
 import { TextField } from '@/components/ui/TextField';
 import { theme } from '@/theme/tokens';
 
-import { isPagedCatalog, matchCatalogName, type CatalogCategory, type CatalogItem } from './catalogApi';
-import type { CatalogPair } from './catalogDetailApi';
+import { isPagedCatalog, type CatalogCategory, type CatalogItem } from './catalogApi';
 import { CatalogPhoto } from './CatalogPhoto';
-import { diseaseReferencePhoto, plantReferencePhoto, LEAF_PHOTO_NOTE } from './catalogPhotos';
-import { useDiseasePhotoPairs } from './useDiseasePhotoPairs';
+import { localDiseasePhoto, plantReferencePhoto, LEAF_PHOTO_NOTE } from './catalogPhotos';
 import { CatalogFilters } from './CatalogFilters';
 import { useCatalogList } from './useCatalogList';
 
@@ -22,14 +20,14 @@ const icons = {
   medicines: require('../../../assets/shell/pill.png'), documents: require('../../../assets/shell/file-text.png'),
 };
 
-function CatalogItemRow({ item, category, pairs }: { item: CatalogItem; category: CatalogCategory; pairs: readonly CatalogPair[] }) {
-  const reference = category === 'plants' ? plantReferencePhoto(item.photoName ?? '', item.title) : diseaseReferencePhoto(item.id, pairs);
+function CatalogItemRow({ item, category }: { item: CatalogItem; category: CatalogCategory }) {
+  const reference = category === 'plants' ? plantReferencePhoto(item.photoName ?? '', item.title) : localDiseasePhoto(item.id);
   return <Pressable accessibilityRole="button" accessibilityLabel={[item.title, item.subtitle].filter(Boolean).join('. ')}
     onPress={() => router.push({ pathname: `/catalog/${category}/[id]`, params: { id: item.id } })}
     style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
     <View style={styles.thumbnail}>
       {category === 'plants' || category === 'diseases'
-        ? <CatalogPhoto key={`${item.id}:${reference?.key}`} category={category} id={item.id} title={item.title} imageUrl={item.imageUrl} reference={reference} thumbnail />
+        ? <CatalogPhoto key={`${item.id}:${reference?.key}`} category={category} id={item.id} title={item.title} imageUrl={item.imageUrl} reference={reference} local={item.local} thumbnail />
         : <Image accessible={false} source={icons[category]} style={styles.icon} />}
     </View>
     <View style={styles.copy}>
@@ -42,30 +40,26 @@ function CatalogItemRow({ item, category, pairs }: { item: CatalogItem; category
 
 export function CatalogList({ category }: { category: CatalogCategory }) {
   const list = useCatalogList(category);
-  const photoPairs = useDiseasePhotoPairs(category === 'diseases');
   const paged = isPagedCatalog(category);
-  const visible = paged ? list.items : list.items.filter((item) => matchCatalogName(item, list.search));
+  const visible = list.items;
   const hasQuery = Boolean(list.search.trim() || list.plantId || list.diseaseId);
   return <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
     <View style={styles.back}><ActionButton label="Về Tra cứu" variant="ghost" onPress={() => router.replace('/(tabs)/catalog')} /></View>
     <AppHeader title={titles[category]} />
     <FlatList data={visible} keyExtractor={(item) => item.id} contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-      renderItem={({ item }) => <CatalogItemRow item={item} category={category} pairs={photoPairs.pairs} />}
+      renderItem={({ item }) => <CatalogItemRow item={item} category={category} />}
       ItemSeparatorComponent={() => <View style={styles.separator} />}
       ListHeaderComponent={<View style={styles.controls}>
         {category === 'diseases' && <Text style={styles.referenceNote}>{LEAF_PHOTO_NOTE}</Text>}
-        {photoPairs.failed && <ActionButton label="Tải lại ảnh minh họa" variant="ghost" onPress={photoPairs.retry} />}
         {category === 'medicines' && <Text style={styles.note}>Thông tin chỉ để tham khảo. Hãy đọc nhãn và hướng dẫn sử dụng của sản phẩm.</Text>}
         <TextField label="Tìm theo tên" value={list.search} onChangeText={list.changeSearch} autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
         {list.search.length > 0 && <ActionButton label="Xóa tìm kiếm" variant="ghost" onPress={() => list.changeSearch('')} />}
         {paged && <CatalogFilters plantId={list.plantId} diseaseId={list.diseaseId} onChange={list.changeFilter} />}
       </View>}
-      ListEmptyComponent={!list.loading && !list.error ? <StatePanel kind="empty" title={hasQuery ? 'Không có kết quả phù hợp' : 'Chưa có nội dung'} message={hasQuery ? 'Thử từ khóa hoặc bộ lọc khác.' : 'Danh mục hiện chưa có nội dung công khai.'} /> : undefined}
+      ListEmptyComponent={<StatePanel kind="empty" title={hasQuery ? 'Không có kết quả phù hợp' : 'Chưa có nội dung'} message={hasQuery ? 'Thử từ khóa hoặc bộ lọc khác.' : 'Nội dung tham khảo đang được bổ sung.'} />}
       ListFooterComponent={<View style={styles.footer}>
-        {list.loading && <StatePanel kind="loading" title="Đang tải nội dung" message="Vui lòng chờ…" />}
-        {list.error && <StatePanel kind="error" title="Không thể tải danh sách" message={list.error} actionLabel="Thử lại" onAction={list.items.length ? list.loadMore : list.retry} />}
-        {!list.loading && !list.error && list.hasMore && <ActionButton label="Tải thêm" variant="secondary" onPress={list.loadMore} />}
+        {list.hasMore && <ActionButton label="Tải thêm" variant="secondary" onPress={list.loadMore} />}
       </View>} />
   </SafeAreaView>;
 }
