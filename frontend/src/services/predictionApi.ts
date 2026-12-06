@@ -1,5 +1,5 @@
 import { sessionFetch, reportSessionIssue } from './sessionFetch';
-import type { DiagnosisResult, TopPrediction } from '../types';
+import type { DiagnosisResult, RecommendedMedicine, TopPrediction } from '../types';
 import type { DiseaseDto, PlantDto } from './catalogApi';
 import {
   isDiagnosisIssueCode,
@@ -53,6 +53,7 @@ interface PredictionResultDto {
   createdAt: string;
   guestToken?: string | null;
   guestExpiresAt?: string | null;
+  recommendedMedicines?: unknown;
 }
 
 interface PredictionHistoryDto {
@@ -146,6 +147,39 @@ function mapTopPredictions(
   });
 }
 
+const medicineTextFields = [
+  'productName',
+  'activeIngredient',
+  'targetUse',
+  'sourceUrl',
+  'safetyWarning',
+  'labelReference',
+  'labelDirections',
+] as const;
+
+// The backend only sends reviewed medicines, but a malformed item must never break the result screen.
+export function mapRecommendedMedicines(value: unknown): RecommendedMedicine[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item): RecommendedMedicine[] => {
+    if (!item || typeof item !== 'object') return [];
+    const record = item as Record<string, unknown>;
+    if (medicineTextFields.some((field) => typeof record[field] !== 'string')) return [];
+    return [
+      {
+        medicineId: String(record.medicineId ?? ''),
+        plantDiseaseId: String(record.plantDiseaseId ?? ''),
+        productName: record.productName as string,
+        activeIngredient: record.activeIngredient as string,
+        targetUse: record.targetUse as string,
+        sourceUrl: record.sourceUrl as string,
+        safetyWarning: record.safetyWarning as string,
+        labelReference: record.labelReference as string,
+        labelDirections: record.labelDirections as string,
+      },
+    ];
+  });
+}
+
 export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
   const plant = dto.predictedPlantDisease.plant;
   const disease = dto.predictedPlantDisease.disease;
@@ -158,7 +192,9 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
     plant: plantLabel,
     scientificName: plant.scientificName ?? undefined,
     prediction: diseaseLabel,
+    plantId: plant.id,
     diseaseId: disease.id,
+    recommendedMedicines: mapRecommendedMedicines(dto.recommendedMedicines),
     confidence: dto.confidence,
     confidenceCategory: getConfidenceCategory(dto.confidence),
     top_predictions: mapTopPredictions(dto.predictionDetails, diseaseLabel, dto.confidence),

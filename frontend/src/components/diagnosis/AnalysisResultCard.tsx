@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { PredictionResponse } from '@/services/predictionApi';
 import { Activity, AlertCircle, BrainCircuit, RefreshCw, ScanEye, Upload } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -5,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { PrivateImage } from '@/components/common/PrivateImage';
 import { AnalysisIssueNotice, type AnalysisIssueNoticeProps } from './AnalysisIssueNotice';
 import { PredictionComparison } from './PredictionComparison';
+import { RecommendedMedicines } from './RecommendedMedicines';
 
 interface AnalysisResultCardProps extends Omit<AnalysisIssueNoticeProps, 'issue'> {
   analysisResult: PredictionResponse | null;
@@ -34,6 +36,13 @@ export function AnalysisResultCard({
   previewAlt = 'Ảnh xem trước: lá cây',
 }: AnalysisResultCardProps) {
   const disease = analysisResult?.dto.predictedPlantDisease.disease;
+  const diagnosis = analysisResult?.diagnosis;
+  // A healthy leaf needs no treatment advice or medicine, only care guidance in the knowledge base.
+  const isHealthy = diagnosis?.isHealthy === true;
+  const knowledgeHref =
+    diagnosis?.plantId && diagnosis.diseaseId
+      ? `/knowledge?${new URLSearchParams({ plantId: diagnosis.plantId, diseaseId: diagnosis.diseaseId })}`
+      : null;
   const preview = previewUrl && (
     <PrivateImage
       src={previewUrl}
@@ -135,12 +144,27 @@ export function AnalysisResultCard({
                   {disease?.symptoms?.trim() || 'Chưa có triệu chứng trong cẩm nang.'}
                 </p>
               </div>
-              <div data-result-enter>
-                <h4 className="font-semibold">Khuyến nghị xử lý</h4>
-                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">
-                  {disease?.treatment?.trim() || 'Chưa có khuyến nghị xử lý trong cẩm nang.'}
+              {!isHealthy && (
+                <div data-result-enter>
+                  <h4 className="font-semibold">Khuyến nghị xử lý</h4>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">
+                    {disease?.treatment?.trim() || 'Chưa có khuyến nghị xử lý trong cẩm nang.'}
+                  </p>
+                </div>
+              )}
+              {!isHealthy && (
+                <RecommendedMedicines medicines={diagnosis?.recommendedMedicines ?? []} />
+              )}
+              {knowledgeHref && (
+                <p data-result-enter className="text-sm leading-6">
+                  <Link
+                    href={knowledgeHref}
+                    className="font-medium text-primary underline underline-offset-4"
+                  >
+                    Xem tài liệu kiến thức về {analysisResult.disease}
+                  </Link>
                 </p>
-              </div>
+              )}
               <p data-result-enter className="text-sm leading-6 text-muted-foreground">
                 Kết quả hỗ trợ tham khảo; hãy kết hợp quan sát thực địa và tư vấn chuyên gia khi
                 bệnh lan rộng.

@@ -216,6 +216,34 @@ describe('createPrediction', () => {
     ]);
   });
 
+  it('maps recommended medicines and the plant id, and ignores malformed or missing items', () => {
+    const medicine = {
+      medicineId: 'm1',
+      plantDiseaseId: 'pd1',
+      productName: 'Thuốc A',
+      activeIngredient: 'Hoạt chất A',
+      targetUse: 'Mốc sương',
+      sourceUrl: 'https://example.test/a',
+      safetyWarning: 'Đọc kỹ nhãn.',
+      labelReference: 'Thông tư 75/2025',
+      labelDirections: 'Theo nhãn.',
+      updatedAt: '2026-12-07T00:00:00Z',
+    };
+    const diagnosis = mapPredictionResult({
+      ...successfulResponse,
+      recommendedMedicines: [medicine, { ...medicine, productName: 42 }, null, 'x'],
+    } as never);
+    expect(diagnosis.plantId).toBe(successfulResponse.predictedPlantDisease.plant.id);
+    expect(diagnosis.recommendedMedicines).toEqual([
+      expect.objectContaining({ productName: 'Thuốc A', labelDirections: 'Theo nhãn.' }),
+    ]);
+    expect(mapPredictionResult(successfulResponse as never).recommendedMedicines).toEqual([]);
+    expect(
+      mapPredictionResult({ ...successfulResponse, recommendedMedicines: 'none' } as never)
+        .recommendedMedicines,
+    ).toEqual([]);
+  });
+
   it('uploads the image with the backend field name and maps a successful response', async () => {
     const onUploadComplete = vi.fn();
     const image = new File(['leaf-image'], 'leaf.jpg', { type: 'image/jpeg' });
