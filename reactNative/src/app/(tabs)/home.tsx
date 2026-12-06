@@ -1,31 +1,51 @@
 import { fetch } from 'expo/fetch';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { AccountFailure } from '@/features/account/accountApi';
 import { useStartupSession } from '@/features/auth/StartupSession';
 import { fetchRecentPredictions } from '@/features/home/fetchRecentPredictions';
 import { HomeScreen, type HomeHistoryState } from '@/features/home/screens/HomeScreen';
 import { NotificationShortcutPopover } from '@/features/notifications/components/NotificationShortcutPopover';
 import {
-  dismissAllNotifications,
-  fetchNotifications,
-  markAllNotificationsRead,
+  loadNotifications,
   markNotificationRead,
-  type UserNotificationItem,
-} from '@/features/notifications/notificationsApi';
+  updateAllNotifications,
+  type NotificationItem,
+} from '@/features/notifications/notificationApi';
 import { sessionToken } from '@/lib/storage/sessionToken';
 
 export default function HomeTabRoute() {
-  const { session } = useStartupSession();
+  const { session, clearSession } = useStartupSession();
   const isUser = session.status === 'user';
+  const userId = session.status === 'user' ? session.userId : null;
   const [history, setHistory] = useState<HomeHistoryState>({ status: 'loading' });
   const [retryTick, setRetryTick] = useState(0);
 
+  const [notifOwner, setNotifOwner] = useState<string | null>(userId);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifStatus, setNotifStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
-  const [notifItems, setNotifItems] = useState<UserNotificationItem[]>([]);
+  const [notifItems, setNotifItems] = useState<NotificationItem[]>([]);
   const [notifBusy, setNotifBusy] = useState(false);
-  const [notifTick, setNotifTick] = useState(0);
+  const [notifMutationError, setNotifMutationError] = useState<string | null>(null);
+  const mounted = useRef(true);
+  const notifRequest = useRef<AbortController | null>(null);
+
+  if (notifOwner !== userId) {
+    setNotifOwner(userId);
+    setNotifOpen(false);
+    setNotifItems([]);
+    setNotifStatus('loading');
+    setNotifMutationError(null);
+  }
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      notifRequest.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!isUser) return;
@@ -44,26 +64,45 @@ export default function HomeTabRoute() {
     return () => controller.abort();
   }, [isUser, retryTick]);
 
-  useEffect(() => {
-    if (!isUser) return;
+  const handleAuthFailure = useCallback(
+    async (failure: AccountFailure) => {
+      if (!userId || (failure.kind !== 'expired' && failure.kind !== 'unsupported')) return false;
+      const cleared = await clearSession(userId, failure.kind);
+      if (cleared && mounted.current) {
+        setNotifOpen(false);
+        router.replace('/account');
+      }
+      return true;
+    },
+    [clearSession, userId],
+  );
+
+  const loadLatestNotifications = useCallback(() => {
+    if (!isUser) return undefined;
+    notifRequest.current?.abort();
     const controller = new AbortController();
-    void fetchNotifications({
-      readToken: sessionToken.readToken,
+    notifRequest.current = controller;
+    void loadNotifications(1, {
+      ...sessionToken,
       request: fetch,
       apiOrigin: process.env.EXPO_PUBLIC_API_URL,
       allowHttp: __DEV__,
       signal: controller.signal,
-    }).then((result) => {
+    }).then(async (result) => {
       if (controller.signal.aborted || result.kind === 'cancelled') return;
       if (result.kind === 'loaded') {
         setNotifItems(result.items);
         setNotifStatus('loaded');
-      } else {
-        setNotifStatus('error');
+        setNotifMutationError(null);
+        return;
       }
+      if (await handleAuthFailure(result)) return;
+      if (!controller.signal.aborted) setNotifStatus('error');
     });
     return () => controller.abort();
-  }, [isUser, notifTick]);
+  }, [isUser, handleAuthFailure]);
+
+  useFocusEffect(loadLatestNotifications);
 
   const unreadCount = isUser ? notifItems.filter((item) => !item.readAt).length : 0;
 
@@ -77,51 +116,86 @@ export default function HomeTabRoute() {
       router.push({ pathname: '/login', params: { returnTo: '/(tabs)/home' } });
       return;
     }
+    setNotifMutationError(null);
     setNotifOpen(true);
-    setNotifTick((prev) => prev + 1);
+    loadLatestNotifications();
   }
 
-  async function handleSelectNotification(item: UserNotificationItem) {
-    if (!item.readAt) {
-      const nowIso = new Date().toISOString();
-      setNotifItems((prev) =>
-        prev.map((entry) => (entry.id === item.id ? { ...entry, readAt: nowIso } : entry)),
-      );
-      await markNotificationRead(item.id, {
-        readToken: sessionToken.readToken,
-        request: fetch,
-        apiOrigin: process.env.EXPO_PUBLIC_API_URL,
-        allowHttp: __DEV__,
-      });
+  function handleOpenAllNotifications() {
+    setNotifOpen(false);
+    router.push('/notifications');
+  }
+
+  async function handleSelectNotification(item: NotificationItem) {
+    if (item.readAt || notifBusy) return;
+    const previous = notifItems;
+    const nowIso = new Date().toISOString();
+    setNotifMutationError(null);
+    setNotifItems((prev) =>
+      prev.map((entry) => (entry.id === item.id ? { ...entry, readAt: nowIso } : entry)),
+    );
+    const result = await markNotificationRead(item.id, {
+      ...sessionToken,
+      request: fetch,
+      apiOrigin: process.env.EXPO_PUBLIC_API_URL,
+      allowHttp: __DEV__,
+    });
+    if (!mounted.current || result.kind === 'updated') return;
+    setNotifItems(previous);
+    if (!(await handleAuthFailure(result))) {
+      setNotifMutationError('Không thể cập nhật thông báo. Vui lòng thử lại.');
     }
   }
 
   async function handleMarkAllRead() {
     if (notifBusy) return;
+    const previous = notifItems;
     setNotifBusy(true);
+    setNotifMutationError(null);
     const nowIso = new Date().toISOString();
     setNotifItems((prev) => prev.map((entry) => (entry.readAt ? entry : { ...entry, readAt: nowIso })));
-    await markAllNotificationsRead({
-      readToken: sessionToken.readToken,
-      request: fetch,
-      apiOrigin: process.env.EXPO_PUBLIC_API_URL,
-      allowHttp: __DEV__,
-    });
-    setNotifBusy(false);
+    try {
+      const result = await updateAllNotifications(false, {
+        ...sessionToken,
+        request: fetch,
+        apiOrigin: process.env.EXPO_PUBLIC_API_URL,
+        allowHttp: __DEV__,
+      });
+      if (!mounted.current || result.kind === 'updated') return;
+      setNotifItems(previous);
+      if (!(await handleAuthFailure(result))) {
+        setNotifMutationError('Không thể đánh dấu đã đọc. Vui lòng thử lại.');
+      }
+    } finally {
+      if (mounted.current) setNotifBusy(false);
+    }
   }
 
   async function handleDismissAll() {
     if (notifBusy) return;
+    const previous = notifItems;
     setNotifBusy(true);
+    setNotifMutationError(null);
     setNotifItems([]);
-    await dismissAllNotifications({
-      readToken: sessionToken.readToken,
-      request: fetch,
-      apiOrigin: process.env.EXPO_PUBLIC_API_URL,
-      allowHttp: __DEV__,
-    });
-    setNotifBusy(false);
-    setNotifOpen(false);
+    try {
+      const result = await updateAllNotifications(true, {
+        ...sessionToken,
+        request: fetch,
+        apiOrigin: process.env.EXPO_PUBLIC_API_URL,
+        allowHttp: __DEV__,
+      });
+      if (!mounted.current) return;
+      if (result.kind === 'updated') {
+        setNotifOpen(false);
+        return;
+      }
+      setNotifItems(previous);
+      if (!(await handleAuthFailure(result))) {
+        setNotifMutationError('Không thể xóa thông báo. Vui lòng thử lại.');
+      }
+    } finally {
+      if (mounted.current) setNotifBusy(false);
+    }
   }
 
   return (
@@ -147,10 +221,13 @@ export default function HomeTabRoute() {
           items={notifItems}
           unreadCount={unreadCount}
           busy={notifBusy}
+          mutationError={notifMutationError}
           onClose={() => setNotifOpen(false)}
+          onOpenAll={handleOpenAllNotifications}
           onRetry={() => {
             setNotifStatus('loading');
-            setNotifTick((prev) => prev + 1);
+            setNotifMutationError(null);
+            loadLatestNotifications();
           }}
           onSelectItem={(item) => void handleSelectNotification(item)}
           onMarkAllRead={() => void handleMarkAllRead()}

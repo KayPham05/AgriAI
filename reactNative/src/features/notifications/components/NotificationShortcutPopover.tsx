@@ -17,27 +17,35 @@ import { Box } from '@/components/ui/box';
 import { HStack } from '@/components/ui/hstack';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
-import type { UserNotificationItem } from '@/features/notifications/notificationsApi';
+import type { NotificationItem } from '@/features/notifications/notificationApi';
 import { theme } from '@/theme/tokens';
 
 export interface NotificationShortcutPopoverProps {
   visible: boolean;
   status: 'loading' | 'loaded' | 'error';
-  items: readonly UserNotificationItem[];
+  items: readonly NotificationItem[];
   unreadCount: number;
   busy?: boolean;
+  mutationError?: string | null;
   onClose: () => void;
+  onOpenAll?: () => void;
   onRetry?: () => void;
-  onSelectItem?: (item: UserNotificationItem) => void;
+  onSelectItem?: (item: NotificationItem) => void;
   onMarkAllRead?: () => void;
   onDismissAll?: () => void;
 }
 
 function formatKindLabel(kind: string): string {
   const normalized = kind.trim().toLowerCase();
-  if (normalized === 'warning') return 'Cảnh báo';
+  if (normalized === 'warning' || normalized.includes('expir')) return 'Cảnh báo';
+  if (normalized.includes('account')) return 'Tài khoản';
   if (normalized === 'system') return 'Hệ thống';
   return 'Thông báo';
+}
+
+function isWarningKind(kind: string): boolean {
+  const normalized = kind.trim().toLowerCase();
+  return normalized === 'warning' || normalized.includes('expir');
 }
 
 function formatShortDate(raw: string): string {
@@ -56,7 +64,9 @@ export function NotificationShortcutPopover({
   items,
   unreadCount,
   busy = false,
+  mutationError = null,
   onClose,
+  onOpenAll,
   onRetry,
   onSelectItem,
   onMarkAllRead,
@@ -193,6 +203,12 @@ export function NotificationShortcutPopover({
 
           <Box className="h-px bg-border" />
 
+          {mutationError && (
+            <Text accessibilityRole="alert" size="xs" className="text-destructive">
+              {mutationError}
+            </Text>
+          )}
+
           {status === 'loading' ? (
             <VStack space="sm" className="items-center py-6">
               <ActivityIndicator size="small" color={theme.colors.primary} />
@@ -232,7 +248,7 @@ export function NotificationShortcutPopover({
               <VStack space="xs">
                 {items.slice(0, 6).map((item) => {
                   const isUnread = !item.readAt;
-                  const isWarning = item.kind.toLowerCase() === 'warning';
+                  const isWarning = isWarningKind(item.kind);
                   const timeLabel = isUnread
                     ? formatShortDate(item.createdAt)
                     : `${formatShortDate(item.createdAt)} · Đã đọc`;
@@ -304,16 +320,31 @@ export function NotificationShortcutPopover({
             ) : (
               <Box />
             )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Đóng"
-              onPress={onClose}
-              className="py-1.5 px-3 rounded-full active:bg-muted"
-            >
-              <Text size="xs" bold className="text-primary">
-                Đóng
-              </Text>
-            </Pressable>
+            <HStack space="xs" className="items-center">
+              {onOpenAll && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Xem tất cả"
+                  disabled={busy}
+                  onPress={onOpenAll}
+                  className="py-1.5 px-2.5 rounded-full active:bg-muted"
+                >
+                  <Text size="xs" bold className="text-primary">
+                    Xem tất cả
+                  </Text>
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Đóng"
+                onPress={onClose}
+                className="py-1.5 px-3 rounded-full active:bg-muted"
+              >
+                <Text size="xs" bold className="text-muted-foreground">
+                  Đóng
+                </Text>
+              </Pressable>
+            </HStack>
           </HStack>
         </Animated.View>
       </Box>
