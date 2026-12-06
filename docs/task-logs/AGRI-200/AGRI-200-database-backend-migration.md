@@ -2,7 +2,7 @@
 
 - **Owner** Chưa xác nhận | **Branch** `AGRI-200-database-backend-migration` | **Pull request** https://github.com/KayPham05/AgriAI/pull/98
 - **Report** [README.md](../../reports/AGRI-200/README.md) | **Status** In Progress
-- **Next / Blocker** 5 commit local chưa push (chờ cho phép); chọn người duyệt thật ký `approved` kèm `contentHash` (6 thuốc ưu tiên + `Regalia 12SL`) rồi Giai đoạn 4; điều kiện bật model trong plan v8 chờ quyết định.
+- **Next / Blocker** Chọn người duyệt thật ký `approved` kèm `contentHash` (6 thuốc ưu tiên + `Regalia 12SL`, cùng `Dom_vi_khuan`/`Khoe_manh`) rồi Giai đoạn 4; điều kiện bật model còn lại trong plan v8 chỉ là bộ ảnh độc lập và mức lỗi chấp nhận được (đang tìm ảnh); cập nhật mô tả PR #98.
 
 ## Log
 
@@ -205,3 +205,29 @@ Ghi chú thời gian: mốc 20:40 trong bản ghi trước đi trước giờ th
 - **Changed** Sửa các tài liệu còn nói "59 lớp"/"catalog đa cây" theo trạng thái DB chỉ còn cà chua (VPS deployment, plan v8, ghi chú database/Docker, roadmap, tech stack, remaining work, README); ConvNeXt giữ 59 lớp cho thí nghiệm. Đính chính: các dòng "Chưa commit" ở mục 2026-12-06 11:45, 12:10 và các mục trước đó đã lỗi thời; công việc đó nằm trong commit local `2081961`, `99ff53e`, `0e34f04`, `9f2a445` (chưa push), và backend chính đã chạy lại sau migration. Mục `[2026-12-07 11:40 +07:00]` ghi nhầm ngày: được viết ngày 2026-12-06, trước mục 11:45 (giờ chính xác không xác định); giữ nguyên theo quy tắc append-only.
 - **Verified** Chỉ đổi tài liệu; rà `rg` "đa cây"/"59 lớp" trong `docs/`, `README.md`; không chạy test. Codex review 2 vòng: vòng 1 báo 2 lỗi (khẳng định "chỉ còn cà chua" quá rộng vì cây tên khác 9 tên dataset được giữ; checklist dùng CLI ConvNeXt để nghiệm thu GSMOCNN), vòng 2 báo 3 lỗi (roadmap còn CLI và cụm quá rộng; mục ngày 2026-12-07 sai thứ tự), đã sửa cả năm. [Báo cáo](../../reports/AGRI-200/README.md)
 - **Remaining** Push và cập nhật PR #98 khi được cho phép; người duyệt nội dung thuốc; điều kiện bật model trong plan v8; quyết định giữ/xóa stack `agri200-live`, `agri200-e2e`.
+
+### [2026-12-06 15:34 +07:00] Bổ sung nội dung bệnh cho Dom_vi_khuan và Khoe_manh
+
+- **Changed** Theo yêu cầu, bỏ chặn ở parser cho hai dòng bệnh trước đây dùng chung (giữ chốt chặn theo DB khi còn cây khác dùng chung, kể cả cặp inactive); thêm nội dung và nguồn cho hai lớp vào `tomato_catalog_content.json` (vẫn `draft`, 66 mục), cập nhật `database/content/README.md`, thêm test Unit và Integration.
+- **Verified** Build sạch; 278 Unit, 103 Integration, 331 API pass; đột biến tắt chốt chặn làm test mới fail; dry-run trên `agri200-live`: 66 pending, 0 changes. Codex review 2 vòng, vòng cuối không còn lỗi. [Báo cáo](../../reports/AGRI-200/README.md)
+- **Remaining** Chưa commit. Người duyệt thật ký `approved` kèm `contentHash` mới cho 2 mục này.
+
+### [2026-12-06 16:34 +07:00] Duyệt và kiểm chứng thông điệp UI
+- **Changed:** Cập nhật [plan v8](../../plans/AGRI-200-gsmocnn-v8-plan.md) và [báo cáo](../../reports/AGRI-200/README.md) ghi nhận đã duyệt hai thông điệp UI cho phạm vi cà chua và lỗi `422 UNSUPPORTED_SPECIES`.
+- **Verified:** Playwright trên app thật (`127.0.0.1:3100` → backend `5080` → AI `8000`) pass với `la_lua.jpg` và `la_xoai.jpg` (`422` trên `/diagnose` và `/`); Vitest diagnosis pass (`22/22`); Unrun/Blocked: full frontend/backend suites (không sửa mã ứng dụng).
+- **Remaining:** Chưa commit; giữ các điều kiện bật model còn lại và duyệt nội dung thuốc.
+
+### [2026-12-06 16:53 +07:00] Cập nhật điều kiện bật model trong plan v8, tạo phiếu duyệt v3
+- **Changed:** Theo trả lời của người dùng, ghi vào [plan v8](../../plans/AGRI-200-gsmocnn-v8-plan.md): ảnh demo là ảnh công khai nên dùng được trong repo và CI; hai asset cũ lệch kỳ vọng đã được review, nguyên nhân là ảnh bị mờ; thông điệp UI đã duyệt (đã ghi từ mục 16:34). Điều kiện còn mở duy nhất: bộ ảnh độc lập và mức lỗi chấp nhận được, người dùng đang tìm ảnh. Làm lại phiếu duyệt nội dung ngoài repo `AGRI-200_Phieu_Duyet_Noi_Dung_Ca_Chua_v3.xlsx` (giữ nguyên v2): thêm nội dung, nguồn và hash mới cho `Dom_vi_khuan`, `Khoe_manh`, bỏ nhãn "dùng chung".
+- **Verified:** Cả 66 hash trong phiếu v3 khớp dry-run trên `agri200-live` (66 pending, 0 changes); 351 công thức, dropdown và định dạng có điều kiện giống v2. Chưa mở bằng Excel, chưa recalc (máy không có LibreOffice). Nguồn ảnh công khai là lời người dùng xác nhận, chưa đối chiếu giấy phép từng ảnh.
+- **Remaining:** Chưa commit. Mã phiên bản trong phiếu v3 là hash của `tomato_catalog_content.json` chưa commit (`752fc891…`); đổi nội dung JSON thì phải tạo lại phiếu. Bộ ảnh độc lập; người duyệt thật ký `approved`; Giai đoạn 4; push và cập nhật PR #98.
+
+### [2026-12-06 16:55 +07:00] Rà JSON nội dung và tài liệu liên quan
+- **Changed:** Sửa [database/content/README.md](../../../database/content/README.md): tiêu đề "9 bệnh" thành "9 bệnh và lá khỏe mạnh"; câu `conditionType` bỏ cách gọi "hai dòng dùng chung" (nay là 9 `Disease` và 1 `Healthy`). Không sửa JSON.
+- **Verified:** JSON 66 mục (10 bệnh, 23 thuốc, 23 công dụng, 10 tài liệu), mọi mục `draft`, LF, SHA-256 `752fc891…`, 771 dòng. 66/66 hash trong `review_hashes_2026-12-07.md` khớp dry-run `agri200-live`. Công dụng thuốc và tài liệu trỏ đúng lớp và `classIndex`; mỗi lớp có đúng 1 tài liệu; nguồn bệnh đều `https`, `accessedAt` 2026-12-06. 26 test `CatalogContentFile` pass. Chưa chạy lại toàn bộ suite.
+- **Remaining:** Chưa commit. Tài liệu nguồn của `Khoe_manh` còn Clemson và VAAS VT3 mà mục bệnh không dẫn (Clemson trả 403 khi kiểm); để người duyệt quyết định.
+
+### [2026-12-06 16:59 +07:00] Đồng bộ nguồn Clemson cho mục bệnh Lá khỏe mạnh
+- **Changed:** Thêm nguồn Clemson HGIC 2217 (cập nhật 11/07/2025) vào mục bệnh `Ca_chua___Khoe_manh` trong [tomato_catalog_content.json](../../../database/content/tomato_catalog_content.json) để khớp tài liệu cùng lớp đã dẫn nguồn này. Không thêm trang giống VAAS VT3 vì mục bệnh không nói về giống. Hash `Khoe_manh` đổi từ `e24a50ac…` sang `dc87868a…`; cập nhật [review_hashes_2026-12-07.md](../../../database/content/review_hashes_2026-12-07.md) (SHA-256 file `54525015…`, 778 dòng). Tạo lại phiếu duyệt ngoài repo `AGRI-200_Phieu_Duyet_Noi_Dung_Ca_Chua_v3.xlsx` (5 nguồn mới ở sheet 5).
+- **Verified:** Trang Clemson mở được bằng trình duyệt và ghi cập nhật 11/07/2025 (curl nhận 403 do chặn bot, không phải lỗi liên kết). Dry-run lại trên `agri200-live`: 0 approved, 66 pending, 0 changes; chỉ hash `Khoe_manh` đổi. Python tự tính khớp 10/10 hash bệnh. 66/66 hash trong phiếu v3 khớp dry-run. 26 test `CatalogContentFile` pass. Codex review 1 vòng: không có lỗi. Chưa chạy lại toàn bộ suite.
+- **Remaining:** Chưa commit. Phiếu v3 gắn với JSON này; đổi JSON thì tạo lại phiếu. Nguồn ảnh công khai là lời người dùng xác nhận.

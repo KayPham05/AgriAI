@@ -1,10 +1,10 @@
 # AGRI-200 — Database and Backend migration
 
-- **Trạng thái** In Progress. Bước 4, Tests/CI và bộ 12 ảnh fixture đã push (PR #98); bản nháp nội dung thuốc BVTV & kiến thức cà chua (`database/content/tomato_catalog_content.json`, 66 mục, toàn bộ `draft`) đã rà soát, chỉnh sửa và kiểm định độc lập ngày 2026-12-06; đã commit local, chưa push.
+- **Trạng thái** In Progress. Bước 4, Tests/CI và bộ 12 ảnh fixture đã push (PR #98). Migration `TomatoOnlyCatalog`, lệnh import và nội dung thuốc/kiến thức cà chua (`database/content/tomato_catalog_content.json`, 66 mục, toàn bộ `draft`, gồm cả `Dom_vi_khuan` và `Khoe_manh`) đã commit, chưa có người duyệt thật ký `approved`.
 - **Nhánh** `AGRI-200-database-backend-migration`, tạo từ `origin/main` tại `91616bc35b40850a23f3724561caf9b9140c7610`.
-- **Bằng chứng hiện tại** Sau khi chốt 502 cho predict, backend pass 252 Unit, 82 Integration và 324 API. Build cuối sạch. Bằng chứng AI Bước 2 được giữ bên dưới. [Đặc tả](spec.md)
+- **Bằng chứng hiện tại** Backend 278 Unit, 103 Integration, 331 API pass, build 0 warning/0 error (2026-12-06); dry-run import 66 pending, 0 changes. Bằng chứng AI Bước 2 được giữ bên dưới. [Đặc tả](spec.md)
 - **Fixture** Bộ 12 ảnh demo (một ảnh cho mỗi lớp cà chua 0–9 và 2 ảnh ngoài phạm vi) khớp nhãn 12/12 và test checkpoint thật pass 5/5 ngày 2026-12-06.
-- **Tiếp theo** Giai đoạn 2 (lệnh import), 3 (frontend) và migration `TomatoOnlyCatalog` (loại 9 cây không phải cà chua, giữ lịch sử qua snapshot; đã sao lưu và áp dụng lên DB chính ngày 2026-12-06, Live E2E 13/13 và browser UI 40/40 pass) đã commit local, chưa push; tài liệu còn nói "59 lớp/đa cây" đã sửa. Còn: push và cập nhật mô tả PR #98; người duyệt thật ký `approved` kèm `contentHash` (đối chiếu 6 thuốc ưu tiên + `Regalia 12SL`) rồi Giai đoạn 4; các điều kiện bật model trong plan v8 chờ quyết định.
+- **Tiếp theo** Người duyệt thật đối chiếu nội dung thuốc (6 sản phẩm ưu tiên và `Regalia 12SL`) rồi ký `approved` kèm `contentHash`; Giai đoạn 4; bộ ảnh độc lập và mức lỗi chấp nhận được (đang tìm ảnh) để bật model theo plan v8; push và cập nhật mô tả PR #98.
 
 [Đặc tả để review](spec.md) · [Nhật ký công việc](../../task-logs/AGRI-200/AGRI-200-database-backend-migration.md)
 
