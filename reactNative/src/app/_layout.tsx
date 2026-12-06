@@ -1,7 +1,11 @@
+import '../../global.css';
+
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useState } from 'react';
+
+import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
 import { DiagnosisDraftProvider } from '@/features/diagnosis/diagnosisDraft';
@@ -69,11 +73,13 @@ function SessionExperience() {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <StartupSessionProvider>
-        <SessionExperience />
-      </StartupSessionProvider>
-    </SafeAreaProvider>
+    <GluestackUIProvider mode="light">
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <StartupSessionProvider>
+          <SessionExperience />
+        </StartupSessionProvider>
+      </SafeAreaProvider>
+    </GluestackUIProvider>
   );
 }

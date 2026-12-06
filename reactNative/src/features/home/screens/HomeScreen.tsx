@@ -1,11 +1,18 @@
-import { Fragment } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image, StyleSheet } from 'react-native';
 
 import { ActionButton } from '@/components/ui/ActionButton';
-import { ListRow } from '@/components/ui/ListRow';
+import { Badge, BadgeText } from '@/components/ui/badge';
+import { Box } from '@/components/ui/box';
+import { Card } from '@/components/ui/card';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import { Pressable } from '@/components/ui/pressable';
 import { formatConfidencePercent } from '@/components/ui/ResultSummary';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
 import { StatePanel } from '@/components/ui/StatePanel';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import type { RecentPredictionItem } from '@/features/home/fetchRecentPredictions';
 import { theme } from '@/theme/tokens';
 
@@ -24,9 +31,12 @@ export interface HomeScreenProps {
   onHistory?: () => void;
   onProfiles?: () => void;
   onNotifications?: () => void;
+  unreadNotificationCount?: number;
   onSelectPrediction?: (id: string) => void;
   onRetryHistory?: () => void;
 }
+
+const LOW_CONFIDENCE_THRESHOLD = 0.8;
 
 function formatDateLabel(raw: string): string {
   if (!raw) return 'Đã lưu';
@@ -37,7 +47,47 @@ function formatDateLabel(raw: string): string {
   return `${day}/${month}/${parsed.getFullYear()}`;
 }
 
-/** S10 Home screen supporting Guest and User variants without faking unavailable API metrics. */
+interface QuickActionCardProps {
+  badge: string;
+  badgeTone: 'muted' | 'secondary';
+  title: string;
+  subtitle: string;
+  onPress?: () => void;
+  accessibilityHint: string;
+}
+
+function QuickActionCard({
+  badge,
+  badgeTone,
+  title,
+  subtitle,
+  onPress,
+  accessibilityHint,
+}: QuickActionCardProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !onPress }}
+      accessibilityHint={accessibilityHint}
+      disabled={!onPress}
+      onPress={onPress}
+      className={`flex-1 rounded-[18px] border border-border bg-card p-3.5 items-start gap-1.5 ${!onPress ? 'opacity-70' : 'active:bg-muted'}`}
+    >
+      <Badge action={badgeTone === 'secondary' ? 'success' : 'info'} variant="solid" size="sm">
+        <BadgeText>{badge}</BadgeText>
+      </Badge>
+      <Text size="md" bold className="text-foreground">
+        {title}
+      </Text>
+      <Text size="xs" className="text-muted-foreground">
+        {subtitle}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** S10 Home screen (Modern Light v2) supporting Guest and User variants without faking unavailable metrics. */
 export function HomeScreen({
   isAuthenticated,
   fullName,
@@ -48,6 +98,7 @@ export function HomeScreen({
   onHistory,
   onProfiles,
   onNotifications,
+  unreadNotificationCount = 0,
   onSelectPrediction,
   onRetryHistory,
 }: HomeScreenProps) {
@@ -56,57 +107,119 @@ export function HomeScreen({
   const recentItems = history.status === 'loaded' ? history.items.slice(0, 3) : [];
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.brandBar}>
-          <View>
-            <Text style={styles.brand}>AgriVision</Text>
-            <Text style={styles.caption}>Sổ tay vườn nhà</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Thông báo"
-            accessibilityState={{ disabled: !onNotifications }}
-            accessibilityHint={onNotifications ? 'Mở danh sách thông báo.' : unavailableHint}
-            disabled={!onNotifications}
-            onPress={onNotifications}
-            style={({ pressed }) => [styles.bellButton, pressed && onNotifications && styles.bellPressed]}
-          >
-            <Text accessible={false} style={styles.bellGlyph}>{'🔔'}</Text>
-          </Pressable>
-        </View>
+    <SafeAreaView edges={['top']}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+        <Box className="w-full max-w-[640px] self-center px-5 pt-2 pb-28">
+          <VStack space="md">
+          <HStack space="md" className="items-center justify-between">
+            <VStack space="xs" className="flex-1">
+              <Text size="xs" bold className="text-primary">
+                Sổ tay vườn nhà
+              </Text>
+              <Heading size="xl" bold className="text-foreground">
+                {greeting}
+              </Heading>
+            </VStack>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Thông báo"
+              accessibilityState={{ disabled: !onNotifications }}
+              accessibilityHint={
+                onNotifications
+                  ? unreadNotificationCount > 0
+                    ? `Mở thông báo (${unreadNotificationCount} chưa đọc).`
+                    : 'Mở danh sách thông báo.'
+                  : unavailableHint
+              }
+              disabled={!onNotifications}
+              onPress={onNotifications}
+              className={`w-12 h-12 rounded-full bg-card border border-border items-center justify-center ${onNotifications ? 'active:bg-muted' : ''}`}
+            >
+              <Image
+                source={require('../../../../assets/shell/bell.png')}
+                accessible={false}
+                style={{ width: 22, height: 22, tintColor: theme.colors.primary }}
+                resizeMode="contain"
+              />
+              {unreadNotificationCount > 0 && (
+                <Box className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-destructive border-2 border-background items-center justify-center">
+                  <Text size="2xs" bold className="text-primary-foreground">
+                    {unreadNotificationCount > 9 ? '9+' : String(unreadNotificationCount)}
+                  </Text>
+                </Box>
+              )}
+            </Pressable>
+          </HStack>
 
-        <Image
-          source={require('../../../../assets/welcome-rice-field.png')}
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel="Cánh đồng lúa trong vườn nhà"
-          style={styles.heroImage}
-          resizeMode="cover"
-        />
+          <Box style={styles.heroCard}>
+            <Image
+              source={require('../../../../assets/welcome-rice-field.png')}
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel="Cánh đồng lúa trong vườn nhà"
+              style={styles.heroImage}
+              resizeMode="cover"
+            />
+            <Box pointerEvents="none" style={styles.heroScrim} />
+            <Box style={styles.heroOverlay}>
+              <Badge action="info" variant="solid" size="sm" className="bg-accent">
+                <BadgeText className="text-primary-foreground">AI Chẩn đoán lá cây</BadgeText>
+              </Badge>
+              <Heading size="xl" className="text-primary-foreground">
+                Kiểm tra sức khỏe cây trồng
+              </Heading>
+              <Text size="xs" className="text-secondary">
+                Chụp một lá rõ nét để kiểm tra tình trạng cây.
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Chụp ảnh lá"
+                onPress={onDiagnose}
+                style={({ pressed }) => [styles.heroCta, pressed && styles.heroCtaPressed]}
+              >
+                <Text size="sm" bold className="text-primary">
+                  {'Chụp hoặc chọn ảnh lá →'}
+                </Text>
+              </Pressable>
+            </Box>
+          </Box>
 
-        <View style={styles.hero}>
-          <Text accessibilityRole="header" style={styles.greeting}>{greeting}</Text>
-          <Text style={styles.heroDescription}>Chụp một lá rõ nét để kiểm tra tình trạng cây.</Text>
-          <ActionButton label="Chụp ảnh lá" variant="secondary" onPress={onDiagnose} />
-        </View>
+          <HStack space="md">
+            {isAuthenticated && (
+              <QuickActionCard
+                badge="Quản lý"
+                badgeTone="muted"
+                title="Hồ sơ nông nghiệp"
+                subtitle="Theo dõi vườn cây và mùa vụ"
+                onPress={onProfiles}
+                accessibilityHint={onProfiles ? 'Mở danh sách hồ sơ nông nghiệp.' : unavailableHint}
+              />
+            )}
+            <QuickActionCard
+              badge="4 danh mục"
+              badgeTone="secondary"
+              title="Tra cứu cây trồng"
+              subtitle="Cây trồng, bệnh hại & thuốc"
+              onPress={onCatalog}
+              accessibilityHint={onCatalog ? 'Mở danh mục tra cứu công khai.' : unavailableHint}
+            />
+          </HStack>
 
-        <View style={styles.body}>
           {isAuthenticated ? (
-            <>
-              <View style={styles.sectionHeader}>
-                <Text accessibilityRole="header" style={styles.sectionTitle}>Gần đây</Text>
+            <VStack space="md">
+              <HStack className="items-center justify-between">
+                <Heading size="md" className="text-foreground">Chẩn đoán gần đây</Heading>
                 {onHistory && (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Xem tất cả"
                     onPress={onHistory}
-                    style={styles.seeAllButton}
+                    className="min-h-12 justify-center px-1"
                   >
-                    <Text style={styles.seeAllText}>Xem tất cả</Text>
+                    <Text size="sm" bold className="text-primary">{'Xem tất cả ›'}</Text>
                   </Pressable>
                 )}
-              </View>
+              </HStack>
 
               {history.status === 'loading' ? (
                 <StatePanel
@@ -129,55 +242,67 @@ export function HomeScreen({
                   message="Các lần chẩn đoán đã lưu sẽ hiển thị tại đây."
                 />
               ) : (
-                <View style={styles.list}>
-                  {recentItems.map((item, index) => {
+                <VStack space="sm">
+                  {recentItems.map((item) => {
                     const title = item.plantName ? `${item.diseaseName} · ${item.plantName}` : item.diseaseName;
-                    const subtitle = `${formatDateLabel(item.createdAt)} · ${formatConfidencePercent(item.confidence)}`;
+                    const dateLabel = formatDateLabel(item.createdAt);
+                    const confidenceLabel = formatConfidencePercent(item.confidence);
+                    const isLowConfidence = item.confidence <= LOW_CONFIDENCE_THRESHOLD;
                     return (
-                      <Fragment key={item.id}>
-                        {index > 0 && <View style={styles.separator} />}
-                        <ListRow
-                          title={title}
-                          subtitle={subtitle}
-                          icon={require('../../../../assets/shell/sprout.png')}
-                          onPress={onSelectPrediction ? () => onSelectPrediction(item.id) : undefined}
-                          accessibilityHint={onSelectPrediction ? 'Mở chi tiết kết quả chẩn đoán.' : unavailableHint}
-                        />
-                      </Fragment>
+                      <Pressable
+                        key={item.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${title}, ${dateLabel}, ${confidenceLabel}`}
+                        accessibilityState={{ disabled: !onSelectPrediction }}
+                        accessibilityHint={onSelectPrediction ? 'Mở chi tiết kết quả chẩn đoán.' : unavailableHint}
+                        disabled={!onSelectPrediction}
+                        onPress={onSelectPrediction ? () => onSelectPrediction(item.id) : undefined}
+                        className={`flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3 min-h-[68px] ${onSelectPrediction ? 'active:bg-muted' : ''}`}
+                      >
+                        <Box className="w-12 h-12 rounded-xl bg-muted items-center justify-center">
+                          <Image
+                            source={require('../../../../assets/shell/sprout.png')}
+                            accessible={false}
+                            style={styles.thumbIcon}
+                            resizeMode="contain"
+                          />
+                        </Box>
+                        <VStack space="xs" className="flex-1">
+                          <Text isTruncated size="md" bold className="text-foreground">
+                            {title}
+                          </Text>
+                          <Text size="xs" className="text-muted-foreground">
+                            {dateLabel}
+                          </Text>
+                        </VStack>
+                        <Badge action={isLowConfidence ? 'warning' : 'success'} variant="solid" size="md">
+                          <BadgeText>{confidenceLabel}</BadgeText>
+                        </Badge>
+                      </Pressable>
                     );
                   })}
-                </View>
+                </VStack>
               )}
-
-              <View style={styles.separator} />
-              <ListRow
-                title="Hồ sơ nông nghiệp"
-                subtitle="Quản lý vườn cây và mùa vụ"
-                icon={require('../../../../assets/shell/user-round.png')}
-                onPress={onProfiles}
-                accessibilityHint={onProfiles ? 'Mở danh sách hồ sơ nông nghiệp.' : unavailableHint}
-              />
-            </>
+            </VStack>
           ) : (
-            <View style={styles.guestCard}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>Lưu kết quả của bạn</Text>
-              <Text style={styles.description}>Đăng nhập để xem và lưu các lần chẩn đoán.</Text>
-              <ActionButton
-                label="Đăng nhập"
-                onPress={onLogin}
-                accessibilityHint={onLogin ? 'Mở màn hình đăng nhập.' : unavailableHint}
-              />
-            </View>
+            <Card variant="outline" size="md" className="rounded-2xl">
+              <VStack space="md">
+                <Heading size="md" className="text-foreground">
+                  Lưu kết quả của bạn
+                </Heading>
+                <Text size="md" className="text-muted-foreground">
+                  Đăng nhập để xem và lưu các lần chẩn đoán.
+                </Text>
+                <ActionButton
+                  label="Đăng nhập"
+                  onPress={onLogin}
+                  accessibilityHint={onLogin ? 'Mở màn hình đăng nhập.' : unavailableHint}
+                />
+              </VStack>
+            </Card>
           )}
-
-          <ListRow
-            title="Tra cứu cây trồng"
-            subtitle="Cây trồng, bệnh hại, thuốc và tài liệu"
-            icon={require('../../../../assets/shell/file-text.png')}
-            onPress={onCatalog}
-            accessibilityHint={onCatalog ? 'Mở danh mục tra cứu công khai.' : unavailableHint}
-          />
-        </View>
+          </VStack>
+        </Box>
       </ScrollView>
     </SafeAreaView>
   );
@@ -185,16 +310,24 @@ export function HomeScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
-  content: { paddingBottom: theme.spacing.xl },
-  brandBar: {
+  content: { paddingBottom: theme.spacing.xl, paddingTop: theme.spacing.xs },
+  container: {
+    width: '100%',
+    maxWidth: theme.layout.contentMaxWidth,
+    alignSelf: 'center',
+    paddingHorizontal: theme.spacing.gutter,
+    gap: theme.spacing.md,
+  },
+  topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: theme.spacing.gutter,
-    paddingVertical: theme.spacing.sm,
+    gap: theme.spacing.sm,
+    paddingTop: theme.spacing.xs,
   },
-  brand: { ...theme.typography.brand, color: theme.colors.text },
-  caption: { ...theme.typography.caption, color: theme.colors.textMuted },
+  greetingBlock: { flex: 1, gap: 2 },
+  caption: { ...theme.typography.label, color: theme.colors.primary },
+  greeting: { ...theme.typography.title, color: theme.colors.text },
   bellButton: {
     width: theme.layout.touchMin,
     height: theme.layout.touchMin,
@@ -207,37 +340,148 @@ const styles = StyleSheet.create({
   },
   bellPressed: { backgroundColor: theme.colors.surfaceMuted },
   bellGlyph: { fontSize: theme.typography.subtitle.fontSize, color: theme.colors.primary },
-  heroImage: { width: '100%', aspectRatio: 2.2 },
-  hero: {
-    backgroundColor: theme.colors.primaryPressed,
-    paddingHorizontal: theme.spacing.gutter,
-    paddingVertical: theme.spacing.md,
-    gap: theme.spacing.sm,
-  },
-  greeting: { ...theme.typography.title, color: theme.colors.onPrimary },
-  heroDescription: { ...theme.typography.body, color: theme.colors.secondary },
-  body: {
+  heroCard: {
     width: '100%',
-    maxWidth: theme.layout.contentMaxWidth,
-    alignSelf: 'center',
-    paddingHorizontal: theme.spacing.gutter,
-    paddingTop: theme.spacing.md,
+    minHeight: 196,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: theme.colors.primaryPressed,
+    justifyContent: 'flex-end',
+  },
+  heroImage: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+  },
+  heroScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(15, 77, 44, 0.72)',
+  },
+  heroOverlay: {
+    padding: theme.spacing.md,
+    gap: theme.spacing.xs,
+    alignItems: 'flex-start',
+  },
+  heroPill: {
+    backgroundColor: theme.colors.accent,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+  },
+  heroPillText: {
+    ...theme.typography.caption,
+    fontWeight: '700',
+    color: theme.colors.onPrimary,
+  },
+  heroTitle: {
+    ...theme.typography.section,
+    color: theme.colors.onPrimary,
+  },
+  heroDescription: {
+    ...theme.typography.caption,
+    color: theme.colors.secondary,
+  },
+  heroCta: {
+    marginTop: theme.spacing.xs,
+    backgroundColor: theme.colors.surface,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: 11,
+    borderRadius: 14,
+    minHeight: theme.layout.touchMin,
+    justifyContent: 'center',
+  },
+  heroCtaPressed: {
+    backgroundColor: theme.colors.secondary,
+  },
+  heroCtaText: {
+    ...theme.typography.label,
+    fontWeight: '700',
+    color: theme.colors.primaryPressed,
+  },
+  bentoRow: {
+    flexDirection: 'row',
     gap: theme.spacing.control,
   },
+  bentoCard: {
+    flex: 1,
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 14,
+    gap: 6,
+    alignItems: 'flex-start',
+  },
+  bentoCardPressed: { backgroundColor: theme.colors.surfaceMuted },
+  bentoCardDisabled: { opacity: 0.72 },
+  bentoBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+  },
+  bentoBadgeMuted: { backgroundColor: theme.colors.surfaceMuted },
+  bentoBadgeSecondary: { backgroundColor: theme.colors.secondary },
+  bentoBadgeText: { ...theme.typography.caption, fontWeight: '600' },
+  bentoBadgeTextMuted: { color: theme.colors.primary },
+  bentoBadgeTextSecondary: { color: theme.colors.onSecondary },
+  bentoTitle: { ...theme.typography.bodyStrong, color: theme.colors.text },
+  bentoSubtitle: { ...theme.typography.caption, color: theme.colors.textMuted },
+  recentSection: { gap: theme.spacing.control },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionTitle: { ...theme.typography.section, color: theme.colors.text },
+  sectionTitle: { ...theme.typography.subtitle, color: theme.colors.text },
   seeAllButton: {
     minHeight: theme.layout.touchMin,
     justifyContent: 'center',
-    paddingHorizontal: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.xs,
   },
   seeAllText: { ...theme.typography.label, color: theme.colors.primary },
-  list: { width: '100%' },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
+  recentList: { gap: 10 },
+  recentCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.control,
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 12,
+    minHeight: 68,
+  },
+  recentCardPressed: { backgroundColor: theme.colors.surfaceMuted },
+  thumbWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: theme.colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumbIcon: { width: 24, height: 24 },
+  recentInfo: { flex: 1, gap: 2 },
+  recentTitle: { ...theme.typography.bodyStrong, color: theme.colors.text },
+  recentDate: { ...theme.typography.caption, color: theme.colors.textMuted },
+  confidencePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: theme.radius.pill,
+  },
+  confidencePillOk: { backgroundColor: theme.colors.secondary },
+  confidencePillWarn: { backgroundColor: '#FAF1E2' },
+  confidencePillText: { ...theme.typography.caption, fontWeight: '700' },
+  confidenceTextOk: { color: theme.colors.primary },
+  confidenceTextWarn: { color: theme.colors.warning },
   guestCard: {
     backgroundColor: theme.colors.surface,
     borderColor: theme.colors.border,

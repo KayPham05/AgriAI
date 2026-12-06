@@ -1,11 +1,16 @@
 import { Fragment, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Badge, BadgeText } from '@/components/ui/badge';
+import { Box } from '@/components/ui/box';
+import { HStack } from '@/components/ui/hstack';
+import { Pressable as GluestackPressable } from '@/components/ui/pressable';
+import { Text as GluestackText } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
+
 import { ActionButton } from '@/components/ui/ActionButton';
-import { AppHeader } from '@/components/ui/AppHeader';
 import { FilterSheet, type FilterOption } from '@/components/ui/FilterSheet';
-import { ListRow } from '@/components/ui/ListRow';
 import { formatConfidencePercent } from '@/components/ui/ResultSummary';
 import { StatePanel } from '@/components/ui/StatePanel';
 import type { HistoryListItem } from '@/features/history/fetchHistoryList';
@@ -56,23 +61,36 @@ export function HistoryScreen({
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.headerRow}>
-        <View style={styles.headerFlex}>
-          <AppHeader title="Lịch sử" />
-        </View>
+      <HStack space="md" className="items-center justify-between px-5 pt-2 pb-2">
+        <VStack space="xs" className="flex-1">
+          <GluestackText size="xs" bold className="text-primary">
+            Sổ tay vườn nhà
+          </GluestackText>
+          <GluestackText accessibilityRole="header" size="xl" bold className="text-foreground">
+            Lịch sử
+          </GluestackText>
+        </VStack>
         {isAuthenticated && onApplyFilter && (
-          <Pressable
+          <GluestackPressable
             accessibilityRole="button"
             accessibilityLabel="Bộ lọc"
             onPress={() => setFilterVisible(true)}
-            style={styles.filterBtn}
+            className={`rounded-full border px-3.5 min-h-10 justify-center items-center ${
+              selectedFilterValues.length > 0
+                ? 'bg-primary border-primary'
+                : 'bg-card border-border active:bg-muted'
+            }`}
           >
-            <Text style={styles.filterText}>
+            <GluestackText
+              size="sm"
+              bold
+              className={selectedFilterValues.length > 0 ? 'text-primary-foreground' : 'text-primary'}
+            >
               {selectedFilterValues.length > 0 ? `Bộ lọc (${selectedFilterValues.length})` : 'Bộ lọc'}
-            </Text>
-          </Pressable>
+            </GluestackText>
+          </GluestackPressable>
         )}
-      </View>
+      </HStack>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
@@ -122,28 +140,53 @@ export function HistoryScreen({
                   onAction={onRefresh}
                 />
               )}
-              <View style={styles.list}>
-                {items.map((item, idx) => {
+              <VStack space="sm">
+                {items.map((item) => {
                   const title = item.plantName ? `${item.diseaseName} · ${item.plantName}` : item.diseaseName;
-                  const baseSub = `${formatDate(item.createdAt)} · ${formatConfidencePercent(item.confidence)}`;
-                  const subtitle = item.isImageExpired ? `${baseSub} · Ảnh gốc đã hết hạn` : baseSub;
+                  const confidenceText = formatConfidencePercent(item.confidence);
+                  const isLowConfidence = item.confidence <= 0.8;
                   return (
-                    <Fragment key={item.id}>
-                      {idx > 0 && <View style={styles.separator} />}
-                      <ListRow
-                        title={title}
-                        subtitle={subtitle}
-                        icon={
-                          item.isImageExpired
-                            ? require('../../../../assets/shell/lock-keyhole.png')
-                            : require('../../../../assets/shell/sprout.png')
-                        }
-                        onPress={onSelectPrediction ? () => onSelectPrediction(item.id) : undefined}
-                      />
-                    </Fragment>
+                    <GluestackPressable
+                      key={item.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={title}
+                      disabled={!onSelectPrediction}
+                      onPress={onSelectPrediction ? () => onSelectPrediction(item.id) : undefined}
+                      className={`flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3 min-h-[68px] ${onSelectPrediction ? 'active:bg-muted' : ''}`}
+                    >
+                      <Box
+                        className={`w-12 h-12 rounded-xl items-center justify-center ${
+                          item.isImageExpired ? 'bg-warning-muted' : 'bg-muted'
+                        }`}
+                      >
+                        <GluestackText
+                          size="xs"
+                          bold
+                          className={item.isImageExpired ? 'text-warning' : 'text-primary'}
+                        >
+                          {item.isImageExpired ? 'Hết' : 'AI'}
+                        </GluestackText>
+                      </Box>
+                      <VStack space="xs" className="flex-1">
+                        <GluestackText isTruncated size="md" bold className="text-foreground">
+                          {title}
+                        </GluestackText>
+                        <GluestackText size="xs" className="text-muted-foreground">
+                          {formatDate(item.createdAt)}
+                        </GluestackText>
+                        {item.isImageExpired && (
+                          <GluestackText size="xs" className="text-warning">
+                            Ảnh gốc đã hết hạn
+                          </GluestackText>
+                        )}
+                      </VStack>
+                      <Badge action={isLowConfidence ? 'warning' : 'success'} variant="solid" size="md">
+                        <BadgeText>{confidenceText}</BadgeText>
+                      </Badge>
+                    </GluestackPressable>
                   );
                 })}
-              </View>
+              </VStack>
               {hasMore && onLoadMore && (
                 <ActionButton
                   label="Tải thêm"
@@ -196,7 +239,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingTop: theme.spacing.control,
-    paddingBottom: theme.spacing.lg,
+    paddingBottom: 112,
     paddingHorizontal: theme.spacing.gutter,
   },
   content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.md },
@@ -215,3 +258,4 @@ const styles = StyleSheet.create({
   list: { width: '100%' },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
 });
+
