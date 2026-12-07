@@ -15,8 +15,7 @@ export function RecommendedMedicines({ medicines }: { medicines: RecommendedMedi
     <div data-result-enter>
       <h4 className="font-semibold">Thuốc bảo vệ thực vật tham khảo</h4>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        Chỉ gồm thuốc đã được người có chuyên môn duyệt. Đọc kỹ nhãn sản phẩm và tuân thủ liều
-        lượng, số lần phun và thời gian cách ly ghi trên nhãn.
+        Đọc kỹ nhãn sản phẩm và tuân thủ liều lượng, số lần phun và thời gian cách ly ghi trên nhãn.
       </p>
       <ul aria-label="Thuốc bảo vệ thực vật tham khảo" className="mt-3 flex flex-col gap-3">
         {medicines.map((medicine) => (

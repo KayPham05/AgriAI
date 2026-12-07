@@ -2,7 +2,7 @@
 
 - **Owner** Chưa xác nhận | **Branch** `AGRI-200-database-backend-migration` | **Pull request** https://github.com/KayPham05/AgriAI/pull/100 (PR #98 đã merged)
 - **Report** [README.md](../../reports/AGRI-200/README.md) | **Status** In Progress
-- **Next / Blocker** Đã sửa nhận xét review PR #100 (2026-12-07 15:50), chờ CI và reviewer (backend, frontend/UI/Data); tiêu đề tài liệu #0 chờ người duyệt; sửa lỗi UI còn lại sau catalog chỉ cà chua; trigger `review_medicine` giữ `is_public` khi bỏ duyệt; bộ ảnh độc lập để bật model theo plan v8.
+- **Next / Blocker** Đã sửa P2 về lời giới thiệu thuốc, review trực tiếp toàn bộ PR #100 không phát hiện thêm High/Medium; chờ push, CI đúng SHA và approval backend/frontend/UI/Data. Backlog UI/nội dung và đánh giá độc lập giữ trong report.
 
 ## Log
 
@@ -251,3 +251,8 @@ Ghi chú thời gian: mốc 20:40 trong bản ghi trước đi trước giờ th
 - **Changed:** Importer gọi `MatchDocument` trong bước precondition nên DB có ≥2 tài liệu trùng tiêu đề bị từ chối thay vì tạo thêm bản trùng; migration `TomatoOnlyCatalog` chặn snapshot Top-K thiếu `disease.name`; mục `approved` thiếu/sai `reviewedAt` (không phải `yyyy-MM-dd`) thành PENDING; `RunAsync` ghi mọi dòng `ERROR` ra stderr và bắt thêm path sai định dạng; frontend bỏ thuốc thiếu `medicineId`/`plantDiseaseId`. Gỡ skill `ponytail` khỏi PR (tách PR riêng, còn trong commit `11fc8c6`); `AGENTS.md` dòng 10 sửa ConvNeXt → GSMOCNN v8. Giữ nguyên tiêu đề tài liệu #0 (`Alternaria solani`): đổi tiêu đề làm lệch hash đã ký và importer khớp theo tiêu đề nên sẽ tạo tài liệu mới.
 - **Verified:** Mỗi test hồi quy fail trước khi sửa, pass sau khi sửa; Codex review (read-only) từng mục: `BLOCKING: no`. Backend 287 Unit, 105 Integration (trừ `RealCheckpoint`/`RealR2`), 331 API; frontend 595/595, typecheck, lint. Không chạy lại trên DB chính (DB chính đã áp dụng migration nên bản sửa guard không chạy lại ở đó). `database/content/README.md` ghi điều kiện `reviewedAt` và lỗi ra stderr.
 - **Remaining:** Commit và push lên PR #100, chờ GitHub Actions. Người duyệt quyết định sửa tiêu đề tài liệu #0 và ký lại; mở PR riêng cho `ponytail` nếu team đồng ý.
+
+### [2026-12-07 16:33 +07:00] Sửa lời giới thiệu thuốc và review lại toàn bộ PR #100
+- **Changed:** `RecommendedMedicines.tsx` bỏ cam kết mọi thuốc đã được chuyên gia duyệt; `predictionApi.ts` sửa comment tương ứng, giữ quy tắc công khai/gợi ý thuốc hiện hành. Refresh status report; review trực tiếp toàn bộ diff không phát hiện thêm High/Medium.
+- **Verified:** Backend 287 Unit + 331 API + 105 Integration (không RealCheckpoint/RealR2), frontend 595/595 + typecheck/lint/build/format hai file sửa, testcase workflow 168/168 pass; 76 link tương đối mới có đích. [Bằng chứng và giới hạn](../../reports/AGRI-200/README.md): full format còn 5 lỗi tái hiện trên `main`; rescue không đọc được workspace. Không chạy lại browser E2E, checkpoint/R2 thật hoặc DB chính.
+- **Remaining:** Commit/push bản sửa theo yêu cầu người dùng, chờ CI đúng SHA và approval chuyên môn; backlog UI/nội dung đã ghi nhận không đổi.

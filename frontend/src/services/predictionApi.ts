@@ -160,7 +160,7 @@ const medicineTextFields = [
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value !== '';
 
-// The backend only sends reviewed medicines, but a malformed item must never break the result screen.
+// A malformed medicine item must never break the result screen.
 export function mapRecommendedMedicines(value: unknown): RecommendedMedicine[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item): RecommendedMedicine[] => {

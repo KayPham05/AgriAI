@@ -1,10 +1,10 @@
 # AGRI-200 — Database and Backend migration
 
-- **Trạng thái** In Progress. Giai đoạn 4 xong ngày 2026-12-07: người duyệt Nguyễn Phạm Bảo Khanh ký `approved` đủ 66/66 mục của `database/content/tomato_catalog_content.json`; đã import vào stack cô lập `agri200-live` và DB chính (`agriai-postgres-1`). Thẻ kết quả chẩn đoán hiện thêm phần mô tả của bệnh. Đã sửa nhận xét review PR #100 (1 High, 3 Medium, 3/4 Low; tiêu đề tài liệu #0 chờ người duyệt ký lại): backend 287 Unit, 105 Integration, 331 API; frontend 595/595.
-- **Nhánh** `AGRI-200-database-backend-migration`, tạo từ `origin/main` tại `91616bc35b40850a23f3724561caf9b9140c7610`.
-- **Bằng chứng hiện tại** (2026-12-07) Dry-run DB chính: 66 approved, 194 changes, 0 `Warnings`; sau import dry-run lại 0 changes (kiểm lại lúc 13:12: 0 changes, 66/66 hash khớp); stack chính hiện đúng nội dung mới, [UI Report](ui_report.md) 10 lỗi đã sửa, 9 tồn đọng, 15 mới; 23/23 thuốc và 23/23 công dụng đã duyệt, 10/10 tài liệu công khai; 39 lượt chẩn đoán và 48 người dùng giữ nguyên. `run_live_suite.py` 13/13. Backend 278 Unit, 331 API, 103 Integration; frontend 595/595, typecheck, lint pass. Bằng chứng AI Bước 2 được giữ bên dưới. [Đặc tả](spec.md)
-- **Fixture** Bộ 12 ảnh demo (một ảnh cho mỗi lớp cà chua 0–9 và 2 ảnh ngoài phạm vi) khớp nhãn 12/12 và test checkpoint thật pass 5/5 ngày 2026-12-06.
-- **Tiếp theo** Commit và push lên PR #100; sửa lỗi UI theo [UI Report](ui_report.md) và [góp ý chuyển đổi](ui_tomato_only_proposals.md) (chờ duyệt); trigger `review_medicine` bỏ duyệt nhưng giữ `is_public`; bộ ảnh độc lập để bật model theo plan v8.
+- **Trạng thái** In Progress. PR #100 đã sửa lời khẳng định thuốc được chuyên gia duyệt trong kết quả chẩn đoán; review trực tiếp toàn bộ diff không phát hiện thêm lỗi High/Medium. Chưa có approval chuyên môn.
+- **Nhánh** `AGRI-200-database-backend-migration`; PR [#100](https://github.com/KayPham05/AgriAI/pull/100), target `main`.
+- **Kiểm tra mới** (2026-12-07 16:33 +07:00): backend 287 Unit + 331 API + 105 Integration; frontend 595/595, typecheck, lint, build, format hai file sửa pass; testcase workflow 168/168. [Tổng hợp local](../../../.cache/pr100-review/verification.json), [TRX](../../../.cache/pr100-review/backend/).
+- **Giới hạn** Full format check còn 5 file test đã lỗi trên `main`; `codex:rescue` không đọc được workspace nên không có kết quả review độc lập. Không chạy lại browser E2E, checkpoint/R2 thật hay migration/import DB chính; bằng chứng cũ giữ bên dưới.
+- **Tiếp theo** Push bản sửa, kiểm CI đúng SHA và lấy approval backend/frontend/UI/Data. Backlog: [UI Report](ui_report.md), [góp ý](ui_tomato_only_proposals.md), tiêu đề tài liệu #0 chờ ký lại và bộ ảnh đánh giá độc lập theo plan v8.
 
 [Đặc tả để review](spec.md) · [Nhật ký công việc](../../task-logs/AGRI-200/AGRI-200-database-backend-migration.md) · [UI Report](ui_report.md) · [Góp ý UI cà chua](ui_tomato_only_proposals.md) · [Chạy lại DB chính](../../docker_database_guide.md#5-chạy-lại-db-chính-khi-đã-đổi-catalog-và-migration)
 
