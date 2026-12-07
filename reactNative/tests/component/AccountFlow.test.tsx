@@ -12,6 +12,9 @@ jest.mock('expo-router',()=>({
  useFocusEffect:(callback:()=>void)=>jest.requireActual('react').useEffect(callback,[callback]),
 }));
 jest.mock('expo/fetch',()=>({fetch:jest.fn()}));
+jest.mock('@/features/account/loadAccountOverview', () => ({
+ loadAccountOverview: async () => ({ scans: null, saved: null, profiles: null, unread: null }),
+}));
 jest.mock('expo-secure-store',()=>({getItemAsync:jest.fn(),deleteItemAsync:jest.fn(),setItemAsync:jest.fn()}));
 const account={id:'user-a',fullName:'Mai Anh',email:'mai@example.test',role:'User',isActive:true,createdAt:'2026-01-01T00:00:00Z',updatedAt:null,emailVerifiedAt:null,avatarUrl:null};
 const reply=(status:number,body?:unknown)=>({status,json:async()=>body}) as Awaited<ReturnType<typeof fetch>>;
