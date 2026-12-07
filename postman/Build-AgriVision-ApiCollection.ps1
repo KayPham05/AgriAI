@@ -37,21 +37,8 @@ $collectionVariables = @(
     @{ key = 'verificationCode'; value = '00000000' },
     @{ key = 'guestToken'; value = '' },
     @{ key = 'avatarKey'; value = '' },
-    @{ key = 'sampleImagePath'; value = '' }
+    @{ key = 'sampleImagePath'; value = 'frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg' }
 )
-
-function Get-FolderName([string]$route) {
-    if ($route -match '^/api/health') { return '00 - Health' }
-    if ($route -match '^/api/auth') { return '01 - Auth & Recovery' }
-    if ($route -match '^/api/users') { return '02 - Users & Notifications' }
-    if ($route -match '^/api/(plants|diseases|plant-diseases|catalog)') { return '03 - Catalog (Public & Admin)' }
-    if ($route -match '^/api/agricultural-profiles') { return '04 - Agricultural Profiles' }
-    if ($route -match '^/api/predictions') { return '05 - Predictions' }
-    if ($route -match '^/api/(medicines|knowledge-documents)') { return '06 - Knowledge & Medicines (Public)' }
-    if ($route -match '^/api/admin/(users|audit-logs|images|sessions)') { return '07 - Admin Users & Workspace' }
-    if ($route -match '^/api/admin/(diseases|plant-diseases|catalog|medicines|knowledge-documents)') { return '08 - Admin Catalog, Medicines & Knowledge' }
-    return '09 - Other'
-}
 
 function Convert-Route([string]$route) {
     # Explicit semantic ID mapping per route - never emit generic {{id}}.
@@ -386,12 +373,121 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
     throw "No body definition for $method $route"
 }
 
+function Get-PreRequestScript([string]$method, [string]$route) {
+    $guidCheck = 'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;'
+    $helper = @(
+        $guidCheck,
+        "function requireGuid(varName, hint) {",
+        "  const raw = String(pm.variables.get(varName) || '').trim();",
+        "  if (!guidRe.test(raw)) {",
+        "    if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+        "    throw new Error('Blocked unsafe request: ' + varName + ' must be set to a valid fixture GUID (' + hint + ').');",
+        "  }",
+        "  return raw;",
+        "}"
+    )
+
+    # Guard mutating Admin user requests: require explicit non-self targetUserId.
+    if ($route -in @(
+        '/api/admin/users/{id:guid}/status',
+        '/api/admin/users/{id:guid}/role',
+        '/api/admin/users/{id:guid}/warnings',
+        '/api/admin/users/{id:guid}/logout-all'
+    )) {
+        return @($helper + @(
+            "const targetUserId = requireGuid('targetUserId', 'run POST /api/auth/register for a dedicated test user or set targetUserId explicitly');",
+            "const adminUserId = String(pm.variables.get('adminUserId') || '').trim();",
+            "if (adminUserId && targetUserId.toLowerCase() === adminUserId.toLowerCase()) {",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+            "  throw new Error('Blocked unsafe request: targetUserId must not match adminUserId.');",
+            "}"
+        ))
+    }
+
+    # Guard mutating Admin image requests: require explicit fixture adminImageId.
+    if (($method -eq 'POST' -and $route -eq '/api/admin/images/{id:guid}/warnings') -or
+        ($method -eq 'DELETE' -and $route -eq '/api/admin/images/{id:guid}')) {
+        return @($helper + @(
+            "requireGuid('adminImageId', 'create a fixture prediction image via POST /api/predictions or set adminImageId explicitly');"
+        ))
+    }
+
+    # Guard destructive & mutating fixture endpoints so no write runs with missing/invalid target IDs.
+    if ($method -in @('PUT', 'DELETE') -and $route -eq '/api/plants/{id:guid}') {
+        return @($helper + @("requireGuid('plantId', 'create a fixture plant via POST /api/plants or set plantId explicitly');"))
+    }
+    if ($method -in @('PUT', 'DELETE') -and $route -in @('/api/diseases/{id:guid}', '/api/admin/diseases/{id:guid}/approval')) {
+        return @($helper + @("requireGuid('diseaseId', 'create a fixture disease via POST /api/diseases or set diseaseId explicitly');"))
+    }
+    if ($method -eq 'POST' -and $route -eq '/api/admin/plant-diseases') {
+        return @($helper + @(
+            "requireGuid('plantId', 'create an active fixture plant via POST /api/plants or set plantId explicitly');",
+            "requireGuid('diseaseId', 'create an active fixture disease via POST /api/diseases or set diseaseId explicitly');"
+        ))
+    }
+    if ($method -eq 'PUT' -and $route -eq '/api/admin/plant-diseases/{id:guid}/availability') {
+        return @($helper + @("requireGuid('plantDiseaseId', 'create a fixture plant-disease link via POST /api/admin/plant-diseases or set plantDiseaseId explicitly');"))
+    }
+    if ($method -in @('PUT', 'DELETE') -and $route -in @('/api/catalog/{kind}/{id:guid}/image', '/api/admin/catalog/{kind}/{id:guid}')) {
+        return @($helper + @("requireGuid('catalogItemId', 'create a fixture catalog item or set catalogItemId explicitly');"))
+    }
+    if ($method -in @('PUT', 'DELETE') -and $route -eq '/api/agricultural-profiles/{id:guid}') {
+        return @($helper + @("requireGuid('agriculturalProfileId', 'create a fixture profile via POST /api/agricultural-profiles or set agriculturalProfileId explicitly');"))
+    }
+    if ($method -eq 'PUT' -and $route -eq '/api/predictions/{id:guid}/agricultural-profile') {
+        return @($helper + @(
+            "requireGuid('predictionId', 'create a fixture prediction via POST /api/predictions or set predictionId explicitly');",
+            "requireGuid('agriculturalProfileId', 'create an active fixture profile via POST /api/agricultural-profiles or set agriculturalProfileId explicitly');"
+        ))
+    }
+    if ($method -eq 'DELETE' -and $route -eq '/api/predictions/{id:guid}/agricultural-profile/{profileId:guid}') {
+        return @($helper + @(
+            "requireGuid('predictionId', 'create a fixture prediction via POST /api/predictions or set predictionId explicitly');",
+            "requireGuid('agriculturalProfileId', 'create an active fixture profile via POST /api/agricultural-profiles or set agriculturalProfileId explicitly');"
+        ))
+    }
+    if ($method -eq 'DELETE' -and $route -eq '/api/predictions/{id:guid}') {
+        return @($helper + @("requireGuid('predictionId', 'create a fixture prediction via POST /api/predictions or set predictionId explicitly');"))
+    }
+    if ($method -in @('PUT', 'DELETE') -and $route -in @('/api/admin/medicines/{id:guid}', '/api/admin/medicines/{id:guid}/publication')) {
+        return @($helper + @("requireGuid('medicineId', 'create a fixture medicine via POST /api/admin/medicines or set medicineId explicitly');"))
+    }
+    if ($method -in @('PUT', 'DELETE') -and $route -eq '/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}') {
+        return @($helper + @(
+            "requireGuid('medicineId', 'create a fixture medicine via POST /api/admin/medicines or set medicineId explicitly');",
+            "requireGuid('plantDiseaseId', 'create a fixture plant-disease link via POST /api/admin/plant-diseases or set plantDiseaseId explicitly');"
+        ))
+    }
+    if ($method -eq 'POST' -and $route -eq '/api/admin/knowledge-documents') {
+        return @($helper + @("requireGuid('plantDiseaseId', 'create a fixture plant-disease link via POST /api/admin/plant-diseases or set plantDiseaseId explicitly');"))
+    }
+    if ($method -eq 'PUT' -and $route -eq '/api/admin/knowledge-documents/{id:guid}') {
+        return @($helper + @(
+            "requireGuid('knowledgeDocumentId', 'create a fixture document via POST /api/admin/knowledge-documents or set knowledgeDocumentId explicitly');",
+            "requireGuid('plantDiseaseId', 'create a fixture plant-disease link via POST /api/admin/plant-diseases or set plantDiseaseId explicitly');"
+        ))
+    }
+    if (($method -eq 'PUT' -and $route -eq '/api/admin/knowledge-documents/{id:guid}/publication') -or
+        ($method -eq 'DELETE' -and $route -eq '/api/admin/knowledge-documents/{id:guid}')) {
+        return @($helper + @("requireGuid('knowledgeDocumentId', 'create a fixture document via POST /api/admin/knowledge-documents or set knowledgeDocumentId explicitly');"))
+    }
+    if ($method -in @('PUT', 'DELETE') -and $route -in @('/api/users/notifications/{id:guid}/read', '/api/users/notifications/{id:guid}')) {
+        return @($helper + @("requireGuid('notificationId', 'fetch your notifications via GET /api/users/notifications or set notificationId explicitly');"))
+    }
+
+    return $null
+}
+
 function Get-TestScript([string]$method, [string]$route, [string]$variant = '') {
     $lines = [System.Collections.Generic.List[string]]::new()
     $lines.Add("function saveVar(key, value) {")
     $lines.Add("  if (value === undefined || value === null || value === '') return;")
     $lines.Add("  if (pm.environment && pm.environment.name) { pm.environment.set(key, String(value)); }")
     $lines.Add("  else { pm.collectionVariables.set(key, String(value)); }")
+    $lines.Add("}")
+    $lines.Add("function clearVar(key) {")
+    $lines.Add("  if (pm.environment && pm.environment.name) { pm.environment.set(key, ''); }")
+    $lines.Add("  else { pm.collectionVariables.set(key, ''); }")
     $lines.Add("}")
     $lines.Add("function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }")
 
@@ -420,21 +516,27 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '') 
         $lines.Add("pm.test('Admin login returns 200 or 202 (2FA)', function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });")
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 200 && json) {")
-        $lines.Add("  saveVar('admin_auth_token', json.token);")
-        $lines.Add("  if (json.user && json.user.id) saveVar('adminUserId', json.user.id);")
+        $lines.Add("  pm.test('Logged-in account has Admin role', function () { pm.expect(json.user && json.user.role).to.eql('Admin'); });")
+        $lines.Add("  if (json.user && json.user.role === 'Admin') {")
+        $lines.Add("    saveVar('admin_auth_token', json.token);")
+        $lines.Add("    if (json.user.id) saveVar('adminUserId', json.user.id);")
+        $lines.Add("  }")
         $lines.Add("} else if (pm.response.code === 202 && json && json.challengeId) {")
         $lines.Add("  saveVar('twoFactorChallengeId', json.challengeId);")
         $lines.Add("}")
     }
     elseif ($route -in @('/api/auth/login', '/api/auth/google', '/api/auth/two-factor/login')) {
+        # Strictly branch by role so Admin login/2FA never overwrites User token/ID and vice versa.
         $lines.Add("pm.test('Login returns 200 or 202 (2FA)', function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });")
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 200 && json) {")
-        $lines.Add("  saveVar('auth_token', json.token);")
-        $lines.Add("  if (json.user && json.user.id) saveVar('userId', json.user.id);")
-        $lines.Add("  if (json.user && json.user.role === 'Admin') {")
+        $lines.Add("  const role = json.user && json.user.role;")
+        $lines.Add("  if (role === 'Admin') {")
         $lines.Add("    saveVar('admin_auth_token', json.token);")
-        $lines.Add("    saveVar('adminUserId', json.user.id);")
+        $lines.Add("    if (json.user && json.user.id) saveVar('adminUserId', json.user.id);")
+        $lines.Add("  } else {")
+        $lines.Add("    saveVar('auth_token', json.token);")
+        $lines.Add("    if (json.user && json.user.id) saveVar('userId', json.user.id);")
         $lines.Add("  }")
         $lines.Add("} else if (pm.response.code === 202 && json && json.challengeId) {")
         $lines.Add("  saveVar('twoFactorChallengeId', json.challengeId);")
@@ -442,6 +544,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '') 
     }
     elseif ($route -eq '/api/auth/logout') {
         $lines.Add("pm.test('Logout returns 204', function () { pm.expect(pm.response.code).to.eql(204); });")
+        $lines.Add("if (pm.response.code === 204) { clearVar('auth_token'); }")
     }
     elseif ($route -in @('/api/auth/two-factor/setup', '/api/auth/two-factor/setup/resend', '/api/auth/two-factor/login/resend')) {
         $lines.Add("pm.test('Two-factor challenge returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
@@ -468,13 +571,10 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '') 
         $lines.Add("}")
     }
     elseif ($route -eq '/api/plants' -and $method -eq 'GET') {
+        # Read-only check: do not overwrite fixture plantId/catalogItemId with pre-existing catalog records.
         $lines.Add("pm.test('Plants list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && Array.isArray(json) && json.length > 0) {")
-        $lines.Add("  saveVar('plantId', json[0].id);")
-        $lines.Add("  saveVar('catalogKind', 'plants');")
-        $lines.Add("  saveVar('catalogItemId', json[0].id);")
-        $lines.Add("}")
+        $lines.Add("if (pm.response.code === 200) { pm.test('Plants response is an array', function () { pm.expect(Array.isArray(json)).to.eql(true); }); }")
     }
     elseif ($route -eq '/api/plants' -and $method -eq 'POST') {
         $lines.Add("pm.test('Create plant returns 201', function () { pm.expect(pm.response.code).to.eql(201); });")
@@ -486,9 +586,10 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '') 
         $lines.Add("}")
     }
     elseif ($route -eq '/api/diseases' -and $method -eq 'GET') {
+        # Read-only check: do not overwrite fixture diseaseId with pre-existing catalog records.
         $lines.Add("pm.test('Diseases list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && Array.isArray(json) && json.length > 0) { saveVar('diseaseId', json[0].id); }")
+        $lines.Add("if (pm.response.code === 200) { pm.test('Diseases response is an array', function () { pm.expect(Array.isArray(json)).to.eql(true); }); }")
     }
     elseif ($route -eq '/api/diseases' -and $method -eq 'POST') {
         $lines.Add("pm.test('Create disease returns 201', function () { pm.expect(pm.response.code).to.eql(201); });")
@@ -496,11 +597,10 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '') 
         $lines.Add("if (pm.response.code === 201 && json && json.id) { saveVar('diseaseId', json.id); }")
     }
     elseif ($route -in @('/api/plant-diseases', '/api/admin/plant-diseases') -and $method -eq 'GET') {
+        # Read-only check: preserve fixture plantDiseaseId created by POST /api/admin/plant-diseases.
         $lines.Add("pm.test('Plant-diseases list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && json.items.length > 0) {")
-        $lines.Add("  saveVar('plantDiseaseId', json.items[0].id);")
-        $lines.Add("}")
+        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
     }
     elseif ($route -eq '/api/admin/plant-diseases' -and $method -eq 'POST') {
         $lines.Add("pm.test('Link plant-disease returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
@@ -508,9 +608,10 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '') 
         $lines.Add("if (pm.response.code === 200 && json && json.id) { saveVar('plantDiseaseId', json.id); }")
     }
     elseif ($route -eq '/api/agricultural-profiles' -and $method -eq 'GET') {
+        # Read-only check: preserve fixture agriculturalProfileId created by POST /api/agricultural-profiles.
         $lines.Add("pm.test('Agricultural profiles list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && Array.isArray(json) && json.length > 0) { saveVar('agriculturalProfileId', json[0].id); }")
+        $lines.Add("if (pm.response.code === 200) { pm.test('Profiles response is an array', function () { pm.expect(Array.isArray(json)).to.eql(true); }); }")
     }
     elseif ($route -eq '/api/agricultural-profiles' -and $method -eq 'POST') {
         $lines.Add("pm.test('Create agricultural profile returns 201', function () { pm.expect(pm.response.code).to.eql(201); });")
@@ -527,34 +628,35 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '') 
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 201 && json) {")
         $lines.Add("  saveVar('predictionId', json.id);")
-        $lines.Add("  if (Array.isArray(json.images) && json.images.length > 0) saveVar('predictionImageId', json.images[0].id);")
+        $lines.Add("  if (Array.isArray(json.images) && json.images.length > 0) {")
+        $lines.Add("    saveVar('predictionImageId', json.images[0].id);")
+        $lines.Add("    saveVar('adminImageId', json.images[0].id);")
+        $lines.Add("  }")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/predictions' -and $method -eq 'GET') {
+        # Read-only check: preserve fixture predictionId/predictionImageId from POST /api/predictions.
         $lines.Add("pm.test('Prediction history returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && json.items.length > 0) {")
-        $lines.Add("  saveVar('predictionId', json.items[0].id);")
-        $lines.Add("  if (Array.isArray(json.items[0].images) && json.items[0].images.length > 0) saveVar('predictionImageId', json.items[0].images[0].id);")
-        $lines.Add("}")
+        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
     }
     elseif ($route -eq '/api/admin/users' -and $method -eq 'GET') {
+        # Never auto-pick an arbitrary account from the database into targetUserId.
         $lines.Add("pm.test('Admin users list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && json.items.length > 0) {")
-        $lines.Add("  const target = json.items.find(u => u.role !== 'Admin') || json.items[0];")
-        $lines.Add("  saveVar('targetUserId', target.id);")
-        $lines.Add("}")
+        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
     }
     elseif ($route -eq '/api/admin/images' -and $method -eq 'GET') {
+        # Never auto-pick an arbitrary existing image from the database into adminImageId.
         $lines.Add("pm.test('Admin images list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && json.items.length > 0) { saveVar('adminImageId', json.items[0].id); }")
+        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
     }
     elseif ($route -in @('/api/medicines', '/api/admin/medicines') -and $method -eq 'GET') {
+        # Read-only check: preserve fixture medicineId created by POST /api/admin/medicines.
         $lines.Add("pm.test('Medicines list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && json.items.length > 0) { saveVar('medicineId', json.items[0].id); }")
+        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
     }
     elseif ($route -eq '/api/admin/medicines' -and $method -eq 'POST') {
         $lines.Add("pm.test('Create medicine returns 201', function () { pm.expect(pm.response.code).to.eql(201); });")
@@ -562,9 +664,10 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '') 
         $lines.Add("if (pm.response.code === 201 && json && json.id) { saveVar('medicineId', json.id); }")
     }
     elseif ($route -in @('/api/knowledge-documents', '/api/admin/knowledge-documents') -and $method -eq 'GET') {
+        # Read-only check: preserve fixture knowledgeDocumentId created by POST /api/admin/knowledge-documents.
         $lines.Add("pm.test('Knowledge documents list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && json.items.length > 0) { saveVar('knowledgeDocumentId', json.items[0].id); }")
+        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
     }
     elseif ($route -eq '/api/admin/knowledge-documents' -and $method -eq 'POST') {
         $lines.Add("pm.test('Create knowledge document returns 201', function () { pm.expect(pm.response.code).to.eql(201); });")
@@ -638,7 +741,7 @@ function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [str
 
     if ($isMultipart) {
         $form = [System.Collections.Generic.List[object]]::new()
-        $form.Add([ordered]@{ key = 'file'; type = 'file'; src = '{{sampleImagePath}}' })
+        $form.Add([ordered]@{ key = 'file'; type = 'file'; src = 'frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg' })
         if ($route -eq '/api/predictions' -and $variant -ne 'guest') {
             $form.Add([ordered]@{ key = 'agriculturalProfileId'; value = '{{agriculturalProfileId}}'; type = 'text'; disabled = $true; description = 'Optional: enable to attach an agricultural profile' })
         }
@@ -667,19 +770,31 @@ function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [str
     $request.description = "$authNote`n`nMapped API test cases (api_manifest.json):`n$caseText"
 
     $name = if ($customName) { $customName } else { "$method $converted" }
+    $events = [System.Collections.Generic.List[object]]::new()
+
+    $preScript = Get-PreRequestScript $method $route
+    if ($null -ne $preScript) {
+        $events.Add([ordered]@{
+            listen = 'prerequest'
+            script = [ordered]@{
+                type = 'text/javascript'
+                exec = $preScript
+            }
+        })
+    }
+
     $testScript = Get-TestScript $method $route $variant
+    $events.Add([ordered]@{
+        listen = 'test'
+        script = [ordered]@{
+            type = 'text/javascript'
+            exec = $testScript
+        }
+    })
 
     return [ordered]@{
         name = $name
-        event = @(
-            [ordered]@{
-                listen = 'test'
-                script = [ordered]@{
-                    type = 'text/javascript'
-                    exec = $testScript
-                }
-            }
-        )
+        event = @($events)
         request = $request
     }
 }
@@ -691,119 +806,124 @@ foreach ($entry in $manifest) {
     $manifestLookup[$key] = @($entry.cases)
 }
 
-# Curated workflow order covering all 92 manifest endpoints + 2 helper variants (Admin Login, Guest Predict)
+# Dependency-ordered workflow covering all 92 manifest endpoints + 2 helper variants:
+# - Sessions remain active until Cleanup & Teardown (logout happens after all authenticated user requests).
+# - Fixtures (plant, disease, profile, prediction, image, medicine, document) remain active until dependent
+#   requests finish, and are cleaned up in reverse dependency order in "09 - Cleanup & Teardown".
 $orderedSpecs = @(
     # 00 - Health
-    @{ method='GET';    route='/api/health' },
-    @{ method='GET';    route='/api/health/deps' },
+    @{ folder='00 - Health'; method='GET';  route='/api/health' },
+    @{ folder='00 - Health'; method='GET';  route='/api/health/deps' },
 
-    # 01 - Auth & Recovery
-    @{ method='POST';   route='/api/auth/register' },
-    @{ method='POST';   route='/api/auth/login'; name='POST /api/auth/login (User)' },
-    @{ method='POST';   route='/api/auth/login'; name='POST /api/auth/login (Admin)'; variant='admin'; helper=$true },
-    @{ method='POST';   route='/api/auth/google' },
-    @{ method='GET';    route='/api/auth/me' },
-    @{ method='POST';   route='/api/auth/logout' },
-    @{ method='GET';    route='/api/auth/two-factor' },
-    @{ method='POST';   route='/api/auth/two-factor/setup' },
-    @{ method='POST';   route='/api/auth/two-factor/setup/resend' },
-    @{ method='POST';   route='/api/auth/two-factor/setup/verify' },
-    @{ method='POST';   route='/api/auth/two-factor/login/resend' },
-    @{ method='POST';   route='/api/auth/two-factor/login' },
-    @{ method='POST';   route='/api/auth/forgot-password' },
-    @{ method='POST';   route='/api/auth/reset-password/verify' },
-    @{ method='POST';   route='/api/auth/reset-password' },
+    # 01 - Auth & Recovery (session stays active; logout is in 09 - Cleanup & Teardown)
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/register' },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (User)' },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (Admin)'; variant='admin'; helper=$true },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/google' },
+    @{ folder='01 - Auth & Recovery'; method='GET';  route='/api/auth/me' },
+    @{ folder='01 - Auth & Recovery'; method='GET';  route='/api/auth/two-factor' },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/two-factor/setup' },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/two-factor/setup/resend' },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/two-factor/setup/verify' },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/two-factor/login/resend' },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/two-factor/login' },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/forgot-password' },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/reset-password/verify' },
+    @{ folder='01 - Auth & Recovery'; method='POST'; route='/api/auth/reset-password' },
 
-    # 02 - Users & Notifications
-    @{ method='GET';    route='/api/users/profile' },
-    @{ method='PUT';    route='/api/users/profile' },
-    @{ method='POST';   route='/api/users/change-password/code' },
-    @{ method='POST';   route='/api/users/change-password/code/resend' },
-    @{ method='POST';   route='/api/users/change-password' },
-    @{ method='POST';   route='/api/users/avatar' },
-    @{ method='GET';    route='/api/users/avatar/{*key}' },
-    @{ method='GET';    route='/api/users/notifications' },
-    @{ method='PUT';    route='/api/users/notifications/{id:guid}/read' },
-    @{ method='PUT';    route='/api/users/notifications/read' },
-    @{ method='DELETE'; route='/api/users/notifications/{id:guid}' },
-    @{ method='DELETE'; route='/api/users/notifications' },
+    # 02 - Users (Profile, Password & Avatar)
+    @{ folder='02 - Users (Profile, Password & Avatar)'; method='GET';  route='/api/users/profile' },
+    @{ folder='02 - Users (Profile, Password & Avatar)'; method='PUT';  route='/api/users/profile' },
+    @{ folder='02 - Users (Profile, Password & Avatar)'; method='POST'; route='/api/users/change-password/code' },
+    @{ folder='02 - Users (Profile, Password & Avatar)'; method='POST'; route='/api/users/change-password/code/resend' },
+    @{ folder='02 - Users (Profile, Password & Avatar)'; method='POST'; route='/api/users/change-password' },
+    @{ folder='02 - Users (Profile, Password & Avatar)'; method='POST'; route='/api/users/avatar' },
+    @{ folder='02 - Users (Profile, Password & Avatar)'; method='GET';  route='/api/users/avatar/{*key}' },
 
-    # 03 - Catalog (Public & Admin)
-    @{ method='GET';    route='/api/plants' },
-    @{ method='GET';    route='/api/plants/{id:guid}' },
-    @{ method='POST';   route='/api/plants' },
-    @{ method='PUT';    route='/api/plants/{id:guid}' },
-    @{ method='DELETE'; route='/api/plants/{id:guid}' },
-    @{ method='GET';    route='/api/diseases' },
-    @{ method='GET';    route='/api/diseases/{id:guid}' },
-    @{ method='POST';   route='/api/diseases' },
-    @{ method='PUT';    route='/api/diseases/{id:guid}' },
-    @{ method='DELETE'; route='/api/diseases/{id:guid}' },
-    @{ method='GET';    route='/api/plant-diseases' },
-    @{ method='GET';    route='/api/catalog/{kind}/{id:guid}/image' },
-    @{ method='PUT';    route='/api/catalog/{kind}/{id:guid}/image' },
-    @{ method='DELETE'; route='/api/catalog/{kind}/{id:guid}/image' },
+    # 03 - Catalog Setup & Read (plant & disease stay active for linking in folder 04)
+    @{ folder='03 - Catalog Setup & Read'; method='POST'; route='/api/plants' },
+    @{ folder='03 - Catalog Setup & Read'; method='GET';  route='/api/plants' },
+    @{ folder='03 - Catalog Setup & Read'; method='GET';  route='/api/plants/{id:guid}' },
+    @{ folder='03 - Catalog Setup & Read'; method='PUT';  route='/api/plants/{id:guid}' },
+    @{ folder='03 - Catalog Setup & Read'; method='POST'; route='/api/diseases' },
+    @{ folder='03 - Catalog Setup & Read'; method='GET';  route='/api/diseases' },
+    @{ folder='03 - Catalog Setup & Read'; method='GET';  route='/api/diseases/{id:guid}' },
+    @{ folder='03 - Catalog Setup & Read'; method='PUT';  route='/api/diseases/{id:guid}' },
+    @{ folder='03 - Catalog Setup & Read'; method='PUT';  route='/api/admin/diseases/{id:guid}/approval' },
+    @{ folder='03 - Catalog Setup & Read'; method='PUT';  route='/api/catalog/{kind}/{id:guid}/image' },
+    @{ folder='03 - Catalog Setup & Read'; method='GET';  route='/api/catalog/{kind}/{id:guid}/image' },
 
-    # 04 - Agricultural Profiles
-    @{ method='GET';    route='/api/agricultural-profiles' },
-    @{ method='POST';   route='/api/agricultural-profiles' },
-    @{ method='GET';    route='/api/agricultural-profiles/{id:guid}' },
-    @{ method='PUT';    route='/api/agricultural-profiles/{id:guid}' },
-    @{ method='DELETE'; route='/api/agricultural-profiles/{id:guid}' },
+    # 04 - Admin Catalog Links, Medicines & Knowledge (fixtures active & published for folder 05)
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='POST'; route='/api/admin/plant-diseases' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET';  route='/api/admin/plant-diseases' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET';  route='/api/plant-diseases' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='PUT';  route='/api/admin/plant-diseases/{id:guid}/availability' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='POST'; route='/api/admin/medicines' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET';  route='/api/admin/medicines' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET';  route='/api/admin/medicines/{id:guid}' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='PUT';  route='/api/admin/medicines/{id:guid}' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='PUT';  route='/api/admin/medicines/{id:guid}/publication' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='PUT';  route='/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='POST'; route='/api/admin/knowledge-documents' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET';  route='/api/admin/knowledge-documents' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET';  route='/api/admin/knowledge-documents/{id:guid}' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='PUT';  route='/api/admin/knowledge-documents/{id:guid}' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='PUT';  route='/api/admin/knowledge-documents/{id:guid}/publication' },
 
-    # 05 - Predictions
-    @{ method='POST';   route='/api/predictions'; name='POST /api/predictions (Guest - No Auth)'; variant='guest'; helper=$true },
-    @{ method='GET';    route='/api/predictions/guest/image' },
-    @{ method='POST';   route='/api/predictions/guest/save' },
-    @{ method='POST';   route='/api/predictions'; name='POST /api/predictions (Authenticated)'; variant='auth' },
-    @{ method='GET';    route='/api/predictions' },
-    @{ method='GET';    route='/api/predictions/{id:guid}' },
-    @{ method='GET';    route='/api/predictions/{id:guid}/images/{imageid:guid}' },
-    @{ method='PUT';    route='/api/predictions/{id:guid}/agricultural-profile' },
-    @{ method='DELETE'; route='/api/predictions/{id:guid}/agricultural-profile/{profileId:guid}' },
-    @{ method='DELETE'; route='/api/predictions/{id:guid}' },
+    # 05 - Knowledge & Medicines (Public)
+    @{ folder='05 - Knowledge & Medicines (Public)'; method='GET'; route='/api/medicines' },
+    @{ folder='05 - Knowledge & Medicines (Public)'; method='GET'; route='/api/medicines/{id:guid}' },
+    @{ folder='05 - Knowledge & Medicines (Public)'; method='GET'; route='/api/knowledge-documents' },
+    @{ folder='05 - Knowledge & Medicines (Public)'; method='GET'; route='/api/knowledge-documents/{id:guid}' },
 
-    # 06 - Knowledge & Medicines (Public)
-    @{ method='GET';    route='/api/medicines' },
-    @{ method='GET';    route='/api/medicines/{id:guid}' },
-    @{ method='GET';    route='/api/knowledge-documents' },
-    @{ method='GET';    route='/api/knowledge-documents/{id:guid}' },
+    # 06 - Agricultural Profiles (profile stays active for Predictions attachment in folder 07)
+    @{ folder='06 - Agricultural Profiles'; method='POST'; route='/api/agricultural-profiles' },
+    @{ folder='06 - Agricultural Profiles'; method='GET';  route='/api/agricultural-profiles' },
+    @{ folder='06 - Agricultural Profiles'; method='GET';  route='/api/agricultural-profiles/{id:guid}' },
+    @{ folder='06 - Agricultural Profiles'; method='PUT';  route='/api/agricultural-profiles/{id:guid}' },
 
-    # 07 - Admin Users & Workspace
-    @{ method='GET';    route='/api/admin/users' },
-    @{ method='GET';    route='/api/admin/users/{id:guid}' },
-    @{ method='PUT';    route='/api/admin/users/{id:guid}/status' },
-    @{ method='PUT';    route='/api/admin/users/{id:guid}/role' },
-    @{ method='POST';   route='/api/admin/users/{id:guid}/warnings' },
-    @{ method='POST';   route='/api/admin/users/{id:guid}/logout-all' },
-    @{ method='GET';    route='/api/admin/users/audit-logs' },
-    @{ method='GET';    route='/api/admin/audit-logs' },
-    @{ method='GET';    route='/api/admin/images' },
-    @{ method='GET';    route='/api/admin/images/{id:guid}/content' },
-    @{ method='POST';   route='/api/admin/images/{id:guid}/warnings' },
-    @{ method='DELETE'; route='/api/admin/images/{id:guid}' },
-    @{ method='GET';    route='/api/admin/sessions' },
+    # 07 - Predictions (profile is active; prediction & image stay active for Admin inspection in folder 08)
+    @{ folder='07 - Predictions'; method='POST';   route='/api/predictions'; name='POST /api/predictions (Guest - No Auth)'; variant='guest'; helper=$true },
+    @{ folder='07 - Predictions'; method='GET';    route='/api/predictions/guest/image' },
+    @{ folder='07 - Predictions'; method='POST';   route='/api/predictions/guest/save' },
+    @{ folder='07 - Predictions'; method='POST';   route='/api/predictions'; name='POST /api/predictions (Authenticated)'; variant='auth' },
+    @{ folder='07 - Predictions'; method='GET';    route='/api/predictions' },
+    @{ folder='07 - Predictions'; method='GET';    route='/api/predictions/{id:guid}' },
+    @{ folder='07 - Predictions'; method='GET';    route='/api/predictions/{id:guid}/images/{imageid:guid}' },
+    @{ folder='07 - Predictions'; method='PUT';    route='/api/predictions/{id:guid}/agricultural-profile' },
+    @{ folder='07 - Predictions'; method='DELETE'; route='/api/predictions/{id:guid}/agricultural-profile/{profileId:guid}' },
 
-    # 08 - Admin Catalog, Medicines & Knowledge
-    @{ method='PUT';    route='/api/admin/diseases/{id:guid}/approval' },
-    @{ method='GET';    route='/api/admin/plant-diseases' },
-    @{ method='POST';   route='/api/admin/plant-diseases' },
-    @{ method='PUT';    route='/api/admin/plant-diseases/{id:guid}/availability' },
-    @{ method='DELETE'; route='/api/admin/catalog/{kind}/{id:guid}' },
-    @{ method='GET';    route='/api/admin/medicines' },
-    @{ method='POST';   route='/api/admin/medicines' },
-    @{ method='GET';    route='/api/admin/medicines/{id:guid}' },
-    @{ method='PUT';    route='/api/admin/medicines/{id:guid}' },
-    @{ method='PUT';    route='/api/admin/medicines/{id:guid}/publication' },
-    @{ method='PUT';    route='/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}' },
-    @{ method='DELETE'; route='/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}' },
-    @{ method='DELETE'; route='/api/admin/medicines/{id:guid}' },
-    @{ method='GET';    route='/api/admin/knowledge-documents' },
-    @{ method='POST';   route='/api/admin/knowledge-documents' },
-    @{ method='GET';    route='/api/admin/knowledge-documents/{id:guid}' },
-    @{ method='PUT';    route='/api/admin/knowledge-documents/{id:guid}' },
-    @{ method='PUT';    route='/api/admin/knowledge-documents/{id:guid}/publication' },
-    @{ method='DELETE'; route='/api/admin/knowledge-documents/{id:guid}' }
+    # 08 - Admin Workspace & User Notifications (non-destructive admin reads/warnings + user notifications while session is active)
+    @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/users' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/users/{id:guid}' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/images' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/images/{id:guid}/content' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='POST';   route='/api/admin/users/{id:guid}/warnings' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='POST';   route='/api/admin/images/{id:guid}/warnings' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/sessions' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/users/audit-logs' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/audit-logs' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/users/notifications' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='PUT';    route='/api/users/notifications/{id:guid}/read' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='PUT';    route='/api/users/notifications/read' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='DELETE'; route='/api/users/notifications/{id:guid}' },
+    @{ folder='08 - Admin Workspace & User Notifications'; method='DELETE'; route='/api/users/notifications' },
+
+    # 09 - Cleanup & Teardown (all fixture deletes, session logout, and admin user mutations at the end in reverse dependency order)
+    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/images/{id:guid}' },
+    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/predictions/{id:guid}' },
+    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/agricultural-profiles/{id:guid}' },
+    @{ folder='09 - Cleanup & Teardown'; method='POST';   route='/api/auth/logout' },
+    @{ folder='09 - Cleanup & Teardown'; method='POST';   route='/api/admin/users/{id:guid}/logout-all' },
+    @{ folder='09 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/role' },
+    @{ folder='09 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/status' },
+    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}' },
+    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/medicines/{id:guid}' },
+    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/knowledge-documents/{id:guid}' },
+    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/catalog/{kind}/{id:guid}/image' },
+    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/diseases/{id:guid}' },
+    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/plants/{id:guid}' },
+    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/catalog/{kind}/{id:guid}' }
 )
 
 # Verify 100% coverage of api_manifest.json
@@ -816,7 +936,7 @@ foreach ($spec in $orderedSpecs) {
         throw "Spec '$key' does not exist in api_manifest.json"
     }
     [void]$coveredKeys.Add($key)
-    $folder = Get-FolderName $spec.route
+    $folder = [string]$spec.folder
     if (-not $folders.Contains($folder)) {
         $folders[$folder] = [System.Collections.Generic.List[object]]::new()
     }
@@ -840,7 +960,7 @@ $collection = [ordered]@{
     info = [ordered]@{
         _postman_id = 'agrivision-api-tests-all'
         name = 'AgriVision - All APIs (Local & API Tests)'
-        description = 'Generated from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json and backend controllers/DTOs. Select the "AgriVision Local" environment before running. User endpoints use {{auth_token}} and Admin endpoints use {{admin_auth_token}} (both auto-saved by Login/Register scripts). All ID parameters use explicit semantic names (e.g., {{userId}}, {{plantId}}, {{predictionId}}).'
+        description = 'Generated from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json and backend controllers/DTOs. Select the "AgriVision Local" environment before running. User endpoints use {{auth_token}} and Admin endpoints use {{admin_auth_token}} (strictly separated by role). Destructive/admin mutations require explicit fixture IDs and run in "09 - Cleanup & Teardown".'
         schema = 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'
     }
     variable = $collectionVariables
