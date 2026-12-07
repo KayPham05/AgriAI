@@ -231,11 +231,25 @@ describe('createPrediction', () => {
     };
     const diagnosis = mapPredictionResult({
       ...successfulResponse,
-      recommendedMedicines: [medicine, { ...medicine, productName: 42 }, null, 'x'],
+      recommendedMedicines: [
+        medicine,
+        { ...medicine, productName: 42 },
+        // Items without both ids would share the React key "-", so they are dropped too.
+        { ...medicine, medicineId: undefined },
+        { ...medicine, plantDiseaseId: '' },
+        { ...medicine, medicineId: 7 },
+        null,
+        'x',
+      ],
     } as never);
     expect(diagnosis.plantId).toBe(successfulResponse.predictedPlantDisease.plant.id);
     expect(diagnosis.recommendedMedicines).toEqual([
-      expect.objectContaining({ productName: 'Thuốc A', labelDirections: 'Theo nhãn.' }),
+      expect.objectContaining({
+        medicineId: 'm1',
+        plantDiseaseId: 'pd1',
+        productName: 'Thuốc A',
+        labelDirections: 'Theo nhãn.',
+      }),
     ]);
     expect(mapPredictionResult(successfulResponse as never).recommendedMedicines).toEqual([]);
     expect(

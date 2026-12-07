@@ -157,6 +157,9 @@ const medicineTextFields = [
   'labelDirections',
 ] as const;
 
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === 'string' && value !== '';
+
 // The backend only sends reviewed medicines, but a malformed item must never break the result screen.
 export function mapRecommendedMedicines(value: unknown): RecommendedMedicine[] {
   if (!Array.isArray(value)) return [];
@@ -164,10 +167,12 @@ export function mapRecommendedMedicines(value: unknown): RecommendedMedicine[] {
     if (!item || typeof item !== 'object') return [];
     const record = item as Record<string, unknown>;
     if (medicineTextFields.some((field) => typeof record[field] !== 'string')) return [];
+    // The ids form the list key, so an item without both would collide with another.
+    if (!isNonEmptyString(record.medicineId) || !isNonEmptyString(record.plantDiseaseId)) return [];
     return [
       {
-        medicineId: String(record.medicineId ?? ''),
-        plantDiseaseId: String(record.plantDiseaseId ?? ''),
+        medicineId: record.medicineId,
+        plantDiseaseId: record.plantDiseaseId,
         productName: record.productName as string,
         activeIngredient: record.activeIngredient as string,
         targetUse: record.targetUse as string,
