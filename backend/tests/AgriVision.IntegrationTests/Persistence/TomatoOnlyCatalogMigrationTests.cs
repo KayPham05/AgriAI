@@ -4,10 +4,14 @@ using AgriVision.Application.DTOs.Prediction;
 using AgriVision.Application.Services.Implementations;
 using AgriVision.Domain.Entities;
 using AgriVision.Infrastructure.Persistence;
+using AgriVision.Infrastructure.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -119,6 +123,35 @@ public class TomatoOnlyCatalogMigrationTests
         tomatoHistory.PredictionDetails.Select(d => d.PlantDiseaseId).Should().BeEquivalentTo(new Guid?[] { tomato.Id, null });
     }
 
+    [Fact]
+    public async Task Up_RemovesDatasetDiseasesLeftWithoutPairsByAnEarlierPlantDeletion_ButKeepsCustomUse()
+    {
+        await using var postgres = NewPostgres();
+        await postgres.StartAsync();
+        await using var db = NewContext(postgres);
+        await db.GetService<IMigrator>().MigrateAsync(Before);
+        var admin = new User { Email = "admin@example.test", FullName = "Catalog admin", Role = "Admin" };
+        // A dataset disease an admin attached to a hand-made plant is custom data, as is a lone custom disease.
+        var rust = await db.Diseases.SingleAsync(d => d.Name == "Gi_sat");
+        var customUse = new PlantDisease { Plant = new Plant { Name = "Custom_plant" }, DiseaseId = rust.Id };
+        db.AddRange(admin, customUse, new Disease { Name = "Custom_disease" });
+        await db.SaveChangesAsync();
+        var coffeeId = await db.Plants.Where(p => p.Name == "Ca_phe").Select(p => p.Id).SingleAsync();
+        // Deleting a plant in the admin catalog removes its pairs but keeps every disease.
+        await new CatalogDeletionService(db, new ImageUploadJournal(db, new ConfigurationBuilder().Build()),
+            new ServiceCollection().BuildServiceProvider(), NullLogger<CatalogDeletionService>.Instance)
+            .DeleteAsync("plants", coffeeId, admin.Id);
+        db.ChangeTracker.Clear();
+        (await db.Diseases.AnyAsync(d => d.Name == "Dom_chay_phoma" && !db.PlantDiseases.Any(p => p.DiseaseId == d.Id)))
+            .Should().BeTrue("the earlier deletion leaves the coffee-only disease without a pair");
+
+        await db.Database.MigrateAsync();
+
+        (await db.Diseases.Select(d => d.Name).OrderBy(n => n).ToListAsync())
+            .Should().Equal(TomatoOnlyDiseases.Append("Custom_disease").Append("Gi_sat").OrderBy(n => n));
+        (await db.PlantDiseases.AnyAsync(p => p.Id == customUse.Id)).Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("snapshot-null", "no usable result snapshot")]
     [InlineData("snapshot-null-only-in-top-k", "no usable result snapshot")]
@@ -128,6 +161,7 @@ public class TomatoOnlyCatalogMigrationTests
     [InlineData("snapshot-top-k-without-disease-name", "no usable result snapshot")]
     [InlineData("plant-image", "has a stored image")]
     [InlineData("disease-image", "has a stored image")]
+    [InlineData("orphaned-disease-image", "has a stored image")]
     public async Task Up_StopsAndChangesNothing_WhenDataCannotBeRemovedSafely(string problem, string expectedError)
     {
         await using var postgres = NewPostgres();
@@ -172,6 +206,11 @@ public class TomatoOnlyCatalogMigrationTests
                 break;
             case "plant-image":
                 (await db.Plants.SingleAsync(p => p.Id == coffee.PlantId)).ImageKey = "plants/coffee.jpg";
+                break;
+            case "orphaned-disease-image":
+                // A dataset disease whose last pair was already deleted still needs its photo retired first.
+                await db.PlantDiseases.Where(p => p.Id == coffee.Id).ExecuteDeleteAsync();
+                (await db.Diseases.SingleAsync(d => d.Id == coffee.DiseaseId)).ImageKey = "diseases/blight.jpg";
                 break;
             default:
                 (await db.Diseases.SingleAsync(d => d.Id == coffee.DiseaseId)).ImageKey = "diseases/blight.jpg";
