@@ -1,5 +1,69 @@
 # AGRI-183 — Mobile catalog
 
+- 2026-12-07 verified the local delivery with 398 Jest tests, typecheck, lint, Android and iOS exports, commitlint and a staged-patch secret scan. [Evidence and limits](../../reports/AGRI-183/mobile-readiness-follow-up.md#local-delivery--2026-12-07).
+
+- 2026-12-07 redesigned the account screen with an editable profile card, actual count shortcuts and grouped navigation. Removed the Settings entry from that screen. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#account-layout).
+
+- 2026-12-07 redesigned the catalog home from the supplied reference and connected local cross-category search, featured crop shortcuts and the saved count. Simplified the header to the left-aligned title. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#catalog-home-layout).
+
+- 2026-12-07 moved the trial result into the camera route and animated the captured photo into the smaller top frame before revealing the result below it. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#inline-photo-transition).
+
+- 2026-12-07 staged trial results from the captured leaf photo through diagnosis, symptoms, confidence and actions. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#trial-result-reveal).
+
+- 2026-12-07 extended the trial photo sweep to three seconds and coordinated the result transition with fast and slow API responses. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#longer-trial-scan).
+
+- 2026-12-07 aligned the trial scan with the reference video using a centered captured photo, a single sweep, pending dots and a taller result sheet. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#reference-video-trial-scan--2026-12-07).
+
+- 2026-12-07 kept camera analysis on the scan screen with a thumbnail transition, animated pending status and bottom-sheet results. Preserved server-result and local quality gates. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#in-place-camera-analysis--2026-12-07).
+
+- 2026-12-07 restored Back from diagnosis preview after a direct scanner launch and covered both entry modes in router tests. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#diagnosis-preview-back--2026-12-07).
+
+- 2026-12-07 framed the shared camera inside the AgriAI interface and added a reduced-motion-aware scan sweep. Phân tích starts capture and opens image validation. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#framed-camera-for-diagnosis--2026-12-07).
+
+- 2026-12-07 added region-centered map zoom on Welcome and verified all three regional pin positions on Android. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#welcome-regional-map-zoom--2026-12-07).
+
+- 2026-12-06 redesigned Welcome around the existing Vietnam map, a tomato feature, sourced region filters and persistent trial and catalog actions. Verified the layout and navigation on Android. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#welcome-map-layout--2026-12-06).
+
+- 2026-12-06 added local photo-quality checks and required framing confirmation before submitting a mobile diagnosis. Verified rejection, draft replacement and upload gating in 380 Jest cases. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#diagnosis-photo-quality--2026-12-06).
+
+- 2026-12-06 redesigned the live trial scanner with rounded framing, an aiming reticle, leaf guidance, and bottom controls for gallery, shutter and torch. Verified controls on Android. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#trial-scanner-interface--2026-12-06).
+
+- 2026-12-06 added a live in-app camera and leaf guide to the trial flow. [Implementation and verification](../../reports/AGRI-183/mobile-readiness-follow-up.md#live-trial-camera--2026-12-06).
+
+- 2026-12-06 replaced the trial example photo and text capture action with a tappable camera frame. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#trial-camera-frame--2026-12-06).
+
+- 2026-12-06 added a standalone trial scan route from Welcome, reusing the image handoff and restoring the trial screen when scanning again. [Implementation and verification](../../reports/AGRI-183/mobile-readiness-follow-up.md#dedicated-ai-trial-screen--2026-12-06).
+
+- 2026-12-06 aligned remember-login and password recovery in one wrapping row. Verified the layout on Android and passed 32 scoped tests. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#login-options-row--2026-12-06).
+
+- 2026-12-06 added optional remembered login and gated the mobile Catalog and Account screens for signed-in users. [Implementation and verification](../../reports/AGRI-183/mobile-readiness-follow-up.md#remembered-login-and-catalog-access--2026-12-06).
+
+- 2026-12-06 added a reduced-motion-aware orbit around the brand mark and personalized sign-in and sign-out confirmations. [Implementation and verification](../../reports/AGRI-183/mobile-readiness-follow-up.md#personalized-session-confirmations--2026-12-06).
+
+- 2026-12-06 added a four-second success confirmation after login and OTP verification, plus a brief minimum display time for the startup welcome. [Implementation and verification](../../reports/AGRI-183/mobile-readiness-follow-up.md#startup-visibility-and-login-confirmation--2026-12-06).
+
+- 2026-12-06 startup welcome: added branded loading with an accessible session-check indicator. [Implementation and verification](../../reports/AGRI-183/mobile-readiness-follow-up.md#startup-welcome-screen--2026-12-06).
+
+- 2026-12-05 mobile 404: added a branded unmatched-route screen with Home, Back and Catalog recovery. Passed 356 Jest cases, typecheck and lint. Verified 404 and Catalog on Android over USB. [Evidence and limits](../../reports/AGRI-183/mobile-readiness-follow-up.md#mobile-404).
+
+- 2026-12-05 Android offline smoke: verified catalog pagination, search, combined filters, bookmark save/reopen/remove, a bundled guide and Help entries on the connected itel using Metro with no API origin. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#offline-android-follow-up--2026-12-05).
+
+- 2026-12-05 mobile flow follow-up: linked Welcome and matched diagnoses to Catalog, clarified filters, added offline bookmarks, sourced guides and support feedback. Product records and the official support inbox await project inputs. [Evidence and limits](../../reports/AGRI-183/mobile-readiness-follow-up.md).
+
+- 2026-12-05 expanded offline search to letters, digits and descriptive terms with a 100 ms delay after typing. Search respects active filters and resets the page. Passed 42 scoped tests. [Evidence](../../reports/AGRI-183/catalog-redesign.md#offline-catalog-search--2026-12-05).
+
+- 2026-12-05 list filters: added crop group, crop and condition-type filters using bundled data. Filters combine with search and reset pagination. Passed 33 catalog tests. [Evidence](../../reports/AGRI-183/catalog-redesign.md#list-filters--2026-12-05).
+
+- 2026-12-05 extended numbered pagination to disease and condition lists and their related plant entries. Search remains offline and resets to the first page. 39 catalog tests passed. [Evidence](../../reports/AGRI-183/catalog-redesign.md#disease-and-condition-pagination--2026-12-05).
+
+- 2026-12-05 pagination placement correction: five plants per list page and four items per related-conditions page within the same plant detail screen. Passed 38 catalog tests, typecheck and lint. [Evidence](../../reports/AGRI-183/catalog-redesign.md#plant-pagination-placement-correction--2026-12-05).
+
+- 2026-12-05 detail pagination: one page at a time with Previous/Next, bounded navigation and reset on record change. Catalog regression tests and a round trip on physical Android verified the flow. [Evidence](../../reports/AGRI-183/catalog-redesign.md#detail-pagination--2026-12-05).
+
+- 2026-12-05 compact category correction: replaced the two large category photos with existing icons and removed unused dimensions. List/detail photos preserved. Fresh 12 relevant tests, typecheck, lint and Android export passed. [Evidence](../../reports/AGRI-183/catalog-redesign.md#compact-category-correction--2026-12-05). No commit/push.
+
+- 2026-12-05 approved catalog redesign: photo category entries, dynamic empty/count labels, larger searchable rows and clearer details/related links. Offline content, sources and gestures preserved. Fresh 341 tests/51 suites, typecheck, lint, both exports and bounded Android 100%/200% visual checks passed; font scale restored. [Evidence and limits](../../reports/AGRI-183/catalog-redesign.md). No commit/push for this refinement.
+
 - 2026-12-05 updated-base integration: resolved root layout/Account conflicts against `faf2f9e`; retained team Home/diagnosis work and AGRI-183 gestures/support links. Corrected the adapter type and isolated native-animation test fixture. [Fresh checks and evidence](../../reports/AGRI-183/base-conflict-resolution.md).
 
 - 2026-12-05 local delivery: user-authorized commits separate the resolved base merge, offline catalog, AppShell support, Welcome and gestures. Fresh 335 tests/50 suites, typecheck, lint, both exports, catalog snapshot, commitlint and changed-file secret scan passed. [Verification and remaining limits](../../reports/AGRI-183/follow-up-delivery.md). No push requested.
