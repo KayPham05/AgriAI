@@ -28,7 +28,7 @@
 **AgriVision AI** là giải pháp công nghệ hỗ trợ nhà nông và kỹ sư nông nghiệp nhận diện sớm bệnh trên lá cây thông qua hình ảnh. Hệ thống kết hợp mô hình thị giác máy tính hiện đại với nền tảng ứng dụng web trực quan, cho phép quản lý lịch sử chẩn đoán theo từng thửa ruộng/khu vực canh tác và tra cứu giải pháp xử lý, thuốc bảo vệ thực vật chính xác.
 
 - **Dữ liệu huấn luyện:** Chuẩn bộ dữ liệu `v1.4` (88.000 ảnh lá cây chất lượng cao).
-- **Mô hình AI:** ConvNeXt-Tiny phân loại đồng thời **10 loại cây** và **59 lớp cây + tình trạng bệnh**.
+- **Mô hình AI:** Dịch vụ chẩn đoán dùng ensemble GSMOCNN v8 cho **10 lớp lá cà chua** (ảnh ngoài phạm vi bị từ chối); catalog dataset trong DB chỉ còn cà chua. ConvNeXt-Tiny (**10 loại cây**, **59 lớp** dataset v1.4) được giữ cho thí nghiệm.
 
 ---
 
@@ -59,7 +59,7 @@
 |---|---|---|
 | **Frontend** | Next.js, React, Tailwind CSS | Giao diện tải ảnh, xem chẩn đoán, tra cứu danh mục và quản lý lịch sử. |
 | **Backend** | ASP.NET Core 9, C#, EF Core | Quản lý xác thực, tài khoản, hồ sơ nông nghiệp, danh mục thuốc và API. |
-| **Database** | PostgreSQL 16 (Alpine) | Lưu trữ quan hệ nghiệp vụ, dữ liệu 59 lớp bệnh và snapshot chẩn đoán. |
+| **Database** | PostgreSQL 16 (Alpine) | Lưu trữ quan hệ nghiệp vụ, dữ liệu 10 lớp cà chua và snapshot chẩn đoán (lịch sử các cây cũ vẫn đọc được từ snapshot). |
 | **AI Service** | FastAPI, PyTorch, ensemble GSMOCNN v8 | Chẩn đoán ảnh lá cà chua (10 tình trạng, gồm khỏe mạnh); ảnh cây khác bị từ chối bằng `422 UNSUPPORTED_SPECIES`. |
 
 ---

@@ -18,7 +18,7 @@ docker compose exec -T postgres rm -- "/tmp/$backupName"
 if ($LASTEXITCODE -ne 0) { throw 'Remove temporary backup failed' }
 ~~~
 
-Adjust the database/user if .env differs. Keep backups local in ignored .cache. Backup creation does not verify restoration; restoration has not been tested for this change. Do not overwrite the live database with a restore without a request.
+Adjust the database/user if .env differs. Keep backups local in ignored .cache. Backup creation does not verify restoration; restore steps are in [section 5 of the shared guide](../../docs/docker_database_guide.md#5-chạy-lại-db-chính-khi-đã-đổi-catalog-và-migration). Do not overwrite the live database with a restore without a request.
 
 ## Apply migrations with the backend image
 
@@ -32,7 +32,7 @@ docker compose run --rm --no-deps backend --migrate
 docker compose up -d --no-deps --wait --wait-timeout 120 backend
 ~~~
 
-The migration command exits without starting HTTP. Repeating it does not reapply completed migrations. Normal startup rejects pending migrations. DatasetV14Catalog is a data migration for all environments; only explicitly configured demo users are seeded in Development.
+The migration command exits without starting HTTP. Repeating it does not reapply completed migrations. Normal startup rejects pending migrations. DatasetV14Catalog and TomatoOnlyCatalog are data migrations for all environments; only explicitly configured demo users are seeded in Development. Medicine and knowledge content is not seeded by migrations; import it as shown below.
 
 ## Inspect tables and migration history
 
@@ -46,7 +46,7 @@ SELECT table_name, column_name, data_type, is_nullable FROM information_schema.c
 if ($LASTEXITCODE -ne 0) { throw 'Schema query failed' }
 ~~~
 
-Current source includes three migrations: InitialCreate, ConfirmedRequirementsSchema and DatasetV14Catalog. There are nine business tables plus __EFMigrationsHistory.
+Current source includes the migrations from InitialCreate through TomatoOnlyCatalog (see the Migrations folder). DatasetV14Catalog seeds the 59-class catalog and TomatoOnlyCatalog then removes the nine non-tomato dataset plants.
 
 ## Apply with dotnet EF on the host
 
@@ -58,36 +58,26 @@ dotnet ef database update --project backend/src/AgriVision.Infrastructure --star
 dotnet ef migrations list --project backend/src/AgriVision.Infrastructure --startup-project backend/src/AgriVision.API --no-build
 ~~~
 
-The host uses 127.0.0.1 and the published PostgreSQL port; keep its connection string out of Git/logs. DatasetV14Catalog adopts an already-imported catalog without changing IDs, and is forward-only to protect history.
+The host uses 127.0.0.1 and the published PostgreSQL port; keep its connection string out of Git/logs. DatasetV14Catalog and TomatoOnlyCatalog are forward-only to protect history; going back means restoring a backup.
 
-## Import the dataset v1.4 catalog separately
+## Import reviewed tomato catalog content
 
-The reviewed [catalog SQL](../../database/import_dataset_v1_4_catalog.sql)
-is an optional data import, separate from EF history and HTTP startup. The default now uses DatasetV14Catalog via dotnet EF or --migrate. Back up the
-database first using the commands above. It aligns 59 active class indices/names
-with the Vietnamese v1.4 manifest, retains existing IDs/history and archives
-unsupported legacy classes outside indices 0–58. Repeating it preserves IDs.
-Ambiguous legacy/canonical aliases cause the transaction to abort.
+Run after `--migrate`, with PostgreSQL healthy and a fresh backup. The file is [tomato_catalog_content.json](../../database/content/tomato_catalog_content.json); only entries with `review.status = "approved"`, a named human reviewer and a matching `contentHash` are written. Dry-run first; it writes nothing:
 
 ~~~powershell
-$catalogTempPath = '/tmp/agri79_catalog_' + [guid]::NewGuid().ToString('N') + '.sql'
-docker compose cp database/import_dataset_v1_4_catalog.sql "postgres:$catalogTempPath"
-if ($LASTEXITCODE -ne 0) { throw 'Catalog SQL copy failed' }
-try {
-    docker compose exec -T postgres psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -f $catalogTempPath
-    if ($LASTEXITCODE -ne 0) { throw 'Catalog import failed; transaction rolled back' }
-} finally {
-    docker compose exec -T postgres rm -- $catalogTempPath
-    if ($LASTEXITCODE -ne 0) { throw 'Temporary SQL cleanup failed' }
-}
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json --dry-run
+if ($LASTEXITCODE -ne 0) { throw 'Content dry-run failed' }
 ~~~
 
-Copy the UTF-8 SQL file rather than piping it through Windows PowerShell's
-default ASCII encoding. New condition display names use the dataset keys with
-underscores replaced by spaces; existing curated content is retained. New
-content is unapproved and contains no invented treatment or medication.
-This import does not validate checkpoint inference or complete the frontend's
-partly static disease catalog. See [verification](../../docs/reports/AGRI-79/dataset_v1_4_catalog.md).
+Read the `Summary: N approved, N pending, N changes.` line and any `Warnings:` section. Stop on pending entries, warnings or errors and resolve them first ([result table](../../docs/docker_database_guide.md#5-chạy-lại-db-chính-khi-đã-đổi-catalog-và-migration)). Then import, and dry-run again; the second dry-run must report `0 changes`:
+
+~~~powershell
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json
+if ($LASTEXITCODE -ne 0) { throw 'Content import failed' }
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json --dry-run
+~~~
+
+The import is idempotent. Editing an entry after approval changes its hash and returns it to pending. The old dataset v1.4 SQL import (`database/import_dataset_v1_4_catalog.sql`) is not part of this workflow: running it after `TomatoOnlyCatalog` adds the nine non-tomato plants back.
 
 ## Create a migration after an actual model change
 

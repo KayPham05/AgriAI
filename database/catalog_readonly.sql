@@ -22,8 +22,7 @@ WITH expected (class_index, class_name, plant_name, disease_name) AS (
         (6, 'Ca_chua___Moc_suong', 'Ca_chua', 'Moc_suong'),
         (7, 'Ca_chua___Nhen_do', 'Ca_chua', 'Nhen_do'),
         (8, 'Ca_chua___Virus_kham_la', 'Ca_chua', 'Virus_kham_la'),
-        (9, 'Ca_chua___Virus_xoan_vang_la', 'Ca_chua', 'Virus_xoan_vang_la'),
-        (10, 'Ca_phe___Dom_chay_phoma', 'Ca_phe', 'Dom_chay_phoma')
+        (9, 'Ca_chua___Virus_xoan_vang_la', 'Ca_chua', 'Virus_xoan_vang_la')
 ),
 actual AS (
     SELECT pd.class_index, pd.class_name,
@@ -34,7 +33,7 @@ actual AS (
     FROM public.plant_diseases AS pd
     LEFT JOIN public.plants AS p ON p.id = pd.plant_id
     LEFT JOIN public.diseases AS d ON d.id = pd.disease_id
-    WHERE pd.class_index BETWEEN 0 AND 10
+    WHERE pd.class_index BETWEEN 0 AND 9
        OR pd.class_name IN (SELECT class_name FROM expected)
 )
 SELECT coalesce(e.class_index, a.class_index) AS class_index,

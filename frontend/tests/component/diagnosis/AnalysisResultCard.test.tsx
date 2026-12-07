@@ -2,7 +2,32 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AnalysisResultCard } from '@/components/diagnosis/AnalysisResultCard';
+import { mapPredictionResult } from '@/services/predictionApi';
 import { successfulPrediction } from '../../helpers/prediction';
+
+const medicine = {
+  medicineId: 'm1',
+  plantDiseaseId: 'plant-disease-id',
+  productName: 'Thuốc A 80WP',
+  activeIngredient: 'Mancozeb 800 g/kg',
+  targetUse: 'Bệnh mốc sương trên cà chua',
+  sourceUrl: 'https://example.test/registry',
+  safetyWarning: 'Đeo đồ bảo hộ khi pha và phun.',
+  labelReference: 'Thông tư 75/2025/TT-BNNMT',
+  labelDirections: 'Liều lượng và thời gian cách ly theo nhãn.',
+};
+
+function withMedicines(overrides: Record<string, unknown> = {}, medicines = [medicine]) {
+  return {
+    ...successfulPrediction,
+    diagnosis: {
+      ...successfulPrediction.diagnosis,
+      plantId: 'plant-id',
+      recommendedMedicines: medicines,
+      ...overrides,
+    },
+  };
+}
 
 describe('AnalysisResultCard', () => {
   it('uses available catalog advice and does not invent extra predictions', () => {
@@ -102,5 +127,136 @@ describe('AnalysisResultCard', () => {
     expect(screen.queryByRole('heading', { name: 'Bệnh cháy lá sớm' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('lists each recommended medicine with its label guidance, warning, source and the label notice', () => {
+    render(<AnalysisResultCard analysisResult={withMedicines()} isLoading={false} />);
+    const list = screen.getByRole('list', { name: 'Thuốc bảo vệ thực vật tham khảo' });
+    const item = within(list).getByRole('listitem');
+    expect(within(item).getByRole('heading', { name: 'Thuốc A 80WP' })).toBeVisible();
+    expect(within(item).getByText('Mancozeb 800 g/kg')).toBeVisible();
+    expect(within(item).getByText('Bệnh mốc sương trên cà chua')).toBeVisible();
+    expect(within(item).getByText('Liều lượng và thời gian cách ly theo nhãn.')).toBeVisible();
+    expect(within(item).getByText('Đeo đồ bảo hộ khi pha và phun.')).toBeVisible();
+    expect(within(item).getByText('Thông tư 75/2025/TT-BNNMT')).toBeVisible();
+    const source = within(item).getByRole('link', { name: 'Xem nguồn của Thuốc A 80WP' });
+    expect(source).toHaveAttribute('href', 'https://example.test/registry');
+    expect(source).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText(/thời gian cách ly ghi trên nhãn/)).toBeVisible();
+  });
+
+  it('shows no medicine section when the list is empty or missing', () => {
+    const { rerender } = render(
+      <AnalysisResultCard analysisResult={withMedicines({}, [])} isLoading={false} />,
+    );
+    expect(screen.queryByRole('list', { name: 'Thuốc bảo vệ thực vật tham khảo' })).toBeNull();
+    rerender(
+      <AnalysisResultCard
+        analysisResult={withMedicines({ recommendedMedicines: undefined })}
+        isLoading={false}
+      />,
+    );
+    expect(screen.queryByText('Thuốc bảo vệ thực vật tham khảo')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Khuyến nghị xử lý' })).toBeVisible();
+  });
+
+  it('does not render an unsafe medicine source as a link', () => {
+    render(
+      <AnalysisResultCard
+        analysisResult={withMedicines({}, [{ ...medicine, sourceUrl: 'javascript:alert(1)' }])}
+        isLoading={false}
+      />,
+    );
+    expect(screen.getByText('Thuốc A 80WP')).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Xem nguồn/ })).toBeNull();
+  });
+
+  it('hides treatment advice and medicines for a healthy leaf', () => {
+    render(
+      <AnalysisResultCard analysisResult={withMedicines({ isHealthy: true })} isLoading={false} />,
+    );
+    expect(screen.queryByRole('heading', { name: 'Khuyến nghị xử lý' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Thuốc bảo vệ thực vật tham khảo' })).toBeNull();
+    expect(screen.getByRole('link', { name: /Xem tài liệu kiến thức/ })).toBeVisible();
+  });
+
+  it('hides treatment advice for the healthy class even when its display name was edited', () => {
+    const pair = successfulPrediction.dto.predictedPlantDisease;
+    const dto = {
+      ...successfulPrediction.dto,
+      predictedPlantDisease: {
+        ...pair,
+        className: 'Ca_chua___Khoe_manh',
+        classIndex: 4,
+        disease: {
+          ...pair.disease,
+          name: 'Khoe_manh',
+          vietnameseName: 'Lá bình thường',
+          conditionType: 'Healthy',
+        },
+      },
+    };
+    render(
+      <AnalysisResultCard
+        analysisResult={{ ...successfulPrediction, dto, diagnosis: mapPredictionResult(dto) }}
+        isLoading={false}
+      />,
+    );
+    expect(screen.queryByRole('heading', { name: 'Khuyến nghị xử lý' })).toBeNull();
+    expect(screen.getByText(/theo dõi định kỳ các lá khác/)).toBeVisible();
+  });
+
+  it('shows the catalog description, including the healthy-leaf scope note', () => {
+    const description = 'Kết quả này chỉ áp dụng cho lá được chụp.';
+    const result = withMedicines({ isHealthy: true });
+    const healthy = {
+      ...result,
+      dto: {
+        ...result.dto,
+        predictedPlantDisease: {
+          ...result.dto.predictedPlantDisease,
+          disease: { ...result.dto.predictedPlantDisease.disease, description },
+        },
+      },
+    };
+    render(<AnalysisResultCard analysisResult={healthy} isLoading={false} />);
+    expect(screen.getByRole('heading', { name: 'Mô tả' })).toBeVisible();
+    expect(screen.getByText(description)).toBeVisible();
+    expect(screen.queryByText(/bệnh lan rộng/)).toBeNull();
+    expect(screen.getByText(/theo dõi định kỳ các lá khác/)).toBeVisible();
+  });
+
+  it('omits the description section when the catalog has none', () => {
+    render(<AnalysisResultCard analysisResult={withMedicines()} isLoading={false} />);
+    expect(screen.queryByRole('heading', { name: 'Mô tả' })).toBeNull();
+    expect(screen.getByText(/bệnh lan rộng/)).toBeVisible();
+  });
+
+  it('links to the knowledge base for the diagnosed plant and disease', () => {
+    render(<AnalysisResultCard analysisResult={withMedicines()} isLoading={false} />);
+    expect(
+      screen.getByRole('link', { name: 'Xem tài liệu kiến thức về Bệnh cháy lá sớm' }),
+    ).toHaveAttribute('href', '/knowledge?plantId=plant-id&diseaseId=disease-id');
+  });
+
+  it('omits the knowledge link when the plant id is unknown, as in history items', () => {
+    render(
+      <AnalysisResultCard
+        analysisResult={withMedicines({ plantId: undefined })}
+        isLoading={false}
+      />,
+    );
+    expect(screen.queryByRole('link', { name: /Xem tài liệu kiến thức/ })).toBeNull();
+  });
+
+  it('shows no medicine for a low confidence result', () => {
+    render(
+      <AnalysisResultCard
+        analysisResult={withMedicines()}
+        isLoading={false}
+        issue={{ code: 'LOW_CONFIDENCE_SOFTMAX' }}
+      />,
+    );
+    expect(screen.queryByText('Thuốc A 80WP')).toBeNull();
   });
 });

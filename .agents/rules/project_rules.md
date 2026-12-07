@@ -100,6 +100,7 @@ feat(ai): AGRI-24 added and fixed... # combines work and does not use imperative
 - Every commit **MUST** be atomic and contain one logical change.
 - Use imperative mood and keep the subject under 72 characters when practical.
 - Use either English or Vietnamese consistently within a commit.
+- **MUST NOT** commit hand-off files (e.g. `HANDOFF.md`); keep them local and untracked.
 
 ---
 
@@ -166,6 +167,7 @@ Example: `docs/task-logs/AGRI-24/AGRI-24-vinh.md` or `docs/task-logs/AGRI-145/AG
 
 ### 4.1. Ongoing-Record Rules (Append-Only & Timestamped)
 
+- **Keep `docs/reports/AGRI-XXX/README.md` short and simple:** Write only concise status, key results/tables, and relevant links/source paths (short bullets or a compact table per update). Avoid long prose or raw logs, and do **not** spawn extra `.md` files unnecessarily.
 - **Top status block (max 4–5 lines, refreshable):** Keep `Owner`, `Branch`, `Report` link (`docs/reports/AGRI-XXX/README.md`), `Status` (`In Progress` | `Ready for PR` | `Done`), `Pull request`, and a one-line `Next / Blocker` at the top so readers see current state immediately. Only this summary header may be updated in place.
 - **Append-only `## Log` (strictly chronological):** Write entries top-to-bottom from oldest to newest. **Never delete, squash, or rewrite past log entries** when adding a new update. Append a new entry at the bottom of `## Log`; if a prior entry needs correction, note the correction in a new timestamped entry (only broken links or file-path typos may be patched in place).
 - **Mandatory date + hour timestamp:** Heading each entry **MUST** use local time with hours and minutes:

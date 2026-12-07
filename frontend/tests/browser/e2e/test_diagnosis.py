@@ -114,6 +114,20 @@ class DiagnosisBrowserTests(BrowserTestCase):
             disease=healthy,
             guest_token="guest-healthy",
         )
+        # Even if the API sent a medicine, a healthy leaf must not show it.
+        healthy_dto["recommendedMedicines"] = [
+            {
+                "medicineId": "33333333-3333-4333-8333-333333333301",
+                "plantDiseaseId": "pair-01",
+                "productName": "Healthy Leaf Should Not Show",
+                "activeIngredient": "Copper hydroxide",
+                "targetUse": "Không dùng cho lá khỏe",
+                "sourceUrl": "https://example.test/medicine",
+                "safetyWarning": "Đọc kỹ nhãn.",
+                "labelReference": "LABEL-1",
+                "labelDirections": "Theo nhãn.",
+            }
+        ]
         stub = ApiStub(user=None, plants=[plant], diseases=[healthy])
         stub.on("POST", "/api/predictions", lambda route, _rec: route.fulfill(status=200, json=healthy_dto))
 
@@ -128,7 +142,12 @@ class DiagnosisBrowserTests(BrowserTestCase):
         panel = page.get_by_role("region", name="Kết quả phân tích")
         expect(panel.get_by_role("heading", name="Lá khỏe mạnh", exact=True)).to_be_visible()
         expect(panel.get_by_text("97.0%", exact=True).first).to_be_visible()
-        expect(panel.get_by_text("Chưa có khuyến nghị xử lý trong cẩm nang.", exact=True)).to_be_visible()
+        # A healthy leaf gets care guidance from the knowledge base instead of treatment or medicine.
+        expect(panel.get_by_role("link", name="Xem tài liệu kiến thức về Lá khỏe mạnh", exact=True)).to_be_visible()
+        expect(panel.get_by_role("heading", name="Khuyến nghị xử lý", exact=True)).to_have_count(0)
+        expect(panel.get_by_text("Chưa có khuyến nghị xử lý trong cẩm nang.", exact=True)).to_have_count(0)
+        expect(panel.get_by_role("list", name="Thuốc bảo vệ thực vật tham khảo")).to_have_count(0)
+        expect(panel.get_by_text("Healthy Leaf Should Not Show", exact=True)).to_have_count(0)
 
     @case_meta("E2E-DIAG-07", "P2")
     def test_client_validation_rejects_invalid_empty_oversize_and_small_files(self) -> None:

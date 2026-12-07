@@ -714,6 +714,64 @@ public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<A
         }
     }
 
+    [Theory]
+    [InlineData(0, "Ca_chua___Chay_la_som", 0.95f, "Disease", 1)]
+    [InlineData(0, "Ca_chua___Chay_la_som", 0.8f, "Disease", 0)]
+    [InlineData(4, "Ca_chua___Khoe_manh", 0.95f, "Healthy", 0)]
+    [InlineData(8, "Ca_chua___Virus_kham_la", 0.95f, "Disease", 0)]
+    public async Task ImportedTomatoContent_IsRecommendedOnlyAboveThresholdForDiseaseClassesWithMedicines(
+        int classIndex, string className, float confidence, string condition, int expected)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        string originalCondition;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Medicines.ExecuteUpdateAsync(s => s.SetProperty(m => m.IsPublic, false));
+            var disease = await db.PlantDiseases.Where(p => p.ClassIndex == classIndex).Select(p => p.Disease).SingleAsync();
+            originalCondition = disease.ConditionType;
+            await db.Diseases.Where(d => d.Id == disease.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.ConditionType, condition));
+        }
+        try
+        {
+            // The importer never creates medicines for ToMV or Healthy; only class 0 receives one here.
+            var path = CatalogContentTestData.WriteApproved(CatalogContentTestData.Content(suffix, CatalogContentTestData.ChayLaSom, 0, "Doc ky nhan san pham."));
+            (await CatalogContentTestData.RunAsync(factory.Services, path)).Code.Should().Be(0);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var pair0 = await db.PlantDiseases.Where(p => p.ClassIndex == 0).Select(p => p.DiseaseId).SingleAsync();
+                await db.Diseases.Where(d => d.Id == pair0).ExecuteUpdateAsync(s => s.SetProperty(d => d.ConditionType, "Disease"));
+            }
+
+            using var application = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPlantDiseasePredictor>();
+                services.AddSingleton<IPlantDiseasePredictor>(new FixedClassPredictor(classIndex, className, confidence));
+            }));
+            using var user = application.CreateClient();
+            await AuthorizeAsync(user, false);
+            using var upload = ImageRequest();
+            var response = await user.PostAsync("/api/predictions", upload);
+            response.StatusCode.Should().Be(HttpStatusCode.Created);
+            var recommendations = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("recommendedMedicines");
+            recommendations.GetArrayLength().Should().Be(expected);
+            if (expected == 1)
+            {
+                recommendations[0].GetProperty("productName").GetString().Should().Be(CatalogContentTestData.ProductName(suffix));
+                recommendations[0].GetProperty("labelDirections").GetString().Should().Be("Doc ky nhan san pham.");
+            }
+        }
+        finally
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Medicines.Where(m => m.ProductName == CatalogContentTestData.ProductName(suffix)).ExecuteDeleteAsync();
+            await db.KnowledgeDocuments.Where(d => d.Title == CatalogContentTestData.DocumentTitle(suffix)).ExecuteDeleteAsync();
+            await db.Diseases.Where(d => d.PlantDiseases.Any(p => p.ClassIndex == classIndex)).ExecuteUpdateAsync(s => s.SetProperty(d => d.ConditionType, originalCondition));
+        }
+    }
+
     private async Task<HttpClient> CreateAccountAsync(bool admin)
     {
         var client = factory.CreateClient();
@@ -801,5 +859,12 @@ public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<A
         public Task<AiPredictionResult> PredictAsync(Stream stream, string fileName, CancellationToken cancellationToken = default) =>
             Task.FromResult(new AiPredictionResult(0, "Ca_chua___Chay_la_som", confidence,
                 [new AiPredictionTopKItem(0, "Ca_chua___Chay_la_som", confidence)]));
+    }
+
+    private sealed class FixedClassPredictor(int index, string className, float confidence) : IPlantDiseasePredictor
+    {
+        public Task<AiPredictionResult> PredictAsync(IFormFile file, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<AiPredictionResult> PredictAsync(Stream stream, string fileName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new AiPredictionResult(index, className, confidence, [new AiPredictionTopKItem(index, className, confidence)]));
     }
 }
