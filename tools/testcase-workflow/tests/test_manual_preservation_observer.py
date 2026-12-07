@@ -2,7 +2,7 @@
 
 import unittest
 
-from tests.helpers.fixtures import ApiExpansionHarness
+from tests.helpers.fixtures import ApiSheetsHarness
 from tests.helpers.manual_fixtures import MANUAL_GID, MANUAL_TAB_NAME, find_report_row_by_tab
 
 
@@ -10,7 +10,7 @@ class ManualPreservationObserverTests(unittest.TestCase):
     def test_structural_requests_on_manual_report_row_are_observed(self):
         for operation in ("repeatCell", "setDataValidation", "copyPaste", "deleteDimension"):
             with self.subTest(operation=operation):
-                harness = ApiExpansionHarness()
+                harness = ApiSheetsHarness()
                 row = find_report_row_by_tab(harness.books[harness.screen_sid]["Report"], MANUAL_TAB_NAME)
                 target = {"sheetId": 0, "startRowIndex": row - 1, "endRowIndex": row,
                           "startColumnIndex": 0, "endColumnIndex": 17}
@@ -31,14 +31,14 @@ class ManualPreservationObserverTests(unittest.TestCase):
                 self.assertTrue(harness.manual_touched, f"{operation} silently touched Manual E2E Report row")
 
     def test_manual_tab_properties_are_observed_even_when_nested_in_properties(self):
-        harness = ApiExpansionHarness()
+        harness = ApiSheetsHarness()
         harness.make_client().batch_requests(harness.screen_sid, [{"updateSheetProperties": {
             "properties": {"sheetId": MANUAL_GID, "title": "Renamed Manual"}, "fields": "title",
         }}])
         self.assertTrue(harness.manual_touched, "renaming Manual E2E was not observed")
 
     def test_unrelated_report_rows_do_not_trigger_manual_mutation(self):
-        harness = ApiExpansionHarness()
+        harness = ApiSheetsHarness()
         row = find_report_row_by_tab(harness.books[harness.screen_sid]["Report"], MANUAL_TAB_NAME)
         harness.make_client().batch_requests(harness.screen_sid, [{"repeatCell": {"range": {
             "sheetId": 0, "startRowIndex": row, "endRowIndex": row + 1,

@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — Đợt mở rộng **52→86 ID trên 19 tab** đã kiểm thử lại sau review trên [PR #92](https://github.com/KayPham05/AgriAI/pull/92). Chờ CI của commit sửa review và nghiệm thu Sheets.
+- **Trạng thái** — PR gom registry (bước B1 của đợt bug reporting) đã kiểm chứng local trên `main` `0dfcff1`: 129 ID giữ nguyên, 34 ca API vào bốn shard, không kèm guard `AA:AS`. Còn CI trên PR, phê duyệt và nghiệm thu Sheets. [PR mở rộng API #92](https://github.com/KayPham05/AgriAI/pull/92).
 - **Nghiệm thu Sheets** — Publish `529e61f` trên `main`, attempt 1. Readback **52/52** ID API active `Passed` trên **15** tab, snapshot ẩn **95 ID, 0 pending**. [Job publish](https://github.com/KayPham05/AgriAI/actions/runs/46661445237/job/142694670141).
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch đợt PR #90](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [Kế hoạch tách 44→52 ID](../../plans/AGRI-145-api-testcase-split-plan.md) · [Kế hoạch mở rộng 52→86 ID](../../plans/AGRI-145-api-coverage-follow-up-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
@@ -401,6 +401,30 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — Hai ca xóa ảnh catalog kiểm journal và việc xóa bản ghi từ một DB scope riêng ngay lúc adapter nhận lệnh xóa. Ca `API-AUTH-08` yêu cầu đăng ký trả đúng HTTP 200 trước khi kiểm `/me`.
 - **Verified** — **318/318** xUnit và đúng **85/85** bản ghi API local đều đạt. Đối chiếu TRX của `API-CATALOG-03/04` và `API-AUTH-08`, mỗi ID khớp một ca Passed. Run `50156d874c074601acc49c2ba15b0c1c`, SHA-256 TRX `a4f1fdd2b9d4751cbbbc5bb58638259fdb972c8a0b1d3e4a2e30ee300de7a21c`. Ba ca chủ đích đều fail trên bản sao mô phỏng journal trễ và register trả 201. Workflow **168/168**, Git hook **9/9**, kiểm cú pháp Python và dry-run **129 ID, 34 thêm, 0 di chuyển/ngừng dùng** đạt.
 - **Remaining** — Hai gate trên commit sửa review, phê duyệt backend, rồi publish và readback **86/86** sau merge trên `main`.
+
+### [2026-12-02 10:25 +07:00] Sửa guard Bước 1 sau review
+
+- **Changed** — Chặn sync trước khi mở Sheets client nếu cấu hình tab dành riêng thiếu hoặc sai. Kiểm Vitest theo `working_directory`, đường dẫn thực và fixture âm độc lập. Allowlist xét file Git theo dõi hoặc file mới chưa bị ignore, kể cả JSON lồng trong `tests/helpers`. [Runtime sync](../../../tools/testcase-workflow/tcworkflow/sheets/sync.py) · [Kiểm tra cấu hình](../../../tools/testcase-workflow/tests/test_config_contracts.py) · [Kiểm tra sync](../../../tools/testcase-workflow/tests/test_sheets_sync.py).
+- **Verified** — Các ca hồi quy bắt lỗi trước sửa. Full workflow unittest **174/174**, `compileall` và `git diff --check` đạt trên working tree của `b9d9d51`. Đã tái hiện và xử lý lỗi truyền giá trị Git env rỗng trên Windows khi chạy chung suite. Dry-run hiện tại đọc state local và báo **129 ID, 82 thêm, 0 di chuyển, 0 ngừng dùng**. Với state tạm sạch và baseline `b9d9d51`, cả **129 ID giữ nguyên**. Các ca Sheets dùng client giả.
+- **Remaining** — Bước 2, GitHub Actions và nghiệm thu Sheets live chưa chạy cho thay đổi này.
+
+### [2026-12-02 10:40 +07:00] Gom API shard và dọn fixture Bước 2
+
+- **Changed** — Chuyển 34 ca vào `api_health.json` (1), `api_identity.json` (19), `api_prediction.json` (6) và `api_catalog_content.json` (8). Gỡ shard theo đợt, suite follow-up và hai JSON baseline. Fixture độc lập có 6 ca registry kiểm công thức, journal và snapshot, idempotency, tối đa 14 GET mỗi lượt và bảo toàn Manual E2E. Kiểm tra registry dựa trên group membership, selector, số dòng `InlineData`, thống nhất tên summary và ánh xạ Playwright giữa registry, nhóm, đặc tả và mã nguồn. [Rule](../../../.agents/rules/testcase_workflow_rules.md) · [Fixture sync](../../../tools/testcase-workflow/tests/test_api_expansion_sync.py) · [Kiểm tra registry](../../../tools/testcase-workflow/tests/test_config_contracts.py).
+- **Verified** — Đối chiếu raw JSON và registry đã chuẩn hóa theo ID với `b9d9d51ed2022cfc57e2acd80b2f5c42fc339592`. Cả **129/129** ca khớp mọi trường. Dry-run với state sạch xác nhận **0 thêm, 0 di chuyển, 0 ngừng dùng**. Thứ tự nạp cho workbook mới đổi **8/19** vị trí tab và thứ tự dòng trong **5** tab (`GuestSave`, `PrivateImage`, `DeletePrediction`, `DependencyHealth`, `ResetPassword`). Tệp lớn nhất trong bốn shard đã gom là `api_identity.json` với **700 dòng**, dưới trần 1.000. Full workflow unittest **169/169**, `compileall` và `git diff --check` đạt. `ApiManifestMappingTests` **5/5** trên assembly có sẵn với `--no-build --no-restore`, sau khi lượt build mới trả exit 1 mà MSBuild không in lỗi cụ thể. Dry-run với state local cũ báo 82 ca thêm và không dùng làm bằng chứng chuyển shard.
+- **Remaining** — Chạy CI và đọc lại Sheets theo quy trình publish khi có bản trên `main`. Việc nghiệm thu chuyển shard hiện dựa trên dry-run và workbook giả.
+
+### [2026-12-02 13:03 +07:00] Kiểm chứng phạm vi commit workflow v4
+
+- **Changed** — Chuẩn bị commit gom shard và fixture Bước 2 cùng các guard Bước 1 mà bộ thay đổi này sử dụng.
+- **Verified** — Chạy trên bản sao đúng nội dung code đã stage với cấu hình workbook trên `b9d9d51`. **169/169** workflow unittest, `compileall` và `git diff --cached --check` đạt. Đối chiếu JSON theo ID xác nhận **129/129** ca khớp mọi trường. Dry-run state sạch có **0 thêm, 0 di chuyển, 0 ngừng dùng**.
+- **Remaining** — Kiểm tra hai gate của revision được push và nghiệm thu Sheets theo quy trình publish trên `main`.
+
+### [2026-12-07 22:20 +07:00] Đưa gom registry lên `main` mới (B1)
+
+- **Changed** — Nhánh `AGRI-145-testcase-registry-consolidation` từ `main` `0dfcff1`, áp `83ef92f`. Conflict duy nhất ở `AGENTS.md`: giữ dòng của `main` và thêm link [rule testcase workflow](../../../.agents/rules/testcase_workflow_rules.md). Theo quyết định D3 (gác guard), `client.py` giữ nguyên như `main`; Viewpoint chưa ngừng trong PR này.
+- **Verified** — `compileall` exit 0, workflow unittest **169/169**, `git diff --check` sạch, `ApiManifestMappingTests` **5/5**. Dry-run với state rỗng cô lập và `AGRIVISION_CASES_BEFORE_SHA=0dfcff11a6a4a83ab74b6a84da109aa82c6c8c94`: **129 unchanged, 0 thêm, 0 di chuyển, 0 ngừng dùng**. So JSON theo ID với `0dfcff1`: **129/129** khớp mọi trường, 34 ca đổi shard, **8/19** vị trí tab API đổi thứ tự nạp. Codex review chỉ đọc: không có vấn đề chặn.
+- **Remaining** — Chưa chạy `dotnet test` đầy đủ (cần Docker), Vitest, Playwright và CI. Commit, push, mở PR chờ người dùng cho phép.
 
 ### [2026-12-07 23:18 +07:00] Template PR và check PR sửa bug (B7)
 

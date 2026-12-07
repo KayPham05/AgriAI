@@ -11,3 +11,9 @@
 - **Changed** — Thêm `.github/pull_request_template.md` (mục `## Loại thay đổi`, `## Bug`), `.github/scripts/check_bug_pr.py` cùng test, workflow `.github/workflows/bug-fix-pr.yml`; cập nhật template ở [project_rules §3.2](../../../.agents/rules/project_rules.md). Theo quyết định D14, PR có label `bug` mà không chọn `Bug fix` thì check báo lỗi; theo D16, hai bản template giống nhau.
 - **Verified** — `python -m unittest discover -s .github/scripts -p 'test_*.py'` **32/32** (29 test mới, 3 test có sẵn); các đột biến cho từng nhánh parser đều bị bắt; `git diff --check` sạch; YAML đọc được bằng PyYAML. Codex review qua nhiều lượt; lượt cuối không còn vấn đề chặn. Giới hạn đã chấp nhận: chỉ xoá comment HTML một dòng, nên checkbox nằm trong comment nhiều dòng vẫn được tính. Unrun: `actionlint` (chưa cài), workflow trên GitHub.
 - **Remaining** — CI trên PR, lượt check thật khi sửa body hoặc label, và hai việc sau merge ở khối trạng thái.
+
+### [2026-12-08 01:25 +07:00] Merge `origin/main` vào nhánh để gỡ conflict PR #104
+
+- **Changed** — Merge `origin/main` (gồm B1) vào `AGRI-145-bug-fix-pr-check`. Conflict duy nhất ở [`docs/reports/AGRI-145/README.md`](../../reports/AGRI-145/README.md): giữ cả mục B1 (22:20) của `main` và mục B7 (23:18), xếp theo thời gian. Không đổi file trong `.github/`.
+- **Verified** — `python -m unittest discover -s .github/scripts -p 'test_*.py'` **32/32** sau merge, `git diff --check` sạch, không còn marker conflict. Chưa chạy lại workflow trên GitHub.
+- **Remaining** — CI xanh trên head mới (`ci-gate`, `testcase-gate`, `bug-fix-pr`), reviewer khác tác giả duyệt, merge, rồi admin thêm `bug-fix-pr` vào required checks của ruleset `main`.

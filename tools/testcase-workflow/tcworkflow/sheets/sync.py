@@ -41,6 +41,32 @@ def _case_location(case: dict[str, Any]) -> tuple[str, str, str]:
     return case["id"], case["kind"], case.get("detail_tab") or case["tab"]
 
 
+def _reserved_tab_keys() -> set[str]:
+    rules_path = registry_loader.CONFIG / "naming-rules.json"
+    try:
+        rules = registry_loader.read_json(rules_path)
+    except (OSError, ValueError) as error:
+        raise ValueError(f"Cannot read {rules_path}: {error}") from error
+    configured = rules.get("reserved_tabs") if isinstance(rules, dict) else None
+    if not isinstance(configured, list) or not configured or any(
+        not isinstance(name, str) or not name.strip() for name in configured
+    ):
+        raise ValueError(f"{rules_path}: reserved_tabs must be a non-empty list of non-empty strings")
+    protected = {SYNC_SNAPSHOT_TAB, "Manual E2E", *configured}
+    return {registry_loader.normalize_tab_name(name).casefold() for name in protected}
+
+
+def _validate_non_reserved_tabs(cases: list[dict[str, Any]], source: str, reserved_keys: set[str]) -> None:
+    for case in cases:
+        raw_tab = str(case.get("detail_tab") or case.get("tab") or "")
+        if not raw_tab.strip():
+            continue
+        normalized = registry_loader.normalize_tab_name(raw_tab)
+        if normalized.casefold() in reserved_keys:
+            case_id = str(case.get("id", "<unknown>"))
+            raise ValueError(f"Testcase {case_id!r} in {source} targets reserved tab {raw_tab!r}")
+
+
 def _prepare_api_detail_tabs(client: SheetsClient, sheet: dict[str, Any], cases: list[dict[str, Any]]) -> tuple[
     dict[str, dict[str, Any]], dict[str, list[list[str]]]
 ]:
@@ -135,8 +161,8 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
     # Keep the existing CLI JSON ordering while the loader reads files alphabetically.
     kind_order = {"api": 0, "viewpoint": 1, "screen": 2}
     cases = sorted(registry_loader.load_cases(), key=lambda case: kind_order[case["kind"]])
-    if any(case["detail_tab"] == SYNC_SNAPSHOT_TAB for case in cases):
-        raise ValueError(f"Testcases cannot use the reserved snapshot tab {SYNC_SNAPSHOT_TAB!r}")
+    reserved_keys = _reserved_tab_keys()
+    _validate_non_reserved_tabs(cases, "active registry", reserved_keys)
     sheets = registry_loader.load_sheets()
     state = registry_state.load_state()
     effective_latest = dict(state.get("latest_results", {}))
@@ -149,6 +175,8 @@ def _sync(dry_run: bool, write_sheets: bool) -> None:
         snapshot = client.load_sync_snapshot(sheets["api"]["id"])
     previous_cases = snapshot["cases"] if snapshot is not None else state.get("cases") or registry_state.load_previous_cases_from_git()
     pending_cases = snapshot["pending"] if snapshot is not None else []
+    _validate_non_reserved_tabs(list(previous_cases.values()), "previous snapshot/state", reserved_keys)
+    _validate_non_reserved_tabs(pending_cases, "pending snapshot", reserved_keys)
     active_cases = {case["id"]: case for case in cases}
     active_ids = set(active_cases)
     current_locations = {_case_location(case): case for case in cases}
