@@ -164,7 +164,10 @@ jobs:
           curl --fail --silent --show-error --max-time 15 http://127.0.0.1:3000/api/health > .cache/compose/proxy-health.json
           python3 -c 'import json,sys; assert json.load(sys.stdin)["status"] == "Healthy"' < .cache/compose/proxy-health.json
       - name: Publish Newman test results
-        if: ${{ !cancelled() && hashFiles('.cache/postman/results.xml') != '' }}
+        if: >-
+          ${{ !cancelled() &&
+              hashFiles('.cache/postman/results.xml') != '' &&
+              (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: dorny/test-reporter@v3
         with:
           name: Postman API tests
