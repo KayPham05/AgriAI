@@ -10,6 +10,8 @@ public static class TomatoDiagnosisScope
         "Ca_chua___Virus_xoan_vang_la"
     ];
 
+    public static IReadOnlyList<string> Names => ClassNames;
+
     // A successful FastAPI response must only carry tomato classes; rejection arrives as a coded 422 instead.
     public static void EnsureAiContract(int index, string? className)
     {

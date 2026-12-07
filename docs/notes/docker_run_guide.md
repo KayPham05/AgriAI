@@ -100,8 +100,9 @@ không mở HTTP server. Backend startup chỉ kiểm tra migration còn thiếu
 thì thoát và hướng dẫn chạy `--migrate`. Backend chờ DB và AI healthy; frontend
 chờ backend healthy.
 API chạy ở `Production`; migration không seed tài khoản hoặc danh mục demo cũ.
-Migration `DatasetV14Catalog` nhập danh mục 59 lớp v1.4 cho database mới; không
-cần import SQL riêng. Ở `Development`, lệnh migration chỉ tạo tài khoản demo
+Migration `DatasetV14Catalog` nhập danh mục 59 lớp v1.4, rồi `TomatoOnlyCatalog`
+(một chiều) thu gọn còn 10 cặp cà chua khớp GSMOCNN v8; không cần import SQL riêng
+và không chạy lại SQL import v1.4 sau migration này. Ở `Development`, lệnh migration chỉ tạo tài khoản demo
 khi có đủ cấu hình mật khẩu.
 Sao lưu database đang có trước migration mới; xem [quy trình chi tiết](database_migrations.md).
 
@@ -146,9 +147,9 @@ model thật để xác nhận inference. Khi AI không khả dụng, endpoint d
 ## 5. Chạy Docker smoke với AI thật
 
 Compose CI bổ sung migration job cho database thử nghiệm; AI vẫn dùng image
-CPU và hai checkpoint thật như Compose chính. Chuẩn bị checkpoint ở bước 3
-trước khi chạy smoke local. GitHub Actions tải gói RAR từ nguồn Drive trong
-workflow, kiểm tra SHA-256 của archive và hai checkpoint rồi mới khởi động.
+CPU và checkpoint thật như Compose chính. Chuẩn bị checkpoint ở bước 3
+trước khi chạy smoke local. GitHub Actions tải checkpoint GSMOCNN v8 từ Hugging
+Face trong workflow, kiểm tra SHA-256 rồi mới khởi động.
 
 Nếu stack ở bước 3 đang chạy, dừng stack đó trước để giải phóng cổng:
 
@@ -168,17 +169,24 @@ Invoke-RestMethod http://localhost:5080/api/health/deps
 ```
 
 Cả hai endpoint health cần trả `Healthy`, trang web trả HTTP `200`. Kiểm tra
-inference thật bằng ảnh PNG có sẵn trong repository:
+inference thật bằng ảnh có sẵn trong repository (ảnh lá cà chua trả `200`, ảnh lá
+lúa trả `422` với `UNSUPPORTED_SPECIES`):
 
 ```powershell
-curl.exe --fail --max-time 60 --form 'file=@frontend/public/images/rice-leaf-cutout.png;type=image/png' http://localhost:8000/predict
+curl.exe --fail --max-time 60 --form 'file=@frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg;type=image/jpeg' http://localhost:8000/predict
+curl.exe --max-time 60 --form 'file=@frontend/src/assets/banner-leaves/rice-leaf-cutout.png;type=image/png' http://localhost:8000/predict
 ```
 
-Workflow CI kiểm tra compound label thuộc mapping 59 lớp, confidence trong
-`[0,1]` và ba nhóm cây dự đoán. Ảnh này chỉ kiểm tra model chạy và hợp đồng HTTP;
+Workflow CI kiểm tra nhãn thuộc 10 lớp cà chua (`0–9`) của GSMOCNN v8, confidence
+trong `[0,1]`, một nhóm cây `Ca_chua`, và ca ảnh lá lúa bị từ chối qua cả FastAPI
+lẫn Next.js proxy. Ảnh này chỉ kiểm tra model chạy và hợp đồng HTTP;
 không phải dữ liệu test để đánh giá độ chính xác hoặc nghiệm thu E2E.
 
-Nguồn artifact CI là [gói model trên Google Drive](https://drive.usercontent.google.com/download?id=1G7xkhJE-ZXVIXHoBn11wbSZayQk1Cm6V&export=download&authuser=0&confirm=t).
+Từ AGRI-200, CI tải checkpoint GSMOCNN v8 từ Hugging Face theo revision đã khóa
+và kiểm SHA-256 (xem [plan v8](../plans/AGRI-200-gsmocnn-v8-plan.md)). Phần dưới
+đây là quy trình artifact ConvNeXt-Tiny cũ, giữ cho thí nghiệm và rollback.
+
+Nguồn artifact ConvNeXt trước đây là [gói model trên Google Drive](https://drive.usercontent.google.com/download?id=1G7xkhJE-ZXVIXHoBn11wbSZayQk1Cm6V&export=download&authuser=0&confirm=t).
 Gói RAR có prefix `ai/checkpoints/`; workflow giải nén riêng checkpoint và mapping
 vào `ai/models/checkpoints/`, không đưa báo cáo training vào image.
 
@@ -190,8 +198,9 @@ Kiểm tra artifact local ngày 2026-10-09:
 | Plant checkpoint | `d071c13d14ef573430b38674647e5ebfce0b5d3f4bd7099d7e815549073178ea` |
 | Disease checkpoint | `d21d8d6efd3c66e36ce166bfdb03bf0f017a0452ee07508df82e49ca42d429b9` |
 
-Archive tải được và hai checkpoint giải nén khớp bản local. Mapping gồm 10 cây,
-44 nhãn bệnh và 59 cặp cây–bệnh v1.4. Sau khi khởi động lại Docker Desktop,
+Archive tải được và hai checkpoint giải nén khớp bản local. Mapping ConvNeXt gồm
+10 cây, 44 nhãn bệnh và 59 cặp cây–bệnh v1.4 (dùng cho thí nghiệm; catalog dataset
+trong DB hiện chỉ còn 10 cặp cà chua). Sau khi khởi động lại Docker Desktop,
 ba image đã build thành công. Stack thử riêng đã chạy inference thật qua CLI,
 FastAPI, backend và upload từ Chromium; ảnh và lịch sử được lưu/đọc/xóa trong
 database thử. Thiếu checkpoint hoặc dừng AI trả 503, không fallback mock.
@@ -226,6 +235,11 @@ powershell -NoProfile -File .agents/commands/verify_database.ps1
 
 # Dọn ảnh hết hạn, giữ lịch sử và snapshot; lịch chạy tự động chưa cấu hình
 docker compose run --rm --no-deps backend --expire-images
+
+# Nạp thuốc và kiến thức cà chua đã được duyệt: dry-run trước (không ghi gì), rồi bỏ --dry-run để ghi thật.
+# Cần đã chạy --migrate. Hướng dẫn duyệt và mã băm: database/content/README.md
+# Quy trình đầy đủ cho DB chính: docs/docker_database_guide.md mục 5
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json --dry-run
 
 # Xem log gần nhất
 docker compose logs --tail 100 backend frontend postgres

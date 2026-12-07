@@ -1,6 +1,28 @@
 # AgriVision AI skills
 
-Read the root `AGENTS.md`, relevant `.agents/rules/` files and the complete matching `SKILL.md` before using a skill. For UI work, also read `DESIGN.md` first. Apply only skills relevant to the task, not this entire collection on every turn.
+Read the root `AGENTS.md`, relevant `.agents/rules/` files and the complete matching `SKILL.md` before using a skill. For a `SKILL.md` over about 300 lines (`design-taste-frontend`, `coding-standards`, `api-design`, `docker-patterns`, `pytorch-patterns`, `test-driven-development`), read its front matter, overview/table of contents and every section relevant to the task instead of skipping it. For UI work, also read `DESIGN.md` first. Apply only skills relevant to the task, not this entire collection on every turn.
+
+## Skill sets by task
+
+Pick every row that matches the task; a combined task (for example a content import plus live tests and a UI scan) uses the union of its rows.
+
+| Task | Skills to read |
+| --- | --- |
+| Any code change | `coding-standards`, `test-driven-development` for new or changed behavior |
+| Frontend/React change | Above + `react-best-practices`, `DESIGN.md`; `shadcn` or `vercel-composition-patterns` when touching components or their APIs |
+| Backend (.NET) change | Above + `aspnet-core`; `api-design` when a route or DTO changes |
+| Bug, failing test or unexpected behavior | `systematic-debugging` before proposing a fix; `gh-fix-ci` for failing GitHub Actions checks |
+| UI audit or browser verification | `webapp-testing`, `qa-testing` (guides `exploratory-testing`, `playwright-automation`, `accessibility-testing`), `impeccable` (review-only) |
+| Database migration, seed or content import | `qa-testing` (guide `database-testing`), `docker-patterns` for Compose stacks |
+| Test planning or reviewing tests | `qa-testing` |
+| Docker/Compose or CI infrastructure | `docker-patterns`, `devops-iac-engineer` |
+| Model training or evaluation | `pytorch-patterns` |
+| Security review (explicit request) | `security-best-practices` (`aspnet-core` references for .NET) |
+| Staging or committing (explicit request) | `git-commit` |
+
+Checkpoints: read `verification-before-completion` before claiming work is done, before writing to a non-isolated database, and before proposing a commit or PR.
+
+Codex review: route a requested Codex review through the `codex:rescue` skill (subagent `codex:codex-rescue`), read-only unless edits were requested, and ask for a first line stating whether blocking (High/Medium) issues exist. Verify each reported finding before acting on it.
 
 ## Repository-local collection
 
@@ -25,6 +47,7 @@ The repository skill collection was curated and deduplicated on 2026-10-13. Dupl
 | Skill | Use when | Source |
 | --- | --- | --- |
 | [coding-standards](coding-standards/SKILL.md) | Every code change; readability and project conventions | Existing repository skill, preserved |
+| [qa-testing](qa-testing/SKILL.md) | Planning, writing, running or reviewing QA tests; routes to 25 bundled guides (E2E, API, database, accessibility, visual, exploratory) | See [installed_skills.json](installed_skills.json) |
 | [git-commit](git-commit/SKILL.md) | The user explicitly requests staging or committing | Existing repository skill, preserved |
 | [shadcn](shadcn/SKILL.md) | Inspecting, composing or maintaining shadcn/Radix components | [shadcn/ui](https://github.com/shadcn/ui/tree/97ddbf4274ed09d02aa7fd34375f2cf1e48cbbf0/skills/shadcn) |
 | [vercel-composition-patterns](vercel-composition-patterns/SKILL.md) | Refactoring complex React component APIs or shared state | [Vercel](https://github.com/vercel-labs/agent-skills/tree/063bee94c3f4df8453406c830b0a7df0f2860278/skills/composition-patterns) |

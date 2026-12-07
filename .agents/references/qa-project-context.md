@@ -4,7 +4,7 @@ Recorded 2026-10-17; QA modules are now bundled under .agents/skills/qa-testing/
 
 ## Product
 
-AgriVision AI is a web application for farmers and agriculture students to classify leaf conditions. Since AGRI-200, new diagnoses cover tomato leaves only (GSMOCNN v8); the multi-plant catalog and history remain. Scope is classification, not detection, segmentation, severity estimation, LLMs or RAG. Preserve dataset v1.4, the agreed 59-class mapping, fixed splits and metric semantics.
+AgriVision AI is a web application for farmers and agriculture students to classify leaf conditions. Since AGRI-200, new diagnoses cover tomato leaves only (GSMOCNN v8); the dataset catalog is tomato-only (migration TomatoOnlyCatalog removed the nine other dataset plants and keeps plants with other names; their history stays readable from stored snapshots). Scope is classification, not detection, segmentation, severity estimation, LLMs or RAG. Preserve dataset v1.4, the 59-class mapping, fixed splits and metric semantics for the ConvNeXt-Tiny experiments only.
 
 Critical journeys to test as their implementation becomes available:
 
