@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AnalysisResultCard } from '@/components/diagnosis/AnalysisResultCard';
+import { mapPredictionResult } from '@/services/predictionApi';
 import { successfulPrediction } from '../../helpers/prediction';
 
 const medicine = {
@@ -177,6 +178,32 @@ describe('AnalysisResultCard', () => {
     expect(screen.queryByRole('heading', { name: 'Khuyến nghị xử lý' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Thuốc bảo vệ thực vật tham khảo' })).toBeNull();
     expect(screen.getByRole('link', { name: /Xem tài liệu kiến thức/ })).toBeVisible();
+  });
+
+  it('hides treatment advice for the healthy class even when its display name was edited', () => {
+    const pair = successfulPrediction.dto.predictedPlantDisease;
+    const dto = {
+      ...successfulPrediction.dto,
+      predictedPlantDisease: {
+        ...pair,
+        className: 'Ca_chua___Khoe_manh',
+        classIndex: 4,
+        disease: {
+          ...pair.disease,
+          name: 'Khoe_manh',
+          vietnameseName: 'Lá bình thường',
+          conditionType: 'Healthy',
+        },
+      },
+    };
+    render(
+      <AnalysisResultCard
+        analysisResult={{ ...successfulPrediction, dto, diagnosis: mapPredictionResult(dto) }}
+        isLoading={false}
+      />,
+    );
+    expect(screen.queryByRole('heading', { name: 'Khuyến nghị xử lý' })).toBeNull();
+    expect(screen.getByText(/theo dõi định kỳ các lá khác/)).toBeVisible();
   });
 
   it('shows the catalog description, including the healthy-leaf scope note', () => {

@@ -25,6 +25,7 @@ export interface DiseaseDto {
   symptoms: string | null;
   treatment: string | null;
   prevention: string | null;
+  conditionType?: string | null;
   isActive: boolean;
   createdAt: string;
 }

@@ -216,6 +216,42 @@ describe('createPrediction', () => {
     ]);
   });
 
+  it.each([
+    ['catalog metadata, no Vietnamese name', 'Healthy', null, true],
+    ['catalog metadata, renamed display label', 'Healthy', 'Lá bình thường', true],
+    ['catalog metadata over a misleading label', 'Disease', 'Khỏe mạnh', false],
+    ['older snapshot without metadata', undefined, null, true],
+  ])('decides a healthy leaf from %s', (_case, conditionType, vietnameseName, expected) => {
+    const pair = {
+      ...successfulResponse.predictedPlantDisease,
+      className: 'Ca_chua___Khoe_manh',
+      classIndex: 4,
+      disease: {
+        ...successfulResponse.predictedPlantDisease.disease,
+        name: 'Khoe_manh',
+        vietnameseName,
+        conditionType,
+      },
+    };
+    const diagnosis = mapPredictionResult({
+      ...successfulResponse,
+      predictedPlantDisease: pair,
+      predictionDetails: [
+        { classIndex: 4, className: 'Ca_chua___Khoe_manh', confidence: 0.94, plantDisease: pair },
+      ],
+    } as never);
+
+    expect(diagnosis.isHealthy).toBe(expected);
+    expect(diagnosis.top_predictions[0].isHealthy).toBe(expected);
+    // Without Top-K rows the single fallback entry follows the same decision.
+    const withoutDetails = mapPredictionResult({
+      ...successfulResponse,
+      predictedPlantDisease: pair,
+      predictionDetails: [],
+    } as never);
+    expect(withoutDetails.top_predictions[0].isHealthy).toBe(expected);
+  });
+
   it('maps recommended medicines and the plant id, and ignores malformed or missing items', () => {
     const medicine = {
       medicineId: 'm1',
@@ -480,6 +516,16 @@ describe('prediction history requests', () => {
             confidence: 0.8,
             createdAt: '2026-09-27T10:00:00Z',
           },
+          {
+            id: 'two',
+            imagePath: '/leaf.jpg',
+            plantName: 'Ca_chua',
+            plantVietnameseName: 'Cà chua',
+            diseaseName: 'Khoe_manh',
+            diseaseVietnameseName: 'Lá bình thường',
+            confidence: 0.9,
+            createdAt: '2026-09-27T10:00:00Z',
+          },
         ],
       }),
     });
@@ -495,7 +541,10 @@ describe('prediction history requests', () => {
       plant: 'Cà chua',
       prediction: 'Cháy lá sớm',
       confidence: 0.8,
+      isHealthy: false,
     });
+    // History has no condition type, so the canonical disease name marks a healthy leaf whatever its label.
+    expect(items[1]).toMatchObject({ prediction: 'Lá bình thường', isHealthy: true });
   });
 
   it('surfaces backend errors when loading a prediction', async () => {

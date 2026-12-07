@@ -98,7 +98,19 @@ const predictionUrl = `${configuredBaseUrl}/api/predictions`;
 
 function isHealthyLabel(label: string): boolean {
   const normalized = label.toLocaleLowerCase('vi');
-  return normalized.includes('healthy') || normalized.includes('khỏe');
+  return (
+    normalized.includes('healthy') ||
+    normalized.includes('khỏe') ||
+    normalized.includes('khoe_manh')
+  );
+}
+
+// The catalog's condition type decides, since display names can be edited or left empty.
+// Older snapshots without it fall back to the canonical class and disease names.
+function isHealthyPair(pair: PlantDiseaseDto | null, className: string, label: string): boolean {
+  const condition = pair?.disease.conditionType;
+  if (condition && condition !== 'Unknown') return condition === 'Healthy';
+  return [className, pair?.disease.name ?? '', label].some(isHealthyLabel);
 }
 
 function getConfidenceCategory(confidence: number): DiagnosisResult['confidenceCategory'] {
@@ -121,13 +133,14 @@ function mapTopPredictions(
   details: PredictionDetailDto[],
   fallbackLabel: string,
   fallbackConfidence: number,
+  fallbackIsHealthy: boolean,
 ): TopPrediction[] {
   if (details.length === 0) {
     return [
       {
         label: fallbackLabel,
         confidence: fallbackConfidence,
-        isHealthy: isHealthyLabel(fallbackLabel),
+        isHealthy: fallbackIsHealthy,
       },
     ];
   }
@@ -142,7 +155,7 @@ function mapTopPredictions(
       plant,
       label,
       confidence: detail.confidence,
-      isHealthy: isHealthyLabel(label),
+      isHealthy: isHealthyPair(detail.plantDisease, detail.className, label),
     };
   });
 }
@@ -190,6 +203,11 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
   const disease = dto.predictedPlantDisease.disease;
   const plantLabel = plant.vietnameseName ?? plant.name;
   const diseaseLabel = disease.vietnameseName ?? disease.name;
+  const isHealthy = isHealthyPair(
+    dto.predictedPlantDisease,
+    dto.predictedPlantDisease.className,
+    diseaseLabel,
+  );
 
   return {
     id: dto.id,
@@ -202,11 +220,16 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
     recommendedMedicines: mapRecommendedMedicines(dto.recommendedMedicines),
     confidence: dto.confidence,
     confidenceCategory: getConfidenceCategory(dto.confidence),
-    top_predictions: mapTopPredictions(dto.predictionDetails, diseaseLabel, dto.confidence),
+    top_predictions: mapTopPredictions(
+      dto.predictionDetails,
+      diseaseLabel,
+      dto.confidence,
+      isHealthy,
+    ),
     originalImageUrl: dto.imagePath,
     gradcam_url: '',
     severity: null,
-    isHealthy: isHealthyLabel(disease.name) || isHealthyLabel(diseaseLabel),
+    isHealthy,
     modelVersion: 'convnext-tiny-backend',
   };
 }
