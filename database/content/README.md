@@ -1,6 +1,6 @@
 # Nội dung thuốc BVTV và kiến thức cho cà chua (9 bệnh và lá khỏe mạnh)
 
-`tomato_catalog_content.json` là bản nháp có nguồn (66 mục: 10 bệnh, 23 thuốc, 23 công dụng thuốc, 10 tài liệu). Mọi mục đang ở `review.status: "draft"`. Lệnh import chỉ ghi mục đã được **người thật** duyệt đúng phiên bản nội dung.
+`tomato_catalog_content.json` là nội dung có nguồn (66 mục: 10 bệnh, 23 thuốc, 23 công dụng thuốc, 10 tài liệu). Trạng thái duyệt và mã băm hiện hành của từng mục nằm trong [review_hashes_2026-12-07.md](review_hashes_2026-12-07.md). Lệnh import chỉ ghi mục đã được **người thật** duyệt đúng phiên bản nội dung.
 
 ## Cách duyệt một mục
 
@@ -44,3 +44,5 @@ docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend 
 ```
 
 Chạy lại lần hai phải báo `0 changes`. Mã thoát: `0` thành công, `1` lỗi (có thông báo, DB không đổi), `2` sai cú pháp.
+
+Quy trình đầy đủ cho DB chính (backup, `--migrate`, dry-run, nạp, kiểm tra UI, hoàn tác): [docker_database_guide.md mục 5](../../docs/docker_database_guide.md#5-chạy-lại-db-chính-khi-đã-đổi-catalog-và-migration).

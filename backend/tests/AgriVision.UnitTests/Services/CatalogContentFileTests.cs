@@ -47,12 +47,12 @@ public class CatalogContentFileTests
     }
 
     [Fact]
-    public void Parse_RepositoryDraft_IsValidAndEntirelyPending()
+    public void Parse_RepositoryContent_IsValidAndEntirelySigned()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory != null && !System.IO.File.Exists(Path.Combine(directory.FullName, "database", "content", "tomato_catalog_content.json")))
             directory = directory.Parent;
-        directory.Should().NotBeNull("the draft content file is tracked in the repository");
+        directory.Should().NotBeNull("the content file is tracked in the repository");
 
         var result = CatalogContentFile.Parse(System.IO.File.ReadAllText(Path.Combine(directory!.FullName, "database", "content", "tomato_catalog_content.json")));
 
@@ -66,7 +66,7 @@ public class CatalogContentFileTests
         content.EntryCount.Should().Be(66);
         var all = content.Diseases.Select(d => d.Review).Concat(content.Medicines.Select(m => m.Review))
             .Concat(content.Medicines.SelectMany(m => m.Uses).Select(u => u.Review)).Concat(content.Documents.Select(d => d.Review)).ToList();
-        all.Should().OnlyContain(r => !r.Approved && r.PendingReason == "draft");
+        all.Should().OnlyContain(r => r.Approved && r.PendingReason == null, "every entry is signed by the human reviewer");
         all.Select(r => r.Hash).Distinct().Should().HaveCount(66, "every entry has its own hash");
     }
 
