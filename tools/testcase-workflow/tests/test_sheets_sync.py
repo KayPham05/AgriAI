@@ -393,3 +393,65 @@ class SheetsSyncTests(unittest.TestCase):
             self.assertEqual([r[0] for r in tabs[original_tab] if r], ["API-MOVE-01"])
             self.assertEqual(tabs[original_tab][15][10:13], ["Passed", "Manual", "Historical evidence"])
             self.assertEqual(tabs[new_tab][15][0], "[Moved] API-MOVE-01")
+
+    def test_sync_rejects_reserved_manual_e2e_tab_from_active_registry_and_snapshots(self):
+        sheets_cfg = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]
+        test_sheets = {"api": sheets_cfg["api"], "screen": sheets_cfg["screen"]}
+        clean_case = normalize_case({
+            "id": "WEB-PRED-01", "kind": "screen", "tab": "WEB-DIAG-01 Diagnosis",
+            "name": "Clean screen case", "expected": "ok", "execution": "Auto",
+        })
+        poisoned_case = normalize_case({
+            "id": "WEB-PRED-01", "kind": "screen", "tab": "  manual   e2e ",
+            "name": "Poisoned screen case", "expected": "ok", "execution": "Auto",
+        })
+        snapshot_poison = {
+            "id": "WEB-PRED-01", "kind": "screen", "detail_tab": "Manual E2E", "tab": "Manual E2E",
+        }
+        scenarios = [
+            ("active registry", [poisoned_case], {"cases": {}, "pending": []}, "active registry"),
+            ("previous snapshot", [clean_case], {"cases": {"WEB-PRED-01": snapshot_poison}, "pending": []}, "previous snapshot/state"),
+            ("pending snapshot", [clean_case], {"cases": {"WEB-PRED-01": clean_case}, "pending": [snapshot_poison]}, "pending snapshot"),
+        ]
+        for label, active_cases, snapshot_payload, expected_source in scenarios:
+            with self.subTest(source=label), tempfile.TemporaryDirectory() as tmpdir:
+                tmp_state = Path(tmpdir) / "state.json"
+                with (
+                    patch("tcworkflow.registry.state.STATE", tmp_state),
+                    patch("tcworkflow.registry.loader.load_cases", return_value=active_cases),
+                    patch("tcworkflow.registry.loader.load_sheets", return_value=test_sheets),
+                    patch("tcworkflow.registry.loader.KINDS", {"api", "screen"}),
+                    patch("tcworkflow.sheets.sync.SheetsClient") as factory,
+                    patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}),
+                ):
+                    client = factory.return_value
+                    client.load_sync_snapshot.return_value = snapshot_payload
+                    with self.assertRaisesRegex(ValueError, rf"WEB-PRED-01.*{expected_source}.*reserved tab"):
+                        sync(dry_run=False, write_sheets=True)
+                    client.save_sync_snapshot.assert_not_called()
+                    client.ensure_sheet.assert_not_called()
+                    client.batch_update.assert_not_called()
+                    client.batch_requests.assert_not_called()
+                    if label == "active registry":
+                        factory.assert_not_called()
+                        with self.assertRaisesRegex(ValueError, rf"WEB-PRED-01.*{expected_source}.*reserved tab"):
+                            sync(dry_run=True, write_sheets=False)
+
+    def test_sync_requires_valid_reserved_tab_config_before_opening_sheets(self):
+        for body in (None, "{", "{}", '{"reserved_tabs": "Report bug"}', '{"reserved_tabs": [1]}'):
+            with self.subTest(config=body), tempfile.TemporaryDirectory() as tmpdir:
+                config = Path(tmpdir)
+                (config / "sheets.json").write_bytes((CONFIG / "sheets.json").read_bytes())
+                if body is not None:
+                    (config / "naming-rules.json").write_text(body, encoding="utf-8")
+                case = normalize_case({"id": "API-1", "kind": "api", "tab": "Report bug"})
+                with (
+                    patch("tcworkflow.registry.state.STATE", config / "state.json"),
+                    patch("tcworkflow.registry.loader.CONFIG", config),
+                    patch("tcworkflow.registry.loader.load_cases", return_value=[case]),
+                    patch("tcworkflow.sheets.sync.SheetsClient", side_effect=AssertionError("opened Sheets client")) as factory,
+                    patch.dict("os.environ", {"AGRIVISION_WRITE_SHEETS": "true"}),
+                ):
+                    with self.assertRaisesRegex(ValueError, "naming-rules.json"):
+                        sync(dry_run=False, write_sheets=True)
+                    factory.assert_not_called()

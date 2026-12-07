@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Branch:** `AGRI-145-api-coverage-follow-up` | **Pull request:** [PR #92](https://github.com/KayPham05/AgriAI/pull/92) | **PR đợt tách:** [#91 đã merge](https://github.com/KayPham05/AgriAI/pull/91).
-- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** Ready for PR.
-- **Next / Blocker** — Chờ hai gate trên commit sửa review, phê duyệt backend và nghiệm thu Sheets sau merge.
+- **Branch:** `AGRI-145-testcase-registry-consolidation` | **Pull request:** chưa mở | **PR trước:** [#92](https://github.com/KayPham05/AgriAI/pull/92), [#91 đã merge](https://github.com/KayPham05/AgriAI/pull/91).
+- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** In Progress.
+- **Next / Blocker** — B1 gom registry đã kiểm chứng local; chờ cho phép commit, push và mở PR.
 
 ## Log
 
@@ -341,6 +341,30 @@
 - **Changed** — Siết bằng chứng commit journal và kiểm mã HTTP của ca GetMe sau đăng ký.
 - **Verified** — **318/318** xUnit, **85/85** bản ghi API, **168/168** workflow unittest và **9/9** Git hook đạt. Ba ca mục tiêu bắt được đúng hai sai lệch mô phỏng. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Remaining** — Chờ hai gate, phê duyệt backend, publish và readback sau merge.
+
+### [2026-12-02 10:25 +07:00] Sửa guard Bước 1 sau review
+
+- **Changed** — Sửa validation cấu hình tab dành riêng, đường dẫn Vitest, ca âm Vitest và allowlist theo đường dẫn Git đầy đủ.
+- **Verified** — **174/174** workflow unittest, `compileall`, `git diff --check` và dry-run state sạch với **129 ID giữ nguyên**. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Bước 2, GitHub Actions và nghiệm thu Sheets live.
+
+### [2026-12-02 10:40 +07:00] Gom API shard và dọn fixture Bước 2
+
+- **Changed** — Gom 34 ca vào bốn shard chuẩn, gỡ bốn file legacy và cập nhật rule. Giữ kiểm tra publish bằng fixture 6 ca registry và thay các số đếm theo đợt bằng kiểm tra cấu trúc.
+- **Verified** — Đối chiếu 129 ID với `b9d9d51` khớp từng trường, dry-run state sạch **0 thêm, 0 di chuyển, 0 ngừng dùng**, **169/169** unittest đạt. Workbook mới đổi 8 vị trí tab và thứ tự dòng trong 5 tab. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Xác minh CI và Sheets theo quy trình publish trên `main`.
+
+### [2026-12-02 13:03 +07:00] Kiểm chứng phạm vi commit workflow v4
+
+- **Changed** — Chuẩn bị commit Bước 2 cùng các guard Bước 1 và bằng chứng liên quan.
+- **Verified** — **169/169** workflow unittest và `compileall` đạt trên bản sao code đã stage. Registry khớp đủ 129 ca và dry-run state sạch có **0 thêm, 0 di chuyển, 0 ngừng dùng**. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Xác minh CI và nghiệm thu Sheets sau publish trên `main`.
+
+### [2026-12-07 22:20 +07:00] Đưa gom registry lên `main` mới (B1)
+
+- **Changed** — Áp `83ef92f` lên `main` `0dfcff1` trên nhánh mới, giải conflict `AGENTS.md`; không kèm guard `AA:AS` (D3).
+- **Verified** — `compileall`, workflow unittest **169/169**, `ApiManifestMappingTests` **5/5**, `git diff --check`; dry-run state cô lập với baseline `0dfcff1` **129 unchanged, 0 thêm/di chuyển/ngừng dùng**; Codex review không chặn. Unrun: `dotnet test` đầy đủ, Vitest, Playwright, CI. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Commit, push, mở PR khi được phép; CI và phê duyệt.
 
 ## Còn lại
 
