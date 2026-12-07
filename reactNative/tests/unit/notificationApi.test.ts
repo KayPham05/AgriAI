@@ -1,4 +1,4 @@
-import { loadNotifications, updateAllNotifications } from '@/features/notifications/notificationApi';
+import { loadNotifications, markNotificationRead, updateAllNotifications } from '@/features/notifications/notificationApi';
 import type { AccountDependencies } from '@/features/account/accountApi';
 
 const item = { id: '10000000-0000-4000-8000-000000000001', message: 'Thông báo từ project', imageId: null, createdAt: '2026-11-29T08:00:00Z', readAt: null, kind: 'AccountRestored' };
@@ -38,5 +38,17 @@ describe('private notification API contract', () => {
   it('never reports an update as successful on a server error', async () => {
     const { deps } = dependencies(reply(null, 503));
     expect(await updateAllNotifications(true, deps)).toMatchObject({ kind: 'error' });
+  });
+  it('marks a single notification as read using PUT /{id}/read and rejects non-GUID ids', async () => {
+    const { deps, request } = dependencies(reply(null, 204));
+    expect(await markNotificationRead(item.id, deps)).toEqual({ kind: 'updated' });
+    expect(request).toHaveBeenCalledWith(
+      `https://api.example.test/api/users/notifications/${item.id}/read`,
+      expect.objectContaining({ method: 'PUT', credentials: 'omit' }),
+    );
+
+    const invalid = dependencies(reply(null, 204));
+    expect(await markNotificationRead('not-a-guid', invalid.deps)).toMatchObject({ kind: 'error' });
+    expect(invalid.request).not.toHaveBeenCalled();
   });
 });

@@ -175,3 +175,9 @@ The final mobile worktree passed all 398 Jest tests across 57 suites, TypeScript
 Android verification covers the screens and paths recorded above. The final trial photo transition and iOS runtime remain unverified on hardware. GitHub Actions has not run against these local commits.
 
 The merge simulation against remote mobile base `be029a0` found conflicts in the mobile lockfile, root layout, and Account, Catalog and Diagnosis screens. The app checks above ran on the local branch before integrating that base.
+
+## Mobile base integration — 2026-12-08
+
+Resolved the five conflicts with `be029a0` in an isolated worktree. The root layout retains the Gluestack and UniWind setup and nests the AGRI-183 session farewell inside its existing session provider. The new base supplies the tab dock and notification popover. The Account, Catalog and Diagnosis entry screens retain their AGRI-183 layouts and navigation. The lockfile keeps the base versions and adds the already-pinned camera and image-validation dependencies with the shared Expo peer snapshot.
+
+A clean frozen install passed on Linux with pnpm 10.34.5. All 404 Jest tests across 58 suites passed, together with typecheck, full mobile lint, Android and iOS bundle exports, and the PR diff whitespace and secret checks. Expo dependency validation ran offline. Android and iOS device runtime and remote GitHub Actions were not run for this merge.

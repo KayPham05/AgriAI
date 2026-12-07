@@ -1,5 +1,7 @@
 # AGRI-183 — Mobile catalog
 
+- 2026-12-08 resolved the five conflicts with mobile base `be029a0`, preserving the shared shell and the AGRI-183 screens. The clean Linux install, 404 tests, lint, typecheck and both bundles passed. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#mobile-base-integration--2026-12-08).
+
 - 2026-12-07 verified the local delivery with 398 Jest tests, typecheck, lint, Android and iOS exports, commitlint and a staged-patch secret scan. [Evidence and limits](../../reports/AGRI-183/mobile-readiness-follow-up.md#local-delivery--2026-12-07).
 
 - 2026-12-07 redesigned the account screen with an editable profile card, actual count shortcuts and grouped navigation. Removed the Settings entry from that screen. [Evidence](../../reports/AGRI-183/mobile-readiness-follow-up.md#account-layout).

@@ -6,3 +6,9 @@ import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Easing, Im
 void [AccessibilityInfo, ActivityIndicator, Animated.Value, Animated.View, Animated.timing, BackHandler, Easing, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, View];
 
 jest.mock('react-native-safe-area-context', () => mockSafeAreaContext);
+
+jest.mock('uniwind', () => ({
+  Uniwind: {
+    setTheme: jest.fn(),
+  },
+}));

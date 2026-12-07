@@ -8,7 +8,13 @@ import { fetchRecentPredictions } from '@/features/home/fetchRecentPredictions';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
 
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-router', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  return {
+    router: { push: jest.fn(), replace: jest.fn() },
+    useFocusEffect: (effect: () => void | (() => void)) => React.useEffect(effect, [effect]),
+  };
+});
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn(),
 }));

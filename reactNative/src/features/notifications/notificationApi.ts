@@ -44,3 +44,12 @@ export async function updateAllNotifications(dismiss: boolean, deps: AccountDepe
     return response.status === 204 ? { kind: 'updated' } as const : unavailable;
   });
 }
+
+export async function markNotificationRead(id: string, deps: AccountDependencies): Promise<{ kind: 'updated' } | AccountFailure> {
+  if (!guid.test(id)) return unavailable;
+  return authorized(deps, async ({ request }) => {
+    const response = await request(`/api/users/notifications/${encodeURIComponent(id)}/read`, 'PUT');
+    if (response.status === 401) return { kind: 'expired' } as const;
+    return response.status === 204 ? { kind: 'updated' } as const : unavailable;
+  });
+}
