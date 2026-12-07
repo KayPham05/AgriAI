@@ -243,7 +243,7 @@ class ConfigContractTests(unittest.TestCase):
         cases = load_cases()
         naming_rules = json.loads((ROOT / "tools" / "testcase-workflow" / "config" / "naming-rules.json").read_text(encoding="utf-8"))
         reserved_tabs = {normalize_tab_name(name).casefold() for name in naming_rules["reserved_tabs"]}
-        self.assertTrue({"manual e2e", "_agrivision sync state"} <= reserved_tabs)
+        self.assertTrue({"manual e2e", "_agrivision sync state", "bug list", "run history"} <= reserved_tabs)
         self.assertEqual(naming_rules.get("screen_e2e"), "WEB-E2E-<AREA>")
         placeholders = {"System under test is available", "Configured fixture/input", "Execute configured testcase"}
 

@@ -58,7 +58,8 @@ Name every new file by **permanent domain or subsystem concern**.
 
 - **Stable IDs:** Never rename an existing `id` casually. Sheets sync has no rename identity — renaming executes as **DELETE old ID + ADD new ID** (archives/orphans the old row, resets status to `Not run`, breaks groups/docs/history).
 - **Protected & formatted tabs:**
-  - Never target any tab matching `config/naming-rules.json["reserved_tabs"]` (`Report`, `Report bug`, `Overview`, `Template`, `Template Mẫu`, `Manual E2E`, `_AgriVision Sync State`) after `normalize_tab_name` + case-folding.
+  - Never target any tab matching `config/naming-rules.json["reserved_tabs"]` (`Report`, `Report bug`, `Overview`, `Template`, `Template Mẫu`, `Manual E2E`, `_AgriVision Sync State`, `Bug List`, `Run History`) after `normalize_tab_name` + case-folding.
+  - `Bug List` is filled by hand from Jira; sync never writes it. `Run History` is append-only: `sync.py` never writes it, and only a dedicated run-history writer (spec S4, not implemented yet) may append rows.
   - `tcworkflow/sheets/sync.py` blocks reserved tabs at runtime across **all three sources** — active registry (`cases`), `previous_cases` (`snapshot["cases"]` / local `state["cases"]` / git), and `pending_cases` (`snapshot["pending"]`) — **before the first Sheets write** (preventing both destination writes and archive writes to protected tabs like `Manual E2E`).
   - Keep tab names `<= 100` chars (`normalize_tab_name` truncates with a SHA1 suffix above 100) and match the enforced `(kind, runner)` tab pattern (`API-*`, `WEB-*` / `WEB-E2E-*`).
   - Every case sharing a `tab` **MUST** have the exact same `summary_name` (the first loaded case wins).
@@ -148,7 +149,7 @@ Name every new file by **permanent domain or subsystem concern**.
 |---|---|---|
 | Root layout, Python caps, `config/cases/*.json <= 1,000L`, stdlib registry, `runners ↛ sheets` | **Python `workflow-smoke`** (`test_config_contracts.py`, `test_registry_loader.py`) | Also keep `sheets ↛ runners` and `tcworkflow ↛ CLI/tests` |
 | **Strict Allowlist** for `config/` and case shards, no JSON under `tests/helpers/`, banned PR/wave filenames across `{config/cases,tcworkflow,tests}/`, single-`kind` per file | **Python `workflow-smoke`** (`test_config_contracts.py`) | Update `ALLOWED_CASE_FILES` (and `REQUIRED_CASE_FILES` if replacing a root) only with explicit user approval |
-| Reserved tabs (incl. `Manual E2E` & `_AgriVision Sync State`, normalized/case-insensitive) | **Runtime `sync.py`** (active registry, `snapshot["cases"]`/state, `snapshot["pending"]`) **+ Python `workflow-smoke`** | Keep `WEB-DIAG-01 Diagnosis` template tab intact |
+| Reserved tabs (incl. `Manual E2E`, `_AgriVision Sync State`, `Bug List` & `Run History`, normalized/case-insensitive) | **Runtime `sync.py`** (active registry, `snapshot["cases"]`/state, `snapshot["pending"]`) **+ Python `workflow-smoke`** | Keep `WEB-DIAG-01 Diagnosis` template tab intact |
 | `(kind, runner)` tab naming patterns (`API-*`, `WEB-*`, `WEB-E2E-*`) | **Python `workflow-smoke`** (`test_config_contracts.py`) | Keep `naming-rules.json` aligned when introducing a new tab format |
 | `groups.api == dotnet`, unique C# selectors and static `[InlineData]` counts, Playwright registry/group/specification/source bijection, `overlap = 0`, Vitest group parity and source path coverage | **Python `workflow-smoke`** (`test_config_contracts.py`) | Verify result counts at runtime for theories backed by dynamic data |
 | `api_manifest.json` ↔ `[Trait("ApiCase")]` parity & runtime controller routes | **`.NET ApiTests`** (`ApiManifestMappingTests` no-Docker; `ApiManifestTests` **requires Docker**) | Never delete a route entry in `api_manifest.json` while the controller endpoint exists |

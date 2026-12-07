@@ -3,6 +3,7 @@ from tests.helpers.sync_fixtures import (
     make_sync_reconstructs_previous_cases_from_git_when_state_empty_and_marks_deprecated_rows,
 )
 from tests.helpers.sync_fixtures import make_style_sync_client
+from copy import deepcopy
 import json
 import re
 import tempfile
@@ -10,12 +11,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tcworkflow.registry.loader import CONFIG, normalize_case
+from tcworkflow.registry.loader import CONFIG, normalize_case, normalize_tab_name
 from tcworkflow.sheets.rows import build_sheet_row
 from tcworkflow.sheets.sync import sync
 
 
 from tests.helpers.fake_sheets import SyncSnapshotFixture
+from tests.helpers.fixtures import ApiSheetsHarness
 
 
 class SheetsSyncTests(unittest.TestCase):
@@ -403,27 +405,27 @@ class SheetsSyncTests(unittest.TestCase):
             self.assertEqual(tabs[original_tab][15][10:13], ["Passed", "Manual", "Historical evidence"])
             self.assertEqual(tabs[new_tab][15][0], "[Moved] API-MOVE-01")
 
-    def test_sync_rejects_reserved_manual_e2e_tab_from_active_registry_and_snapshots(self):
+    def test_sync_rejects_reserved_tabs_from_active_registry_and_snapshots(self):
         sheets_cfg = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]
         test_sheets = {"api": sheets_cfg["api"], "screen": sheets_cfg["screen"]}
         clean_case = normalize_case({
             "id": "WEB-PRED-01", "kind": "screen", "tab": "WEB-DIAG-01 Diagnosis",
             "name": "Clean screen case", "expected": "ok", "execution": "Auto",
         })
-        poisoned_case = normalize_case({
-            "id": "WEB-PRED-01", "kind": "screen", "tab": "  manual   e2e ",
-            "name": "Poisoned screen case", "expected": "ok", "execution": "Auto",
-        })
-        snapshot_poison = {
-            "id": "WEB-PRED-01", "kind": "screen", "detail_tab": "Manual E2E", "tab": "Manual E2E",
-        }
-        scenarios = [
-            ("active registry", [poisoned_case], {"cases": {}, "pending": []}, "active registry"),
-            ("previous snapshot", [clean_case], {"cases": {"WEB-PRED-01": snapshot_poison}, "pending": []}, "previous snapshot/state"),
-            ("pending snapshot", [clean_case], {"cases": {"WEB-PRED-01": clean_case}, "pending": [snapshot_poison]}, "pending snapshot"),
-        ]
-        for label, active_cases, snapshot_payload, expected_source in scenarios:
-            with self.subTest(source=label), tempfile.TemporaryDirectory() as tmpdir:
+        scenarios = []
+        for raw_tab, title in (("  manual   e2e ", "Manual E2E"), ("  bug   list ", "Bug List"), ("RUN history", "Run History")):
+            poisoned_case = normalize_case({
+                "id": "WEB-PRED-01", "kind": "screen", "tab": raw_tab,
+                "name": "Poisoned screen case", "expected": "ok", "execution": "Auto",
+            })
+            snapshot_poison = {"id": "WEB-PRED-01", "kind": "screen", "detail_tab": title, "tab": title}
+            scenarios += [
+                (title, "active registry", [poisoned_case], {"cases": {}, "pending": []}),
+                (title, "previous snapshot/state", [clean_case], {"cases": {"WEB-PRED-01": snapshot_poison}, "pending": []}),
+                (title, "pending snapshot", [clean_case], {"cases": {"WEB-PRED-01": clean_case}, "pending": [snapshot_poison]}),
+            ]
+        for title, source, active_cases, snapshot_payload in scenarios:
+            with self.subTest(tab=title, source=source), tempfile.TemporaryDirectory() as tmpdir:
                 tmp_state = Path(tmpdir) / "state.json"
                 with (
                     patch("tcworkflow.registry.state.STATE", tmp_state),
@@ -435,15 +437,15 @@ class SheetsSyncTests(unittest.TestCase):
                 ):
                     client = factory.return_value
                     client.load_sync_snapshot.return_value = snapshot_payload
-                    with self.assertRaisesRegex(ValueError, rf"WEB-PRED-01.*{expected_source}.*reserved tab"):
+                    with self.assertRaisesRegex(ValueError, rf"WEB-PRED-01.*{source}.*reserved tab"):
                         sync(dry_run=False, write_sheets=True)
                     client.save_sync_snapshot.assert_not_called()
                     client.ensure_sheet.assert_not_called()
                     client.batch_update.assert_not_called()
                     client.batch_requests.assert_not_called()
-                    if label == "active registry":
+                    if source == "active registry":
                         factory.assert_not_called()
-                        with self.assertRaisesRegex(ValueError, rf"WEB-PRED-01.*{expected_source}.*reserved tab"):
+                        with self.assertRaisesRegex(ValueError, rf"WEB-PRED-01.*{source}.*reserved tab"):
                             sync(dry_run=True, write_sheets=False)
 
     def test_sync_requires_valid_reserved_tab_config_before_opening_sheets(self):
@@ -464,3 +466,62 @@ class SheetsSyncTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "naming-rules.json"):
                         sync(dry_run=False, write_sheets=True)
                     factory.assert_not_called()
+
+    def test_sync_never_writes_populated_bug_list_or_run_history_tabs(self):
+        protected_titles = ("Bug List", "Run History")
+        protected_keys = {title.casefold() for title in protected_titles}
+        protected_ids = {9001, 9002}
+        for target in (None, "Bug List", "  run   HISTORY "):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as tmpdir:
+                harness = ApiSheetsHarness()
+                for sid in (harness.api_sid, harness.screen_sid):
+                    for sheet_id, title in zip(sorted(protected_ids), protected_titles):
+                        harness.books[sid][title] = [["Key", "Status"], [f"{title} manual row", "Open"]]
+                        harness.metadata[sid].append({"sheetId": sheet_id, "title": title,
+                                                      "gridProperties": {"rowCount": 50, "columnCount": 12}})
+
+                def snapshot():
+                    return {
+                        sid: ({t: deepcopy(harness.books[sid][t]) for t in protected_titles},
+                              [dict(p) for p in harness.metadata[sid] if p["title"] in protected_titles])
+                        for sid in (harness.api_sid, harness.screen_sid)
+                    }
+
+                touched: list[str] = []
+
+                def note_value_write(_sid, tab, *_args):
+                    if normalize_tab_name(tab).casefold() in protected_keys:
+                        touched.append(tab)
+
+                def note_structure_request(_sid, key, payload):
+                    pending = [payload]
+                    while pending:
+                        item = pending.pop()
+                        if isinstance(item, list):
+                            pending.extend(item)
+                        elif isinstance(item, dict):
+                            for field, value in item.items():
+                                if field in {"sheetId", "sourceSheetId"} and value in protected_ids:
+                                    touched.append(f"{key}:{value}")
+                                elif field in {"title", "newSheetName"} and isinstance(value, str) \
+                                        and normalize_tab_name(value).casefold() in protected_keys:
+                                    touched.append(f"{key}:{value}")
+                                pending.append(value)
+
+                before = snapshot()
+                state = Path(tmpdir) / "state.json"
+                with (
+                    patch.object(harness, "_record_if_manual_touched", side_effect=note_value_write),
+                    patch.object(harness, "_record_structure_request", side_effect=note_structure_request),
+                ):
+                    if target is None:
+                        harness.run_sync(state)
+                    else:
+                        harness.all_cases = [*harness.all_cases, normalize_case({
+                            "id": "WEB-FIXTURE-02", "kind": "screen", "tab": target, "summary_name": "Poisoned",
+                            "name": "Poisoned", "expected": "Never written", "execution": "Auto",
+                        })]
+                        with self.assertRaisesRegex(ValueError, "WEB-FIXTURE-02.*active registry.*reserved tab"):
+                            harness.run_sync(state)
+                self.assertEqual(snapshot(), before)
+                self.assertEqual(touched, [])
