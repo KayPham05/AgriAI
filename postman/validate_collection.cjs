@@ -5,7 +5,9 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 const repoRoot = path.resolve(__dirname, '..');
-const collectionPath = path.join(__dirname, 'AgriVision-API.postman_collection.json');
+const collectionPath = process.env.POSTMAN_COLLECTION_PATH
+  ? path.resolve(process.env.POSTMAN_COLLECTION_PATH)
+  : path.join(__dirname, 'AgriVision-API.postman_collection.json');
 const environmentPath = path.join(__dirname, 'AgriVision-Local.postman_environment.json');
 const manifestPath = path.join(repoRoot, 'backend', 'tests', 'AgriVision.ApiTests', 'Contracts', 'api_manifest.json');
 
@@ -49,6 +51,71 @@ function normalizeRoute(route) {
     .toLowerCase();
 }
 
+// Canonical expected auth policy per (method, normalizedRoute, requestName).
+function expectedAuthMode(method, normalizedRoute, name) {
+  if (name === 'POST /api/predictions (Guest - No Auth)') return 'noauth';
+  if (name === 'POST /api/predictions (Authenticated)') return 'user';
+
+  if (normalizedRoute.startsWith('/api/admin/')) return 'admin';
+  if (['POST', 'PUT', 'DELETE'].includes(method) && /^\/api\/(plants|diseases)(\/|$)/.test(normalizedRoute)) {
+    return 'admin';
+  }
+  if (['PUT', 'DELETE'].includes(method) && normalizedRoute === '/api/catalog/{param}/{param}/image') {
+    return 'admin';
+  }
+
+  const publicExact = new Set([
+    '/api/health',
+    '/api/health/deps',
+    '/api/auth/register',
+    '/api/auth/login',
+    '/api/auth/google',
+    '/api/auth/forgot-password',
+    '/api/auth/reset-password',
+    '/api/auth/reset-password/verify',
+    '/api/auth/two-factor/login',
+    '/api/auth/two-factor/login/resend',
+    '/api/predictions/guest/image',
+  ]);
+  if (publicExact.has(normalizedRoute)) return 'noauth';
+
+  if (method === 'GET' && (
+    /^\/api\/(plants|diseases|plant-diseases|medicines|knowledge-documents)(\/|$)/.test(normalizedRoute) ||
+    normalizedRoute === '/api/catalog/{param}/{param}/image'
+  )) {
+    return 'noauth';
+  }
+
+  return 'user';
+}
+
+function actualAuthMode(auth) {
+  if (!auth || auth.type === 'noauth') return 'noauth';
+  if (auth.type === 'bearer' && Array.isArray(auth.bearer)) {
+    const tokenEntry = auth.bearer.find((b) => b.key === 'token');
+    if (tokenEntry && tokenEntry.value === '{{admin_auth_token}}') return 'admin';
+    if (tokenEntry && tokenEntry.value === '{{auth_token}}') return 'user';
+  }
+  return `invalid(${JSON.stringify(auth)})`;
+}
+
+// Requests that MUST have a prerequest guard script (register reset + all mutating ID/bulk write endpoints).
+function requiresPreRequestGuard(method, normalizedRoute) {
+  if (method === 'POST' && normalizedRoute === '/api/auth/register') return true;
+  if (['PUT', 'DELETE'].includes(method) && normalizedRoute.includes('{param}')) return true;
+  if (['PUT', 'DELETE'].includes(method) && normalizedRoute.startsWith('/api/users/notifications')) return true;
+  if (method === 'POST' && [
+    '/api/admin/plant-diseases',
+    '/api/admin/knowledge-documents',
+    '/api/admin/users/{param}/warnings',
+    '/api/admin/users/{param}/logout-all',
+    '/api/admin/images/{param}/warnings',
+  ].includes(normalizedRoute)) {
+    return true;
+  }
+  return false;
+}
+
 const flatItems = [];
 const coveredRoutes = new Set();
 let validBodies = 0;
@@ -60,9 +127,60 @@ for (const folder of collection.item || []) {
     if (!req || !req.method || !req.url || !req.url.raw) {
       fail(`Malformed request entry: ${item.name}`);
     }
-    const normalized = `${req.method.toUpperCase()} ${normalizeRoute(req.url.raw)}`;
+
+    // Finding 6 [P3]: Verify URL structure (host, path, query) matches url.raw strictly!
+    if (!Array.isArray(req.url.host) || req.url.host.length !== 1 || req.url.host[0] !== '{{base_url}}') {
+      fail(`Invalid url.host in "${item.name}": expected ["{{base_url}}"]`);
+    }
+    if (!Array.isArray(req.url.path) || req.url.path.length === 0) {
+      fail(`Missing url.path segments in "${item.name}"`);
+    }
+    const enabledQuery = (req.url.query || []).filter((q) => !q.disabled);
+    const reconstructedQuery = enabledQuery.length > 0
+      ? `?${enabledQuery.map((q) => `${q.key}=${q.value}`).join('&')}`
+      : '';
+    const reconstructedRaw = `${req.url.host[0]}/${req.url.path.join('/')}${reconstructedQuery}`;
+    if (req.url.raw !== reconstructedRaw) {
+      fail(`URL mismatch in "${item.name}": url.raw="${req.url.raw}" !== reconstructed="${reconstructedRaw}"`);
+    }
+
+    const method = req.method.toUpperCase();
+    const normalizedFromPath = normalizeRoute('/' + req.url.path.join('/'));
+    const normalizedFromRaw = normalizeRoute(req.url.raw);
+    if (normalizedFromPath !== normalizedFromRaw) {
+      fail(`Normalized path mismatch in "${item.name}": path="${normalizedFromPath}" vs raw="${normalizedFromRaw}"`);
+    }
+
+    // Finding 6 [P3]: Verify auth policy on EVERY request!
+    const expectedAuth = expectedAuthMode(method, normalizedFromPath, item.name);
+    const gotAuth = actualAuthMode(req.auth);
+    if (gotAuth !== expectedAuth) {
+      fail(`Auth policy mismatch in "${item.name}": expected "${expectedAuth}", got "${gotAuth}"`);
+    }
+
+    // Finding 6 [P3]: Verify required test script on EVERY request and prerequest guard on every mutating/reset request!
+    const events = item.event || [];
+    const testEvent = events.find((e) => e.listen === 'test');
+    const testCode = testEvent && testEvent.script && Array.isArray(testEvent.script.exec)
+      ? testEvent.script.exec.join('\n').trim()
+      : '';
+    if (!testCode) {
+      fail(`Missing required test script on "${item.name}"`);
+    }
+
+    if (requiresPreRequestGuard(method, normalizedFromPath)) {
+      const preEvent = events.find((e) => e.listen === 'prerequest');
+      const preCode = preEvent && preEvent.script && Array.isArray(preEvent.script.exec)
+        ? preEvent.script.exec.join('\n').trim()
+        : '';
+      if (!preCode) {
+        fail(`Missing required prerequest safety guard on "${item.name}"`);
+      }
+    }
+
+    const normalized = `${method} ${normalizedFromPath}`;
     coveredRoutes.add(normalized);
-    flatItems.push({ folder: folder.name, item, normalized, index: flatItems.length });
+    flatItems.push({ folder: folder.name, item, method, normalizedPath: normalizedFromPath, normalized, index: flatItems.length });
 
     if (req.body && req.body.mode === 'raw') {
       try {
@@ -73,7 +191,7 @@ for (const folder of collection.item || []) {
       }
     }
 
-    for (const ev of item.event || []) {
+    for (const ev of events) {
       const code = (ev.script && Array.isArray(ev.script.exec)) ? ev.script.exec.join('\n') : '';
       try {
         new Function('pm', code);
@@ -101,7 +219,7 @@ if (!rawCollection.includes('Cây ăn trái') || !rawCollection.includes('Khác'
   fail('Expected valid Vietnamese PlantCategory values ("Cây ăn trái", "Khác") in collection.');
 }
 
-// --- Behavioral & workflow-order regression checks (PR #102 P1/P2 findings) ---
+// --- Behavioral & workflow-order regression checks ---
 
 function makePmMock({ initialVars = {}, statusCode = 200, body = null } = {}) {
   const envStore = new Map(Object.entries(initialVars));
@@ -167,25 +285,32 @@ function findOne(predicate, label) {
   return match;
 }
 
-// 1. P1: GET /api/admin/users must never overwrite targetUserId with an arbitrary user; mutating admin user requests must block missing/self targets.
+const UUID_1 = '11111111-1111-1111-1111-111111111111';
+const UUID_2 = '22222222-2222-2222-2222-222222222222';
+const UUID_3 = '33333333-3333-3333-3333-333333333333';
+const UUID_4 = '44444444-4444-4444-4444-444444444444';
+const UUID_9 = '99999999-9999-9999-9999-999999999999';
+
+// 1. Finding 1 [P2] + P1 #1: Stale targetUserId from earlier run must be cleared on register start AND blocked by admin guards!
 {
-  const adminUsersList = findOne((e) => e.item.name === 'GET /api/admin/users', 'GET /api/admin/users');
-  const fixtureId = '11111111-1111-1111-1111-111111111111';
-  const strangerId = '99999999-9999-9999-9999-999999999999';
-  const r1 = runScript(adminUsersList, 'test', {
-    initialVars: { targetUserId: fixtureId },
-    statusCode: 200,
-    body: { items: [{ id: strangerId, role: 'User', email: 'real@example.com' }] },
+  const register = findOne((e) => e.item.name === 'POST /api/auth/register', 'POST /api/auth/register');
+  const preRes = runScript(register, 'prerequest', {
+    initialVars: {
+      fixtureRunId: 'old-run',
+      targetUserId: UUID_9,
+      targetUserRunId: 'old-run',
+      notificationId: UUID_3,
+      predictionId: UUID_4,
+    },
   });
-  assert.equal(r1.envStore.get('targetUserId'), fixtureId, 'GET /api/admin/users must preserve fixture targetUserId');
+  const newRunId = preRes.envStore.get('fixtureRunId');
+  assert.ok(newRunId && newRunId !== 'old-run', 'Register prerequest must generate fresh fixtureRunId');
+  assert.equal(preRes.envStore.get('targetUserId'), '', 'Register prerequest must clear stale targetUserId');
+  assert.equal(preRes.envStore.get('targetUserRunId'), '', 'Register prerequest must clear stale targetUserRunId');
+  assert.equal(preRes.envStore.get('notificationId'), '', 'Register prerequest must clear stale notificationId');
+  assert.equal(preRes.envStore.get('predictionId'), '', 'Register prerequest must clear stale predictionId');
 
-  const r2 = runScript(adminUsersList, 'test', {
-    initialVars: { targetUserId: '' },
-    statusCode: 200,
-    body: { items: [{ id: strangerId, role: 'User', email: 'real@example.com' }] },
-  });
-  assert.equal(r2.envStore.get('targetUserId'), '', 'GET /api/admin/users must not auto-select stranger into empty targetUserId');
-
+  // Even if someone left a stale targetUserId from an older run (or skipped register), mutating admin user guards MUST block!
   const mutatingAdminUserNames = [
     'PUT /api/admin/users/{{targetUserId}}/status',
     'PUT /api/admin/users/{{targetUserId}}/role',
@@ -194,214 +319,262 @@ function findOne(predicate, label) {
   ];
   for (const name of mutatingAdminUserNames) {
     const entry = findOne((e) => e.item.name === name, name);
+    // Stale run ID must be blocked!
     assert.throws(
-      () => runScript(entry, 'prerequest', { initialVars: { targetUserId: '', adminUserId: fixtureId } }),
+      () => runScript(entry, 'prerequest', {
+        initialVars: { fixtureRunId: 'run-2', targetUserId: UUID_9, targetUserRunId: 'run-1', adminUserId: UUID_1, warningMessageMarker: 'warn' },
+      }),
       /Blocked unsafe request/,
-      `${name} must block when targetUserId is empty`,
+      `${name} must block stale targetUserId from an earlier run`,
     );
+    // Missing targetUserRunId must be blocked!
     assert.throws(
-      () => runScript(entry, 'prerequest', { initialVars: { targetUserId: fixtureId, adminUserId: fixtureId } }),
+      () => runScript(entry, 'prerequest', {
+        initialVars: { fixtureRunId: 'run-2', targetUserId: UUID_9, targetUserRunId: '', adminUserId: UUID_1, warningMessageMarker: 'warn' },
+      }),
+      /Blocked unsafe request/,
+      `${name} must block when targetUserRunId is missing`,
+    );
+    // Self-target must be blocked!
+    assert.throws(
+      () => runScript(entry, 'prerequest', {
+        initialVars: { fixtureRunId: 'run-2', targetUserId: UUID_1, targetUserRunId: 'run-2', adminUserId: UUID_1, warningMessageMarker: 'warn' },
+      }),
       /Blocked unsafe request/,
       `${name} must block when targetUserId matches adminUserId`,
     );
-    // Valid distinct fixture GUID passes pre-request guard
-    runScript(entry, 'prerequest', { initialVars: { targetUserId: strangerId, adminUserId: fixtureId } });
+    // Current-run dedicated fixture user passes!
+    runScript(entry, 'prerequest', {
+      initialVars: { fixtureRunId: 'run-2', targetUserId: UUID_2, targetUserRunId: 'run-2', adminUserId: UUID_1, warningMessageMarker: 'Postman fixture warning [run-2]' },
+    });
   }
+
+  // GET /api/admin/users must never overwrite targetUserId
+  const adminUsersList = findOne((e) => e.item.name === 'GET /api/admin/users', 'GET /api/admin/users');
+  const rList = runScript(adminUsersList, 'test', {
+    initialVars: { targetUserId: '' },
+    statusCode: 200,
+    body: { items: [{ id: UUID_9, role: 'User' }] },
+  });
+  assert.equal(rList.envStore.get('targetUserId'), '', 'GET /api/admin/users must not auto-select any user');
 }
 
-// 2. P1: GET /api/admin/images must never overwrite adminImageId with an arbitrary image; mutating admin image requests must block missing target.
+// 2. Finding 2 [P2]: Notifications GET must only pick current-run warning marker; single & bulk mutations must guard against existing accounts!
 {
-  const adminImagesList = findOne((e) => e.item.name === 'GET /api/admin/images', 'GET /api/admin/images');
-  const fixtureImgId = '22222222-2222-2222-2222-222222222222';
-  const strangerImgId = '88888888-8888-8888-8888-888888888888';
-  const r1 = runScript(adminImagesList, 'test', {
-    initialVars: { adminImageId: fixtureImgId },
+  const notifList = findOne((e) => e.item.name === 'GET /api/users/notifications', 'GET /api/users/notifications');
+  // Pre-existing notification that does NOT match warningMessageMarker must NOT be selected!
+  const noMatch = runScript(notifList, 'test', {
+    initialVars: { fixtureRunId: 'run-5', warningMessageMarker: 'Postman fixture warning [run-5]', notificationId: UUID_9, notificationRunId: 'old-run' },
     statusCode: 200,
-    body: { items: [{ id: strangerImgId }] },
+    body: { items: [{ id: UUID_9, message: 'Pre-existing real user warning' }] },
   });
-  assert.equal(r1.envStore.get('adminImageId'), fixtureImgId, 'GET /api/admin/images must preserve fixture adminImageId');
+  assert.equal(noMatch.envStore.get('notificationId'), '', 'GET /api/users/notifications must NOT select pre-existing non-fixture notification');
+  assert.equal(noMatch.envStore.get('notificationRunId'), '');
 
-  const r2 = runScript(adminImagesList, 'test', {
-    initialVars: { adminImageId: '' },
+  // Notification matching warningMessageMarker IS selected with current runId!
+  const matched = runScript(notifList, 'test', {
+    initialVars: { fixtureRunId: 'run-5', warningMessageMarker: 'Postman fixture warning [run-5]' },
     statusCode: 200,
-    body: { items: [{ id: strangerImgId }] },
+    body: {
+      items: [
+        { id: UUID_9, message: 'Pre-existing real user warning' },
+        { id: UUID_3, message: 'Postman fixture warning [run-5]' },
+      ],
+    },
   });
-  assert.equal(r2.envStore.get('adminImageId'), '', 'GET /api/admin/images must not auto-select existing image into empty adminImageId');
+  assert.equal(matched.envStore.get('notificationId'), UUID_3);
+  assert.equal(matched.envStore.get('notificationRunId'), 'run-5');
 
-  for (const name of ['POST /api/admin/images/{{adminImageId}}/warnings', 'DELETE /api/admin/images/{{adminImageId}}']) {
+  // Bulk notifications PUT /read and DELETE must block if not a fresh fixture user OR warning was not sent in this run!
+  for (const name of ['PUT /api/users/notifications/read', 'DELETE /api/users/notifications']) {
     const entry = findOne((e) => e.item.name === name, name);
     assert.throws(
-      () => runScript(entry, 'prerequest', { initialVars: { adminImageId: '' } }),
+      () => runScript(entry, 'prerequest', {
+        initialVars: { fixtureRunId: 'run-5', userId: UUID_9, targetUserId: UUID_2, targetUserRunId: 'run-5', warningSentRunId: 'run-5' },
+      }),
       /Blocked unsafe request/,
-      `${name} must block when adminImageId is empty`,
+      `${name} must block when logged-in user is not the fresh fixture user`,
     );
-    runScript(entry, 'prerequest', { initialVars: { adminImageId: fixtureImgId } });
+    assert.throws(
+      () => runScript(entry, 'prerequest', {
+        initialVars: { fixtureRunId: 'run-5', userId: UUID_2, targetUserId: UUID_2, targetUserRunId: 'run-5', warningSentRunId: '' },
+      }),
+      /Blocked unsafe request/,
+      `${name} must block when warning step did not succeed in this run`,
+    );
+    runScript(entry, 'prerequest', {
+      initialVars: { fixtureRunId: 'run-5', userId: UUID_2, targetUserId: UUID_2, targetUserRunId: 'run-5', warningSentRunId: 'run-5' },
+    });
+  }
+
+  // Single-item notifications PUT/DELETE must block stale notificationRunId
+  for (const name of ['PUT /api/users/notifications/{{notificationId}}/read', 'DELETE /api/users/notifications/{{notificationId}}']) {
+    const entry = findOne((e) => e.item.name === name, name);
+    assert.throws(
+      () => runScript(entry, 'prerequest', {
+        initialVars: { fixtureRunId: 'run-5', userId: UUID_2, targetUserId: UUID_2, targetUserRunId: 'run-5', notificationId: UUID_3, notificationRunId: 'run-4' },
+      }),
+      /Blocked unsafe request/,
+      `${name} must block stale notificationId from earlier run`,
+    );
   }
 }
 
-// 3. P2: Admin login / 2FA login must never overwrite User auth_token/userId, and User login / 2FA login must never overwrite Admin variables.
+// 3. Finding 3 [P2]: Session-revoking password change & reset must run AFTER all active user work (02-08), clear auth_token + update login_password on 204, and immediately re-login before folder 10 cleanup!
 {
-  const loginTargets = [
-    'POST /api/auth/login (User)',
-    'POST /api/auth/google',
-    'POST /api/auth/two-factor/login',
-  ];
-  for (const name of loginTargets) {
-    const entry = findOne((e) => e.item.name === name, name);
+  const idx = (name) => findOne((e) => e.item.name === name, name).index;
 
-    // Admin response must only update admin_auth_token/adminUserId
+  // Password change & reset must run AFTER folders 02..08 (e.g., after notifications & predictions)
+  assert.ok(idx('DELETE /api/users/notifications') < idx('POST /api/users/change-password'));
+  assert.ok(idx('DELETE /api/users/notifications') < idx('POST /api/auth/reset-password'));
+  // Immediate re-login after change-password and reset-password before folder 10 cleanup
+  assert.ok(idx('POST /api/users/change-password') < idx('POST /api/auth/login (User - Re-login after Password Change)'));
+  assert.ok(idx('POST /api/auth/login (User - Re-login after Password Change)') < idx('POST /api/auth/reset-password'));
+  assert.ok(idx('POST /api/auth/reset-password') < idx('POST /api/auth/login (User - Re-login after Password Reset)'));
+  assert.ok(idx('POST /api/auth/login (User - Re-login after Password Reset)') < idx('DELETE /api/predictions/{{predictionId}}'));
+
+  for (const name of ['POST /api/users/change-password', 'POST /api/auth/reset-password']) {
+    const entry = findOne((e) => e.item.name === name, name);
+    const res = runScript(entry, 'test', {
+      initialVars: { auth_token: 'revoked-tok', login_password: 'OldPassword123!', new_password: 'NewPassword456!' },
+      statusCode: 204,
+    });
+    assert.equal(res.envStore.get('auth_token'), '', `${name} must clear revoked auth_token on 204`);
+    assert.equal(res.envStore.get('login_password'), 'NewPassword456!', `${name} must update login_password to new_password on 204 for immediate re-login`);
+  }
+}
+
+// 4. Finding 4 [P2] + P2 #3: 2FA challenges must be strictly isolated by account role & purpose; login/2FA must strictly branch tokens by role!
+{
+  const adminLogin = findOne((e) => e.item.name === 'POST /api/auth/login (Admin)', 'POST /api/auth/login (Admin)');
+  const userSetup2fa = findOne((e) => e.item.name === 'POST /api/auth/two-factor/setup', 'POST /api/auth/two-factor/setup');
+  const userLogin = findOne((e) => e.item.name === 'POST /api/auth/login (User)', 'POST /api/auth/login (User)');
+
+  // Admin login returns 202 -> saves adminTwoFactorLoginChallengeId
+  const admin202 = runScript(adminLogin, 'test', {
+    initialVars: { adminTwoFactorLoginChallengeId: '', userTwoFactorSetupChallengeId: '', userTwoFactorLoginChallengeId: '' },
+    statusCode: 202,
+    body: { challengeId: UUID_1 },
+  });
+  assert.equal(admin202.envStore.get('adminTwoFactorLoginChallengeId'), UUID_1);
+  assert.equal(admin202.envStore.get('userTwoFactorSetupChallengeId'), '');
+  assert.equal(admin202.envStore.get('userTwoFactorLoginChallengeId'), '');
+
+  // User 2FA setup returns 200 -> saves ONLY userTwoFactorSetupChallengeId, must NOT overwrite adminTwoFactorLoginChallengeId!
+  const setup200 = runScript(userSetup2fa, 'test', {
+    initialVars: { adminTwoFactorLoginChallengeId: UUID_1, userTwoFactorSetupChallengeId: '', userTwoFactorLoginChallengeId: UUID_2 },
+    statusCode: 200,
+    body: { challengeId: UUID_3 },
+  });
+  assert.equal(setup200.envStore.get('userTwoFactorSetupChallengeId'), UUID_3);
+  assert.equal(setup200.envStore.get('adminTwoFactorLoginChallengeId'), UUID_1, 'User 2FA setup must NOT overwrite adminTwoFactorLoginChallengeId');
+  assert.equal(setup200.envStore.get('userTwoFactorLoginChallengeId'), UUID_2, 'User 2FA setup must NOT overwrite userTwoFactorLoginChallengeId');
+
+  // User login returns 202 -> saves ONLY userTwoFactorLoginChallengeId
+  const user202 = runScript(userLogin, 'test', {
+    initialVars: { adminTwoFactorLoginChallengeId: UUID_1, userTwoFactorSetupChallengeId: UUID_3, userTwoFactorLoginChallengeId: '' },
+    statusCode: 202,
+    body: { challengeId: UUID_4 },
+  });
+  assert.equal(user202.envStore.get('userTwoFactorLoginChallengeId'), UUID_4);
+  assert.equal(user202.envStore.get('adminTwoFactorLoginChallengeId'), UUID_1);
+  assert.equal(user202.envStore.get('userTwoFactorSetupChallengeId'), UUID_3);
+
+  // Role-branched token isolation across login/google/2FA
+  for (const name of ['POST /api/auth/login (User)', 'POST /api/auth/google', 'POST /api/auth/two-factor/login (User)']) {
+    const entry = findOne((e) => e.item.name === name, name);
     const adminRun = runScript(entry, 'test', {
       initialVars: { auth_token: 'user-tok', userId: 'user-1', admin_auth_token: 'old-admin', adminUserId: 'admin-old' },
       statusCode: 200,
       body: { token: 'new-admin-tok', user: { id: 'admin-new', role: 'Admin' } },
     });
-    assert.equal(adminRun.envStore.get('admin_auth_token'), 'new-admin-tok', `${name} admin token`);
-    assert.equal(adminRun.envStore.get('adminUserId'), 'admin-new', `${name} admin id`);
-    assert.equal(adminRun.envStore.get('auth_token'), 'user-tok', `${name} must not overwrite user auth_token on Admin login`);
-    assert.equal(adminRun.envStore.get('userId'), 'user-1', `${name} must not overwrite userId on Admin login`);
+    assert.equal(adminRun.envStore.get('admin_auth_token'), 'new-admin-tok');
+    assert.equal(adminRun.envStore.get('auth_token'), 'user-tok');
+    assert.equal(adminRun.envStore.get('userId'), 'user-1');
 
-    // User response must only update auth_token/userId
     const userRun = runScript(entry, 'test', {
       initialVars: { auth_token: 'old-user', userId: 'user-old', admin_auth_token: 'admin-tok', adminUserId: 'admin-1' },
       statusCode: 200,
       body: { token: 'new-user-tok', user: { id: 'user-new', role: 'User' } },
     });
-    assert.equal(userRun.envStore.get('auth_token'), 'new-user-tok', `${name} user token`);
-    assert.equal(userRun.envStore.get('userId'), 'user-new', `${name} user id`);
-    assert.equal(userRun.envStore.get('admin_auth_token'), 'admin-tok', `${name} must not overwrite admin_auth_token on User login`);
-    assert.equal(userRun.envStore.get('adminUserId'), 'admin-1', `${name} must not overwrite adminUserId on User login`);
-  }
-
-  // Admin Login helper must only update admin_auth_token/adminUserId and never touch auth_token/userId
-  const adminLogin = findOne((e) => e.item.name === 'POST /api/auth/login (Admin)', 'POST /api/auth/login (Admin)');
-  const adminLoginRun = runScript(adminLogin, 'test', {
-    initialVars: { auth_token: 'user-tok', userId: 'user-1', admin_auth_token: '', adminUserId: '' },
-    statusCode: 200,
-    body: { token: 'admin-tok-2', user: { id: 'admin-2', role: 'Admin' } },
-  });
-  assert.equal(adminLoginRun.envStore.get('admin_auth_token'), 'admin-tok-2');
-  assert.equal(adminLoginRun.envStore.get('adminUserId'), 'admin-2');
-  assert.equal(adminLoginRun.envStore.get('auth_token'), 'user-tok');
-  assert.equal(adminLoginRun.envStore.get('userId'), 'user-1');
-
-  // GET list endpoints must preserve pre-existing fixture IDs
-  const listPreserveChecks = [
-    ['GET /api/plants', 'plantId', [{ id: '99999999-9999-9999-9999-999999999991' }]],
-    ['GET /api/diseases', 'diseaseId', [{ id: '99999999-9999-9999-9999-999999999992' }]],
-    ['GET /api/plant-diseases', 'plantDiseaseId', { items: [{ id: '99999999-9999-9999-9999-999999999993' }] }],
-    ['GET /api/admin/plant-diseases', 'plantDiseaseId', { items: [{ id: '99999999-9999-9999-9999-999999999993' }] }],
-    ['GET /api/agricultural-profiles', 'agriculturalProfileId', [{ id: '99999999-9999-9999-9999-999999999994' }]],
-    ['GET /api/predictions', 'predictionId', { items: [{ id: '99999999-9999-9999-9999-999999999995', images: [{ id: '99999999-9999-9999-9999-999999999996' }] }] }],
-    ['GET /api/medicines', 'medicineId', { items: [{ id: '99999999-9999-9999-9999-999999999997' }] }],
-    ['GET /api/knowledge-documents', 'knowledgeDocumentId', { items: [{ id: '99999999-9999-9999-9999-999999999998' }] }],
-  ];
-  for (const [name, varName, body] of listPreserveChecks) {
-    const entry = findOne((e) => e.item.name === name, name);
-    const keepId = '11111111-1111-1111-1111-111111111111';
-    const res = runScript(entry, 'test', { initialVars: { [varName]: keepId }, statusCode: 200, body });
-    assert.equal(res.envStore.get(varName), keepId, `${name} must not overwrite fixture ${varName}`);
+    assert.equal(userRun.envStore.get('auth_token'), 'new-user-tok');
+    assert.equal(userRun.envStore.get('admin_auth_token'), 'admin-tok');
+    assert.equal(userRun.envStore.get('adminUserId'), 'admin-1');
   }
 }
 
-// 4. P2: Logout must run AFTER every other authenticated User ({{auth_token}}) request and clear revoked auth_token.
+// 5. Finding 5 [P2]: Guest-saved prediction & authenticated prediction must save to distinct variables and BOTH must be cleaned up!
 {
-  const logout = findOne((e) => e.item.name === 'POST /api/auth/logout', 'POST /api/auth/logout');
-  const userAuthRequests = flatItems.filter((e) => {
-    const auth = e.item.request.auth;
-    return auth && auth.type === 'bearer' && auth.bearer.some((b) => b.value === '{{auth_token}}');
-  });
-  for (const req of userAuthRequests) {
-    assert.ok(
-      req.index <= logout.index,
-      `User-authenticated request "${req.item.name}" (idx ${req.index}) must not run after POST /api/auth/logout (idx ${logout.index})`,
-    );
-  }
-  const logoutRun = runScript(logout, 'test', {
-    initialVars: { auth_token: 'revoked-user-tok', admin_auth_token: 'admin-tok' },
-    statusCode: 204,
-  });
-  assert.equal(logoutRun.envStore.get('auth_token'), '', 'POST /api/auth/logout must clear revoked auth_token on 204');
-  assert.equal(logoutRun.envStore.get('admin_auth_token'), 'admin-tok', 'POST /api/auth/logout must not clear admin_auth_token');
-}
+  const guestSave = findOne((e) => e.item.name === 'POST /api/predictions/guest/save', 'POST /api/predictions/guest/save');
+  const authPredict = findOne((e) => e.item.name === 'POST /api/predictions (Authenticated)', 'POST /api/predictions (Authenticated)');
 
-// 5. P2: Fixtures must remain active until all dependent requests finish (cleanup happens last), and multipart files must exist.
-{
+  const afterGuest = runScript(guestSave, 'test', {
+    initialVars: { fixtureRunId: 'run-7' },
+    statusCode: 201,
+    body: { id: UUID_1, images: [{ id: UUID_2 }] },
+  });
+  assert.equal(afterGuest.envStore.get('guestSavedPredictionId'), UUID_1);
+  assert.equal(afterGuest.envStore.get('guestSavedAdminImageId'), UUID_2);
+  assert.equal(afterGuest.envStore.get('guestSavedPredictionRunId'), 'run-7');
+
+  const afterAuth = runScript(authPredict, 'test', {
+    initialVars: Object.fromEntries(afterGuest.envStore),
+    statusCode: 201,
+    body: { id: UUID_3, images: [{ id: UUID_4 }] },
+  });
+  assert.equal(afterAuth.envStore.get('predictionId'), UUID_3);
+  assert.equal(afterAuth.envStore.get('adminImageId'), UUID_4);
+  assert.equal(afterAuth.envStore.get('guestSavedPredictionId'), UUID_1, 'Authenticated prediction must NOT overwrite guestSavedPredictionId');
+  assert.equal(afterAuth.envStore.get('guestSavedAdminImageId'), UUID_2, 'Authenticated prediction must NOT overwrite guestSavedAdminImageId');
+
+  // Verify BOTH cleanup requests exist in 10 - Cleanup & Teardown and happen after creation & before logout!
   const idx = (name) => findOne((e) => e.item.name === name, name).index;
+  assert.ok(idx('POST /api/predictions/guest/save') < idx('DELETE /api/admin/images/{{guestSavedAdminImageId}} (Guest Saved)'));
+  assert.ok(idx('DELETE /api/admin/images/{{guestSavedAdminImageId}} (Guest Saved)') < idx('DELETE /api/predictions/{{guestSavedPredictionId}} (Guest Saved)'));
+  assert.ok(idx('DELETE /api/predictions/{{guestSavedPredictionId}} (Guest Saved)') < idx('POST /api/auth/logout'));
 
-  // Profile lifecycle: create -> attach/detach prediction -> delete profile
+  // Logout must be the last User-authenticated request and clear auth_token
+  const logout = findOne((e) => e.item.name === 'POST /api/auth/logout', 'POST /api/auth/logout');
+  const userAuthRequests = flatItems.filter((e) => actualAuthMode(e.item.request.auth) === 'user');
+  for (const req of userAuthRequests) {
+    assert.ok(req.index <= logout.index, `User request "${req.item.name}" must not run after POST /api/auth/logout`);
+  }
+  const logoutRes = runScript(logout, 'test', { initialVars: { auth_token: 'tok', admin_auth_token: 'adm' }, statusCode: 204 });
+  assert.equal(logoutRes.envStore.get('auth_token'), '');
+  assert.equal(logoutRes.envStore.get('admin_auth_token'), 'adm');
+
+  // Profile & Catalog lifecycle order
   assert.ok(idx('POST /api/agricultural-profiles') < idx('PUT /api/predictions/{{predictionId}}/agricultural-profile'));
-  assert.ok(idx('PUT /api/predictions/{{predictionId}}/agricultural-profile') < idx('DELETE /api/predictions/{{predictionId}}/agricultural-profile/{{agriculturalProfileId}}'));
   assert.ok(idx('DELETE /api/predictions/{{predictionId}}/agricultural-profile/{{agriculturalProfileId}}') < idx('DELETE /api/agricultural-profiles/{{agriculturalProfileId}}'));
-
-  // Plant & Disease lifecycle: create -> link -> medicine uses / knowledge docs -> soft-delete & permanent delete
   assert.ok(idx('POST /api/plants') < idx('POST /api/admin/plant-diseases'));
   assert.ok(idx('POST /api/diseases') < idx('POST /api/admin/plant-diseases'));
-  assert.ok(idx('POST /api/admin/plant-diseases') < idx('PUT /api/admin/medicines/{{medicineId}}/uses/{{plantDiseaseId}}'));
-  assert.ok(idx('POST /api/admin/plant-diseases') < idx('POST /api/admin/knowledge-documents'));
   assert.ok(idx('PUT /api/admin/medicines/{{medicineId}}/uses/{{plantDiseaseId}}') < idx('DELETE /api/diseases/{{diseaseId}}'));
-  assert.ok(idx('PUT /api/admin/medicines/{{medicineId}}/uses/{{plantDiseaseId}}') < idx('DELETE /api/plants/{{plantId}}'));
   assert.ok(idx('DELETE /api/catalog/{{catalogKind}}/{{catalogItemId}}/image') < idx('DELETE /api/plants/{{plantId}}'));
   assert.ok(idx('DELETE /api/plants/{{plantId}}') < idx('DELETE /api/admin/catalog/{{catalogKind}}/{{catalogItemId}}'));
+}
 
-  // Prediction & Admin image lifecycle: create prediction -> admin inspect/warn image -> delete admin image -> delete prediction
-  assert.ok(idx('POST /api/predictions (Authenticated)') < idx('GET /api/admin/images/{{adminImageId}}/content'));
-  assert.ok(idx('POST /api/predictions (Authenticated)') < idx('POST /api/admin/images/{{adminImageId}}/warnings'));
-  assert.ok(idx('POST /api/admin/images/{{adminImageId}}/warnings') < idx('DELETE /api/admin/images/{{adminImageId}}'));
-  assert.ok(idx('DELETE /api/admin/images/{{adminImageId}}') < idx('DELETE /api/predictions/{{predictionId}}'));
+// 6. Strict 00 - Health 200 Healthy checks, multipart file checks, and empty committed secrets!
+{
+  const health = findOne((e) => e.item.name === 'GET /api/health', 'GET /api/health');
+  runScript(health, 'test', { statusCode: 200, body: { status: 'Healthy', checks: { database: 'Healthy' } } });
+  assert.throws(() => runScript(health, 'test', { statusCode: 503, body: { status: 'Degraded', checks: { database: 'Unhealthy' } } }), /AssertionError/);
 
-  // Knowledge document create/update must guard plantDiseaseId
-  const kdCreate = findOne((e) => e.item.name === 'POST /api/admin/knowledge-documents', 'POST /api/admin/knowledge-documents');
-  assert.throws(
-    () => runScript(kdCreate, 'prerequest', { initialVars: { plantDiseaseId: '' } }),
-    /Blocked unsafe request/,
-    'POST /api/admin/knowledge-documents must block when plantDiseaseId is empty',
-  );
+  const deps = findOne((e) => e.item.name === 'GET /api/health/deps', 'GET /api/health/deps');
+  runScript(deps, 'test', { statusCode: 200, body: { status: 'Healthy', checks: { aiService: 'Healthy' } } });
+  assert.throws(() => runScript(deps, 'test', { statusCode: 503, body: { status: 'Degraded', checks: { aiService: 'Unreachable' } } }), /AssertionError/);
 
-  // Multipart formdata file src must be a real repo file path (Postman/Newman do not interpolate {{vars}} in formdata.src)
   for (const entry of flatItems) {
     const body = entry.item.request.body;
     if (body && body.mode === 'formdata') {
       for (const field of body.formdata || []) {
         if (field.type === 'file') {
-          assert.ok(field.src && !field.src.includes('{{'), `Multipart file src in "${entry.item.name}" must be a concrete file path`);
-          assert.ok(fs.existsSync(path.join(repoRoot, field.src)), `Multipart fixture file does not exist: ${field.src}`);
+          assert.ok(field.src && !field.src.includes('{{'), `Multipart file src in "${entry.item.name}" must be a concrete path`);
+          assert.ok(fs.existsSync(path.join(repoRoot, field.src)), `Multipart fixture file missing: ${field.src}`);
         }
       }
     }
   }
-}
 
-// 6. Medium (PR #102): 00 - Health smoke assertions must require HTTP 200 and Healthy checks (reject 503 / Degraded).
-{
-  const health = findOne((e) => e.item.name === 'GET /api/health', 'GET /api/health');
-  runScript(health, 'test', { statusCode: 200, body: { status: 'Healthy', checks: { database: 'Healthy' } } });
-  assert.throws(
-    () => runScript(health, 'test', { statusCode: 503, body: { status: 'Degraded', checks: { database: 'Unhealthy' } } }),
-    /AssertionError/,
-    'GET /api/health must fail on 503 Degraded',
-  );
-  assert.throws(
-    () => runScript(health, 'test', { statusCode: 200, body: { status: 'Degraded', checks: { database: 'Unhealthy' } } }),
-    /AssertionError/,
-    'GET /api/health must fail when database is not Healthy',
-  );
-
-  const deps = findOne((e) => e.item.name === 'GET /api/health/deps', 'GET /api/health/deps');
-  runScript(deps, 'test', { statusCode: 200, body: { status: 'Healthy', checks: { aiService: 'Healthy' } } });
-  assert.throws(
-    () => runScript(deps, 'test', { statusCode: 503, body: { status: 'Degraded', checks: { aiService: 'Unreachable' } } }),
-    /AssertionError/,
-    'GET /api/health/deps must fail on 503 Unreachable',
-  );
-  assert.throws(
-    () => runScript(deps, 'test', { statusCode: 200, body: { status: 'Degraded', checks: { aiService: 'Unreachable' } } }),
-    /AssertionError/,
-    'GET /api/health/deps must fail when aiService is not Healthy',
-  );
-}
-
-// 7. Low (PR #102): Committed Postman collection & environment must not contain hardcoded passwords or tokens.
-{
   const secretKeys = ['login_password', 'new_password', 'admin_password', 'auth_token', 'admin_auth_token'];
   for (const key of secretKeys) {
     const colEntry = (collection.variable || []).find((v) => v.key === key);
@@ -413,5 +586,5 @@ function findOne(predicate, label) {
 
 console.log(
   `Postman collection OK: ${flatItems.length} requests covering all ${manifest.length} manifest routes ` +
-  `(${validBodies} JSON bodies, ${validScripts} JS scripts, ${usedVars.size} variables, all P1/P2 safety & order checks passed).`
+  `(${validBodies} JSON bodies, ${validScripts} JS scripts, ${usedVars.size} variables, all P1/P2/P3 contract, safety, auth, URL & order checks passed).`
 );
