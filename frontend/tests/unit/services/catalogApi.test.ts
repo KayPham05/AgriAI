@@ -157,6 +157,7 @@ describe('backend plant photograph matching', () => {
     expect(plant.id).toBe(id);
     expect(decodeURI(plant.imageUrl)).toContain(`/assets/banner/${filename}`);
     expect(plant.backendId).toBe(record.id);
+    expect(plant.catalogKey).toBe(name);
     if (vietnameseName) expect(plant.name).toBe(vietnameseName);
     // Photo matching must not override the backend's unspecified category.
     expect(plant.category).toBe('Khác');

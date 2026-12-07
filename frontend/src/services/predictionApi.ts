@@ -216,7 +216,7 @@ async function authenticatedRequest<T>(
     headers: { Authorization: `Bearer ${token}`, ...init?.headers },
   });
   const body = (await response.json().catch(() => null)) as unknown;
-  if (!response.ok) throw new Error(getBackendError(body, response.status));
+  if (!response.ok) throw getPredictionError(body, response.status);
   return body as T;
 }
 

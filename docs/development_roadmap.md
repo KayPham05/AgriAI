@@ -4,7 +4,7 @@
 
 ## Phạm vi
 
-MVP tập trung **phân loại bệnh lá** bằng ConvNeXt-Tiny. Web Next.js gọi ASP.NET Core Web API (.NET 9); PostgreSQL lưu dữ liệu nghiệp vụ. FastAPI phục vụ model là thành phần dự kiến. Không mở rộng sang detection, segmentation, severity hoặc hệ thống gợi ý thuốc khi chưa có yêu cầu.
+MVP tập trung **phân loại bệnh lá**. Từ AGRI-200, chẩn đoán mới chỉ nhận lá cà chua bằng ensemble GSMOCNN v8; danh mục tra cứu và lịch sử vẫn đa cây ([AGRI-200](reports/AGRI-200/README.md)). Web Next.js gọi ASP.NET Core Web API (.NET 9); PostgreSQL lưu dữ liệu nghiệp vụ; FastAPI phục vụ model. Không mở rộng sang detection, segmentation, severity hoặc hệ thống gợi ý thuốc khi chưa có yêu cầu.
 
 ## Hiện trạng cần dựa vào
 
@@ -12,7 +12,7 @@ MVP tập trung **phân loại bệnh lá** bằng ConvNeXt-Tiny. Web Next.js g�
 |---|---|---|
 | Dữ liệu và AI | Dataset v1.4 có 88.000 ảnh, 59 lớp, ba split cố định; mã train/evaluate/CLI và checkpoint v1.4 có báo cáo đánh giá nội bộ. FastAPI thật đã chạy trong Compose và được kiểm chứng local qua CLI–HTTP–API–web cho tài khoản đăng nhập. | Cần run CI mới và nghiệm thu đầy đủ yêu cầu; smoke local không thay cho đánh giá độ chính xác. Xem [kiểm chứng AGRI-82](reports/AGRI-82/docker_ai_verification.md). |
 | Web/API/DB | Next.js, ASP.NET Core 9, PostgreSQL và migration; API có auth, danh mục, dự đoán, lịch sử. | Cần đối chiếu từng luồng với [yêu cầu](system_requirements.md), nhất là quyền, upload, nhãn và chính sách ảnh. Khi AI không sẵn sàng, không ghi kết quả dự đoán giả. |
-| CI/Docker | CI kiểm tra Compose, Python, backend, frontend; Compose gốc và CI được cấu hình chạy DB/API/web/AI CPU thật. CI tải checkpoint từ Drive, kiểm checksum và gọi `/predict`. Đã có [CI run 36992608938](https://github.com/KayPham05/AgriAI/actions/runs/36992608938) thành công cho commit `727aa59f5b1ded338df09ba338ca13b45c12a864`, theo bằng chứng run đã lưu. | Không suy rộng kết quả run cũ dùng health mock cho cấu hình hoặc HEAD hiện tại. Cần run mới để xác nhận CI inference thật; chưa nghiệm thu VPS staging hoặc E2E. Xem [kế hoạch CI/CD](plans/ci_cd_plan.md). |
+| CI/Docker | CI kiểm tra Compose, Python, backend, frontend; Compose gốc và CI được cấu hình chạy DB/API/web/AI CPU thật. CI tải checkpoint GSMOCNN v8 từ Hugging Face theo revision đã khóa, kiểm SHA-256 và gọi `/predict` với ảnh cà chua (200) và ảnh lá lúa (422). Đã có [CI run 36992608938](https://github.com/KayPham05/AgriAI/actions/runs/36992608938) thành công cho commit `727aa59f5b1ded338df09ba338ca13b45c12a864`, theo bằng chứng run đã lưu. | Không suy rộng kết quả run cũ dùng health mock cho cấu hình hoặc HEAD hiện tại. Cần run mới để xác nhận CI inference thật; chưa nghiệm thu VPS staging hoặc E2E. Xem [kế hoạch CI/CD](plans/ci_cd_plan.md). |
 
 Bằng chứng dataset và checkpoint: [AGRI-21](reports/AGRI-21/README.md). Sơ đồ hiện trạng, thiết kế mục tiêu tách riêng và schema hiện có: [BFD, DFD, ERD](system_design_diagrams.md).
 

@@ -16,7 +16,8 @@ if str(BROWSER_DIR) not in sys.path:
     sys.path.insert(0, str(BROWSER_DIR))
 
 from e2e.live_resources import created_resource
-from e2e.support import DEFAULT_BASE_URL, env_value, extract_auth_token, png_bytes, read_dialog_captcha  # noqa: E402
+from e2e.support import DEFAULT_BASE_URL, env_value, extract_auth_token, read_dialog_captcha  # noqa: E402
+from e2e.live_diagnosis import TOMATO_FIXTURE  # noqa: E402
 
 
 def run(base_url: str = DEFAULT_BASE_URL) -> None:
@@ -49,9 +50,7 @@ def run(base_url: str = DEFAULT_BASE_URL) -> None:
             expect(page.get_by_role("heading", name=profile_name, exact=True)).to_be_visible(timeout=15_000)
 
             page.goto(f"{base_url.rstrip('/')}/diagnose", wait_until="domcontentloaded")
-            page.get_by_label("Chọn ảnh lá cây", exact=True).set_input_files(
-                {"name": "profile-link.png", "mimeType": "image/png", "buffer": png_bytes(224, 224)}
-            )
+            page.get_by_label("Chọn ảnh lá cây", exact=True).set_input_files(TOMATO_FIXTURE)
             with created_resource(page, cleanup, token, "/api/predictions"):
                 page.get_by_role("button", name="Phân tích ngay", exact=True).click()
             result = page.get_by_role("region", name="Kết quả phân tích")

@@ -1,130 +1,156 @@
-"""Explicit artifact-backed tests; no fake models, downloads or accuracy claims."""
+"""Explicit artifact-backed parity checks using the GSMOCNN v8 demo fixtures."""
 
-import hashlib
 import io
-import math
 import os
 import re
-import tempfile
 import unittest
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from ai.predict import DISEASE_CHECKPOINT_PATH, PLANT_CHECKPOINT_PATH
 from ai.service.app import create_app
+from ai.service.gsmocnn_v8 import CLASS_NAMES, OUTSIDE_INDEX
 
 ROOT = Path(__file__).resolve().parents[3]
-CHECKPOINTS = (
-    ("AGRIVISION_PLANT_CHECKPOINT", PLANT_CHECKPOINT_PATH,
-     "d071c13d14ef573430b38674647e5ebfce0b5d3f4bd7099d7e815549073178ea"),
-    ("AGRIVISION_DISEASE_CHECKPOINT", DISEASE_CHECKPOINT_PATH,
-     "d21d8d6efd3c66e36ce166bfdb03bf0f017a0452ee07508df82e49ca42d429b9"),
-)
+DEFAULT_FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "gsmocnn_v8_demo"
+REFERENCE_TOP_THREE = {
+    "ca_chua_chay_la_som.jpg": ((0, 0.932458), (2, 0.020536), (6, 0.013260)),
+    "ca_chua_dom_la_septoria.jpg": ((1, 0.933012), (0, 0.021754), (3, 0.015348)),
+    "ca_chua_dom_muc_tieu.jpg": ((2, 0.807551), (10, 0.114262), (1, 0.016342)),
+    "ca_chua_dom_vi_khuan.jpg": ((3, 0.868714), (1, 0.072513), (2, 0.042839)),
+    "ca_chua_khoe_manh.jpg": ((4, 0.983455), (7, 0.002820), (6, 0.002354)),
+    "ca_chua_moc_la.jpg": ((5, 0.965595), (6, 0.006796), (3, 0.005442)),
+    "ca_chua_moc_suong.jpg": ((6, 0.961774), (5, 0.009959), (3, 0.005934)),
+    "ca_chua_nhen_do.jpg": ((7, 0.976670), (1, 0.003991), (4, 0.003335)),
+    "ca_chua_virus_kham_la.jpg": ((8, 0.919723), (9, 0.043605), (7, 0.016931)),
+    "ca_chua_virus_xoan_vang_la.jpg": ((9, 0.965758), (8, 0.008196), (7, 0.005303)),
+    "la_lua.jpg": ((10, 0.999635), (0, 0.000058), (1, 0.000048)),
+    "la_xoai.jpg": ((10, 0.999881), (0, 0.000023), (2, 0.000016)),
+}
+# One accepted fixture per tomato class, so each index 0-9 has a real-image regression.
+TOMATO_FIXTURES = tuple(name for name in REFERENCE_TOP_THREE if name.startswith("ca_chua_"))
 
 
 class RealCheckpointTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Verify provenance before deserializing the existing trusted artifacts.
-        for variable, default, expected in CHECKPOINTS:
-            path = Path(os.getenv(variable, str(default)))
-            with path.open("rb") as source:
-                actual = hashlib.file_digest(source, "sha256").hexdigest()
-            if actual != expected:
-                raise AssertionError(f"Unexpected checkpoint SHA-256: {path.name}")
-        # The separately maintained DB import is the consumer's class-index contract.
+        fixture_dir = os.getenv("AGRIVISION_GSMOCNN_V8_SMOKE_DIR") or DEFAULT_FIXTURE_DIR
+        cls.images = {name: Path(fixture_dir) / name for name in REFERENCE_TOP_THREE}
+        for image in cls.images.values():
+            if not image.is_file():
+                raise AssertionError(f"Missing GSMOCNN v8 smoke fixture: {image.name}")
+
         catalog = (ROOT / "database/import_dataset_v1_4_catalog.sql").read_text(encoding="utf-8")
-        cls.labels = {int(index): label for index, label in re.findall(
-            r"^\((\d+), '([^']+)', '[^']+', '[^']+'\)[,;]", catalog, re.MULTILINE
-        )}
-        if len(cls.labels) != 59:
-            raise AssertionError("Expected the complete v1.4 catalog")
-        cls.image = ROOT / "frontend/src/assets/banner-leaves/rice-leaf-cutout.png"
+        cls.labels = {
+            int(index): label for index, label in re.findall(
+                r"^\((\d+), '([^']+)', '[^']+', '[^']+'\)[,;]", catalog, re.MULTILINE
+            )
+        }
         cls.app = create_app()
-        cls.client = TestClient(cls.app)
-        cls.client.__enter__()
-        cls.addClassCleanup(cls.client.__exit__, None, None, None)
+        cls.client = cls.enterClassContext(TestClient(cls.app))
         if cls.client.get("/health/ready").status_code != 200:
-            raise AssertionError("Real checkpoints failed to load")
+            raise AssertionError("GSMOCNN v8 artifacts failed validation or loading")
         cls.model = cls.app.state.model
 
-    def test_loaded_models_match_v1_4_labels_and_use_eval_mode(self):
-        plants = {label.split("___")[0] for label in self.labels.values()}
-        conditions = {label.split("___")[1] for label in self.labels.values()}
-        for predictor, target, expected in (
-            (self.model.plant_predictor, "plant", plants),
-            (self.model.disease_predictor, "disease", conditions),
-        ):
-            self.assertEqual(predictor.dataset_version, "v1.4")
-            self.assertEqual(predictor.num_classes, len(expected))
-            self.assertEqual({info[target] for info in predictor.idx_to_info.values()}, expected)
-            self.assertFalse(predictor.model.training)
+    def test_loaded_models_match_the_tomato_catalog_and_use_eval_mode(self):
+        self.assertEqual(len(self.labels), 59)
+        self.assertEqual(OUTSIDE_INDEX, 10)
+        self.assertEqual(CLASS_NAMES[:10], tuple(self.labels[index] for index in range(10)))
+        self.assertEqual(CLASS_NAMES[10], "Khong_phai_ca_chua___Khong_phai_ca_chua")
+        self.assertEqual(self.labels[10], "Ca_phe___Dom_chay_phoma")
+        self.assertFalse(self.model.gsmo.training)
+        self.assertFalse(self.model.pmjdm.training)
+        self.assertEqual(self.client.get("/health").json(), {"status": "Healthy"})
 
-    def assert_prediction_parity(self, data, suffix, content_type):
-        with tempfile.TemporaryDirectory() as directory:
-            image = Path(directory) / f"leaf{suffix}"
-            image.write_bytes(data)
-            direct = self.model.predict_image(image, top_k=3)
-        response = self.client.post("/predict", files={"file": (image.name, data, content_type)})
-        self.assertEqual(response.status_code, 200, response.text)
-        backend = response.json()
-        self.assertEqual(len(backend["plant_predictions"]), 3)
-        for actual, expected in zip(backend["plant_predictions"], direct["plant_disease_predictions"]):
-            self.assertEqual(actual["plant"], expected["plant"])
-            self.assertAlmostEqual(actual["confidence"], expected["confidence"] / 100, places=6)
-            self.assertEqual(len(actual["diseases"]), 3)
-            for disease, source in zip(actual["diseases"], expected["diseases"]):
-                self.assertEqual(disease["class_name"], f"{expected['plant']}___{source['disease']}")
-                self.assertEqual(self.labels[disease["class_index"]], disease["class_name"])
-                self.assertTrue(math.isfinite(disease["confidence"]))
-                self.assertGreaterEqual(disease["confidence"], 0)
-                self.assertLessEqual(disease["confidence"], 1)
-                self.assertAlmostEqual(disease["confidence"], source["confidence"] / 100, places=6)
-            scores = [item["confidence"] for item in actual["diseases"]]
-            self.assertEqual(scores, sorted(scores, reverse=True))
-        for key in ("class_name", "class_index", "confidence"):
-            self.assertEqual(backend[key], backend["top_k"][0][key])
-        self.assertEqual(backend["top_k"], backend["plant_predictions"][0]["diseases"])
-        return direct, backend
+    def assert_reference(self, image):
+        scores = self.model.predict_image(image)
+        self.assertEqual(scores.shape, (11,))
+        self.assertAlmostEqual(scores.sum().item(), 1.0, places=6)
+        expected = REFERENCE_TOP_THREE[image.name]
+        self.assertEqual(scores.topk(3).indices.tolist(), [index for index, _ in expected])
+        for index, probability in expected:
+            self.assertAlmostEqual(scores[index].item(), probability, delta=1e-5)
+        return scores
 
-    def test_png_matches_direct_inference_and_backend_catalog(self):
-        self.assert_prediction_parity(self.image.read_bytes(), ".png", "image/png")
+    def test_tomato_jpegs_match_reference_and_both_http_contracts(self):
+        for name in TOMATO_FIXTURES:
+            with self.subTest(fixture=name):
+                image = self.images[name]
+                scores = self.assert_reference(image)[:10]
+                data = image.read_bytes()
+                backend_response = self.client.post(
+                    "/predict", files={"file": (name, data, "image/jpeg")}
+                )
+                self.assertEqual(backend_response.status_code, 200, backend_response.text)
+                backend = backend_response.json()
+                expected_items = [
+                    {
+                        "class_index": index,
+                        "class_name": self.labels[index],
+                        "confidence": round(scores[index].item(), 6),
+                    }
+                    for index in scores.topk(3).indices.tolist()
+                ]
+                self.assertEqual(backend["top_k"], expected_items)
+                for key, value in expected_items[0].items():
+                    self.assertEqual(backend[key], value)
+                self.assertEqual(backend["plant_predictions"], [{
+                    "plant": "Ca_chua",
+                    "confidence": round(scores.sum().item(), 6),
+                    "diseases": expected_items,
+                }])
 
-    def test_jpeg_matches_direct_inference_and_backend_catalog(self):
-        with Image.open(self.image) as source:
+                for top_k in (1, 3, 5):
+                    with self.subTest(top_k=top_k):
+                        response = self.client.post(
+                            "/v1/predictions", data={"topK": str(top_k)},
+                            files={"image": (name, data, "image/jpeg")},
+                        )
+                        self.assertEqual(response.status_code, 200, response.text)
+                        result = response.json()
+                        plant = {"label": "Ca_chua", "confidence": round(scores.sum().item() * 100, 2)}
+                        expected_diseases = [
+                            {
+                                "label": self.labels[index].split("___", 1)[1],
+                                "confidence": round(scores[index].item() * 100, 2),
+                            }
+                            for index in scores.topk(top_k).indices.tolist()
+                        ]
+                        self.assertEqual(result["modelVersion"], "gsmocnn-v8")
+                        self.assertEqual(result["plant"], plant)
+                        self.assertEqual(result["disease"], expected_diseases[0])
+                        self.assertEqual(result["topDiseasePredictions"], expected_diseases)
+                        self.assertEqual(result["topPlantPredictions"], [{
+                            **plant,
+                            "diseases": expected_diseases,
+                        }])
+
+    def test_tomato_png_matches_jpeg_and_is_stable_on_repeated_requests(self):
+        image = self.images["ca_chua_chay_la_som.jpg"]
+        with Image.open(image) as decoded:
             output = io.BytesIO()
-            source.convert("RGB").save(output, format="JPEG")
-        self.assert_prediction_parity(output.getvalue(), ".jpg", "image/jpeg")
-
-    def test_repeated_http_inference_is_stable(self):
-        data = self.image.read_bytes()
-        results = [self.client.post("/predict", files={"file": ("leaf.png", data, "image/png")}) for _ in range(2)]
-        for response in results:
+            decoded.convert("RGB").save(output, format="PNG")
+        encoded_image = output.getvalue()
+        jpeg = self.client.post("/predict", files={"file": (image.name, image.read_bytes(), "image/jpeg")})
+        self.assertEqual(jpeg.status_code, 200, jpeg.text)
+        for _ in range(2):
+            response = self.client.post("/predict", files={"file": ("leaf.png", encoded_image, "image/png")})
             self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(results[0].json(), results[1].json())
+            self.assertEqual(response.json(), jpeg.json())
 
-    def test_model_api_topk_and_confidence_match_backend_api(self):
-        data = self.image.read_bytes()
-        backend_response = self.client.post("/predict", files={"file": ("leaf.png", data, "image/png")})
-        self.assertEqual(backend_response.status_code, 200, backend_response.text)
-        backend = backend_response.json()
-        for top_k in (1, 3, 5):
-            with self.subTest(top_k=top_k):
-                response = self.client.post("/v1/predictions", data={"topK": str(top_k)},
-                                            files={"image": ("leaf.png", data, "image/png")})
-                self.assertEqual(response.status_code, 200, response.text)
-                result = response.json()
-                self.assertEqual(len(result["topPlantPredictions"]), top_k)
-                self.assertEqual(result["plant"]["label"], backend["plant_predictions"][0]["plant"])
-                self.assertAlmostEqual(result["disease"]["confidence"] / 100, backend["confidence"], places=6)
-                self.assertEqual(f"{result['plant']['label']}___{result['disease']['label']}", backend["class_name"])
-                for group in result["topPlantPredictions"]:
-                    available = sum(label.startswith(group["label"] + "___") for label in self.labels.values())
-                    self.assertEqual(len(group["diseases"]), min(top_k, available))
-                    for disease in group["diseases"]:
-                        self.assertIn(f"{group['label']}___{disease['label']}", self.labels.values())
+    def test_rice_and_mango_match_reference_and_are_rejected_by_both_endpoints(self):
+        for name in ("la_lua.jpg", "la_xoai.jpg"):
+            image = self.images[name]
+            self.assert_reference(image)
+            for route, field in (("/predict", "file"), ("/v1/predictions", "image")):
+                with self.subTest(fixture=name, route=route):
+                    response = self.client.post(
+                        route, files={field: (name, image.read_bytes(), "image/jpeg")}
+                    )
+                    self.assertEqual(response.status_code, 422, response.text)
+                    self.assertEqual(set(response.json()), {"error"})
+                    self.assertEqual(response.json()["error"]["code"], "UNSUPPORTED_SPECIES")
 
     def test_invalid_uploads_are_rejected_with_real_model_ready(self):
         for route, field in (("/predict", "file"), ("/v1/predictions", "image")):

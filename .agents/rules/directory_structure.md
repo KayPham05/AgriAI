@@ -16,11 +16,12 @@ AgriAI/
 │   │       └── scripts/
 │   ├── tests/             # All AI tests, grouped by test level and concern
 │   ├── configs/
-│   ├── networks/
+│   ├── networks/          # convnext.py (training), gsmocnn_v8.py (serving)
+│   ├── service/           # FastAPI app and GSMOCNN v8 loader
 │   ├── utils/
 │   ├── train.py
 │   ├── evaluate.py
-│   └── predict.py
+│   └── predict.py         # Legacy ConvNeXt-Tiny CLI
 ├── tools/
 │   └── testcase-workflow/
 │       ├── workflow.py          # Thin CLI; validate_results.py and verify_publish_revision.py alongside

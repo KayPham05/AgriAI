@@ -55,19 +55,29 @@ $jwtRng.Dispose()
 | `FRONTEND_HOST_PORT` | Cổng web trên máy, mặc định `3000`. |
 | `AI_HOST_PORT` | Cổng AI trên loopback của máy, mặc định `8000`; backend luôn gọi `ai-service:8000`. |
 | `AI_TIMEOUT_SECONDS` | Timeout gọi dự đoán, mặc định `15` giây. |
-| `CLOUDINARY_*` | Tùy chọn; bỏ trống để dùng lưu ảnh local trong volume `uploads`. |
+| `R2_SERVICE_URL`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Kho ảnh Cloudflare R2 private, theo [hướng dẫn R2](../reports/AGRI-129/r2_storage.md). Backend không còn Cloudinary hay lưu ảnh local; thiếu cấu hình R2 thì API dự đoán trả `503`, kể cả luồng khách. Không commit credential. |
 
 Không commit `.env`. Các lệnh kiểm tra bên dưới dùng cổng mặc định; nếu đổi cổng,
 thay URL tương ứng.
 
 ## 3. Khởi động web, API, PostgreSQL và AI
 
-Chuẩn bị hai checkpoint dataset v1.4 trước khi chạy stack:
+Tải ba artifact GSMOCNN v8 vào `ai/models/checkpoints/gsmocnn-v8/` trước khi chạy
+stack: `gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json`. Script dưới đây tải đúng
+revision đã khóa trên Hugging Face và kiểm SHA-256. Trong PowerShell, gọi `bash.exe`
+của Git; lệnh `bash` trơn thường trỏ tới WSL và lỗi `execvpe(/bin/bash) failed` nếu
+chưa cài distro:
 
-- `ai/models/checkpoints/plant/best_convnext_tiny.pth`
-- `ai/models/checkpoints/disease/best_convnext_tiny.pth`
+```powershell
+& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_gsmocnn_v8.sh
+```
 
-AI chạy CPU, checkpoint được mount read-only. Nếu thiếu hoặc nạp checkpoint lỗi,
+Trong Git Bash, Linux hoặc macOS: `bash .github/scripts/download_gsmocnn_v8.sh`.
+
+AI chạy CPU, checkpoint được mount read-only và service đọc thư mục qua
+`AGRIVISION_GSMOCNN_V8_DIR`. Model chỉ chẩn đoán lá cà chua; ảnh cây khác trả
+`422 UNSUPPORTED_SPECIES`. Checkpoint ConvNeXt cũ trong `plant/` và `disease/` không
+còn được stack dùng. Nếu thiếu hoặc nạp checkpoint lỗi,
 AI không healthy và backend chưa khởi động. Giữ `ai/models/` ngoài Git và loại khỏi
 build context bằng `ai/.dockerignore`. Compose dùng context `ai/` và mount
 `ai/models/checkpoints/` read-only vào container.
@@ -234,7 +244,7 @@ docker compose down
 docker compose up -d postgres
 ```
 
-`postgres_data` giữ DB, `uploads` giữ ảnh local. Không thêm `-v` vào `down` nếu
+`postgres_data` giữ DB; ảnh nằm trên R2, không nằm trong volume của stack. Không thêm `-v` vào `down` nếu
 cần giữ dữ liệu: tùy chọn đó xóa cả volume của stack. Chạy riêng PostgreSQL
 vẫn cần `.env` hợp lệ vì Compose đọc cấu hình toàn stack.
 

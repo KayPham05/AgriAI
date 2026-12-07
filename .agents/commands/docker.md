@@ -2,10 +2,11 @@
 
 Run from the root in PowerShell. Docker Desktop must use Linux containers. Keep the existing .env; if absent, copy .env.example and set POSTGRES_PASSWORD and JWT_SECRET first. Keep secrets out of Git.
 
-Base Compose includes CPU FastAPI inference. Provide the v1.4 checkpoints at
-`ai/models/checkpoints/plant/best_convnext_tiny.pth` and
-`ai/models/checkpoints/disease/best_convnext_tiny.pth` before starting the full stack.
-They are mounted read-only. Missing or invalid checkpoints keep AI unhealthy
+Base Compose includes CPU FastAPI inference with the GSMOCNN v8 tomato ensemble.
+Before starting the full stack, download `gsmo.pth`, `pmjdm_inspired.pth` and
+`ensemble.json` to `ai/models/checkpoints/gsmocnn-v8/` (pinned revision and SHA-256
+checks). In PowerShell use Git's bash, because plain `bash` may resolve to WSL:
+`& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_gsmocnn_v8.sh`. They are mounted read-only. Missing or invalid checkpoints keep AI unhealthy
 and prevent backend startup. Keep `ai/models/` outside Git and the image.
 
 ## Build and start with explicit migration

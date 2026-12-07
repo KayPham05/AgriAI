@@ -246,7 +246,7 @@ public partial class GuestPredictionsControllerTests : IClassFixture<AgriVisionF
 
         using var response = await client.PostAsync("/api/predictions", request);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
         storage.Calls.Should().Be(0);
         (await ReadStoredIdsAsync()).Should().BeEquivalentTo(before);
     }
