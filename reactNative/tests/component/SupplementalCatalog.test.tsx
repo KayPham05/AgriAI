@@ -6,6 +6,7 @@ import { Linking } from 'react-native';
 import { CatalogList } from '@/features/catalog/CatalogList';
 import { CatalogDetail } from '@/features/catalog/CatalogDetail';
 import { useCatalogList } from '@/features/catalog/useCatalogList';
+import CatalogRoute from '@/app/(tabs)/catalog';
 
 // Content-file fixtures prove that future JSON additions need no UI or API changes.
 // They are not shipped reference records or claims of a live API integration.
@@ -23,16 +24,30 @@ jest.mock('@/features/catalog/catalogSupplementalData.json', () => ({
     { id: 'broken-pair', plantId: 'missing-plant', diseaseId: 'coffee-leaf-rust' }],
 }));
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }));
-jest.mock('expo-router', () => ({ router: { canGoBack: () => false, back: jest.fn(), replace: jest.fn(), push: jest.fn() } }));
+jest.mock('@/features/auth/StartupSession', () => ({ useStartupSession: () => ({ session: { status: 'user' } }) }));
+jest.mock('expo-router', () => ({
+  router: { canGoBack: () => false, back: jest.fn(), replace: jest.fn(), push: jest.fn() },
+  useFocusEffect: (callback: () => void) => jest.requireActual('react').useEffect(callback, [callback]),
+}));
 
 describe('future bundled medicine/document content', () => {
   beforeEach(() => jest.clearAllMocks());
+
+  it('automatically makes populated reference categories available without an empty-content label', async () => {
+    await render(<CatalogRoute />);
+    expect(screen.queryByText('Sắp có')).toBeNull();
+    expect(screen.getByText('Thông tin tham khảo và nguồn')).toBeVisible();
+    await userEvent.setup().press(screen.getByRole('button', { name: /^Thuốc tham khảo\./ }));
+    expect(router.push).toHaveBeenCalledWith('/catalog/medicines');
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
   it('automatically renders added medicines, searches locally and resets pagination on query change', async () => {
     await render(<CatalogList category="medicines" />);
     expect(await screen.findByText('Tham khảo 0')).toBeVisible();
     await userEvent.setup().press(screen.getByRole('button', { name: 'Tải thêm' }));
-    await fireEvent.changeText(screen.getByLabelText('Tìm theo tên'), 'Tham khảo 20');
+    await fireEvent.changeText(screen.getByLabelText('Tìm thuốc tham khảo'), 'Tham khảo 20');
+    expect(await screen.findByText('1 thuốc tham khảo')).toBeVisible();
     expect(screen.getByText('Tham khảo 20')).toBeVisible();
     expect(screen.queryByText('Tham khảo 0')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Tải thêm' })).toBeNull();
@@ -79,9 +94,9 @@ describe('future bundled medicine/document content', () => {
     await render(<CatalogDetail category="documents" id="care-note" />);
     expect(await screen.findByText(/Quan sát lá/)).toHaveTextContent(/Nội dung & an toàn\./);
     expect(screen.queryByText(/unsafe/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Nguồn: example.test' })).toBeVisible();
     expect(screen.getAllByRole('button', { name: 'Cà phê' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /missing/ })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Nguồn: example.test' })).toBeVisible();
     expect(fetch).not.toHaveBeenCalled();
   });
 
