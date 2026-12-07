@@ -338,10 +338,14 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
   // Simulate Admin login returning 202 (OTP required): old admin_auth_token MUST be cleared and Admin calls MUST be blocked!
   const adminLogin = findOne((e) => e.item.name === 'POST /api/auth/login (Admin)', 'POST /api/auth/login (Admin)');
   const adminPre = runScript(adminLogin, 'prerequest', {
-    initialVars: { fixtureRunId: 'run-A', admin_auth_token: 'stale-admin-tok', adminUserId: UUID_1, adminSessionRunId: 'old-run' },
+    initialVars: { fixtureRunId: 'run-A', admin_auth_token: 'stale-admin-tok', adminUserId: UUID_1, adminSessionRunId: 'old-run', plantFixtureName: '', diseaseFixtureName: '', medicineFixtureName: '', knowledgeDocTitle: '' },
   });
   assert.equal(adminPre.envStore.get('admin_auth_token'), '', 'Admin login prerequest must clear old admin_auth_token');
   assert.equal(adminPre.envStore.get('adminSessionRunId'), '', 'Admin login prerequest must clear old adminSessionRunId');
+  assert.ok(adminPre.envStore.get('plantFixtureName'), 'Admin login prerequest must lazily initialize plantFixtureName for standalone folder runs');
+  assert.ok(adminPre.envStore.get('diseaseFixtureName'), 'Admin login prerequest must lazily initialize diseaseFixtureName for standalone folder runs');
+  assert.ok(adminPre.envStore.get('medicineFixtureName'), 'Admin login prerequest must lazily initialize medicineFixtureName for standalone folder runs');
+  assert.ok(adminPre.envStore.get('knowledgeDocTitle'), 'Admin login prerequest must lazily initialize knowledgeDocTitle for standalone folder runs');
 
   const admin202 = runScript(adminLogin, 'test', {
     initialVars: Object.fromEntries(adminPre.envStore),
@@ -501,6 +505,12 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
     assert.ok(idx(u) < idx(vu), `${u} < ${vu}`);
     assert.ok(idx(vu) < idx(d), `${vu} < ${d}`);
     assert.ok(idx(d) < idx(vd), `${d} < ${vd}`);
+    // Verify Updated & Verify Deleted must guard against empty IDs so they never hit list routes silently
+    assert.throws(
+      () => runScript(findOne((e) => e.item.name === vd, vd), 'prerequest', { initialVars: { plantId: '', diseaseId: '', medicineId: '', knowledgeDocumentId: '' } }),
+      /Blocked unsafe request/,
+      `${vd} must block when target ID is empty`,
+    );
   }
 }
 

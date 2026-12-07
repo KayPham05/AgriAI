@@ -452,9 +452,26 @@
                                                                                     "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
                                                                                     "  else { pm.collectionVariables.set(key, String(value)); }",
                                                                                     "}",
-                                                                                    "if (!String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim()) {",
-                                                                                    "  setVar(\u0027fixtureRunId\u0027, Date.now().toString(36) + \u0027-\u0027 + Math.random().toString(36).slice(2, 8));",
+                                                                                    "function ensureVar(key, fallback) {",
+                                                                                    "  if (!String(pm.variables.get(key) || \u0027\u0027).trim()) { setVar(key, fallback); }",
                                                                                     "}",
+                                                                                    "function ensureFixtureNames() {",
+                                                                                    "  let r = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  if (!r) { r = Date.now().toString(36) + \u0027-\u0027 + Math.random().toString(36).slice(2, 8); setVar(\u0027fixtureRunId\u0027, r); }",
+                                                                                    "  ensureVar(\u0027userUpdatedFullName\u0027, \u0027Postman Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027warningMessageMarker\u0027, \u0027Postman fixture warning [\u0027 + r + \u0027]\u0027);",
+                                                                                    "  ensureVar(\u0027plantFixtureName\u0027, \u0027Ca_chua_postman_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027plantUpdatedName\u0027, \u0027Ca_chua_postman_upd_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027diseaseFixtureName\u0027, \u0027Benh_mau_postman_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027diseaseUpdatedName\u0027, \u0027Benh_mau_postman_upd_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027profileFixtureName\u0027, \u0027Vuon Ca Chua \u0027 + r);",
+                                                                                    "  ensureVar(\u0027profileUpdatedName\u0027, \u0027Vuon Ca Chua Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027medicineFixtureName\u0027, \u0027Postman Medicine \u0027 + r);",
+                                                                                    "  ensureVar(\u0027medicineUpdatedName\u0027, \u0027Postman Medicine Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027knowledgeDocTitle\u0027, \u0027Postman Tomato Guide \u0027 + r);",
+                                                                                    "  ensureVar(\u0027knowledgeDocUpdatedTitle\u0027, \u0027Postman Tomato Guide Updated \u0027 + r);",
+                                                                                    "}",
+                                                                                    "ensureFixtureNames();",
                                                                                     "setVar(\u0027auth_token\u0027, \u0027\u0027);",
                                                                                     "setVar(\u0027userSessionRunId\u0027, \u0027\u0027);",
                                                                                     "setVar(\u0027userTwoFactorLoginChallengeId\u0027, \u0027\u0027);"
@@ -638,9 +655,26 @@
                                                                                     "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
                                                                                     "  else { pm.collectionVariables.set(key, String(value)); }",
                                                                                     "}",
-                                                                                    "if (!String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim()) {",
-                                                                                    "  setVar(\u0027fixtureRunId\u0027, Date.now().toString(36) + \u0027-\u0027 + Math.random().toString(36).slice(2, 8));",
+                                                                                    "function ensureVar(key, fallback) {",
+                                                                                    "  if (!String(pm.variables.get(key) || \u0027\u0027).trim()) { setVar(key, fallback); }",
                                                                                     "}",
+                                                                                    "function ensureFixtureNames() {",
+                                                                                    "  let r = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  if (!r) { r = Date.now().toString(36) + \u0027-\u0027 + Math.random().toString(36).slice(2, 8); setVar(\u0027fixtureRunId\u0027, r); }",
+                                                                                    "  ensureVar(\u0027userUpdatedFullName\u0027, \u0027Postman Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027warningMessageMarker\u0027, \u0027Postman fixture warning [\u0027 + r + \u0027]\u0027);",
+                                                                                    "  ensureVar(\u0027plantFixtureName\u0027, \u0027Ca_chua_postman_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027plantUpdatedName\u0027, \u0027Ca_chua_postman_upd_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027diseaseFixtureName\u0027, \u0027Benh_mau_postman_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027diseaseUpdatedName\u0027, \u0027Benh_mau_postman_upd_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027profileFixtureName\u0027, \u0027Vuon Ca Chua \u0027 + r);",
+                                                                                    "  ensureVar(\u0027profileUpdatedName\u0027, \u0027Vuon Ca Chua Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027medicineFixtureName\u0027, \u0027Postman Medicine \u0027 + r);",
+                                                                                    "  ensureVar(\u0027medicineUpdatedName\u0027, \u0027Postman Medicine Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027knowledgeDocTitle\u0027, \u0027Postman Tomato Guide \u0027 + r);",
+                                                                                    "  ensureVar(\u0027knowledgeDocUpdatedTitle\u0027, \u0027Postman Tomato Guide Updated \u0027 + r);",
+                                                                                    "}",
+                                                                                    "ensureFixtureNames();",
                                                                                     "setVar(\u0027admin_auth_token\u0027, \u0027\u0027);",
                                                                                     "setVar(\u0027adminUserId\u0027, \u0027\u0027);",
                                                                                     "setVar(\u0027adminSessionRunId\u0027, \u0027\u0027);",
@@ -1703,6 +1737,32 @@
                                       "name":  "GET /api/plants/{{plantId}} (Verify Updated)",
                                       "event":  [
                                                     {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(\u0027Blocked unsafe request: \u0027 + msg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "requireGuid(\u0027plantId\u0027, \u0027create a fixture plant via POST /api/plants first\u0027);"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
                                                         "listen":  "test",
                                                         "script":  {
                                                                        "type":  "text/javascript",
@@ -2046,6 +2106,32 @@
                                   {
                                       "name":  "GET /api/diseases/{{diseaseId}} (Verify Updated)",
                                       "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(\u0027Blocked unsafe request: \u0027 + msg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "requireGuid(\u0027diseaseId\u0027, \u0027create a fixture disease via POST /api/diseases first\u0027);"
+                                                                                ]
+                                                                   }
+                                                    },
                                                     {
                                                         "listen":  "test",
                                                         "script":  {
@@ -3108,7 +3194,8 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027admin_auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027admin_auth_token is missing (complete Admin login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027adminSessionRunId\u0027, \u0027complete Admin login (and 2FA if 202) in the current run before calling Admin endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027adminSessionRunId\u0027, \u0027complete Admin login (and 2FA if 202) in the current run before calling Admin endpoints\u0027);",
+                                                                                    "requireGuid(\u0027medicineId\u0027, \u0027create a fixture medicine via POST /api/admin/medicines first\u0027);"
                                                                                 ]
                                                                    }
                                                     },
@@ -3766,7 +3853,8 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027admin_auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027admin_auth_token is missing (complete Admin login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027adminSessionRunId\u0027, \u0027complete Admin login (and 2FA if 202) in the current run before calling Admin endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027adminSessionRunId\u0027, \u0027complete Admin login (and 2FA if 202) in the current run before calling Admin endpoints\u0027);",
+                                                                                    "requireGuid(\u0027knowledgeDocumentId\u0027, \u0027create a fixture document via POST /api/admin/knowledge-documents first\u0027);"
                                                                                 ]
                                                                    }
                                                     },
@@ -4555,7 +4643,9 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027auth_token is missing (complete User login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);",
+                                                                                    "requireGuid(\u0027agriculturalProfileId\u0027, \u0027create a fixture profile via POST /api/agricultural-profiles first\u0027);",
+                                                                                    "requireCurrentRun(\u0027agriculturalProfileRunId\u0027, \u0027agriculturalProfileId must belong to this run\u0027);"
                                                                                 ]
                                                                    }
                                                     },
@@ -7205,7 +7295,9 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027auth_token is missing (complete User login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);",
+                                                                                    "requireGuid(\u0027agriculturalProfileId\u0027, \u0027create a fixture profile via POST /api/agricultural-profiles first\u0027);",
+                                                                                    "requireCurrentRun(\u0027agriculturalProfileRunId\u0027, \u0027agriculturalProfileId must belong to this run\u0027);"
                                                                                 ]
                                                                    }
                                                     },
@@ -7786,6 +7878,32 @@
                                       "name":  "GET /api/medicines/{{medicineId}} (Verify Deleted)",
                                       "event":  [
                                                     {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(\u0027Blocked unsafe request: \u0027 + msg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "requireGuid(\u0027medicineId\u0027, \u0027create a fixture medicine via POST /api/admin/medicines first\u0027);"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
                                                         "listen":  "test",
                                                         "script":  {
                                                                        "type":  "text/javascript",
@@ -7911,6 +8029,32 @@
                                   {
                                       "name":  "GET /api/knowledge-documents/{{knowledgeDocumentId}} (Verify Deleted)",
                                       "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(\u0027Blocked unsafe request: \u0027 + msg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "requireGuid(\u0027knowledgeDocumentId\u0027, \u0027create a fixture document via POST /api/admin/knowledge-documents first\u0027);"
+                                                                                ]
+                                                                   }
+                                                    },
                                                     {
                                                         "listen":  "test",
                                                         "script":  {
@@ -8119,6 +8263,32 @@
                                       "name":  "GET /api/diseases/{{diseaseId}} (Verify Deleted)",
                                       "event":  [
                                                     {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(\u0027Blocked unsafe request: \u0027 + msg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "requireGuid(\u0027diseaseId\u0027, \u0027create a fixture disease via POST /api/diseases first\u0027);"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
                                                         "listen":  "test",
                                                         "script":  {
                                                                        "type":  "text/javascript",
@@ -8243,6 +8413,32 @@
                                   {
                                       "name":  "GET /api/plants/{{plantId}} (Verify Soft-Deleted)",
                                       "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(\u0027Blocked unsafe request: \u0027 + msg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "requireGuid(\u0027plantId\u0027, \u0027create a fixture plant via POST /api/plants first\u0027);"
+                                                                                ]
+                                                                   }
+                                                    },
                                                     {
                                                         "listen":  "test",
                                                         "script":  {
@@ -8370,6 +8566,32 @@
                                   {
                                       "name":  "GET /api/plants/{{plantId}} (Verify Permanently Deleted)",
                                       "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(\u0027Blocked unsafe request: \u0027 + msg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "requireGuid(\u0027plantId\u0027, \u0027create a fixture plant via POST /api/plants first\u0027);"
+                                                                                ]
+                                                                   }
+                                                    },
                                                     {
                                                         "listen":  "test",
                                                         "script":  {
@@ -9299,9 +9521,26 @@
                                                                                     "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
                                                                                     "  else { pm.collectionVariables.set(key, String(value)); }",
                                                                                     "}",
-                                                                                    "if (!String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim()) {",
-                                                                                    "  setVar(\u0027fixtureRunId\u0027, Date.now().toString(36) + \u0027-\u0027 + Math.random().toString(36).slice(2, 8));",
+                                                                                    "function ensureVar(key, fallback) {",
+                                                                                    "  if (!String(pm.variables.get(key) || \u0027\u0027).trim()) { setVar(key, fallback); }",
                                                                                     "}",
+                                                                                    "function ensureFixtureNames() {",
+                                                                                    "  let r = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  if (!r) { r = Date.now().toString(36) + \u0027-\u0027 + Math.random().toString(36).slice(2, 8); setVar(\u0027fixtureRunId\u0027, r); }",
+                                                                                    "  ensureVar(\u0027userUpdatedFullName\u0027, \u0027Postman Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027warningMessageMarker\u0027, \u0027Postman fixture warning [\u0027 + r + \u0027]\u0027);",
+                                                                                    "  ensureVar(\u0027plantFixtureName\u0027, \u0027Ca_chua_postman_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027plantUpdatedName\u0027, \u0027Ca_chua_postman_upd_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027diseaseFixtureName\u0027, \u0027Benh_mau_postman_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027diseaseUpdatedName\u0027, \u0027Benh_mau_postman_upd_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027profileFixtureName\u0027, \u0027Vuon Ca Chua \u0027 + r);",
+                                                                                    "  ensureVar(\u0027profileUpdatedName\u0027, \u0027Vuon Ca Chua Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027medicineFixtureName\u0027, \u0027Postman Medicine \u0027 + r);",
+                                                                                    "  ensureVar(\u0027medicineUpdatedName\u0027, \u0027Postman Medicine Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027knowledgeDocTitle\u0027, \u0027Postman Tomato Guide \u0027 + r);",
+                                                                                    "  ensureVar(\u0027knowledgeDocUpdatedTitle\u0027, \u0027Postman Tomato Guide Updated \u0027 + r);",
+                                                                                    "}",
+                                                                                    "ensureFixtureNames();",
                                                                                     "setVar(\u0027auth_token\u0027, \u0027\u0027);",
                                                                                     "setVar(\u0027userSessionRunId\u0027, \u0027\u0027);",
                                                                                     "setVar(\u0027userTwoFactorLoginChallengeId\u0027, \u0027\u0027);"
@@ -9663,9 +9902,26 @@
                                                                                     "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
                                                                                     "  else { pm.collectionVariables.set(key, String(value)); }",
                                                                                     "}",
-                                                                                    "if (!String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim()) {",
-                                                                                    "  setVar(\u0027fixtureRunId\u0027, Date.now().toString(36) + \u0027-\u0027 + Math.random().toString(36).slice(2, 8));",
+                                                                                    "function ensureVar(key, fallback) {",
+                                                                                    "  if (!String(pm.variables.get(key) || \u0027\u0027).trim()) { setVar(key, fallback); }",
                                                                                     "}",
+                                                                                    "function ensureFixtureNames() {",
+                                                                                    "  let r = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  if (!r) { r = Date.now().toString(36) + \u0027-\u0027 + Math.random().toString(36).slice(2, 8); setVar(\u0027fixtureRunId\u0027, r); }",
+                                                                                    "  ensureVar(\u0027userUpdatedFullName\u0027, \u0027Postman Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027warningMessageMarker\u0027, \u0027Postman fixture warning [\u0027 + r + \u0027]\u0027);",
+                                                                                    "  ensureVar(\u0027plantFixtureName\u0027, \u0027Ca_chua_postman_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027plantUpdatedName\u0027, \u0027Ca_chua_postman_upd_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027diseaseFixtureName\u0027, \u0027Benh_mau_postman_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027diseaseUpdatedName\u0027, \u0027Benh_mau_postman_upd_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027profileFixtureName\u0027, \u0027Vuon Ca Chua \u0027 + r);",
+                                                                                    "  ensureVar(\u0027profileUpdatedName\u0027, \u0027Vuon Ca Chua Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027medicineFixtureName\u0027, \u0027Postman Medicine \u0027 + r);",
+                                                                                    "  ensureVar(\u0027medicineUpdatedName\u0027, \u0027Postman Medicine Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027knowledgeDocTitle\u0027, \u0027Postman Tomato Guide \u0027 + r);",
+                                                                                    "  ensureVar(\u0027knowledgeDocUpdatedTitle\u0027, \u0027Postman Tomato Guide Updated \u0027 + r);",
+                                                                                    "}",
+                                                                                    "ensureFixtureNames();",
                                                                                     "setVar(\u0027auth_token\u0027, \u0027\u0027);",
                                                                                     "setVar(\u0027userSessionRunId\u0027, \u0027\u0027);",
                                                                                     "setVar(\u0027userTwoFactorLoginChallengeId\u0027, \u0027\u0027);"

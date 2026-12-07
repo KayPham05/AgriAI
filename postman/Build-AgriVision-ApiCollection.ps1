@@ -483,12 +483,32 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         ))
     }
 
+    $ensureNamesFn = @(
+        "function ensureVar(key, fallback) {",
+        "  if (!String(pm.variables.get(key) || '').trim()) { setVar(key, fallback); }",
+        "}",
+        "function ensureFixtureNames() {",
+        "  let r = String(pm.variables.get('fixtureRunId') || '').trim();",
+        "  if (!r) { r = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); setVar('fixtureRunId', r); }",
+        "  ensureVar('userUpdatedFullName', 'Postman Updated ' + r);",
+        "  ensureVar('warningMessageMarker', 'Postman fixture warning [' + r + ']');",
+        "  ensureVar('plantFixtureName', 'Ca_chua_postman_' + r);",
+        "  ensureVar('plantUpdatedName', 'Ca_chua_postman_upd_' + r);",
+        "  ensureVar('diseaseFixtureName', 'Benh_mau_postman_' + r);",
+        "  ensureVar('diseaseUpdatedName', 'Benh_mau_postman_upd_' + r);",
+        "  ensureVar('profileFixtureName', 'Vuon Ca Chua ' + r);",
+        "  ensureVar('profileUpdatedName', 'Vuon Ca Chua Updated ' + r);",
+        "  ensureVar('medicineFixtureName', 'Postman Medicine ' + r);",
+        "  ensureVar('medicineUpdatedName', 'Postman Medicine Updated ' + r);",
+        "  ensureVar('knowledgeDocTitle', 'Postman Tomato Guide ' + r);",
+        "  ensureVar('knowledgeDocUpdatedTitle', 'Postman Tomato Guide Updated ' + r);",
+        "}"
+    )
+
     # 2. Clear previous session tokens BEFORE login requests so a 202 (OTP required) or failure never leaves a stale token behind.
     if ($method -eq 'POST' -and $route -eq '/api/auth/login' -and $variant -eq 'admin') {
-        return @($setVarFn + @(
-            "if (!String(pm.variables.get('fixtureRunId') || '').trim()) {",
-            "  setVar('fixtureRunId', Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8));",
-            "}",
+        return @($setVarFn + $ensureNamesFn + @(
+            "ensureFixtureNames();",
             "setVar('admin_auth_token', '');",
             "setVar('adminUserId', '');",
             "setVar('adminSessionRunId', '');",
@@ -496,10 +516,8 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         ))
     }
     if ($method -eq 'POST' -and $route -eq '/api/auth/login') {
-        return @($setVarFn + @(
-            "if (!String(pm.variables.get('fixtureRunId') || '').trim()) {",
-            "  setVar('fixtureRunId', Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8));",
-            "}",
+        return @($setVarFn + $ensureNamesFn + @(
+            "ensureFixtureNames();",
             "setVar('auth_token', '');",
             "setVar('userSessionRunId', '');",
             "setVar('userTwoFactorLoginChallengeId', '');"
@@ -704,10 +722,33 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         $needsHelper = $true
         $guards.Add("requireGuid('knowledgeDocumentId', 'create a fixture document via POST /api/admin/knowledge-documents or set knowledgeDocumentId explicitly');")
     }
-    if ($variant -eq 'verify-deleted' -and $method -eq 'GET' -and $route -eq '/api/predictions/{id:guid}') {
-        $needsHelper = $true
-        $guards.Add("requireGuid('predictionId', 'create and delete a fixture prediction in this run');")
-        $guards.Add("requireCurrentRun('predictionRunId', 'predictionId must belong to this run');")
+    if ($variant -in @('verify-updated', 'verify-deleted') -and $method -eq 'GET') {
+        if ($route -eq '/api/plants/{id:guid}') {
+            $needsHelper = $true
+            $guards.Add("requireGuid('plantId', 'create a fixture plant via POST /api/plants first');")
+        }
+        elseif ($route -eq '/api/diseases/{id:guid}') {
+            $needsHelper = $true
+            $guards.Add("requireGuid('diseaseId', 'create a fixture disease via POST /api/diseases first');")
+        }
+        elseif ($route -in @('/api/medicines/{id:guid}', '/api/admin/medicines/{id:guid}')) {
+            $needsHelper = $true
+            $guards.Add("requireGuid('medicineId', 'create a fixture medicine via POST /api/admin/medicines first');")
+        }
+        elseif ($route -in @('/api/knowledge-documents/{id:guid}', '/api/admin/knowledge-documents/{id:guid}')) {
+            $needsHelper = $true
+            $guards.Add("requireGuid('knowledgeDocumentId', 'create a fixture document via POST /api/admin/knowledge-documents first');")
+        }
+        elseif ($route -eq '/api/agricultural-profiles/{id:guid}') {
+            $needsHelper = $true
+            $guards.Add("requireGuid('agriculturalProfileId', 'create a fixture profile via POST /api/agricultural-profiles first');")
+            $guards.Add("requireCurrentRun('agriculturalProfileRunId', 'agriculturalProfileId must belong to this run');")
+        }
+        elseif ($route -eq '/api/predictions/{id:guid}') {
+            $needsHelper = $true
+            $guards.Add("requireGuid('predictionId', 'create and delete a fixture prediction in this run');")
+            $guards.Add("requireCurrentRun('predictionRunId', 'predictionId must belong to this run');")
+        }
     }
 
     if (-not $needsHelper) { return $null }
