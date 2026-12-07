@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing } from 'react-native';
 
 import { theme } from '@/theme/tokens';
 
-export function useWelcomeMotion(paused = false) {
+export function useWelcomeMotion(paused: boolean, { x, y, scale }: { x: number; y: number; scale: number }) {
   const [progress] = useState(() => new Animated.Value(1));
   const [floatOffset] = useState(() => new Animated.Value(0));
+  const [mapOffset] = useState(() => new Animated.ValueXY({ x: 0, y: 0 }));
+  const [mapScale] = useState(() => new Animated.Value(1));
+  const [pinScale] = useState(() => Animated.divide(1, mapScale));
+  const lastDestination = useRef({ x: 0, y: 0, scale: 1 });
   const [allowFloat, setAllowFloat] = useState(false);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
 
@@ -68,7 +72,33 @@ export function useWelcomeMotion(paused = false) {
     };
   }, [allowFloat, appActive, floatOffset, paused]);
 
+  useEffect(() => {
+    const previous = lastDestination.current;
+    lastDestination.current = { x, y, scale };
+    if (!allowFloat || !appActive) {
+      mapOffset.setValue({ x, y });
+      mapScale.setValue(scale);
+      return;
+    }
+    if (previous.x === x && previous.y === y && previous.scale === scale) return;
+
+    const options = {
+      duration: theme.introduction.motion.zoomDuration,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+      isInteraction: false,
+    };
+    const zoom = Animated.parallel([
+      Animated.timing(mapOffset, { ...options, toValue: { x, y } }),
+      Animated.timing(mapScale, { ...options, toValue: scale }),
+    ]);
+    zoom.start();
+    return () => zoom.stop();
+  }, [allowFloat, appActive, mapOffset, mapScale, scale, x, y]);
+
   return {
+    zoomStyle: { transform: [{ translateX: mapOffset.x }, { translateY: mapOffset.y }, { scale: mapScale }] },
+    pinScale,
     floatStyle: { transform: [{ translateY: floatOffset }] },
     headingStyle: {
       opacity: progress.interpolate({ inputRange: [0, 0.45], outputRange: [0.8, 1], extrapolate: 'clamp' }),
