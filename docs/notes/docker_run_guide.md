@@ -238,6 +238,7 @@ docker compose run --rm --no-deps backend --expire-images
 
 # Nạp thuốc và kiến thức cà chua đã được duyệt: dry-run trước (không ghi gì), rồi bỏ --dry-run để ghi thật.
 # Cần đã chạy --migrate. Hướng dẫn duyệt và mã băm: database/content/README.md
+# Quy trình đầy đủ cho DB chính: docs/docker_database_guide.md mục 5
 docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json --dry-run
 
 # Xem log gần nhất

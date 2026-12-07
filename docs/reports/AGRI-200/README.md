@@ -1,12 +1,12 @@
 # AGRI-200 — Database and Backend migration
 
-- **Trạng thái** In Progress. Bước 4, Tests/CI và bộ 12 ảnh fixture đã push (PR #98). Migration `TomatoOnlyCatalog`, lệnh import và nội dung thuốc/kiến thức cà chua (`database/content/tomato_catalog_content.json`, 66 mục, toàn bộ `draft`, gồm cả `Dom_vi_khuan` và `Khoe_manh`) đã commit, chưa có người duyệt thật ký `approved`.
+- **Trạng thái** In Progress. Giai đoạn 4 xong ngày 2026-12-07: người duyệt Nguyễn Phạm Bảo Khanh ký `approved` đủ 66/66 mục của `database/content/tomato_catalog_content.json`; đã import vào stack cô lập `agri200-live` và DB chính (`agriai-postgres-1`). Thẻ kết quả chẩn đoán hiện thêm phần mô tả của bệnh. Chưa commit.
 - **Nhánh** `AGRI-200-database-backend-migration`, tạo từ `origin/main` tại `91616bc35b40850a23f3724561caf9b9140c7610`.
-- **Bằng chứng hiện tại** Backend 278 Unit, 103 Integration, 331 API pass, build 0 warning/0 error (2026-12-06); dry-run import 66 pending, 0 changes. Bằng chứng AI Bước 2 được giữ bên dưới. [Đặc tả](spec.md)
+- **Bằng chứng hiện tại** (2026-12-07) Dry-run DB chính: 66 approved, 194 changes, 0 `Warnings`; sau import dry-run lại 0 changes (kiểm lại lúc 13:12: 0 changes, 66/66 hash khớp); stack chính hiện đúng nội dung mới, [UI Report](ui_report.md) 10 lỗi đã sửa, 9 tồn đọng, 15 mới; 23/23 thuốc và 23/23 công dụng đã duyệt, 10/10 tài liệu công khai; 39 lượt chẩn đoán và 48 người dùng giữ nguyên. `run_live_suite.py` 13/13. Backend 278 Unit, 331 API, 103 Integration; frontend 595/595, typecheck, lint pass. Bằng chứng AI Bước 2 được giữ bên dưới. [Đặc tả](spec.md)
 - **Fixture** Bộ 12 ảnh demo (một ảnh cho mỗi lớp cà chua 0–9 và 2 ảnh ngoài phạm vi) khớp nhãn 12/12 và test checkpoint thật pass 5/5 ngày 2026-12-06.
-- **Tiếp theo** Người duyệt thật đối chiếu nội dung thuốc (6 sản phẩm ưu tiên và `Regalia 12SL`) rồi ký `approved` kèm `contentHash`; Giai đoạn 4; bộ ảnh độc lập và mức lỗi chấp nhận được (đang tìm ảnh) để bật model theo plan v8; push và cập nhật mô tả PR #98.
+- **Tiếp theo** Commit và push lên PR #100; sửa lỗi UI theo [UI Report](ui_report.md) và [góp ý chuyển đổi](ui_tomato_only_proposals.md) (chờ duyệt); trigger `review_medicine` bỏ duyệt nhưng giữ `is_public`; bộ ảnh độc lập để bật model theo plan v8.
 
-[Đặc tả để review](spec.md) · [Nhật ký công việc](../../task-logs/AGRI-200/AGRI-200-database-backend-migration.md)
+[Đặc tả để review](spec.md) · [Nhật ký công việc](../../task-logs/AGRI-200/AGRI-200-database-backend-migration.md) · [UI Report](ui_report.md) · [Góp ý UI cà chua](ui_tomato_only_proposals.md) · [Chạy lại DB chính](../../docker_database_guide.md#5-chạy-lại-db-chính-khi-đã-đổi-catalog-và-migration)
 
 ## Bước 1 — Kiểm kê PostgreSQL
 

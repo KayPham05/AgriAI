@@ -6,6 +6,7 @@ Có **hai việc thường gặp**:
 
 - Đồng đội đã tạo migration, bạn pull về → làm **mục 1**.
 - Bạn muốn thay đổi cấu trúc database → làm **mục 2**.
+- Code mới đổi catalog (migration như `TomatoOnlyCatalog`) hoặc nội dung thuốc/tài liệu (`database/content/`) → làm **mục 5** để chạy lại DB chính.
 
 Chạy lệnh bằng **PowerShell tại thư mục gốc dự án**, mở Docker Desktop trước. Làm từng bước; nếu lệnh lỗi thì dừng, xử lý lỗi rồi mới tiếp tục.
 
@@ -184,3 +185,88 @@ dotnet ef migrations remove --project backend/src/AgriVision.Infrastructure --st
 **Chỉ cập nhật dữ liệu, không đổi bảng/cột:** làm theo mục 2, đặt tên migration như `UpdateCatalog`. EF có thể sinh `Up()`/`Down()` rỗng vì model không thay đổi. Thêm thao tác cập nhật dữ liệu vào `Up()`, chẳng hạn dùng `migrationBuilder.Sql(...)`; kiểm tra cách hoàn tác trong `Down()` và test bảo toàn dữ liệu. Sau đó backup và áp dụng như mục 1. Không sửa migration catalog cũ đã áp dụng.
 
 **Chuyển branch có schema khác:** chuyển Git branch không tự đổi schema DB. Nếu code branch mới không tương thích với DB hiện tại, dùng database/volume riêng cho branch đó và áp dụng migration của nó. Giữ DB/volume cũ; không xóa dữ liệu hoặc rollback tùy tiện để ép schema khớp branch.
+
+## 5. Chạy lại DB chính khi đã đổi catalog và migration
+
+Dùng khi pull code có migration catalog mới (ví dụ `TomatoOnlyCatalog`) hoặc file nội dung [tomato_catalog_content.json](../database/content/tomato_catalog_content.json) đã được ký lại. DB chính là volume `postgres_data` của project Compose gốc (`agriai`, cổng `5432`). Làm tuần tự; bước nào lỗi thì dừng, không bỏ qua.
+
+```mermaid
+flowchart TD
+    A["Pull code"] --> B["Bật Postgres và backup"]
+    B --> C["Build backend, frontend, ai-service"]
+    C --> D["backend --migrate"]
+    D --> E["Dry-run nạp nội dung"]
+    E --> F{"0 pending, không Warnings?"}
+    F -->|Không| G["Dừng, báo người phụ trách nội dung"]
+    F -->|Có| H["Nạp thật"]
+    H --> I["Dry-run lại = 0 changes"]
+    I --> J["Khởi động stack và kiểm tra UI"]
+```
+
+**Bước 1 — Pull code, bật Postgres, backup.** Làm như mục 1 Bước 1 và giữ lại `$backupName` trong cùng cửa sổ PowerShell để restore nếu cần. Migration catalog có thể chạy một chiều (`TomatoOnlyCatalog` xóa cây không phải cà chua, `Down` không dùng được), nên **không bỏ bước backup**.
+
+**Bước 2 — Build image từ code mới.** Nếu một stack khác (ví dụ stack thử `agri200-live`) đang giữ cổng 3000/5080/8000, dừng nó bằng `docker stop <tên container>`; không dùng `down -v`.
+
+```powershell
+docker compose build backend frontend ai-service
+```
+
+**Bước 3 — Áp dụng migration và kiểm tra bản mới nhất.**
+
+```powershell
+docker compose run --rm --no-deps backend --migrate
+@'
+SELECT max("MigrationId") FROM "__EFMigrationsHistory";
+'@ | docker compose exec -T postgres psql -U agrivision_user -d agrivision_db -At
+```
+
+Kết quả phải là migration mới nhất trong thư mục Migrations (hiện tại `20261206110000_TomatoOnlyCatalog`). Migration dừng mà không đổi gì nếu cây bị xóa còn ảnh lưu hoặc lượt chẩn đoán chưa có snapshot: đọc lỗi và báo người phụ trách, không tự sửa dữ liệu.
+
+**Bước 4 — Dry-run nạp nội dung (không ghi gì).**
+
+```powershell
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json --dry-run
+```
+
+Đọc dòng `Summary:` cuối cùng:
+
+| Kết quả | Việc cần làm |
+|---|---|
+| `66 approved, 0 pending, N changes`, không có mục `Warnings` | Sang bước 5 |
+| `... 0 changes` | DB đã khớp, bỏ qua bước 5 |
+| Có `PENDING` (chưa ký hoặc `contentHash does not match`) | Dừng. File nội dung có mục chưa duyệt hoặc đã bị sửa sau khi ký; báo người duyệt ký lại theo [hướng dẫn duyệt](../database/content/README.md) |
+| Lỗi `medicine '...' is public but has a use that is not approved` | Dừng. Thuốc trong DB bị sửa ngoài lệnh import (trigger bỏ duyệt nhưng vẫn để công khai); báo admin xử lý thuốc đó rồi chạy lại dry-run |
+| Có mục `Warnings` | Dừng và báo người phụ trách nội dung |
+
+So `contentHash` của từng mục với [review_hashes_2026-12-07.md](../database/content/review_hashes_2026-12-07.md) nếu cần đối chiếu.
+
+**Bước 5 — Nạp thật, rồi dry-run lại.**
+
+```powershell
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json
+```
+
+Mã thoát `0` là thành công. Chạy lại lệnh dry-run ở bước 4: phải báo `0 changes`.
+
+**Bước 6 — Khởi động stack bằng image mới và kiểm tra.**
+
+```powershell
+docker compose up -d --wait
+```
+
+Mở `http://localhost:3000` và tải lại trang (Ctrl+F5):
+
+- `/diseases` có 10 mục cà chua, `/medicines` có 23 thuốc, `/knowledge` có 10 tài liệu.
+- Chẩn đoán một ảnh lá cà chua bệnh có Mô tả, Triệu chứng, Khuyến nghị xử lý và thuốc; ảnh lá khỏe không có thuốc; ảnh lá cây khác báo "Chỉ hỗ trợ lá cà chua".
+
+Compose gốc chạy `Production`, không tạo tài khoản demo; dùng tài khoản sẵn có hoặc đăng ký mới. Danh sách lỗi UI đang biết: [ui_report.md](reports/AGRI-200/ui_report.md).
+
+**Hoàn tác.** Chỉ restore khi migration hoặc nạp nội dung làm hỏng dữ liệu. Lệnh `pg_restore` dưới đây đã chạy thử thành công vào một DB tạm (2026-12-07), chưa diễn tập trên DB chính; nên restore thử vào DB riêng trước. Sau khi restore về trạng thái trước migration, cần chạy lại image/code cũ vì backend mới sẽ từ chối khởi động khi còn migration thiếu.
+
+```powershell
+docker compose stop backend frontend
+docker compose cp ".cache/database-verification/$backupName" "postgres:/tmp/$backupName"
+docker compose exec -T postgres pg_restore -U agrivision_user -d agrivision_db --clean --if-exists --no-owner --single-transaction "/tmp/$backupName"
+if ($LASTEXITCODE -ne 0) { throw 'Restore lỗi; DB giữ nguyên trạng thái trước lệnh restore' }
+docker compose exec -T postgres rm -- "/tmp/$backupName"
+```

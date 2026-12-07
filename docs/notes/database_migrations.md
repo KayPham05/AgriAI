@@ -40,7 +40,8 @@ nạp 59 lớp active v1.4, sau đó `TomatoOnlyCatalog` thu gọn catalog datas
 cà chua; DB mới không cần import riêng. Không chạy
 [SQL import](../../database/import_dataset_v1_4_catalog.sql) sau `TomatoOnlyCatalog`
 vì nó nạp lại 59 lớp. Nội dung thuốc/tài liệu cà chua nạp bằng
-`--import-catalog-content` (chỉ mục `approved`); hiện chưa mục nào được duyệt.
+`--import-catalog-content` (chỉ mục `approved`); 66/66 mục đã duyệt và đã nạp DB chính ngày 2026-12-07.
+Quy trình chạy lại DB chính khi đổi catalog/nội dung: [mục 5](../docker_database_guide.md#5-chạy-lại-db-chính-khi-đã-đổi-catalog-và-migration).
 Demo seeding chỉ còn tài khoản Development khi có cấu hình password rõ.
 Xem [hướng dẫn migration dùng chung](../docker_database_guide.md) và
 [bằng chứng catalog](../reports/AGRI-79/dataset_v1_4_catalog.md).
