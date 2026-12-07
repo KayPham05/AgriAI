@@ -401,3 +401,9 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — Hai ca xóa ảnh catalog kiểm journal và việc xóa bản ghi từ một DB scope riêng ngay lúc adapter nhận lệnh xóa. Ca `API-AUTH-08` yêu cầu đăng ký trả đúng HTTP 200 trước khi kiểm `/me`.
 - **Verified** — **318/318** xUnit và đúng **85/85** bản ghi API local đều đạt. Đối chiếu TRX của `API-CATALOG-03/04` và `API-AUTH-08`, mỗi ID khớp một ca Passed. Run `50156d874c074601acc49c2ba15b0c1c`, SHA-256 TRX `a4f1fdd2b9d4751cbbbc5bb58638259fdb972c8a0b1d3e4a2e30ee300de7a21c`. Ba ca chủ đích đều fail trên bản sao mô phỏng journal trễ và register trả 201. Workflow **168/168**, Git hook **9/9**, kiểm cú pháp Python và dry-run **129 ID, 34 thêm, 0 di chuyển/ngừng dùng** đạt.
 - **Remaining** — Hai gate trên commit sửa review, phê duyệt backend, rồi publish và readback **86/86** sau merge trên `main`.
+
+### [2026-12-07 23:18 +07:00] Template PR và check PR sửa bug (B7)
+
+- **Changed** — Thêm template PR có mục `## Loại thay đổi` và `## Bug`, check [`check_bug_pr.py`](../../../.github/scripts/check_bug_pr.py) và workflow [`bug-fix-pr.yml`](../../../.github/workflows/bug-fix-pr.yml). PR sửa bug phải có label `bug`, key Jira và đủ mục Bug.
+- **Verified** — **32/32** test `.github/scripts`, Codex review không còn vấn đề chặn. Chưa chạy `actionlint` và workflow trên GitHub. Chi tiết: [task log B7](../../task-logs/AGRI-145/AGRI-145-bug-fix-pr-check.md).
+- **Remaining** — CI trên PR; sau merge thêm check vào required checks của ruleset `main`.
