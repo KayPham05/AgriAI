@@ -62,6 +62,12 @@ class BugPullRequestCheckTests(unittest.TestCase):
         self.assertTrue(any("label `bug`" in error for error in errors))
         self.assertTrue(any("Bug fix" in error for error in errors))
 
+    def test_fix_title_without_space_after_colon_requires_bug_declaration(self) -> None:
+        for title in ("fix:AGRI-1 Retry request", "fix(api):AGRI-1 Retry request"):
+            with self.subTest(title=title):
+                errors = check_pull_request(title, body("Feature"), [])
+                self.assertTrue(any("chưa chọn `Bug fix`" in error for error in errors), errors)
+
     def test_fix_title_variants_are_detected(self) -> None:
         for title in ("fix: AGRI-1 x", "fix(api): AGRI-1 x", "fix!: AGRI-1 x", "Fix(ui): AGRI-1 x"):
             with self.subTest(title=title):
@@ -211,7 +217,7 @@ class BugPullRequestCheckTests(unittest.TestCase):
         self.assertTrue(any("label `bug`" in error for error in errors))
 
     def test_list_indented_fence_is_code(self) -> None:
-        text = body("Feature") + "\n## Notes\n- Example:\n    ```\n## Loại thay đổi\n- [x] Bug fix\n    ```\n"
+        text = body("Feature") + "\n## Notes\n- Example:\n    ```\n    ## Loại thay đổi\n    - [x] Bug fix\n    ```\n"
         self.assertEqual(check_pull_request("AGRI-145 Docs", text, []), [])
 
     def test_fenced_bug_section_does_not_satisfy_subsections(self) -> None:
@@ -227,6 +233,33 @@ class BugPullRequestCheckTests(unittest.TestCase):
         )
         errors = check_pull_request("AGRI-301 Fix", body("Bug fix", bug_section=section), ["bug"])
         self.assertEqual(errors, [])
+
+    def test_indented_code_with_fence_text_does_not_hide_later_subsections(self) -> None:
+        root_cause = "The renderer mishandled this input:\n\n    ```markdown\n    Example input"
+        text = self.fill_template(root_cause=root_cause)
+        self.assertEqual(check_pull_request("AGRI-301 Fix markup", text, ["bug"]), [])
+
+    def test_indented_backticks_do_not_end_a_top_level_fence(self) -> None:
+        evidence = "```text\n    ```\n## Example heading inside the log\n```"
+        text = self.fill_template(evidence_before_fix=evidence)
+        self.assertEqual(check_pull_request("AGRI-301 Fix markup", text, ["bug"]), [])
+
+    def test_list_fence_does_not_extend_beyond_its_list_item(self) -> None:
+        evidence = "- ```text\n  Example input"
+        text = self.fill_template(evidence_before_fix=evidence)
+        self.assertEqual(check_pull_request("AGRI-301 Fix markup", text, ["bug"]), [])
+
+    def test_heading_nested_in_a_list_does_not_end_the_bug_section(self) -> None:
+        root_cause = "- The renderer mishandled this input:\n  ## Example heading\n  Example input"
+        text = self.fill_template(root_cause=root_cause)
+        self.assertEqual(check_pull_request("AGRI-301 Fix markup", text, ["bug"]), [])
+
+    def test_empty_fenced_evidence_is_rejected(self) -> None:
+        for evidence in ("~~~text\n\n~~~", "- ~~~text\n  \n  ~~~"):
+            with self.subTest(evidence=evidence):
+                text = self.fill_template(evidence_before_fix=evidence)
+                errors = check_pull_request("AGRI-301 Fix markup", text, ["bug"])
+                self.assertEqual(errors, ["Mục `## Bug` thiếu nội dung `### Evidence before fix`."])
 
     def test_labels_are_parsed_from_json_array_only(self) -> None:
         self.assertEqual(parse_labels('["bug", "enhancement"]'), ["bug", "enhancement"])

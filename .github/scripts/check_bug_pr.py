@@ -29,19 +29,17 @@ BUG_SUBSECTIONS = (
     "Evidence after fix",
 )
 
-FIX_TITLE = re.compile(r"fix(\([^)\s]+\))?!?:\s", re.IGNORECASE)
+FIX_TITLE = re.compile(r"fix(?:\([^)\s]+\))?!?:", re.IGNORECASE)
 JIRA_KEY = re.compile(r"\bAGRI-\d+\b")
 # Only single-line comments are dropped, as in the template. An unclosed ``<!--`` stays as text,
 # so it can never hide the headings after it; a tick inside a multi-line comment still counts.
 HTML_COMMENT = re.compile(r"<!--.*?-->")
 # Up to three spaces of indentation: four or more is an indented code block.
 CHECKBOX = re.compile(r"^ {0,3}[-*+]\s+\[([ xX])\]\s+(.+?)\s*$")
-# Any indentation and optional list markers (-, *, +, 1., 1)), so a fence inside a list item is still code.
-FENCE = re.compile(r"^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*(`{3,}|~{3,})")
-# A closing fence never carries a list marker: inside code, "- ```" is content (for example a diff line).
-CLOSING_FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+LIST_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?P<padding> +|$)")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
-Line = tuple[str, bool]  # (text, is_code)
+Line = tuple[str, bool]  # (text, is_literal)
 
 
 def is_fix_title(title: str) -> bool:
@@ -67,7 +65,7 @@ def _opens_fence(text: str) -> str:
 
 
 def _closes_fence(text: str, fence: str) -> bool:
-    match = CLOSING_FENCE.match(text)
+    match = FENCE.match(text)
     return bool(
         match
         and match.group(1)[0] == fence[0]
@@ -77,17 +75,37 @@ def _closes_fence(text: str, fence: str) -> bool:
 
 
 def _markdown_lines(body: str) -> list[Line]:
-    """Split a body into lines, dropping single-line HTML comments outside fences and marking fenced lines."""
+    """Mark fenced and nested text as literal and discard fence delimiters."""
     lines: list[Line] = []
+    list_indents = [0]
     fence = ""
-    for text in body.replace("\r\n", "\n").split("\n"):
+    for text in body.splitlines():
+        text = text.expandtabs(4)
+        if text.strip():
+            indent = len(text) - len(text.lstrip(" "))
+            while list_indents[-1] > indent:
+                list_indents.pop()
+                fence = ""  # A list fence ends when its containing item ends.
+
+        contents = text[list_indents[-1]:]
         if fence:
-            lines.append((text, True))
-            if _closes_fence(text, fence):
+            if _closes_fence(contents, fence):
                 fence = ""
+                lines.append(("", True))
+            else:
+                lines.append((text, True))
             continue
-        fence = _opens_fence(text)
-        lines.append((text, True) if fence else (HTML_COMMENT.sub("", text), False))
+
+        nested = list_indents[-1] > 0
+        while item := LIST_ITEM.match(contents):
+            padding = len(item.group("padding"))
+            # More than four spaces after a marker start indented code within the item.
+            offset = item.start("padding") + (padding if 1 <= padding <= 4 else 1)
+            list_indents.append(list_indents[-1] + offset)
+            contents = contents[offset:]
+
+        fence = _opens_fence(contents)
+        lines.append(("", True) if fence else (HTML_COMMENT.sub("", text), nested))
     return lines
 
 
@@ -96,12 +114,12 @@ def _sections(lines: list[Line], level: int) -> dict[str, list[Line]]:
     sections: dict[str, list[Line]] = {}
     current: list[Line] | None = None
     heading = re.compile(rf"^ {{0,3}}(#{{1,{level}}})\s+(.+?)(?:\s+#+)?\s*$")
-    for text, is_code in lines:
-        match = None if is_code else heading.match(text)
+    for text, is_literal in lines:
+        match = None if is_literal else heading.match(text)
         if match:
             current = sections.setdefault(match.group(2), []) if len(match.group(1)) == level else None
         elif current is not None:
-            current.append((text, is_code))
+            current.append((text, is_literal))
     return sections
 
 
@@ -111,8 +129,8 @@ def _has_content(lines: list[Line]) -> bool:
 
 def _checked_options(lines: list[Line]) -> set[str]:
     checked = set()
-    for text, is_code in lines:
-        match = None if is_code else CHECKBOX.match(text)
+    for text, is_literal in lines:
+        match = None if is_literal else CHECKBOX.match(text)
         if match and match.group(1) in "xX":
             checked.add(match.group(2).casefold())
     return checked

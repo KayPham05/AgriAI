@@ -1,8 +1,8 @@
 # AGRI-145 — Bug fix PR check
 
-- **Owner:** kats205 | **Branch:** `AGRI-145-bug-fix-pr-check` | **Pull request:** chưa mở
-- **Report:** [README.md](../../reports/AGRI-145/README.md) | **Status:** In Progress
-- **Next / Blocker** — Mở PR, CI xanh, reviewer duyệt. Sau merge: thêm job `bug-fix-pr` vào required checks của ruleset `main` và gỡ label `bug` khỏi #94 (người có quyền admin làm).
+- **Owner:** kats205 | **Branch:** `AGRI-145-bug-fix-pr-check` | **Pull request:** [PR #104](https://github.com/KayPham05/AgriAI/pull/104)
+- **Report:** [README.md](../../reports/AGRI-145/README.md) | **Status:** Ready for PR
+- **Next / Blocker** — Chờ CI trên commit sửa parser và reviewer duyệt. Sau merge: thêm job `bug-fix-pr` vào required checks của ruleset `main` và gỡ label `bug` khỏi #94 (người có quyền admin làm).
 
 ## Log
 
@@ -17,3 +17,9 @@
 - **Changed** — Merge `origin/main` (gồm B1) vào `AGRI-145-bug-fix-pr-check`. Conflict duy nhất ở [`docs/reports/AGRI-145/README.md`](../../reports/AGRI-145/README.md): giữ cả mục B1 (22:20) của `main` và mục B7 (23:18), xếp theo thời gian. Không đổi file trong `.github/`.
 - **Verified** — `python -m unittest discover -s .github/scripts -p 'test_*.py'` **32/32** sau merge, `git diff --check` sạch, không còn marker conflict. Chưa chạy lại workflow trên GitHub.
 - **Remaining** — CI xanh trên head mới (`ci-gate`, `testcase-gate`, `bug-fix-pr`), reviewer khác tác giả duyệt, merge, rồi admin thêm `bug-fix-pr` vào required checks của ruleset `main`.
+
+### [2026-12-08 02:45 +07:00] Sửa kiểm tra Markdown cho PR #104
+
+- **Changed** — Sửa [parser](../../../.github/scripts/check_bug_pr.py) và [test hồi quy](../../../.github/scripts/test_check_bug_pr.py) cho code block, heading lồng, evidence trống và tiền tố fix.
+- **Verified** — Sáu test hồi quy bắt lỗi trước khi sửa. unittest **38/38**, test commitlint **1/1** và actionlint workflow B7 đạt. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Kiểm tra CI trên head mới, reviewer duyệt, rồi thực hiện hai việc sau merge ghi ở khối trạng thái.
