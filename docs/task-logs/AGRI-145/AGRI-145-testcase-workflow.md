@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-145-bug-reporting` | **Pull request:** [PR #95](https://github.com/KayPham05/AgriAI/pull/95) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — B2 đã push, `main` sau B7 đã merge vào nhánh; chờ CI trên head mới và 1 approval cho #95, sau đó B4–B6 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md). Jira chưa xác minh.
+- **Next / Blocker** — B2 đã push, CI đạt trên `300f96f`; B4 (S7) đã kiểm chứng local; chờ CI trên head mới và 1 approval cho #95, sau đó B5, B6 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md). Jira chưa xác minh.
 
 ## Log
 
@@ -534,6 +534,12 @@
 - **Changed** — Force-push B2 (`6bda94a...8096cfa`, lease `6bda94a`) lúc 02:49, đổi tiêu đề #95 lúc 03:35 và sửa mô tả. Khanh merge `main` `a984648` (B7) trên GitHub thành `fa15fa4`, làm mất mục 02:20 (B2) của [báo cáo AGRI-145](../../reports/AGRI-145/README.md); chèn lại nguyên văn, ghi rõ ngoại lệ khôi phục. `0948ada` local bị thay thế, không push.
 - **Verified** — CI `47904895157`, Testcase `47904895135` đạt trên `8096cfa`; Bug fix PR `47914712086`, CI `47914712122`, Testcase `47914712225` đạt trên `fa15fa4`. Ruleset đã yêu cầu `bug-fix-pr`; #94 không còn label `bug`. `git diff --check`, 0 link gãy mới. Unrun: unittest local (chỉ đổi docs).
 - **Remaining** — CI trên head mới, 1 approval cho #95; B4–B6.
+
+### [2026-12-08 04:36 +07:00] Bảo vệ tab `Bug List` và `Run History` (B4, S7)
+
+- **Changed** — `reserved_tabs` thêm `Bug List`, `Run History` ([naming-rules.json](../../../tools/testcase-workflow/config/naming-rules.json)); test reserved tab chạy cho ba tab trên ba nguồn; test mới xác nhận sync không gửi lệnh ghi giá trị hay cấu trúc vào hai tab đã có dữ liệu (fake chưa theo dõi `values.append`); rule §3, §4. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — RED/GREEN và mutation `repeatCell`; `compileall`, unittest **161/161**, `.github/scripts` **43/43**; dry-run cô lập 128 unchanged (baseline `300f96f`, `607b2e7`); `git diff --check`. CI đạt trên head trước khi push B4 `300f96f` (`47921757837`, `47921757698`, `47921757708`). Unrun: `dotnet test`, Vitest, Playwright.
+- **Remaining** — CI trên head mới, 1 approval cho #95; B5, B6 (fake `values.append` ở B6).
 
 ## Còn lại
 
