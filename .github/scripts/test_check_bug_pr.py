@@ -261,6 +261,43 @@ class BugPullRequestCheckTests(unittest.TestCase):
                 errors = check_pull_request("AGRI-301 Fix markup", text, ["bug"])
                 self.assertEqual(errors, ["Mục `## Bug` thiếu nội dung `### Evidence before fix`."])
 
+    def test_collapsed_evidence_headings_do_not_end_the_bug_section(self) -> None:
+        for evidence in (
+            "<details>\n\n<summary>CI report</summary>\n\n## Regression report\n\nA test failed.\n\n</details>",
+            "<details open><summary>CI report</summary>\n\n<details>\n\n### Inner report\n\n"
+            "~~~html\n</details>\n~~~\n\n</details>\n\n## Regression report\n\nA test failed.\n\n</details>",
+            "<details><summary>Previous run</summary>Test failed.</details>\n\n"
+            "<details>\n\n## Regression report\n\nA test failed.\n\n</details>",
+            "<details>\n\n## Regression report\n\nA test failed.</details>",
+            "<details>\n\nThe output contains an escaped \\</details>\n\n"
+            "## Regression report\n\nA test failed.\n\n</details>",
+        ):
+            with self.subTest(evidence=evidence):
+                text = self.fill_template(evidence_before_fix=evidence)
+                self.assertEqual(check_pull_request("AGRI-301 Fix markup", text, ["bug"]), [])
+
+    def test_collapsed_example_does_not_change_the_selected_type(self) -> None:
+        example = "\n## Notes\n\n<details>\n\n## Loại thay đổi\n- [x] Bug fix\n\n</details>\n"
+        self.assertEqual(check_pull_request("AGRI-145 Docs", body("Feature") + example, []), [])
+
+    def test_unclosed_details_does_not_hide_later_bug_subsections(self) -> None:
+        text = self.fill_template(evidence_before_fix="<details>\n\nA test failed.")
+        self.assertEqual(check_pull_request("AGRI-301 Fix markup", text, ["bug"]), [])
+
+    def test_empty_list_evidence_is_rejected(self) -> None:
+        for evidence in (
+            "- ", "*", "+", "1.", "2)", "- <!-- Add evidence -->", "-\n  - \n", "- -",
+            "<details>\n\n- \n\n</details>",
+        ):
+            with self.subTest(evidence=evidence):
+                text = self.fill_template(evidence_before_fix=evidence)
+                errors = check_pull_request("AGRI-301 Fix markup", text, ["bug"])
+                self.assertEqual(errors, ["Mục `## Bug` thiếu nội dung `### Evidence before fix`."])
+
+    def test_list_marker_in_fenced_output_is_kept_as_evidence(self) -> None:
+        text = self.fill_template(evidence_before_fix="~~~text\n-\n~~~")
+        self.assertEqual(check_pull_request("AGRI-301 Fix markup", text, ["bug"]), [])
+
     def test_labels_are_parsed_from_json_array_only(self) -> None:
         self.assertEqual(parse_labels('["bug", "enhancement"]'), ["bug", "enhancement"])
         self.assertEqual(parse_labels(""), [])

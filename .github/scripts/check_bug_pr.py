@@ -39,6 +39,9 @@ CHECKBOX = re.compile(r"^ {0,3}[-*+]\s+\[([ xX])\]\s+(.+?)\s*$")
 LIST_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?P<padding> +|$)")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
+DETAILS_OPEN = re.compile(r"""^ {0,3}<details(?: (?:[^"'<>]|"[^"]*"|'[^']*')*)?>""", re.IGNORECASE)
+DETAILS_CLOSE = re.compile(r"(?<!\\)</details *> *$", re.IGNORECASE)
+
 Line = tuple[str, bool]  # (text, is_literal)
 
 
@@ -105,8 +108,44 @@ def _markdown_lines(body: str) -> list[Line]:
             contents = contents[offset:]
 
         fence = _opens_fence(contents)
-        lines.append(("", True) if fence else (HTML_COMMENT.sub("", text), nested))
+        if fence:
+            lines.append(("", True))
+        else:
+            visible = HTML_COMMENT.sub("", contents)
+            # Keep the original list prefix for checkboxes when the item contains text.
+            lines.append((text[:list_indents[-1]] + visible if visible.strip() else "", nested))
+    _mark_collapsed_details(lines)
     return lines
+
+
+def _mark_collapsed_details(lines: list[Line]) -> None:
+    """Keep collapsed text as evidence while hiding its headings and checkboxes."""
+    pending: list[tuple[int, int]] = []
+    starts: dict[int, int] = {}
+    ends: dict[int, int] = {}
+    for index, (text, is_literal) in enumerate(lines):
+        if is_literal or text.startswith("    ") or text.lstrip(" ").startswith(">"):
+            continue
+        opening = DETAILS_OPEN.match(text)
+        if opening:
+            pending.append((index, opening.end()))
+        closing = DETAILS_CLOSE.search(text)
+        if closing and pending:
+            start, offset = pending.pop()
+            starts[start] = offset
+            ends[index] = closing.start()
+
+    # Only paired tags hide headings. A lone opening tag cannot swallow the form.
+    depth = 0
+    for index, (text, _) in enumerate(lines):
+        if index in starts:
+            depth += 1
+        if depth:
+            start = starts.get(index, 0)
+            end = ends.get(index)
+            lines[index] = (text[start:end], True)
+        if index in ends:
+            depth -= 1
 
 
 def _sections(lines: list[Line], level: int) -> dict[str, list[Line]]:

@@ -23,3 +23,9 @@
 - **Changed** — Sửa [parser](../../../.github/scripts/check_bug_pr.py) và [test hồi quy](../../../.github/scripts/test_check_bug_pr.py) cho code block, heading lồng, evidence trống và tiền tố fix.
 - **Verified** — Sáu test hồi quy bắt lỗi trước khi sửa. unittest **38/38**, test commitlint **1/1** và actionlint workflow B7 đạt. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Remaining** — Kiểm tra CI trên head mới, reviewer duyệt, rồi thực hiện hai việc sau merge ghi ở khối trạng thái.
+
+### [2026-12-08 03:06 +07:00] Sửa khối thu gọn và evidence rỗng của PR #104
+
+- **Changed** — Sửa [parser](../../../.github/scripts/check_bug_pr.py) và thêm [test hồi quy](../../../.github/scripts/test_check_bug_pr.py) cho heading trong `<details>`, danh sách rỗng và dấu đầu dòng trong log code.
+- **Verified** — Tái hiện hai finding trước sửa. Sau sửa, **43/43** unittest và actionlint cho workflow B7 đạt. Template khớp §3.2. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Xác nhận CI và review lại trên SHA mới. Sau merge thực hiện hai việc ở khối trạng thái.

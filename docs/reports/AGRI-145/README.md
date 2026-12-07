@@ -4,7 +4,7 @@
 - **Nghiệm thu Sheets** — Publish `529e61f` trên `main`, attempt 1. Readback **52/52** ID API active `Passed` trên **15** tab, snapshot ẩn **95 ID, 0 pending**. [Job publish](https://github.com/KayPham05/AgriAI/actions/runs/46661445237/job/142694670141).
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch đợt PR #90](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [Kế hoạch tách 44→52 ID](../../plans/AGRI-145-api-testcase-split-plan.md) · [Kế hoạch mở rộng 52→86 ID](../../plans/AGRI-145-api-coverage-follow-up-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
-- **B7** — [PR #104](https://github.com/KayPham05/AgriAI/pull/104) đã kiểm chứng local bản sửa parser với **38/38** unittest và actionlint.
+- **B7** — [PR #104](https://github.com/KayPham05/AgriAI/pull/104) đã kiểm chứng local hai bản sửa về khối thu gọn và danh sách rỗng với **43/43** unittest và actionlint.
 
 ## Phạm vi
 
@@ -438,3 +438,9 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — Check giữ đúng ranh giới của code block và danh sách, báo lỗi khi evidence chỉ có dấu fence, đồng thời nhận diện tiền tố fix khi sau dấu hai chấm không có khoảng trắng.
 - **Verified** — **38/38** unittest, test commitlint **1/1** và actionlint cho workflow B7 đạt. [Task log](../../task-logs/AGRI-145/AGRI-145-bug-fix-pr-check.md).
 - **Remaining** — Kiểm tra CI trên head mới và phê duyệt PR trước merge.
+
+### [2026-12-08 03:06 +07:00] Sửa khối thu gọn và evidence rỗng của PR #104
+
+- **Changed** — Tách heading trong khối thu gọn khỏi cấu trúc template. Dấu đầu dòng rỗng không còn được tính là nội dung evidence.
+- **Verified** — **43/43** unittest và actionlint workflow B7 đạt. Đối chiếu **8/8** tổ hợp phân loại và **7/7** ca evidence bổ sung. [Task log](../../task-logs/AGRI-145/AGRI-145-bug-fix-pr-check.md).
+- **Remaining** — Kiểm tra CI trên head mới, review lần cuối và chờ phê duyệt trước merge.
