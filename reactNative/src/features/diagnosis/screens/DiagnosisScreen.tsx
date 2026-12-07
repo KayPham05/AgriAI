@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ui/ActionButton';
@@ -14,6 +14,7 @@ export interface DiagnosisScreenProps {
   onPickLibrary?: () => void;
   adapter?: ImageSourceAdapter;
   onImageSelected?: (image: SelectedLeafImage) => void;
+  trial?: { onBack: () => void };
 }
 
 /** S11 image source selection supporting camera/library permissions without touching prior draft on cancel. */
@@ -22,11 +23,18 @@ export function DiagnosisScreen({
   onPickLibrary,
   adapter,
   onImageSelected,
+  trial,
 }: DiagnosisScreenProps = {}) {
   const [busySource, setBusySource] = useState<'camera' | 'library' | null>(null);
   const [permissionNotice, setPermissionNotice] = useState<string>();
   const [unavailableNotice, setUnavailableNotice] = useState<string>();
+  const active = useRef(false);
   const unavailableHint = 'Chức năng đang được chuẩn bị.';
+
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   async function handlePick(source: 'camera' | 'library') {
     if (busySource) return;
@@ -47,6 +55,7 @@ export function DiagnosisScreen({
       const outcome: ImagePickOutcome = await (
         source === 'camera' ? adapter.pickFromCamera() : adapter.pickFromLibrary()
       );
+      if (!active.current) return;
       if (outcome.kind === 'selected') {
         onImageSelected?.(outcome.image);
       } else if (outcome.kind === 'permission-denied') {
@@ -59,43 +68,77 @@ export function DiagnosisScreen({
         setUnavailableNotice(outcome.message);
       }
     } catch {
-      setUnavailableNotice('Không thể mở trình chọn ảnh lúc này. Vui lòng thử lại.');
+      if (active.current) setUnavailableNotice('Không thể mở trình chọn ảnh lúc này. Vui lòng thử lại.');
     } finally {
-      setBusySource(null);
+      if (active.current) setBusySource(null);
     }
   }
 
-  const cameraAction = (onCapture || adapter) ? () => void handlePick('camera') : undefined;
-  const libraryAction = (onPickLibrary || adapter) ? () => void handlePick('library') : undefined;
+  const canCapture = Boolean(onCapture || adapter);
+  const canPickFromLibrary = Boolean(onPickLibrary || adapter);
+  const frameDisabled = !canCapture || busySource !== null;
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      <AppHeader title="Chẩn đoán" />
+    <SafeAreaView edges={trial ? ['top', 'bottom', 'left', 'right'] : ['top']} style={styles.screen}>
+      {trial ? (
+        <View style={styles.trialHeader}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={trial.onBack} style={styles.back}>
+            <Image source={require('../../../../assets/login/back.png')} accessible={false} style={styles.icon} />
+          </Pressable>
+          <Text accessibilityRole="header" style={styles.trialTitle}>Dùng thử quét AI</Text>
+        </View>
+      ) : <AppHeader title="Chẩn đoán" />}
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
           <View style={styles.guidance}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>Chụp hoặc chọn ảnh lá</Text>
-            <Text style={styles.description}>Chọn một lá rõ nét, đủ sáng và nằm trọn trong ảnh.</Text>
+            <Text style={styles.description}>{trial
+              ? 'Chạm vào khung để mở máy ảnh. Chọn một lá rõ nét và đủ sáng.'
+              : 'Chọn một lá rõ nét, đủ sáng và nằm trọn trong ảnh.'}</Text>
           </View>
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Image source={require('../../../../assets/shell/camera.png')} accessible={false} style={styles.icon} />
-              <Text style={styles.cardTitle}>Một ảnh mỗi lượt</Text>
-            </View>
-            <ActionButton
-              label="Chụp ảnh"
-              busy={busySource === 'camera'}
-              disabled={busySource === 'library'}
-              onPress={cameraAction}
-              accessibilityHint={cameraAction ? 'Mở máy ảnh để chụp một lá cây.' : unavailableHint}
-            />
+          <View style={trial ? styles.trialActions : styles.card}>
+            {trial ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Mở máy ảnh"
+                accessibilityHint="Chụp ảnh một lá cây."
+                accessibilityState={{ disabled: frameDisabled, busy: busySource === 'camera' }}
+                disabled={frameDisabled}
+                onPress={() => void handlePick('camera')}
+                style={({ pressed }) => [styles.captureFrame, pressed && styles.framePressed]}
+              >
+                <View style={styles.frameGuide} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+                  <View style={[styles.corner, styles.topLeft]} />
+                  <View style={[styles.corner, styles.topRight]} />
+                  <View style={[styles.corner, styles.bottomLeft]} />
+                  <View style={[styles.corner, styles.bottomRight]} />
+                  {busySource === 'camera'
+                    ? <ActivityIndicator color={theme.colors.primary} />
+                    : <Image source={require('../../../../assets/shell/camera.png')} accessible={false} style={styles.frameIcon} />}
+                </View>
+              </Pressable>
+            ) : (
+              <>
+                <View style={styles.cardHeader}>
+                  <Image source={require('../../../../assets/shell/camera.png')} accessible={false} style={styles.icon} />
+                  <Text style={styles.cardTitle}>Một ảnh mỗi lượt</Text>
+                </View>
+                <ActionButton
+                  label="Chụp ảnh"
+                  busy={busySource === 'camera'}
+                  disabled={busySource === 'library'}
+                  onPress={canCapture ? () => void handlePick('camera') : undefined}
+                  accessibilityHint={canCapture ? 'Mở máy ảnh để chụp một lá cây.' : unavailableHint}
+                />
+              </>
+            )}
             <ActionButton
               label="Chọn thư viện"
               variant="secondary"
               busy={busySource === 'library'}
               disabled={busySource === 'camera'}
-              onPress={libraryAction}
-              accessibilityHint={libraryAction ? 'Chọn một ảnh lá từ thư viện thiết bị.' : unavailableHint}
+              onPress={canPickFromLibrary ? () => void handlePick('library') : undefined}
+              accessibilityHint={canPickFromLibrary ? 'Chọn một ảnh lá từ thư viện thiết bị.' : unavailableHint}
             />
           </View>
 
@@ -107,7 +150,7 @@ export function DiagnosisScreen({
               actionLabel="Mở Cài đặt"
               onAction={adapter ? () => void adapter.openSettings() : undefined}
               secondaryActionLabel="Chọn thư viện"
-              onSecondaryAction={libraryAction}
+              onSecondaryAction={canPickFromLibrary ? () => void handlePick('library') : undefined}
             />
           )}
 
@@ -119,7 +162,7 @@ export function DiagnosisScreen({
             />
           )}
 
-          {!cameraAction && !libraryAction && (
+          {!canCapture && !canPickFromLibrary && (
             <Text style={styles.note}>Chụp và phân tích ảnh lá đang được chuẩn bị.</Text>
           )}
         </View>
@@ -130,6 +173,30 @@ export function DiagnosisScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
+  trialHeader: {
+    width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center',
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.gutter,
+  },
+  back: { minWidth: theme.layout.touchMin, minHeight: theme.layout.touchMin, justifyContent: 'center' },
+  trialTitle: { ...theme.typography.headerTitle, color: theme.colors.text, flex: 1 },
+  trialActions: { gap: theme.spacing.md },
+  captureFrame: {
+    width: '100%', aspectRatio: theme.diagnosis.captureAspectRatio, maxHeight: theme.diagnosis.captureMaxHeight,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border,
+    borderRadius: theme.radius.media, backgroundColor: theme.colors.surfaceMuted,
+    padding: theme.spacing.lg,
+  },
+  framePressed: { backgroundColor: theme.colors.secondary },
+  frameGuide: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  corner: {
+    position: 'absolute', width: theme.diagnosis.cornerSize, height: theme.diagnosis.cornerSize,
+    borderColor: theme.colors.primary,
+  },
+  topLeft: { top: 0, left: 0, borderTopWidth: theme.diagnosis.cornerStroke, borderLeftWidth: theme.diagnosis.cornerStroke },
+  topRight: { top: 0, right: 0, borderTopWidth: theme.diagnosis.cornerStroke, borderRightWidth: theme.diagnosis.cornerStroke },
+  bottomLeft: { bottom: 0, left: 0, borderBottomWidth: theme.diagnosis.cornerStroke, borderLeftWidth: theme.diagnosis.cornerStroke },
+  bottomRight: { bottom: 0, right: 0, borderBottomWidth: theme.diagnosis.cornerStroke, borderRightWidth: theme.diagnosis.cornerStroke },
+  frameIcon: { width: theme.diagnosis.cameraIconSize, height: theme.diagnosis.cameraIconSize, tintColor: theme.colors.primary },
   scrollContent: {
     flexGrow: 1,
     paddingTop: theme.spacing.control,

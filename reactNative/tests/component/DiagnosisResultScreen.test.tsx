@@ -34,6 +34,13 @@ const baseResult: PredictionResult = {
 };
 
 describe('S14 DiagnosisResult (AGRI-171)', () => {
+  it('opens the condition reference when the route supplies a matching catalog entry', async () => {
+    const openCatalog = jest.fn();
+    await render(<DiagnosisResultScreen result={baseResult} isAuthenticated={false}
+      onNewDiagnosis={jest.fn()} onBack={jest.fn()} onOpenCatalogCondition={openCatalog} />);
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Xem chi tiết tình trạng' }));
+    expect(openCatalog).toHaveBeenCalledTimes(1);
+  });
   it('S14-T1: formats 0.75 as 75,0%, displays warning, and hides medicines when <= 0.80', async () => {
     await render(
       <DiagnosisResultScreen

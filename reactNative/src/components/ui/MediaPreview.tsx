@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   container: { gap: theme.spacing.control },
   frame: {
     width: '100%',
-    aspectRatio: 4 / 3,
+    aspectRatio: theme.diagnosis.captureAspectRatio,
     borderRadius: theme.radius.media,
     backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
