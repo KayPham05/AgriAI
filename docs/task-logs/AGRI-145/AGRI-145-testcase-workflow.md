@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Branch:** `AGRI-145-api-coverage-follow-up` | **Pull request:** [PR #92](https://github.com/KayPham05/AgriAI/pull/92) | **PR đợt tách:** [#91 đã merge](https://github.com/KayPham05/AgriAI/pull/91).
-- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** Ready for PR.
-- **Next / Blocker** — Workflow v4 đã kiểm chứng local. Còn xác nhận CI và nghiệm thu Sheets trên `main`.
+- **Branch:** `AGRI-145-testcase-registry-consolidation` | **Pull request:** chưa mở | **PR trước:** [#92](https://github.com/KayPham05/AgriAI/pull/92), [#91 đã merge](https://github.com/KayPham05/AgriAI/pull/91).
+- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** In Progress.
+- **Next / Blocker** — B1 gom registry đã kiểm chứng local; chờ cho phép commit, push và mở PR.
 
 ## Log
 
@@ -359,6 +359,12 @@
 - **Changed** — Chuẩn bị commit Bước 2 cùng các guard Bước 1 và bằng chứng liên quan.
 - **Verified** — **169/169** workflow unittest và `compileall` đạt trên bản sao code đã stage. Registry khớp đủ 129 ca và dry-run state sạch có **0 thêm, 0 di chuyển, 0 ngừng dùng**. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Remaining** — Xác minh CI và nghiệm thu Sheets sau publish trên `main`.
+
+### [2026-12-07 22:20 +07:00] Đưa gom registry lên `main` mới (B1)
+
+- **Changed** — Áp `83ef92f` lên `main` `0dfcff1` trên nhánh mới, giải conflict `AGENTS.md`; không kèm guard `AA:AS` (D3).
+- **Verified** — `compileall`, workflow unittest **169/169**, `ApiManifestMappingTests` **5/5**, `git diff --check`; dry-run state cô lập với baseline `0dfcff1` **129 unchanged, 0 thêm/di chuyển/ngừng dùng**; Codex review không chặn. Unrun: `dotnet test` đầy đủ, Vitest, Playwright, CI. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Commit, push, mở PR khi được phép; CI và phê duyệt.
 
 ## Còn lại
 

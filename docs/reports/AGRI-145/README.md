@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — Workflow v4 đã kiểm chứng local. Bước 2 gom 34 ca API vào bốn shard và giữ nguyên nội dung 129 ID. Còn xác nhận CI và nghiệm thu Sheets. [PR mở rộng API #92](https://github.com/KayPham05/AgriAI/pull/92).
+- **Trạng thái** — PR gom registry (bước B1 của đợt bug reporting) đã kiểm chứng local trên `main` `0dfcff1`: 129 ID giữ nguyên, 34 ca API vào bốn shard, không kèm guard `AA:AS`. Còn CI trên PR, phê duyệt và nghiệm thu Sheets. [PR mở rộng API #92](https://github.com/KayPham05/AgriAI/pull/92).
 - **Nghiệm thu Sheets** — Publish `529e61f` trên `main`, attempt 1. Readback **52/52** ID API active `Passed` trên **15** tab, snapshot ẩn **95 ID, 0 pending**. [Job publish](https://github.com/KayPham05/AgriAI/actions/runs/46661445237/job/142694670141).
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch đợt PR #90](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [Kế hoạch tách 44→52 ID](../../plans/AGRI-145-api-testcase-split-plan.md) · [Kế hoạch mở rộng 52→86 ID](../../plans/AGRI-145-api-coverage-follow-up-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
 - **Task log:** [AGRI-145-testcase-workflow.md](../../task-logs/AGRI-145/AGRI-145-testcase-workflow.md).
@@ -419,3 +419,9 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — Chuẩn bị commit gom shard và fixture Bước 2 cùng các guard Bước 1 mà bộ thay đổi này sử dụng.
 - **Verified** — Chạy trên bản sao đúng nội dung code đã stage với cấu hình workbook trên `b9d9d51`. **169/169** workflow unittest, `compileall` và `git diff --cached --check` đạt. Đối chiếu JSON theo ID xác nhận **129/129** ca khớp mọi trường. Dry-run state sạch có **0 thêm, 0 di chuyển, 0 ngừng dùng**.
 - **Remaining** — Kiểm tra hai gate của revision được push và nghiệm thu Sheets theo quy trình publish trên `main`.
+
+### [2026-12-07 22:20 +07:00] Đưa gom registry lên `main` mới (B1)
+
+- **Changed** — Nhánh `AGRI-145-testcase-registry-consolidation` từ `main` `0dfcff1`, áp `83ef92f`. Conflict duy nhất ở `AGENTS.md`: giữ dòng của `main` và thêm link [rule testcase workflow](../../../.agents/rules/testcase_workflow_rules.md). Theo quyết định D3 (gác guard), `client.py` giữ nguyên như `main`; Viewpoint chưa ngừng trong PR này.
+- **Verified** — `compileall` exit 0, workflow unittest **169/169**, `git diff --check` sạch, `ApiManifestMappingTests` **5/5**. Dry-run với state rỗng cô lập và `AGRIVISION_CASES_BEFORE_SHA=0dfcff11a6a4a83ab74b6a84da109aa82c6c8c94`: **129 unchanged, 0 thêm, 0 di chuyển, 0 ngừng dùng**. So JSON theo ID với `0dfcff1`: **129/129** khớp mọi trường, 34 ca đổi shard, **8/19** vị trí tab API đổi thứ tự nạp. Codex review chỉ đọc: không có vấn đề chặn.
+- **Remaining** — Chưa chạy `dotnet test` đầy đủ (cần Docker), Vitest, Playwright và CI. Commit, push, mở PR chờ người dùng cho phép.
