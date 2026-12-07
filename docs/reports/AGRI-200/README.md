@@ -1,9 +1,9 @@
 # AGRI-200 — Database and Backend migration
 
-- **Trạng thái** In Progress. PR #100 đã sửa lời khẳng định thuốc được chuyên gia duyệt trong kết quả chẩn đoán; review trực tiếp toàn bộ diff không phát hiện thêm lỗi High/Medium. Chưa có approval chuyên môn.
+- **Trạng thái** In Progress. PR #100 đã sửa 2 nhận xét Codex P2: migration `TomatoOnlyCatalog` bỏ sót bệnh dataset mồ côi, và lá khỏe hiện lại "Khuyến nghị xử lý" khi tên hiển thị bị sửa/để trống. Review lại diff không thấy thêm lỗi High/Medium. Chưa có approval chuyên môn.
 - **Nhánh** `AGRI-200-database-backend-migration`; PR [#100](https://github.com/KayPham05/AgriAI/pull/100), target `main`.
-- **Kiểm tra mới** (2026-12-07 16:33 +07:00): backend 287 Unit + 331 API + 105 Integration; frontend 595/595, typecheck, lint, build, format hai file sửa pass; testcase workflow 168/168. [Tổng hợp local](../../../.cache/pr100-review/verification.json), [TRX](../../../.cache/pr100-review/backend/).
-- **Giới hạn** Full format check còn 5 file test đã lỗi trên `main`; `codex:rescue` không đọc được workspace nên không có kết quả review độc lập. Không chạy lại browser E2E, checkpoint/R2 thật hay migration/import DB chính; bằng chứng cũ giữ bên dưới.
+- **Kiểm tra mới** (2026-12-07 17:01 +07:00): backend 287 Unit + 331 API + 107 Integration (trừ `RealCheckpoint`/`RealR2`); frontend 600/600, typecheck, Biome lint; Biome format sạch ở phần đã sửa (sau chuẩn hóa LF). DB chính (read-only): 10 bệnh, 0 bệnh không có cặp.
+- **Giới hạn** Bản sửa migration không chạy lại trên DB đã áp `TomatoOnlyCatalog` (DB chính đã kiểm sạch). Không chạy lại browser E2E, checkpoint/R2 thật, testcase workflow; full format check còn lỗi có sẵn, ví dụ `predictionApi.test.ts` dòng 117 từ `05a7771` (CI chỉ chạy lint).
 - **Tiếp theo** Push bản sửa, kiểm CI đúng SHA và lấy approval backend/frontend/UI/Data. Backlog: [UI Report](ui_report.md), [góp ý](ui_tomato_only_proposals.md), tiêu đề tài liệu #0 chờ ký lại và bộ ảnh đánh giá độc lập theo plan v8.
 
 [Đặc tả để review](spec.md) · [Nhật ký công việc](../../task-logs/AGRI-200/AGRI-200-database-backend-migration.md) · [UI Report](ui_report.md) · [Góp ý UI cà chua](ui_tomato_only_proposals.md) · [Chạy lại DB chính](../../docker_database_guide.md#5-chạy-lại-db-chính-khi-đã-đổi-catalog-và-migration)
