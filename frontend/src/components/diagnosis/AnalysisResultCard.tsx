@@ -138,6 +138,14 @@ export function AnalysisResultCard({
                 </p>
               </div>
               <PredictionComparison predictions={analysisResult.diagnosis.top_predictions} />
+              {disease?.description?.trim() && (
+                <div data-result-enter>
+                  <h4 className="font-semibold">Mô tả</h4>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">
+                    {disease.description.trim()}
+                  </p>
+                </div>
+              )}
               <div data-result-enter>
                 <h4 className="font-semibold">Triệu chứng nhận diện</h4>
                 <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">
@@ -166,8 +174,9 @@ export function AnalysisResultCard({
                 </p>
               )}
               <p data-result-enter className="text-sm leading-6 text-muted-foreground">
-                Kết quả hỗ trợ tham khảo; hãy kết hợp quan sát thực địa và tư vấn chuyên gia khi
-                bệnh lan rộng.
+                {isHealthy
+                  ? 'Kết quả hỗ trợ tham khảo cho lá trong ảnh; hãy theo dõi định kỳ các lá khác trên cây và ruộng.'
+                  : 'Kết quả hỗ trợ tham khảo; hãy kết hợp quan sát thực địa và tư vấn chuyên gia khi bệnh lan rộng.'}
               </p>
             </div>
           ) : (

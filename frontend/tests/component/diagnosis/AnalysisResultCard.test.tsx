@@ -179,6 +179,32 @@ describe('AnalysisResultCard', () => {
     expect(screen.getByRole('link', { name: /Xem tài liệu kiến thức/ })).toBeVisible();
   });
 
+  it('shows the catalog description, including the healthy-leaf scope note', () => {
+    const description = 'Kết quả này chỉ áp dụng cho lá được chụp.';
+    const result = withMedicines({ isHealthy: true });
+    const healthy = {
+      ...result,
+      dto: {
+        ...result.dto,
+        predictedPlantDisease: {
+          ...result.dto.predictedPlantDisease,
+          disease: { ...result.dto.predictedPlantDisease.disease, description },
+        },
+      },
+    };
+    render(<AnalysisResultCard analysisResult={healthy} isLoading={false} />);
+    expect(screen.getByRole('heading', { name: 'Mô tả' })).toBeVisible();
+    expect(screen.getByText(description)).toBeVisible();
+    expect(screen.queryByText(/bệnh lan rộng/)).toBeNull();
+    expect(screen.getByText(/theo dõi định kỳ các lá khác/)).toBeVisible();
+  });
+
+  it('omits the description section when the catalog has none', () => {
+    render(<AnalysisResultCard analysisResult={withMedicines()} isLoading={false} />);
+    expect(screen.queryByRole('heading', { name: 'Mô tả' })).toBeNull();
+    expect(screen.getByText(/bệnh lan rộng/)).toBeVisible();
+  });
+
   it('links to the knowledge base for the diagnosed plant and disease', () => {
     render(<AnalysisResultCard analysisResult={withMedicines()} isLoading={false} />);
     expect(
