@@ -2,7 +2,7 @@
 
 - **Owner** Chưa xác nhận | **Branch** `AGRI-200-database-backend-migration` | **Pull request** https://github.com/KayPham05/AgriAI/pull/100 (PR #98 đã merged)
 - **Report** [README.md](../../reports/AGRI-200/README.md) | **Status** In Progress
-- **Next / Blocker** Chờ CI và reviewer PR #100 (backend, frontend/UI/Data); sửa lỗi UI còn lại sau catalog chỉ cà chua; trigger `review_medicine` giữ `is_public` khi bỏ duyệt; bộ ảnh độc lập để bật model theo plan v8.
+- **Next / Blocker** Đã sửa nhận xét review PR #100 (2026-12-07 15:50), chờ CI và reviewer (backend, frontend/UI/Data); tiêu đề tài liệu #0 chờ người duyệt; sửa lỗi UI còn lại sau catalog chỉ cà chua; trigger `review_medicine` giữ `is_public` khi bỏ duyệt; bộ ảnh độc lập để bật model theo plan v8.
 
 ## Log
 
@@ -246,3 +246,8 @@ Ghi chú thời gian: mốc 20:40 trong bản ghi trước đi trước giờ th
 - **Changed:** Merge 2 commit gộp từ remote (không đổi file), push head `44d202c` và cập nhật mô tả PR #100 (nội dung đã ký, ảnh mới, lưu ý triển khai, việc còn tồn đọng). `.agents/commands/database.md`: thay mục import SQL dataset v1.4 bằng mục "Import reviewed tomato catalog content" (dry-run → import → dry-run `0 changes`), bỏ câu "restoration has not been tested", trỏ khôi phục về mục 5 hướng dẫn chung. `.agents/commands/docker.md`: thêm lệnh dry-run/import nội dung, sửa mục smoke CI theo GSMOCNN v8 (tải checkpoint bằng `download_gsmocnn_v8.sh`, ảnh cà chua → `Ca_chua___Chay_la_som`, ảnh lúa → `422`).
 - **Verified:** Lệnh và đường dẫn trong guide khớp `database/content/README.md`, `docs/docker_database_guide.md` mục 5 và job `compose-smoke` trong `.github/workflows/ci.yml`; liên kết tương đối tới file đích đều tồn tại. Không chạy lại lệnh nào trên DB (chỉ đổi tài liệu).
 - **Remaining:** GitHub Actions cho head mới; gán reviewer PR #100.
+
+### [2026-12-07 15:50 +07:00] Sửa nhận xét review PR #100 (High/Medium/Low), mỗi mục có Codex review
+- **Changed:** Importer gọi `MatchDocument` trong bước precondition nên DB có ≥2 tài liệu trùng tiêu đề bị từ chối thay vì tạo thêm bản trùng; migration `TomatoOnlyCatalog` chặn snapshot Top-K thiếu `disease.name`; mục `approved` thiếu/sai `reviewedAt` (không phải `yyyy-MM-dd`) thành PENDING; `RunAsync` ghi mọi dòng `ERROR` ra stderr và bắt thêm path sai định dạng; frontend bỏ thuốc thiếu `medicineId`/`plantDiseaseId`. Gỡ skill `ponytail` khỏi PR (tách PR riêng, còn trong commit `11fc8c6`); `AGENTS.md` dòng 10 sửa ConvNeXt → GSMOCNN v8. Giữ nguyên tiêu đề tài liệu #0 (`Alternaria solani`): đổi tiêu đề làm lệch hash đã ký và importer khớp theo tiêu đề nên sẽ tạo tài liệu mới.
+- **Verified:** Mỗi test hồi quy fail trước khi sửa, pass sau khi sửa; Codex review (read-only) từng mục: `BLOCKING: no`. Backend 287 Unit, 105 Integration (trừ `RealCheckpoint`/`RealR2`), 331 API; frontend 595/595, typecheck, lint. Không chạy lại trên DB chính (DB chính đã áp dụng migration nên bản sửa guard không chạy lại ở đó). `database/content/README.md` ghi điều kiện `reviewedAt` và lỗi ra stderr.
+- **Remaining:** Commit và push lên PR #100, chờ GitHub Actions. Người duyệt quyết định sửa tiêu đề tài liệu #0 và ký lại; mở PR riêng cho `ponytail` nếu team đồng ý.
