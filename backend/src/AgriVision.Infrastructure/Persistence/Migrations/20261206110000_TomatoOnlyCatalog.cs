@@ -54,7 +54,8 @@ public sealed class TomatoOnlyCatalog : Migration
                           SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.result_snapshot -> 'predictionDetails') = 'array'
                                                                   THEN p.result_snapshot -> 'predictionDetails' ELSE '[]'::jsonb END) e
                           WHERE e #>> '{plantDisease,id}' = d.plant_disease_id::text
-                            AND jsonb_typeof(e #> '{plantDisease,plant,name}') = 'string')
+                            AND jsonb_typeof(e #> '{plantDisease,plant,name}') = 'string'
+                            AND jsonb_typeof(e #> '{plantDisease,disease,name}') = 'string')
                 ) OR EXISTS (
                     SELECT 1 FROM predictions p
                     WHERE (p.result_snapshot IS NULL

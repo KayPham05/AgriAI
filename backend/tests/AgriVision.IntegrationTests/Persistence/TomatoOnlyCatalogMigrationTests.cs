@@ -125,6 +125,7 @@ public class TomatoOnlyCatalogMigrationTests
     [InlineData("snapshot-json-null", "no usable result snapshot")]
     [InlineData("snapshot-without-names", "no usable result snapshot")]
     [InlineData("snapshot-missing-top-k", "no usable result snapshot")]
+    [InlineData("snapshot-top-k-without-disease-name", "no usable result snapshot")]
     [InlineData("plant-image", "has a stored image")]
     [InlineData("disease-image", "has a stored image")]
     public async Task Up_StopsAndChangesNothing_WhenDataCannotBeRemovedSafely(string problem, string expectedError)
@@ -158,6 +159,16 @@ public class TomatoOnlyCatalogMigrationTests
                 node.Remove("predictionDetails");
                 withoutTopK.ResultSnapshotJson = node.ToJsonString();
                 db.Predictions.Add(withoutTopK);
+                break;
+            case "snapshot-top-k-without-disease-name":
+                // The Top-K row on the removed plant keeps its plant name but lost the disease name.
+                var withoutDiseaseName = Stored(tomato, coffee);
+                var root = JsonNode.Parse(withoutDiseaseName.ResultSnapshotJson!)!.AsObject();
+                var coffeeRow = root["predictionDetails"]!.AsArray()
+                    .Single(e => e!["plantDisease"]!["id"]!.GetValue<string>() == coffee.Id.ToString())!;
+                coffeeRow["plantDisease"]!["disease"]!.AsObject().Remove("name");
+                withoutDiseaseName.ResultSnapshotJson = root.ToJsonString();
+                db.Predictions.Add(withoutDiseaseName);
                 break;
             case "plant-image":
                 (await db.Plants.SingleAsync(p => p.Id == coffee.PlantId)).ImageKey = "plants/coffee.jpg";
