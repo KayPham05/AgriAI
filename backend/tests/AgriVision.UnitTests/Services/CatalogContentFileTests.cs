@@ -121,6 +121,26 @@ public class CatalogContentFileTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("rac")]
+    [InlineData("07/12/2026")]
+    [InlineData("2026-02-30")]
+    [InlineData("missing")]
+    public void Review_ApprovedNeedsAReviewDate(string? reviewedAt)
+    {
+        var hash = CatalogContentFile.Parse(File()).Content!.Documents.Single().Review.Hash;
+        var document = Approve(Document(), hash);
+        if (reviewedAt == "missing") document["review"]!.AsObject().Remove("reviewedAt");
+        else document["review"]!["reviewedAt"] = reviewedAt;
+
+        var review = CatalogContentFile.Parse(File(document: document)).Content!.Documents.Single().Review;
+
+        review.Approved.Should().BeFalse();
+        review.PendingReason.Should().Contain("reviewedAt");
+    }
+
+    [Theory]
     [InlineData("className", "Ca_chua___Nhen_do", "className/classIndex")]
     [InlineData("classIndex", 99, "className/classIndex")]
     [InlineData("unexpected", "x", "unknown property")]
@@ -238,5 +258,24 @@ public class CatalogContentFileTests
         CatalogContentImport.TryParseArguments(args, out var options, out var error).Should().BeFalse();
         options.Should().BeNull();
         error.Should().Contain("Usage");
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("invalid")]
+    [InlineData("malformed-path")]
+    public async Task RunAsync_WritesFailuresToTheErrorStream(string kind)
+    {
+        var path = kind == "malformed-path" ? "bad\0name.json" : Path.Combine(Path.GetTempPath(), $"catalog_content_{Guid.NewGuid():N}.json");
+        if (kind == "invalid") await System.IO.File.WriteAllTextAsync(path, "{}");
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        // These failures happen before the database is touched, so no service provider is needed.
+        var code = await CatalogContentImport.RunAsync(null!, new CatalogContentImportOptions(path, false), output, error);
+
+        code.Should().Be(1);
+        error.ToString().Should().StartWith("ERROR:");
+        output.ToString().Should().BeEmpty();
     }
 }

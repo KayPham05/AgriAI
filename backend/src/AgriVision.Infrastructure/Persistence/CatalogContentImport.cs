@@ -38,21 +38,24 @@ public static class CatalogContentImport
         return true;
     }
 
-    public static async Task<int> RunAsync(IServiceProvider services, CatalogContentImportOptions options, TextWriter output, CancellationToken ct = default)
+    // The report goes to `output`; every failure goes to `errorOutput` (stderr in the CLI).
+    public static async Task<int> RunAsync(IServiceProvider services, CatalogContentImportOptions options, TextWriter output,
+        TextWriter errorOutput, CancellationToken ct = default)
     {
         string json;
         try { json = await File.ReadAllTextAsync(options.Path, ct); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        // ArgumentException/NotSupportedException: a malformed path, reported like any other unreadable file.
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            output.WriteLine($"ERROR: cannot read '{options.Path}': {error.Message}");
+            errorOutput.WriteLine($"ERROR: cannot read '{options.Path}': {error.Message}");
             return 1;
         }
 
         var parsed = CatalogContentFile.Parse(json);
         if (parsed.Content == null)
         {
-            output.WriteLine($"ERROR: the content file is invalid ({parsed.Errors.Count} problem(s)):");
-            foreach (var problem in parsed.Errors) output.WriteLine($"  - {problem}");
+            errorOutput.WriteLine($"ERROR: the content file is invalid ({parsed.Errors.Count} problem(s)):");
+            foreach (var problem in parsed.Errors) errorOutput.WriteLine($"  - {problem}");
             return 1;
         }
 
@@ -70,14 +73,14 @@ public static class CatalogContentImport
         }
         catch (CatalogContentImportException error)
         {
-            output.WriteLine($"ERROR: import rejected, nothing was written ({error.Problems.Count} problem(s)):");
-            foreach (var problem in error.Problems) output.WriteLine($"  - {problem}");
+            errorOutput.WriteLine($"ERROR: import rejected, nothing was written ({error.Problems.Count} problem(s)):");
+            foreach (var problem in error.Problems) errorOutput.WriteLine($"  - {problem}");
             return 1;
         }
         catch (Exception error) when (!ct.IsCancellationRequested)
         {
             var postgres = error as PostgresException ?? error.InnerException as PostgresException;
-            output.WriteLine(postgres?.SqlState == PostgresErrorCodes.LockNotAvailable
+            errorOutput.WriteLine(postgres?.SqlState == PostgresErrorCodes.LockNotAvailable
                 ? "ERROR: could not lock the catalog tables within 15 seconds; another writer holds them. Nothing was written."
                 : $"ERROR: import failed and was rolled back: {error.Message}");
             return 1;
@@ -134,6 +137,8 @@ public static class CatalogContentImport
             if (medicine is { IsPublic: true } && medicine.Uses.Any(u => !u.IsApproved || !u.IsLabelVerified))
                 problems.Add($"medicine '{entry.ProductName}' is public but has a use that is not approved; fix or unpublish it before importing.");
         }
+        // Precondition: an ambiguous title would otherwise fall through to "create" and add another duplicate.
+        foreach (var entry in content.Documents.Where(d => d.Review.Approved)) MatchDocument(entry);
         foreach (var entry in content.Diseases.Where(d => d.Review.Approved && d.HasContent))
             if (tomato.TryGetValue(entry.ClassIndex, out var pair) && pairs.Count(p => p.DiseaseId == pair.DiseaseId) > 1)
                 problems.Add($"disease '{entry.ClassName}' is shared with other plants; its content would overwrite theirs.");

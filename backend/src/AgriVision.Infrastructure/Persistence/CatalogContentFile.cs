@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -192,6 +193,8 @@ public static class CatalogContentFile
         var reviewer = Read("reviewer");
         if (string.IsNullOrEmpty(reviewer)) return new(kind, key, hash, false, "reviewer is missing");
         if (reviewer.Equals(ReviewerClaude, StringComparison.OrdinalIgnoreCase)) return new(kind, key, hash, false, "reviewer must be a human, not Claude");
+        if (!DateOnly.TryParseExact(Read("reviewedAt"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            return new(kind, key, hash, false, "reviewedAt must be a yyyy-MM-dd date");
         if (!string.Equals(Read("contentHash"), hash, StringComparison.OrdinalIgnoreCase))
             return new(kind, key, hash, false, "contentHash does not match the current content");
         return new(kind, key, hash, true, null);

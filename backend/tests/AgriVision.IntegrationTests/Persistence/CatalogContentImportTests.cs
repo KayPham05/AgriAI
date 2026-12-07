@@ -178,6 +178,30 @@ public class CatalogContentImportTests(AgriVisionFactory factory) : IClassFixtur
     }
 
     [Fact]
+    public async Task DuplicateDocumentTitles_RejectTheImport_WithoutCreatingAnotherRow()
+    {
+        var suffix = Suffix();
+        await using var restore = await Restore.CaptureAsync(Services, suffix);
+        await using (var scope = Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.KnowledgeDocuments.AddRange(
+                new KnowledgeDocument { Title = DocumentTitle(suffix), Content = "Ban 1", SourceUrl = "https://example.test/1" },
+                new KnowledgeDocument { Title = DocumentTitle(suffix), Content = "Ban 2", SourceUrl = "https://example.test/2" });
+            await db.SaveChangesAsync();
+        }
+
+        var run = await RunAsync(Services, WriteApproved(Content(suffix)));
+
+        run.Code.Should().Be(1, run.Output);
+        run.Output.Should().Contain("matches 2 database rows");
+        await using var verify = Services.CreateAsyncScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await verifyDb.KnowledgeDocuments.CountAsync(d => d.Title == DocumentTitle(suffix))).Should().Be(2);
+        (await verifyDb.Medicines.AnyAsync(m => m.ProductName == ProductName(suffix))).Should().BeFalse("a rejected import writes nothing");
+    }
+
+    [Fact]
     public async Task SharedDiseaseRow_OnlyChangesConditionType_AndNamesTheAffectedPlants()
     {
         var suffix = Suffix();

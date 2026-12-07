@@ -68,7 +68,7 @@ public static class CatalogContentTestData
     public static async Task<(int Code, string Output)> RunAsync(IServiceProvider services, string path, bool dryRun = false)
     {
         var output = new StringWriter();
-        var code = await CatalogContentImport.RunAsync(services, new CatalogContentImportOptions(path, dryRun), output);
+        var code = await CatalogContentImport.RunAsync(services, new CatalogContentImportOptions(path, dryRun), output, output);
         return (code, output.ToString());
     }
 }

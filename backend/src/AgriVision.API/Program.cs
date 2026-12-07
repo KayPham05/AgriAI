@@ -223,7 +223,7 @@ if (migrateCatalogImagesOnly)
 
 if (importCatalogContent)
 {
-    Environment.ExitCode = await CatalogContentImport.RunAsync(app.Services, importOptions!, Console.Out);
+    Environment.ExitCode = await CatalogContentImport.RunAsync(app.Services, importOptions!, Console.Out, Console.Error);
     await app.DisposeAsync();
     return;
 }

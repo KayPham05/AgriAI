@@ -20,7 +20,7 @@
 
 4. Chạy lại dry-run. Mục hợp lệ hiện `APPROVED`. Sửa nội dung sau khi duyệt thì hash lệch và mục quay lại `PENDING (contentHash does not match ...)`.
 
-Một mục chỉ được ghi khi đủ ba điều kiện: `status` là `approved`, `reviewer` có giá trị và không phải `Claude`, và `contentHash` khớp nội dung hiện tại.
+Một mục chỉ được ghi khi đủ bốn điều kiện: `status` là `approved`, `reviewer` có giá trị và không phải `Claude`, `reviewedAt` là ngày hợp lệ dạng `yyyy-MM-dd`, và `contentHash` khớp nội dung hiện tại. Thiếu điều kiện nào thì mục hiện `PENDING` kèm lý do. Lỗi của lệnh import (file không đọc được, nội dung sai, import bị từ chối) in ra stderr với dòng `ERROR:` và thoát mã 1.
 
 ## Quy tắc mã băm
 
