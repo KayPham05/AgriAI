@@ -11,10 +11,10 @@ function U([string]$s) {
 $collectionVariables = @(
     @{ key = 'base_url'; value = 'http://localhost:5080' },
     @{ key = 'login_email'; value = 'postman_user@example.com' },
-    @{ key = 'login_password'; value = 'Password123!' },
-    @{ key = 'new_password'; value = 'NewPassword123!' },
+    @{ key = 'login_password'; value = '' },
+    @{ key = 'new_password'; value = '' },
     @{ key = 'admin_email'; value = 'admin@agrivision.ai' },
-    @{ key = 'admin_password'; value = 'AdminPassword123!' },
+    @{ key = 'admin_password'; value = '' },
     @{ key = 'auth_token'; value = '' },
     @{ key = 'admin_auth_token'; value = '' },
     @{ key = 'userId'; value = '' },
@@ -492,14 +492,22 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '') 
     $lines.Add("function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }")
 
     if ($route -eq '/api/health') {
-        $lines.Add("pm.test('Health returns 200 or 503', function () { pm.expect(pm.response.code).to.be.oneOf([200, 503]); });")
+        $lines.Add("pm.test('Health returns 200 OK', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (json) { pm.test('Has database check', function () { pm.expect(json).to.have.property('status'); pm.expect(json.checks).to.have.property('database'); }); }")
+        $lines.Add("pm.test('Database is Healthy', function () {")
+        $lines.Add("  pm.expect(json).to.have.property('status');")
+        $lines.Add("  pm.expect(json.status).to.eql('Healthy');")
+        $lines.Add("  pm.expect(json.checks && json.checks.database).to.eql('Healthy');")
+        $lines.Add("});")
     }
     elseif ($route -eq '/api/health/deps') {
-        $lines.Add("pm.test('Deps health returns 200 or 503', function () { pm.expect(pm.response.code).to.be.oneOf([200, 503]); });")
+        $lines.Add("pm.test('Deps health returns 200 OK', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (json) { pm.test('Has aiService check', function () { pm.expect(json.checks).to.have.property('aiService'); }); }")
+        $lines.Add("pm.test('AI service is Healthy', function () {")
+        $lines.Add("  pm.expect(json).to.have.property('status');")
+        $lines.Add("  pm.expect(json.status).to.eql('Healthy');")
+        $lines.Add("  pm.expect(json.checks && json.checks.aiService).to.eql('Healthy');")
+        $lines.Add("});")
     }
     elseif ($route -eq '/api/auth/register') {
         $lines.Add("pm.test('Register returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
@@ -960,7 +968,7 @@ $collection = [ordered]@{
     info = [ordered]@{
         _postman_id = 'agrivision-api-tests-all'
         name = 'AgriVision - All APIs (Local & API Tests)'
-        description = 'Generated from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json and backend controllers/DTOs. Select the "AgriVision Local" environment before running. User endpoints use {{auth_token}} and Admin endpoints use {{admin_auth_token}} (strictly separated by role). Destructive/admin mutations require explicit fixture IDs and run in "09 - Cleanup & Teardown".'
+        description = 'Generated from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json and backend controllers/DTOs. Select the "AgriVision Local" environment and set login_password, new_password, and admin_password locally (for local/isolated databases only) before running auth flows. User endpoints use {{auth_token}} and Admin endpoints use {{admin_auth_token}} (strictly separated by role). Destructive/admin mutations require explicit fixture IDs and run in "09 - Cleanup & Teardown".'
         schema = 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'
     }
     variable = $collectionVariables

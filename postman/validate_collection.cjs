@@ -371,6 +371,46 @@ function findOne(predicate, label) {
   }
 }
 
+// 6. Medium (PR #102): 00 - Health smoke assertions must require HTTP 200 and Healthy checks (reject 503 / Degraded).
+{
+  const health = findOne((e) => e.item.name === 'GET /api/health', 'GET /api/health');
+  runScript(health, 'test', { statusCode: 200, body: { status: 'Healthy', checks: { database: 'Healthy' } } });
+  assert.throws(
+    () => runScript(health, 'test', { statusCode: 503, body: { status: 'Degraded', checks: { database: 'Unhealthy' } } }),
+    /AssertionError/,
+    'GET /api/health must fail on 503 Degraded',
+  );
+  assert.throws(
+    () => runScript(health, 'test', { statusCode: 200, body: { status: 'Degraded', checks: { database: 'Unhealthy' } } }),
+    /AssertionError/,
+    'GET /api/health must fail when database is not Healthy',
+  );
+
+  const deps = findOne((e) => e.item.name === 'GET /api/health/deps', 'GET /api/health/deps');
+  runScript(deps, 'test', { statusCode: 200, body: { status: 'Healthy', checks: { aiService: 'Healthy' } } });
+  assert.throws(
+    () => runScript(deps, 'test', { statusCode: 503, body: { status: 'Degraded', checks: { aiService: 'Unreachable' } } }),
+    /AssertionError/,
+    'GET /api/health/deps must fail on 503 Unreachable',
+  );
+  assert.throws(
+    () => runScript(deps, 'test', { statusCode: 200, body: { status: 'Degraded', checks: { aiService: 'Unreachable' } } }),
+    /AssertionError/,
+    'GET /api/health/deps must fail when aiService is not Healthy',
+  );
+}
+
+// 7. Low (PR #102): Committed Postman collection & environment must not contain hardcoded passwords or tokens.
+{
+  const secretKeys = ['login_password', 'new_password', 'admin_password', 'auth_token', 'admin_auth_token'];
+  for (const key of secretKeys) {
+    const colEntry = (collection.variable || []).find((v) => v.key === key);
+    const envEntry = (environment.values || []).find((v) => v.key === key);
+    assert.equal(colEntry ? colEntry.value : '', '', `Collection variable "${key}" must be empty in Git`);
+    assert.equal(envEntry ? envEntry.value : '', '', `Environment variable "${key}" must be empty in Git`);
+  }
+}
+
 console.log(
   `Postman collection OK: ${flatItems.length} requests covering all ${manifest.length} manifest routes ` +
   `(${validBodies} JSON bodies, ${validScripts} JS scripts, ${usedVars.size} variables, all P1/P2 safety & order checks passed).`
