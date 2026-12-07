@@ -8,7 +8,7 @@ Pick every row that matches the task; a combined task (for example a content imp
 
 | Task | Skills to read |
 | --- | --- |
-| Any code change | `coding-standards`, `ponytail`, `test-driven-development` for new or changed behavior |
+| Any code change | `coding-standards`, `test-driven-development` for new or changed behavior |
 | Frontend/React change | Above + `react-best-practices`, `DESIGN.md`; `shadcn` or `vercel-composition-patterns` when touching components or their APIs |
 | Backend (.NET) change | Above + `aspnet-core`; `api-design` when a route or DTO changes |
 | Bug, failing test or unexpected behavior | `systematic-debugging` before proposing a fix; `gh-fix-ci` for failing GitHub Actions checks |
@@ -47,7 +47,6 @@ The repository skill collection was curated and deduplicated on 2026-10-13. Dupl
 | Skill | Use when | Source |
 | --- | --- | --- |
 | [coding-standards](coding-standards/SKILL.md) | Every code change; readability and project conventions | Existing repository skill, preserved |
-| [ponytail](ponytail/SKILL.md) | Any coding task; smallest complete change and a short, readable reply | Repository skill, added in commit `11fc8c6` |
 | [qa-testing](qa-testing/SKILL.md) | Planning, writing, running or reviewing QA tests; routes to 25 bundled guides (E2E, API, database, accessibility, visual, exploratory) | See [installed_skills.json](installed_skills.json) |
 | [git-commit](git-commit/SKILL.md) | The user explicitly requests staging or committing | Existing repository skill, preserved |
 | [shadcn](shadcn/SKILL.md) | Inspecting, composing or maintaining shadcn/Radix components | [shadcn/ui](https://github.com/shadcn/ui/tree/97ddbf4274ed09d02aa7fd34375f2cf1e48cbbf0/skills/shadcn) |
