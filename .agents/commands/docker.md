@@ -23,7 +23,17 @@ docker compose run --rm --no-deps backend --migrate
 docker compose up -d --wait --wait-timeout 180
 ~~~
 
-Startup does not migrate or seed. Migration seeds the 59-class v1.4 catalog via DatasetV14Catalog, then TomatoOnlyCatalog removes the nine non-tomato dataset plants (10 tomato classes remain; plants not named like the nine dataset plants are kept), without demo users or automatic content approval. A fresh database does not need a separate SQL import. Full Compose config output may expose secrets; use --quiet.
+Startup does not migrate or seed. Migration seeds the 59-class v1.4 catalog via DatasetV14Catalog, then TomatoOnlyCatalog removes the nine non-tomato dataset plants (10 tomato classes remain; plants not named like the nine dataset plants are kept), without demo users or automatic content approval. A fresh database does not need a separate SQL import; do not run the old dataset v1.4 SQL import. Full Compose config output may expose secrets; use --quiet.
+
+Medicine and knowledge content is imported separately after `--migrate` (details in [database.md](database.md#import-reviewed-tomato-catalog-content)). Dry-run first, then import, then dry-run again and expect `0 changes`:
+
+~~~powershell
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json --dry-run
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json --dry-run
+~~~
+
+Run them one at a time, and stop if the first dry-run shows pending entries, `Warnings` or an error.
 
 If images and schema are already current:
 
@@ -76,8 +86,9 @@ dependency check returns 503 while API/DB may remain healthy.
 ## Real AI smoke with a separate test database
 
 The CI override adds a separate migration job and retains real AI from base
-Compose. Provide the two checkpoints under `ai/models/checkpoints/`; GitHub CI
-downloads the configured Google Drive archive and verifies SHA-256 first.
+Compose. Provide the GSMOCNN v8 checkpoints under `ai/models/checkpoints/gsmocnn-v8/`
+as described above; GitHub CI downloads them with `.github/scripts/download_gsmocnn_v8.sh`
+and verifies SHA-256 first.
 Host ports must be free: a separate project name does not isolate host ports.
 
 ~~~powershell
@@ -87,8 +98,10 @@ docker compose -p agrivision-smoke -f docker-compose.yml -f docker-compose.ci.ym
 docker compose -p agrivision-smoke -f docker-compose.yml -f docker-compose.ci.yml logs --tail 100 migrations backend ai-service
 ~~~
 
-CI also calls real `/predict` with `frontend/src/assets/banner-leaves/rice-leaf-cutout.png`
-and validates the 59 compound labels and confidence scale. This checks inference
+CI also calls real `/predict`, directly and through Next.js `/api/predictions`:
+`frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg` must return
+`Ca_chua___Chay_la_som`, and `frontend/src/assets/banner-leaves/rice-leaf-cutout.png`
+must return `422 UNSUPPORTED_SPECIES`. This checks inference
 execution, not model accuracy. Use the same -p and both -f options to stop/remove
 this smoke project's containers.
 
