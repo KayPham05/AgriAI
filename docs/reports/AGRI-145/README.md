@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — Chưa hoàn tất yêu cầu bug reporting. B1 đã merge ([#103](https://github.com/KayPham05/AgriAI/pull/103), `607b2e7`). B2 dựng lại nhánh [PR #95](https://github.com/KayPham05/AgriAI/pull/95) từ `main`: giữ ngừng Viewpoint, gác Bug Log `AA:AS` và mốc publish; chưa push. [Đặc tả](bug_reporting_spec.md) · [Kế hoạch B0–B11](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Trạng thái** — Chưa hoàn tất yêu cầu bug reporting. B1 đã merge ([#103](https://github.com/KayPham05/AgriAI/pull/103), `607b2e7`). B7 đã merge ([#104](https://github.com/KayPham05/AgriAI/pull/104), `a984648`). B2 đã push [PR #95](https://github.com/KayPham05/AgriAI/pull/95), dựng lại từ `main`: giữ ngừng Viewpoint, gác Bug Log `AA:AS` và mốc publish; chờ CI trên head mới và 1 approval. [Đặc tả](bug_reporting_spec.md) · [Kế hoạch B0–B11](../../plans/AGRI-145-bug-reporting-plan.md).
 - **Nghiệm thu Sheets** — Publish `529e61f` trên `main`, attempt 1. Readback **52/52** ID API active `Passed` trên **15** tab, snapshot ẩn **95 ID, 0 pending**. [Job publish](https://github.com/KayPham05/AgriAI/actions/runs/46661445237/job/142694670141).
 - **Đích Screen** — Giữ workbook đuôi `b0DSCIQ` và tab `Report`. [Hướng dẫn vận hành](../../notes/production_test_automation_guide.md).
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch đợt PR #90](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [Kế hoạch tách 44→52 ID](../../plans/AGRI-145-api-testcase-split-plan.md) · [Kế hoạch mở rộng 52→86 ID](../../plans/AGRI-145-api-coverage-follow-up-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
@@ -573,6 +573,12 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Verified** — **32/32** test `.github/scripts`, Codex review không còn vấn đề chặn. Chưa chạy `actionlint` và workflow trên GitHub. Chi tiết: [task log B7](../../task-logs/AGRI-145/AGRI-145-bug-fix-pr-check.md).
 - **Remaining** — CI trên PR; sau merge thêm check vào required checks của ruleset `main`.
 
+### [2026-12-08 02:20 +07:00] Dựng lại PR #95 trên `main` sau B1 (B2)
+
+- **Changed** — Nhánh local `AGRI-145-bug-reporting-rebuild` từ `607b2e7`: cherry-pick `216605a` (ngừng Viewpoint) và `6bda94a` (tài liệu); không đưa code của `fc948ac` (`publication.py`, hook mốc publish trong `sync.py`, test publication, guard `AA:AS` theo chỉ số 26/45). Giữ [nghiệm thu](bug_reporting_acceptance.md) và hai ảnh, ghi đã gác (D17). Ghép các mục log cũ của #95 với mục B1 của `main` theo thời gian, nội dung từng mục giữ nguyên; đây là ngoại lệ hợp nhất lịch sử so với quy tắc chỉ thêm cuối. Link tới code đã gác ghim về `fc948ac`.
+- **Verified** — `compileall` exit 0; workflow unittest **160/160** (`main` có 169, `216605a` bỏ test Viewpoint). Dry-run state cô lập, `AGRIVISION_CASES_BEFORE_SHA=607b2e79189e042e4f66afc597ef8be8fb75492a`: **128 unchanged, 0 add, 0 move**, chỉ `VP-API-01` deprecated. So JSON theo ID với `607b2e7`: 110 ca giữ nguyên, 18 ca (16 API, 2 Screen) chỉ mất trường `viewpoint`. Không còn file publication; `git grep` 15 tên của `fc948ac` rỗng; `client.py`, `fake_sheets.py` giống `main`, `sync.py`, `test_sheets_client.py` giống `216605a`. `git diff --check` sạch; 19 file `.md` đổi không có link gãy mới (link gãy có sẵn trên `main` giữ nguyên: `api_follow_up.json`, hai link `test_api_follow_up_sync.py`, `test_workflow.py` và các file `.cache/`). Codex review kế hoạch chỉ đọc (3 vòng) đã xử lý. Unrun: `dotnet test`, Vitest, Playwright, CI.
+- **Remaining** — Force-push lên `AGRI-145-bug-reporting` và sửa mô tả #95 chờ cho phép riêng; sau đó kiểm CI trên head mới. B4–B6 tiếp theo.
+
 ### [2026-12-08 02:45 +07:00] Sửa kiểm tra Markdown cho PR #104
 
 - **Changed** — Check giữ đúng ranh giới của code block và danh sách, báo lỗi khi evidence chỉ có dấu fence, đồng thời nhận diện tiền tố fix khi sau dấu hai chấm không có khoảng trắng.
@@ -584,3 +590,9 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 - **Changed** — Tách heading trong khối thu gọn khỏi cấu trúc template. Dấu đầu dòng rỗng không còn được tính là nội dung evidence.
 - **Verified** — **43/43** unittest và actionlint workflow B7 đạt. Đối chiếu **8/8** tổ hợp phân loại và **7/7** ca evidence bổ sung. [Task log](../../task-logs/AGRI-145/AGRI-145-bug-fix-pr-check.md).
 - **Remaining** — Kiểm tra CI trên head mới, review lần cuối và chờ phê duyệt trước merge.
+
+### [2026-12-08 04:11 +07:00] Khôi phục mục log B2 sau khi merge `main` trên PR #95
+
+- **Changed** — Force-push B2 (`6bda94a...8096cfa`, lease `6bda94a`) lúc 02:49, đổi tiêu đề [PR #95](https://github.com/KayPham05/AgriAI/pull/95) lúc 03:35 và sửa mô tả; mục log local ghi hai việc này chưa lên remote. Khanh merge `main` (`a984648`, B7) trên GitHub thành `fa15fa4` và làm mất mục 02:20 (B2) của báo cáo này. Chèn lại nguyên văn mục đó từ `8096cfa`, đúng vị trí theo thời gian (ngoại lệ khôi phục, theo yêu cầu người dùng). `0948ada` local bị thay thế, không push.
+- **Verified** — Đạt trên `8096cfa`: [CI 47904895157](https://github.com/KayPham05/AgriAI/actions/runs/47904895157), [Testcase 47904895135](https://github.com/KayPham05/AgriAI/actions/runs/47904895135). Đạt trên `fa15fa4`: [Bug fix PR 47914712086](https://github.com/KayPham05/AgriAI/actions/runs/47914712086), [CI 47914712122](https://github.com/KayPham05/AgriAI/actions/runs/47914712122), [Testcase 47914712225](https://github.com/KayPham05/AgriAI/actions/runs/47914712225), `sheets-sync` skipped. Ruleset `main_protection` đã yêu cầu `bug-fix-pr` và 1 approval; #94 không còn label `bug`. Commit này: `git diff --check` sạch, mục 02:20 khớp `8096cfa`, 0 link gãy mới. Unrun: unittest local (chỉ đổi docs).
+- **Remaining** — CI trên head mới và 1 approval cho #95; sau đó B4–B6.

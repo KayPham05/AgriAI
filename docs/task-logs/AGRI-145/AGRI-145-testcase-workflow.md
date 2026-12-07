@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-145-bug-reporting` | **Pull request:** [PR #95](https://github.com/KayPham05/AgriAI/pull/95) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — B2 đã dựng lại local, chờ cho phép force-push và sửa mô tả #95; sau đó B4–B6 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md). Jira và CI trên head mới chưa xác minh.
+- **Next / Blocker** — B2 đã push, `main` sau B7 đã merge vào nhánh; chờ CI trên head mới và 1 approval cho #95, sau đó B4–B6 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md). Jira chưa xác minh.
 
 ## Log
 
@@ -528,6 +528,12 @@
 - **Changed** — Từ `607b2e7`: cherry-pick `216605a` và `6bda94a`, không đưa code của `fc948ac`; giữ nghiệm thu đã gác (D17); ghép log cũ của #95 với mục B1 theo thời gian (ngoại lệ hợp nhất lịch sử). [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Verified** — `compileall`, workflow unittest **160/160**; dry-run cô lập baseline `607b2e7` **128 unchanged, 0 add/move**, chỉ `VP-API-01` deprecated; registry 110 giữ nguyên, 18 chỉ mất `viewpoint`; không còn code publication/guard; `git diff --check`, 0 link gãy mới. Unrun: `dotnet test`, Vitest, Playwright, CI.
 - **Remaining** — Force-push và sửa mô tả #95 chờ cho phép riêng; kiểm CI trên head mới.
+
+### [2026-12-08 04:11 +07:00] Khôi phục mục log B2 trong báo cáo sau merge `main`
+
+- **Changed** — Force-push B2 (`6bda94a...8096cfa`, lease `6bda94a`) lúc 02:49, đổi tiêu đề #95 lúc 03:35 và sửa mô tả. Khanh merge `main` `a984648` (B7) trên GitHub thành `fa15fa4`, làm mất mục 02:20 (B2) của [báo cáo AGRI-145](../../reports/AGRI-145/README.md); chèn lại nguyên văn, ghi rõ ngoại lệ khôi phục. `0948ada` local bị thay thế, không push.
+- **Verified** — CI `47904895157`, Testcase `47904895135` đạt trên `8096cfa`; Bug fix PR `47914712086`, CI `47914712122`, Testcase `47914712225` đạt trên `fa15fa4`. Ruleset đã yêu cầu `bug-fix-pr`; #94 không còn label `bug`. `git diff --check`, 0 link gãy mới. Unrun: unittest local (chỉ đổi docs).
+- **Remaining** — CI trên head mới, 1 approval cho #95; B4–B6.
 
 ## Còn lại
 
