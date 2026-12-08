@@ -331,10 +331,10 @@ const UUID_3 = '33333333-3333-3333-3333-333333333333';
 const UUID_4 = '44444444-4444-4444-4444-444444444444';
 const UUID_9 = '99999999-9999-9999-9999-999999999999';
 
-// 1. Medium #1 & #3: Register clears BOTH User & Admin tokens/sessions AND generates unique per-run email & fixture names!
+// 1. P2 #2 & Repeatability: Admin Login initializes the run (clears BOTH User & Admin sessions, generates unique email & fixture names) BEFORE Register creates any fixture user!
 {
-  const register = findOne((e) => e.item.name === 'POST /api/auth/register', 'POST /api/auth/register');
-  const run1 = runScript(register, 'prerequest', {
+  const adminLogin = findOne((e) => e.item.name === 'POST /api/auth/login (Admin)', 'POST /api/auth/login (Admin)');
+  const run1 = runScript(adminLogin, 'prerequest', {
     initialVars: {
       fixtureRunId: 'old-run',
       auth_token: 'old-user-tok',
@@ -345,18 +345,20 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
       adminSessionRunId: 'old-run',
       targetUserId: UUID_9,
       targetUserRunId: 'old-run',
+      predictionCleanupDoneRunId: 'old-run',
     },
   });
-  assert.equal(run1.envStore.get('auth_token'), '', 'Register must clear stale auth_token');
-  assert.equal(run1.envStore.get('userSessionRunId'), '', 'Register must clear stale userSessionRunId');
-  assert.equal(run1.envStore.get('admin_auth_token'), '', 'Register must clear stale admin_auth_token');
-  assert.equal(run1.envStore.get('adminUserId'), '', 'Register must clear stale adminUserId');
-  assert.equal(run1.envStore.get('adminSessionRunId'), '', 'Register must clear stale adminSessionRunId');
-  assert.equal(run1.envStore.get('targetUserId'), '', 'Register must clear stale targetUserId');
-  assert.equal(run1.envStore.get('targetUserRunId'), '', 'Register must clear stale targetUserRunId');
+  assert.equal(run1.envStore.get('auth_token'), '', 'Admin login init must clear stale auth_token');
+  assert.equal(run1.envStore.get('userSessionRunId'), '', 'Admin login init must clear stale userSessionRunId');
+  assert.equal(run1.envStore.get('admin_auth_token'), '', 'Admin login init must clear stale admin_auth_token');
+  assert.equal(run1.envStore.get('adminUserId'), '', 'Admin login init must clear stale adminUserId');
+  assert.equal(run1.envStore.get('adminSessionRunId'), '', 'Admin login init must clear stale adminSessionRunId');
+  assert.equal(run1.envStore.get('targetUserId'), '', 'Admin login init must clear stale targetUserId');
+  assert.equal(run1.envStore.get('targetUserRunId'), '', 'Admin login init must clear stale targetUserRunId');
+  assert.equal(run1.envStore.get('predictionCleanupDoneRunId'), '', 'Admin login init must clear stale cleanup flags');
 
-  // Consecutive run generates distinct email & fixture names (Medium #3: repeatability on same DB)
-  const run2 = runScript(register, 'prerequest', { initialVars: Object.fromEntries(run1.envStore) });
+  // Consecutive run generates distinct email & fixture names (repeatability on same DB)
+  const run2 = runScript(adminLogin, 'prerequest', { initialVars: Object.fromEntries(run1.envStore) });
   assert.notEqual(run2.envStore.get('fixtureRunId'), run1.envStore.get('fixtureRunId'), 'Consecutive runs must produce distinct fixtureRunId');
   assert.notEqual(run2.envStore.get('login_email'), run1.envStore.get('login_email'), 'Consecutive runs must produce distinct login_email');
   assert.notEqual(run2.envStore.get('plantFixtureName'), run1.envStore.get('plantFixtureName'));
@@ -365,20 +367,9 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
   assert.notEqual(run2.envStore.get('medicineFixtureName'), run1.envStore.get('medicineFixtureName'));
   assert.notEqual(run2.envStore.get('knowledgeDocTitle'), run1.envStore.get('knowledgeDocTitle'));
 
-  // Simulate Admin login returning 202 (OTP required): old admin_auth_token MUST be cleared and Admin calls MUST be blocked!
-  const adminLogin = findOne((e) => e.item.name === 'POST /api/auth/login (Admin)', 'POST /api/auth/login (Admin)');
-  const adminPre = runScript(adminLogin, 'prerequest', {
-    initialVars: { fixtureRunId: 'run-A', admin_auth_token: 'stale-admin-tok', adminUserId: UUID_1, adminSessionRunId: 'old-run', plantFixtureName: '', diseaseFixtureName: '', medicineFixtureName: '', knowledgeDocTitle: '' },
-  });
-  assert.equal(adminPre.envStore.get('admin_auth_token'), '', 'Admin login prerequest must clear old admin_auth_token');
-  assert.equal(adminPre.envStore.get('adminSessionRunId'), '', 'Admin login prerequest must clear old adminSessionRunId');
-  assert.ok(adminPre.envStore.get('plantFixtureName'), 'Admin login prerequest must lazily initialize plantFixtureName for standalone folder runs');
-  assert.ok(adminPre.envStore.get('diseaseFixtureName'), 'Admin login prerequest must lazily initialize diseaseFixtureName for standalone folder runs');
-  assert.ok(adminPre.envStore.get('medicineFixtureName'), 'Admin login prerequest must lazily initialize medicineFixtureName for standalone folder runs');
-  assert.ok(adminPre.envStore.get('knowledgeDocTitle'), 'Admin login prerequest must lazily initialize knowledgeDocTitle for standalone folder runs');
-
+  // Simulate Admin login returning 202 (OTP required): old admin_auth_token MUST be cleared, POST /api/auth/register MUST be blocked (0 orphan users), and Admin calls MUST be blocked!
   const admin202 = runScript(adminLogin, 'test', {
-    initialVars: Object.fromEntries(adminPre.envStore),
+    initialVars: Object.fromEntries(run1.envStore),
     statusCode: 202,
     body: { challengeId: UUID_2 },
   });
@@ -386,6 +377,13 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
   assert.equal(admin202.envStore.get('adminSessionRunId'), '', 'Admin 202 must NOT mark adminSessionRunId active');
   assert.equal(admin202.envStore.get('adminTwoFactorLoginChallengeId'), UUID_2);
   assert.equal(admin202.getNextRequest(), null, 'Admin 202 must flow directly into Admin 2FA completion');
+
+  const register = findOne((e) => e.item.name === 'POST /api/auth/register', 'POST /api/auth/register');
+  assert.throws(
+    () => runScript(register, 'prerequest', { initialVars: Object.fromEntries(admin202.envStore) }),
+    /Blocked unsafe request/,
+    'POST /api/auth/register must block when Admin login/2FA has not completed (prevents orphan fixture users)',
+  );
 
   const createPlant = findOne((e) => e.item.name === 'POST /api/plants', 'POST /api/plants');
   assert.throws(
@@ -403,32 +401,43 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
   );
 }
 
-// 2. Medium #2: Explicit 2FA branching on User & Admin login, ordering BEFORE /me, and isolated folder 10 standalone scenarios!
+// 2. Explicit 2FA branching on Admin & User login, Admin-before-Register ordering, and isolated folder 10 standalone scenarios!
 {
   const idx = (name) => findOne((e) => e.item.name === name, name).index;
+  assert.ok(idx('POST /api/auth/login (Admin)') < idx('POST /api/auth/two-factor/login (Admin)'));
+  assert.ok(idx('POST /api/auth/two-factor/login (Admin)') < idx('POST /api/auth/register'));
+  assert.ok(idx('POST /api/auth/register') < idx('POST /api/auth/login (User)'));
   assert.ok(idx('POST /api/auth/login (User)') < idx('POST /api/auth/two-factor/login (User)'));
   assert.ok(idx('POST /api/auth/two-factor/login (User)') < idx('GET /api/auth/me'));
-  assert.ok(idx('POST /api/auth/login (Admin)') < idx('POST /api/auth/two-factor/login (Admin)'));
-  assert.ok(idx('POST /api/auth/two-factor/login (Admin)') < idx('POST /api/plants'));
 
-  // Standalone interactive scenarios must live AFTER 09 - Cleanup & Teardown
+  // Standalone interactive scenarios must live AFTER 09 - Cleanup & Teardown, and Google OAuth must be AFTER standalone logout!
   assert.ok(idx('POST /api/auth/logout') < idx('POST /api/auth/register (Standalone Scenario User)'));
-  assert.ok(idx('POST /api/auth/register (Standalone Scenario User)') < idx('POST /api/auth/google'));
   assert.ok(idx('POST /api/auth/register (Standalone Scenario User)') < idx('POST /api/auth/two-factor/setup'));
   assert.ok(idx('POST /api/users/change-password') < idx('POST /api/auth/login (User - Re-login after Password Change)'));
   assert.ok(idx('POST /api/auth/login (User - Re-login after Password Change)') < idx('POST /api/auth/two-factor/login (User - After Password Change)'));
   assert.ok(idx('POST /api/auth/reset-password') < idx('POST /api/auth/login (User - Re-login after Password Reset)'));
   assert.ok(idx('POST /api/auth/login (User - Re-login after Password Reset)') < idx('POST /api/auth/two-factor/login (User - After Password Reset)'));
   assert.ok(idx('POST /api/auth/two-factor/login (User - After Password Reset)') < idx('POST /api/auth/logout (Standalone Scenario User)'));
+  assert.ok(idx('POST /api/auth/logout (Standalone Scenario User)') < idx('POST /api/auth/google'));
 
-  // Simulate User login 200 -> jumps past 2FA step to Admin login, AND 2FA step auto-skips if entered
+  // Admin 200 -> jumps past Admin 2FA directly to POST /api/auth/register
+  const adminLogin = findOne((e) => e.item.name === 'POST /api/auth/login (Admin)', 'POST /api/auth/login (Admin)');
+  const admin200 = runScript(adminLogin, 'test', {
+    initialVars: { fixtureRunId: 'run-B', auth_token: 'user-tok-B', userId: UUID_2, userSessionRunId: 'run-B' },
+    statusCode: 200,
+    body: { token: 'admin-tok-B', user: { id: UUID_1, role: 'Admin' } },
+  });
+  assert.equal(admin200.getNextRequest(), 'POST /api/auth/register', 'Admin login 200 must branch past Admin 2FA directly to Register');
+  assert.equal(admin200.envStore.get('auth_token'), 'user-tok-B', 'Admin login must never overwrite User token');
+
+  // Simulate User login 200 -> jumps past 2FA step to GET /api/auth/me, AND 2FA step auto-skips if entered
   const userLogin = findOne((e) => e.item.name === 'POST /api/auth/login (User)', 'POST /api/auth/login (User)');
   const user200 = runScript(userLogin, 'test', {
     initialVars: { fixtureRunId: 'run-B' },
     statusCode: 200,
     body: { token: 'user-tok-B', user: { id: UUID_2, role: 'User' } },
   });
-  assert.equal(user200.getNextRequest(), 'POST /api/auth/login (Admin)', 'User login 200 must branch past 2FA directly to Admin login');
+  assert.equal(user200.getNextRequest(), 'GET /api/auth/me', 'User login 200 must branch past 2FA directly to GET /api/auth/me');
   assert.equal(user200.envStore.get('userSessionRunId'), 'run-B');
 
   const user2faStep = findOne((e) => e.item.name === 'POST /api/auth/two-factor/login (User)', 'POST /api/auth/two-factor/login (User)');
@@ -452,16 +461,6 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
     /Blocked unsafe request/,
     'GET /api/auth/me must block if User login returned 202 and OTP was not completed',
   );
-
-  // Admin 200 -> jumps past Admin 2FA directly to GET /api/auth/me
-  const adminLogin = findOne((e) => e.item.name === 'POST /api/auth/login (Admin)', 'POST /api/auth/login (Admin)');
-  const admin200 = runScript(adminLogin, 'test', {
-    initialVars: { fixtureRunId: 'run-B', auth_token: 'user-tok-B', userId: UUID_2, userSessionRunId: 'run-B' },
-    statusCode: 200,
-    body: { token: 'admin-tok-B', user: { id: UUID_1, role: 'Admin' } },
-  });
-  assert.equal(admin200.getNextRequest(), 'GET /api/auth/me', 'Admin login 200 must branch past Admin 2FA directly to GET /api/auth/me');
-  assert.equal(admin200.envStore.get('auth_token'), 'user-tok-B', 'Admin login must never overwrite User token');
 }
 
 // 3. Medium #4: CRUD verification proves Update actually changed data AND Delete actually removed data (404)!
@@ -742,7 +741,7 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
       }
     }
   }
-  for (const key of ['login_password', 'new_password', 'admin_password', 'auth_token', 'admin_auth_token', 'verificationCode']) {
+  for (const key of ['login_password', 'new_password', 'reset_password', 'admin_password', 'auth_token', 'admin_auth_token', 'verificationCode']) {
     const colEntry = (collection.variable || []).find((v) => v.key === key);
     const envEntry = (environment.values || []).find((v) => v.key === key);
     assert.equal(colEntry ? colEntry.value : '', '', `Collection variable "${key}" must be empty in Git`);
@@ -750,7 +749,107 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
   }
 }
 
+// 5. P2 #1-#4 Regression & Universal Script Enforcement (every request in collection!)
+{
+  // P2 #1: Google login 200 must NEVER overwrite auth_token/userId, and 2FA setup / change-password must refuse non-fixture accounts!
+  const googleReq = findOne((e) => e.item.name === 'POST /api/auth/google', 'POST /api/auth/google');
+  const afterGoogle = runScript(googleReq, 'test', {
+    initialVars: { fixtureRunId: 'run-G1', auth_token: 'fixture-tok', userId: UUID_2, targetUserId: UUID_2, userSessionRunId: 'run-G1' },
+    statusCode: 200,
+    body: { token: 'google-real-tok', user: { id: UUID_9, role: 'User' } },
+  });
+  assert.equal(afterGoogle.envStore.get('auth_token'), 'fixture-tok', 'Google login must not overwrite fixture auth_token');
+  assert.equal(afterGoogle.envStore.get('userId'), UUID_2, 'Google login must not overwrite fixture userId');
+
+  for (const name of ['POST /api/auth/two-factor/setup', 'POST /api/users/change-password/code', 'POST /api/users/change-password']) {
+    const entry = findOne((e) => e.item.name === name, name);
+    const res = runScript(entry, 'prerequest', {
+      initialVars: {
+        fixtureRunId: 'run-G1', auth_token: 'google-tok', userSessionRunId: 'run-G1',
+        userId: UUID_9, targetUserId: UUID_2, targetUserRunId: 'run-G1',
+        passwordChangeChallengeId: UUID_3, verificationCode: '48291037', login_password: 'A', new_password: 'B',
+      },
+      collectTestFailures: true,
+    });
+    assert.equal(res.wasSkipped(), true, `${name} must block when userId !== targetUserId`);
+    assert.ok(res.testFailures.some((f) => /Blocked unsafe request/.test(f.message)), `${name} must fail when mutating non-fixture account`);
+  }
+
+  // P2 #2: Teardown must NOT revoke User session if a prediction created in this run was not verified deleted (404)!
+  for (const name of ['POST /api/auth/logout', 'POST /api/admin/users/{{targetUserId}}/logout-all', 'PUT /api/admin/users/{{targetUserId}}/status']) {
+    const entry = findOne((e) => e.item.name === name, name);
+    const blocked = runScript(entry, 'prerequest', {
+      initialVars: {
+        fixtureRunId: 'run-T1', auth_token: 'u', userSessionRunId: 'run-T1', admin_auth_token: 'a', adminSessionRunId: 'run-T1',
+        adminUserId: UUID_1, targetUserId: UUID_2, targetUserRunId: 'run-T1',
+        predictionRunId: 'run-T1', predictionCleanupDoneRunId: '',
+      },
+      collectTestFailures: true,
+    });
+    assert.equal(blocked.wasSkipped(), true, `${name} must block while prediction cleanup is incomplete`);
+    assert.ok(blocked.testFailures.some((f) => /keeping user session active/.test(f.message)));
+  }
+
+  // P2 #3: Role change must transition User -> Admin -> User (fails on no-op), and reset-password must use distinct reset_password!
+  const changeRole = findOne((e) => e.item.name === 'PUT /api/admin/users/{{targetUserId}}/role', 'PUT role');
+  const revertRole = findOne((e) => e.item.name === 'PUT /api/admin/users/{{targetUserId}}/role (Revert to User)', 'PUT role revert');
+  assert.equal(JSON.parse(changeRole.item.request.body.raw).role, 'Admin', 'First role update must change role from User to Admin');
+  assert.equal(JSON.parse(revertRole.item.request.body.raw).role, 'User', 'Second role update must revert role back to User');
+  assert.throws(
+    () => runScript(changeRole, 'test', { statusCode: 200, body: { id: UUID_2, role: 'User' } }),
+    /AssertionError/,
+    'PUT role must fail if backend returns unchanged role User',
+  );
+  runScript(changeRole, 'test', { statusCode: 200, body: { id: UUID_2, role: 'Admin' } });
+  runScript(revertRole, 'test', { statusCode: 200, body: { id: UUID_2, role: 'User' } });
+
+  const resetPwd = findOne((e) => e.item.name === 'POST /api/auth/reset-password', 'POST reset-password');
+  assert.ok(resetPwd.item.request.body.raw.includes('{{reset_password}}'), 'reset-password must use dedicated reset_password variable');
+  const samePwdBlock = runScript(resetPwd, 'prerequest', {
+    initialVars: { verificationCode: '48291037', login_password: 'SamePassword!1', reset_password: 'SamePassword!1' },
+    collectTestFailures: true,
+  });
+  assert.equal(samePwdBlock.wasSkipped(), true, 'reset-password must block if reset_password === login_password');
+
+  // P2 #4: Universal behavioral enforcement across ALL requests (catches `void pm;` in ANY pre-request or test script!)
+  for (const entry of flatItems) {
+    const expectedAuth = expectedAuthMode(entry.method, entry.normalizedPath, entry.item.name);
+
+    // 4a. Every request's test script MUST fail on HTTP 500
+    const on500 = runScript(entry, 'test', {
+      initialVars: { fixtureRunId: 'run-U', plantId: UUID_1 },
+      statusCode: 500,
+      body: { error: 'simulated server error' },
+      collectTestFailures: true,
+    });
+    assert.ok(
+      on500.testFailures.length > 0,
+      `Test script on "${entry.item.name}" failed to reject HTTP 500 (possible no-op / stripped assertions)`,
+    );
+
+    // 4b. Every authenticated request's pre-request guard MUST block & fail when token/session is missing
+    if (expectedAuth === 'user' || expectedAuth === 'admin') {
+      const noAuth = runScript(entry, 'prerequest', {
+        initialVars: { fixtureRunId: 'run-U', auth_token: '', admin_auth_token: '', userSessionRunId: '', adminSessionRunId: '' },
+        collectTestFailures: true,
+      });
+      assert.equal(noAuth.wasSkipped(), true, `Pre-request guard on "${entry.item.name}" must skipRequest when auth token is missing`);
+      assert.ok(noAuth.testFailures.length > 0, `Pre-request guard on "${entry.item.name}" must record a failure when auth token is missing`);
+    }
+
+    // 4c. Every GET/PUT/DELETE with path {param} MUST block & fail when target ID/key is empty
+    if (['GET', 'PUT', 'DELETE'].includes(entry.method) && entry.normalizedPath.includes('{param}')) {
+      const emptyId = runScript(entry, 'prerequest', {
+        initialVars: { fixtureRunId: 'run-U', auth_token: 'u', admin_auth_token: 'a', userSessionRunId: 'run-U', adminSessionRunId: 'run-U' },
+        collectTestFailures: true,
+      });
+      assert.equal(emptyId.wasSkipped(), true, `Pre-request guard on "${entry.item.name}" must skipRequest when path ID/key is empty`);
+      assert.ok(emptyId.testFailures.length > 0, `Pre-request guard on "${entry.item.name}" must record a failure when path ID/key is empty`);
+    }
+  }
+}
+
 console.log(
   `Postman collection OK: ${flatItems.length} requests covering all ${manifest.length} manifest routes ` +
-  `(${validBodies} JSON bodies, ${validScripts} JS scripts, ${usedVars.size} variables, all P1/P2/P3 & Medium repeatability/branching/CRUD checks passed).`
+  `(${validBodies} JSON bodies, ${validScripts} JS scripts, ${usedVars.size} variables, all P1/P2/P3 & universal script checks passed).`
 );

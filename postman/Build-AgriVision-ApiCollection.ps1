@@ -13,6 +13,7 @@ $collectionVariables = @(
     @{ key = 'login_email'; value = 'postman_user@example.com' },
     @{ key = 'login_password'; value = '' },
     @{ key = 'new_password'; value = '' },
+    @{ key = 'reset_password'; value = '' },
     @{ key = 'admin_email'; value = 'admin@agrivision.ai' },
     @{ key = 'admin_password'; value = '' },
     @{ key = 'auth_token'; value = '' },
@@ -36,16 +37,19 @@ $collectionVariables = @(
     @{ key = 'plantDiseaseId'; value = '' },
     @{ key = 'agriculturalProfileId'; value = '' },
     @{ key = 'agriculturalProfileRunId'; value = '' },
+    @{ key = 'profileCleanupDoneRunId'; value = '' },
     @{ key = 'profileFixtureName'; value = '' },
     @{ key = 'profileUpdatedName'; value = '' },
     @{ key = 'predictionId'; value = '' },
     @{ key = 'predictionImageId'; value = '' },
     @{ key = 'adminImageId'; value = '' },
     @{ key = 'predictionRunId'; value = '' },
+    @{ key = 'predictionCleanupDoneRunId'; value = '' },
     @{ key = 'guestSavedPredictionId'; value = '' },
     @{ key = 'guestSavedPredictionImageId'; value = '' },
     @{ key = 'guestSavedAdminImageId'; value = '' },
     @{ key = 'guestSavedPredictionRunId'; value = '' },
+    @{ key = 'guestSavedPredictionCleanupDoneRunId'; value = '' },
     @{ key = 'notificationId'; value = '' },
     @{ key = 'notificationRunId'; value = '' },
     @{ key = 'medicineId'; value = '' },
@@ -68,7 +72,7 @@ $collectionVariables = @(
 function Convert-Route([string]$route, [string]$variant = '') {
     # Explicit semantic ID mapping per route - never emit generic {{id}}.
     $r = $route
-    if ($variant -eq 'guest-saved-cleanup' -and $route -eq '/api/predictions/{id:guid}') {
+    if ($variant -in @('guest-saved-cleanup', 'verify-deleted-guest-saved') -and $route -eq '/api/predictions/{id:guid}') {
         return '/api/predictions/{{guestSavedPredictionId}}'
     }
     if ($variant -eq 'guest-saved-cleanup' -and $route -eq '/api/admin/images/{id:guid}') {
@@ -286,7 +290,7 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
         return [ordered]@{ code = '{{verificationCode}}' }
     }
     if ($route -eq '/api/auth/reset-password') {
-        return [ordered]@{ code = '{{verificationCode}}'; password = '{{new_password}}' }
+        return [ordered]@{ code = '{{verificationCode}}'; password = '{{reset_password}}' }
     }
     if ($route -eq '/api/auth/two-factor/setup/verify') {
         return [ordered]@{ challengeId = '{{userTwoFactorSetupChallengeId}}'; code = '{{verificationCode}}' }
@@ -387,8 +391,11 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
     if ($route -eq '/api/admin/users/{id:guid}/status') {
         return [ordered]@{ isActive = $false; reason = 'Postman local status test' }
     }
-    if ($route -eq '/api/admin/users/{id:guid}/role') {
+    if ($route -eq '/api/admin/users/{id:guid}/role' -and $variant -eq 'revert-role') {
         return [ordered]@{ role = 'User' }
+    }
+    if ($route -eq '/api/admin/users/{id:guid}/role') {
+        return [ordered]@{ role = 'Admin' }
     }
     if ($route -in @('/api/admin/users/{id:guid}/warnings', '/api/admin/images/{id:guid}/warnings')) {
         return [ordered]@{ message = '{{warningMessageMarker}}' }
@@ -447,10 +454,11 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         "}"
     )
 
-    # 1. Run initialization at POST /api/auth/register (both main flow & standalone scenarios):
-    #    - Clears BOTH User and Admin sessions/tokens/IDs so stale sessions from earlier runs never leak.
-    #    - Generates a unique per-run fixtureRunId, unique email, and unique fixture names so consecutive runs on the same DB never collide.
-    if ($method -eq 'POST' -and $route -eq '/api/auth/register') {
+    # 1. Per-run initialization:
+    #    - Main flow starts at POST /api/auth/login (Admin) so Admin auth/2FA is verified BEFORE creating any fixture user in DB.
+    #    - Standalone Folder 10 starts at POST /api/auth/register (Standalone Scenario User) and initializes its own isolated run.
+    if (($method -eq 'POST' -and $route -eq '/api/auth/login' -and $variant -eq 'admin') -or
+        ($method -eq 'POST' -and $route -eq '/api/auth/register' -and $variant -eq 'standalone')) {
         $emailPrefix = if ($variant -eq 'standalone') { 'standalone_' } else { 'postman_' }
         return @($setVarFn + @(
             "const runId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);",
@@ -473,9 +481,9 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "  'admin_auth_token', 'adminUserId', 'adminSessionRunId',",
             "  'targetUserId', 'targetUserRunId', 'warningSentRunId',",
             "  'plantId', 'diseaseId', 'plantDiseaseId', 'catalogItemId',",
-            "  'agriculturalProfileId', 'agriculturalProfileRunId',",
-            "  'predictionId', 'predictionImageId', 'adminImageId', 'predictionRunId',",
-            "  'guestSavedPredictionId', 'guestSavedPredictionImageId', 'guestSavedAdminImageId', 'guestSavedPredictionRunId',",
+            "  'agriculturalProfileId', 'agriculturalProfileRunId', 'profileCleanupDoneRunId',",
+            "  'predictionId', 'predictionImageId', 'adminImageId', 'predictionRunId', 'predictionCleanupDoneRunId',",
+            "  'guestSavedPredictionId', 'guestSavedPredictionImageId', 'guestSavedAdminImageId', 'guestSavedPredictionRunId', 'guestSavedPredictionCleanupDoneRunId',",
             "  'notificationId', 'notificationRunId', 'medicineId', 'knowledgeDocumentId',",
             "  'userTwoFactorSetupChallengeId', 'userTwoFactorLoginChallengeId', 'adminTwoFactorLoginChallengeId', 'passwordChangeChallengeId',",
             "  'verificationCode', 'guestToken', 'avatarKey'",
@@ -506,16 +514,31 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         "}"
     )
 
-    # 2. Clear previous session tokens BEFORE login requests so a 202 (OTP required) or failure never leaves a stale token behind.
-    if ($method -eq 'POST' -and $route -eq '/api/auth/login' -and $variant -eq 'admin') {
+    # 2. Main-flow POST /api/auth/register requires an active current-run Admin session first (prevents leaking orphan users when Admin login/2FA fails).
+    if ($method -eq 'POST' -and $route -eq '/api/auth/register') {
         return @($setVarFn + $ensureNamesFn + @(
+            "function abortRegister(msg) {",
+            "  const fullMsg = 'Blocked unsafe request: ' + msg;",
+            "  pm.test('Pre-request safety guard passed', function () { pm.expect.fail(fullMsg); });",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+            "  throw new Error(fullMsg);",
+            "}",
+            "const runId = String(pm.variables.get('fixtureRunId') || '').trim();",
+            "const adminSession = String(pm.variables.get('adminSessionRunId') || '').trim();",
+            "if (!String(pm.variables.get('admin_auth_token') || '').trim() || !runId || adminSession !== runId) {",
+            "  abortRegister('complete Admin login (and Admin 2FA if 202) in this run before registering a fixture user.');",
+            "}",
             "ensureFixtureNames();",
-            "setVar('admin_auth_token', '');",
-            "setVar('adminUserId', '');",
-            "setVar('adminSessionRunId', '');",
-            "setVar('adminTwoFactorLoginChallengeId', '');"
+            "if (!String(pm.variables.get('login_email') || '').trim()) { setVar('login_email', 'postman_' + runId + '@example.com'); }",
+            "setVar('auth_token', '');",
+            "setVar('userId', '');",
+            "setVar('userSessionRunId', '');",
+            "setVar('targetUserId', '');",
+            "setVar('targetUserRunId', '');"
         ))
     }
+
+    # 2b. Clear previous user session token BEFORE user login so a 202 (OTP required) or failure never leaves a stale token behind.
     if ($method -eq 'POST' -and $route -eq '/api/auth/login') {
         return @($setVarFn + $ensureNamesFn + @(
             "ensureFixtureNames();",
@@ -772,6 +795,11 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             $guards.Add("requireGuid('agriculturalProfileId', 'create a fixture profile via POST /api/agricultural-profiles first');")
             $guards.Add("requireCurrentRun('agriculturalProfileRunId', 'agriculturalProfileId must belong to this run');")
         }
+        elseif ($route -eq '/api/predictions/{id:guid}' -and $variant -eq 'verify-deleted-guest-saved') {
+            $needsHelper = $true
+            $guards.Add("requireGuid('guestSavedPredictionId', 'save a guest prediction via POST /api/predictions/guest/save in this run');")
+            $guards.Add("requireCurrentRun('guestSavedPredictionRunId', 'guestSavedPredictionId must belong to this run');")
+        }
         elseif ($route -eq '/api/predictions/{id:guid}') {
             $needsHelper = $true
             $guards.Add("requireGuid('predictionId', 'create a fixture prediction via POST /api/predictions in this run');")
@@ -801,6 +829,68 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             $needsHelper = $true
             $guards.Add("if (!String(pm.variables.get('avatarKey') || '').trim()) { abortRequest('avatarKey is missing (upload avatar via POST /api/users/avatar first).'); }")
         }
+    }
+
+    # 11. Preserve User session until all user-owned fixtures created in THIS run are verified deleted (404).
+    if (($method -eq 'POST' -and $route -eq '/api/auth/logout' -and $variant -ne 'standalone') -or
+        ($method -eq 'POST' -and $route -eq '/api/admin/users/{id:guid}/logout-all') -or
+        ($method -eq 'PUT' -and $route -in @('/api/admin/users/{id:guid}/role', '/api/admin/users/{id:guid}/status'))) {
+        $needsHelper = $true
+        $guards.Add("const _run = String(pm.variables.get('fixtureRunId') || '').trim();")
+        $guards.Add("if (_run && String(pm.variables.get('predictionRunId') || '').trim() === _run && String(pm.variables.get('predictionCleanupDoneRunId') || '').trim() !== _run) { abortRequest('prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.'); }")
+        $guards.Add("if (_run && String(pm.variables.get('guestSavedPredictionRunId') || '').trim() === _run && String(pm.variables.get('guestSavedPredictionCleanupDoneRunId') || '').trim() !== _run) { abortRequest('guest-saved prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.'); }")
+        $guards.Add("if (_run && String(pm.variables.get('agriculturalProfileRunId') || '').trim() === _run && String(pm.variables.get('profileCleanupDoneRunId') || '').trim() !== _run) { abortRequest('agricultural profile created in this run has not been verified deleted (404); keeping user session active for cleanup.'); }")
+    }
+
+    # 12. Folder 10 standalone security/OTP/password guards:
+    #     - Enforce fixture-account identity (userId === targetUserId from this run) on 2FA setup & password change so an external Google session can never mutate a real account.
+    #     - Require valid challengeId / real 8-digit OTP / distinct passwords before calling resend, verify, change-password, or reset-password.
+    if ($route -in @(
+        '/api/auth/two-factor/setup',
+        '/api/auth/two-factor/setup/resend',
+        '/api/auth/two-factor/setup/verify',
+        '/api/users/change-password/code',
+        '/api/users/change-password/code/resend',
+        '/api/users/change-password'
+    )) {
+        $needsHelper = $true
+        $guards.Add("const _uid = requireGuid('userId', 'logged-in fixture user required');")
+        $guards.Add("const _tid = requireGuid('targetUserId', 'register a dedicated fixture user in this run');")
+        $guards.Add("requireCurrentRun('targetUserRunId', 'account security mutations require a dedicated fixture user created in this run');")
+        $guards.Add("if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest('logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).'); }")
+    }
+    if ($route -in @('/api/auth/two-factor/setup/resend', '/api/auth/two-factor/setup/verify')) {
+        $needsHelper = $true
+        $guards.Add("requireGuid('userTwoFactorSetupChallengeId', 'call POST /api/auth/two-factor/setup first');")
+    }
+    if ($route -eq '/api/auth/two-factor/login/resend' -and $variant -eq 'admin') {
+        $needsHelper = $true
+        $guards.Add("requireGuid('adminTwoFactorLoginChallengeId', 'Admin login must return 202 challengeId before resending');")
+    }
+    elseif ($route -eq '/api/auth/two-factor/login/resend') {
+        $needsHelper = $true
+        $guards.Add("requireGuid('userTwoFactorLoginChallengeId', 'User login must return 202 challengeId before resending');")
+    }
+    if ($route -in @('/api/users/change-password/code/resend', '/api/users/change-password')) {
+        $needsHelper = $true
+        $guards.Add("requireGuid('passwordChangeChallengeId', 'call POST /api/users/change-password/code first');")
+    }
+    if ($route -in @('/api/auth/two-factor/setup/verify', '/api/users/change-password', '/api/auth/reset-password/verify', '/api/auth/reset-password')) {
+        $needsHelper = $true
+        $guards.Add("const _otp = String(pm.variables.get('verificationCode') || '').trim();")
+        $guards.Add("if (!/^[0-9]{8}$/.test(_otp) || _otp === '00000000') { abortRequest('verificationCode must be set to a real 8-digit OTP before verification.'); }")
+    }
+    if ($route -eq '/api/users/change-password') {
+        $needsHelper = $true
+        $guards.Add("const _curPwd = String(pm.variables.get('login_password') || '');")
+        $guards.Add("const _newPwd = String(pm.variables.get('new_password') || '');")
+        $guards.Add("if (!_newPwd || _newPwd === _curPwd) { abortRequest('new_password must be non-empty and different from login_password.'); }")
+    }
+    if ($route -eq '/api/auth/reset-password') {
+        $needsHelper = $true
+        $guards.Add("const _curPwd = String(pm.variables.get('login_password') || '');")
+        $guards.Add("const _rstPwd = String(pm.variables.get('reset_password') || '');")
+        $guards.Add("if (!_rstPwd || _rstPwd === _curPwd) { abortRequest('reset_password must be non-empty and different from current login_password.'); }")
     }
 
     if (-not $needsHelper) { return $null }
@@ -836,8 +926,17 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("pm.test('Permanently deleted resource returns 404 even for Admin', function () { pm.expect(pm.response.code).to.eql(404); });")
         return @($lines)
     }
-    if ($variant -eq 'verify-deleted') {
+    if ($variant -in @('verify-deleted', 'verify-deleted-guest-saved')) {
         $lines.Add("pm.test('Deleted resource is no longer readable (404)', function () { pm.expect(pm.response.code).to.eql(404); });")
+        if ($route -eq '/api/predictions/{id:guid}' -and $variant -eq 'verify-deleted-guest-saved') {
+            $lines.Add("if (pm.response.code === 404) { saveVar('guestSavedPredictionCleanupDoneRunId', pm.variables.get('fixtureRunId')); }")
+        }
+        elseif ($route -eq '/api/predictions/{id:guid}') {
+            $lines.Add("if (pm.response.code === 404) { saveVar('predictionCleanupDoneRunId', pm.variables.get('fixtureRunId')); }")
+        }
+        elseif ($route -eq '/api/agricultural-profiles/{id:guid}') {
+            $lines.Add("if (pm.response.code === 404) { saveVar('profileCleanupDoneRunId', pm.variables.get('fixtureRunId')); }")
+        }
         return @($lines)
     }
 
@@ -938,7 +1037,18 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  }")
         $lines.Add("}")
     }
-    elseif ($route -in @('/api/auth/login', '/api/auth/google')) {
+    elseif ($route -eq '/api/auth/google') {
+        $lines.Add("pm.test('Google login returns 200 or 202 (2FA)', function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("if (pm.response.code === 200) {")
+        $lines.Add("  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);")
+        $lines.Add("  pm.test('Google login returns non-empty token (without overwriting fixture session)', function () { pm.expect(hasToken).to.eql(true); });")
+        $lines.Add("} else if (pm.response.code === 202) {")
+        $lines.Add("  const hasChallenge = Boolean(json && typeof json.challengeId === 'string' && json.challengeId.trim().length > 0);")
+        $lines.Add("  pm.test('Google login 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });")
+        $lines.Add("}")
+    }
+    elseif ($route -eq '/api/auth/login') {
         $lines.Add("pm.test('Login returns 200 or 202 (2FA)', function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });")
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 200) {")
@@ -994,14 +1104,46 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 200 && json && json.challengeId) saveVar('passwordChangeChallengeId', json.challengeId);")
     }
-    elseif ($route -in @('/api/users/change-password', '/api/auth/reset-password')) {
-        $lines.Add("pm.test('Password update returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
+    elseif ($route -eq '/api/users/change-password') {
+        $lines.Add("pm.test('Password change returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
         $lines.Add("if (pm.response.code === 204) {")
         $lines.Add("  clearVar('auth_token');")
         $lines.Add("  clearVar('userSessionRunId');")
+        $lines.Add("  clearVar('verificationCode');")
         $lines.Add("  const nextPwd = pm.variables.get('new_password');")
         $lines.Add("  if (nextPwd) saveVar('login_password', nextPwd);")
         $lines.Add("}")
+    }
+    elseif ($route -eq '/api/auth/reset-password') {
+        $lines.Add("pm.test('Password reset returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
+        $lines.Add("if (pm.response.code === 204) {")
+        $lines.Add("  clearVar('auth_token');")
+        $lines.Add("  clearVar('userSessionRunId');")
+        $lines.Add("  clearVar('verificationCode');")
+        $lines.Add("  const rstPwd = pm.variables.get('reset_password');")
+        $lines.Add("  if (rstPwd) saveVar('login_password', rstPwd);")
+        $lines.Add("}")
+    }
+    elseif ($route -eq '/api/admin/users/{id:guid}/role' -and $variant -eq 'revert-role') {
+        $lines.Add("pm.test('Revert user role returns 200 with role User', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.role).to.eql('User');")
+        $lines.Add("});")
+    }
+    elseif ($route -eq '/api/admin/users/{id:guid}/role') {
+        $lines.Add("pm.test('Change user role returns 200 with role Admin', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.role).to.eql('Admin');")
+        $lines.Add("});")
+    }
+    elseif ($route -eq '/api/admin/users/{id:guid}/status') {
+        $lines.Add("pm.test('Deactivate user returns 200 with isActive === false', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.isActive).to.eql(false);")
+        $lines.Add("});")
     }
     elseif ($route -eq '/api/users/profile' -and $method -eq 'PUT') {
         $lines.Add("pm.test('Update profile returns 200 with updated fullName', function () {")
@@ -1410,12 +1552,12 @@ $orderedSpecs = @(
     @{ folder='00 - Health'; method='GET'; route='/api/health' },
     @{ folder='00 - Health'; method='GET'; route='/api/health/deps' },
 
-    # 01 - Auth (Register, Login & 2FA Branching)
-    @{ folder='01 - Auth (Sequential Session Setup)'; method='POST'; route='/api/auth/register' },
-    @{ folder='01 - Auth (Sequential Session Setup)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (User)'; nextOn200='POST /api/auth/login (Admin)' },
-    @{ folder='01 - Auth (Sequential Session Setup)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (User)' },
-    @{ folder='01 - Auth (Sequential Session Setup)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (Admin)'; variant='admin'; nextOn200='GET /api/auth/me'; helper=$true },
+    # 01 - Auth (Admin Session First, then Fixture Register, User Login & 2FA Branching)
+    @{ folder='01 - Auth (Sequential Session Setup)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (Admin)'; variant='admin'; nextOn200='POST /api/auth/register'; helper=$true },
     @{ folder='01 - Auth (Sequential Session Setup)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (Admin)'; variant='admin'; helper=$true },
+    @{ folder='01 - Auth (Sequential Session Setup)'; method='POST'; route='/api/auth/register' },
+    @{ folder='01 - Auth (Sequential Session Setup)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (User)'; nextOn200='GET /api/auth/me' },
+    @{ folder='01 - Auth (Sequential Session Setup)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (User)' },
     @{ folder='01 - Auth (Sequential Session Setup)'; method='GET';  route='/api/auth/me' },
     @{ folder='01 - Auth (Sequential Session Setup)'; method='GET';  route='/api/auth/two-factor' },
 
@@ -1506,11 +1648,13 @@ $orderedSpecs = @(
     @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/predictions/{id:guid}' },
     @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/predictions/{id:guid}'; name='GET /api/predictions/{{predictionId}} (Verify Deleted)'; variant='verify-deleted'; helper=$true },
     @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/predictions/{id:guid}'; name='DELETE /api/predictions/{{guestSavedPredictionId}} (Guest Saved)'; variant='guest-saved-cleanup'; helper=$true },
+    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/predictions/{id:guid}'; name='GET /api/predictions/{{guestSavedPredictionId}} (Verify Guest Saved Deleted)'; variant='verify-deleted-guest-saved'; helper=$true },
     @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/agricultural-profiles/{id:guid}' },
     @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/agricultural-profiles/{id:guid}'; name='GET /api/agricultural-profiles/{{agriculturalProfileId}} (Verify Deleted)'; variant='verify-deleted'; helper=$true },
     @{ folder='09 - Cleanup & Teardown'; method='POST';   route='/api/auth/logout' },
     @{ folder='09 - Cleanup & Teardown'; method='POST';   route='/api/admin/users/{id:guid}/logout-all' },
     @{ folder='09 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/role' },
+    @{ folder='09 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/role'; name='PUT /api/admin/users/{{targetUserId}}/role (Revert to User)'; variant='revert-role'; helper=$true },
     @{ folder='09 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/status' },
     @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}' },
     @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/medicines/{id:guid}' },
@@ -1526,9 +1670,8 @@ $orderedSpecs = @(
     @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/catalog/{kind}/{id:guid}' },
     @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Permanently Deleted as Admin)'; variant='verify-deleted-admin'; helper=$true },
 
-    # 10 - Standalone Scenarios (Google OAuth, 2FA Setup/Resend & Password Recovery)
+    # 10 - Standalone Scenarios (2FA Setup/Resend, Password Recovery & Isolated Google OAuth)
     @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/register'; name='POST /api/auth/register (Standalone Scenario User)'; variant='standalone'; helper=$true },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/google' },
     @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/setup' },
     @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/setup/resend' },
     @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/setup/verify' },
@@ -1544,7 +1687,8 @@ $orderedSpecs = @(
     @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/reset-password' },
     @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (User - Re-login after Password Reset)'; nextOn200='POST /api/auth/logout (Standalone Scenario User)'; helper=$true },
     @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (User - After Password Reset)'; helper=$true },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/logout'; name='POST /api/auth/logout (Standalone Scenario User)'; helper=$true }
+    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/logout'; name='POST /api/auth/logout (Standalone Scenario User)'; variant='standalone'; helper=$true },
+    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/google' }
 )
 
 # Verify 100% coverage of api_manifest.json

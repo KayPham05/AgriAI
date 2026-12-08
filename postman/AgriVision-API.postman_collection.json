@@ -23,6 +23,10 @@
                          "value":  ""
                      },
                      {
+                         "key":  "reset_password",
+                         "value":  ""
+                     },
+                     {
                          "key":  "admin_email",
                          "value":  "admin@agrivision.ai"
                      },
@@ -115,6 +119,10 @@
                          "value":  ""
                      },
                      {
+                         "key":  "profileCleanupDoneRunId",
+                         "value":  ""
+                     },
+                     {
                          "key":  "profileFixtureName",
                          "value":  ""
                      },
@@ -139,6 +147,10 @@
                          "value":  ""
                      },
                      {
+                         "key":  "predictionCleanupDoneRunId",
+                         "value":  ""
+                     },
+                     {
                          "key":  "guestSavedPredictionId",
                          "value":  ""
                      },
@@ -152,6 +164,10 @@
                      },
                      {
                          "key":  "guestSavedPredictionRunId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "guestSavedPredictionCleanupDoneRunId",
                          "value":  ""
                      },
                      {
@@ -334,7 +350,7 @@
                      "name":  "01 - Auth (Sequential Session Setup)",
                      "item":  [
                                   {
-                                      "name":  "POST /api/auth/register",
+                                      "name":  "POST /api/auth/login (Admin)",
                                       "event":  [
                                                     {
                                                         "listen":  "prerequest",
@@ -365,14 +381,240 @@
                                                                                     "  \u0027admin_auth_token\u0027, \u0027adminUserId\u0027, \u0027adminSessionRunId\u0027,",
                                                                                     "  \u0027targetUserId\u0027, \u0027targetUserRunId\u0027, \u0027warningSentRunId\u0027,",
                                                                                     "  \u0027plantId\u0027, \u0027diseaseId\u0027, \u0027plantDiseaseId\u0027, \u0027catalogItemId\u0027,",
-                                                                                    "  \u0027agriculturalProfileId\u0027, \u0027agriculturalProfileRunId\u0027,",
-                                                                                    "  \u0027predictionId\u0027, \u0027predictionImageId\u0027, \u0027adminImageId\u0027, \u0027predictionRunId\u0027,",
-                                                                                    "  \u0027guestSavedPredictionId\u0027, \u0027guestSavedPredictionImageId\u0027, \u0027guestSavedAdminImageId\u0027, \u0027guestSavedPredictionRunId\u0027,",
+                                                                                    "  \u0027agriculturalProfileId\u0027, \u0027agriculturalProfileRunId\u0027, \u0027profileCleanupDoneRunId\u0027,",
+                                                                                    "  \u0027predictionId\u0027, \u0027predictionImageId\u0027, \u0027adminImageId\u0027, \u0027predictionRunId\u0027, \u0027predictionCleanupDoneRunId\u0027,",
+                                                                                    "  \u0027guestSavedPredictionId\u0027, \u0027guestSavedPredictionImageId\u0027, \u0027guestSavedAdminImageId\u0027, \u0027guestSavedPredictionRunId\u0027, \u0027guestSavedPredictionCleanupDoneRunId\u0027,",
                                                                                     "  \u0027notificationId\u0027, \u0027notificationRunId\u0027, \u0027medicineId\u0027, \u0027knowledgeDocumentId\u0027,",
                                                                                     "  \u0027userTwoFactorSetupChallengeId\u0027, \u0027userTwoFactorLoginChallengeId\u0027, \u0027adminTwoFactorLoginChallengeId\u0027, \u0027passwordChangeChallengeId\u0027,",
                                                                                     "  \u0027verificationCode\u0027, \u0027guestToken\u0027, \u0027avatarKey\u0027",
                                                                                     "];",
                                                                                     "for (const k of resetKeys) { setVar(k, \u0027\u0027); }"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "function saveVar(key, value) {",
+                                                                                    "  if (value === undefined || value === null || value === \u0027\u0027) return;",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
+                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
+                                                                                    "}",
+                                                                                    "function clearVar(key) {",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, \u0027\u0027); }",
+                                                                                    "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
+                                                                                    "}",
+                                                                                    "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
+                                                                                    "pm.test(\u0027Admin login returns 200 or 202 (2FA)\u0027, function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });",
+                                                                                    "const json = safeJson();",
+                                                                                    "if (pm.response.code === 200) {",
+                                                                                    "  const hasToken = Boolean(json \u0026\u0026 typeof json.token === \u0027string\u0027 \u0026\u0026 json.token.trim().length \u003e 0);",
+                                                                                    "  pm.test(\u0027Admin login returns non-empty token\u0027, function () { pm.expect(hasToken).to.eql(true); });",
+                                                                                    "  pm.test(\u0027Logged-in account has Admin role\u0027, function () { pm.expect(json \u0026\u0026 json.user \u0026\u0026 json.user.role).to.eql(\u0027Admin\u0027); });",
+                                                                                    "  if (hasToken \u0026\u0026 json.user \u0026\u0026 json.user.role === \u0027Admin\u0027) {",
+                                                                                    "    saveVar(\u0027admin_auth_token\u0027, json.token);",
+                                                                                    "    saveVar(\u0027adminSessionRunId\u0027, pm.variables.get(\u0027fixtureRunId\u0027));",
+                                                                                    "    if (json.user.id) saveVar(\u0027adminUserId\u0027, json.user.id);",
+                                                                                    "    if (pm.execution \u0026\u0026 typeof pm.execution.setNextRequest === \u0027function\u0027) { pm.execution.setNextRequest(\u0027POST /api/auth/register\u0027); }",
+                                                                                    "  }",
+                                                                                    "} else if (pm.response.code === 202) {",
+                                                                                    "  const hasChallenge = Boolean(json \u0026\u0026 typeof json.challengeId === \u0027string\u0027 \u0026\u0026 json.challengeId.trim().length \u003e 0);",
+                                                                                    "  pm.test(\u0027Admin 202 returns challengeId\u0027, function () { pm.expect(hasChallenge).to.eql(true); });",
+                                                                                    "  if (hasChallenge) {",
+                                                                                    "    saveVar(\u0027adminTwoFactorLoginChallengeId\u0027, json.challengeId);",
+                                                                                    "    clearVar(\u0027verificationCode\u0027);",
+                                                                                    "  }",
+                                                                                    "}"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               },
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{base_url}}/api/auth/login",
+                                                                  "host":  [
+                                                                               "{{base_url}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "auth",
+                                                                               "login"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\r\n    \"email\":  \"{{admin_email}}\",\r\n    \"password\":  \"{{admin_password}}\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "description":  "Auth: None (Public / Guest)\n\nMapped API test cases (api_manifest.json):\n- auth.login.validation\n- auth.malformed_body\n- existing.SecurityAuthorizationTests.Login_ShouldRejectWrongPasswordAndUnknownAccount_WithSamePublicError\n- existing.AuthImprovementTests.Scenario5_Race_PasswordChangeBeforeLogin_ShouldRejectLoginWithOldPassword\n- existing.AuthImprovementTests.Scenario6_Race_LoginBeforePasswordChange_ShouldRevokeNewlyIssuedToken\n- auth.rate_limit\n- existing.AuthControllerTests.RegisterAndLogin_ShouldSucceed_WhenValidDataProvided\n- auth.two_factor.lifecycle\n- auth.password_reset\n- auth.password_reset.negative\n- admin.deactivate_revokes_and_audits\n- admin.role_change_revokes_and_audits\n- predictions.rate_same_user_sessions\n- profiles.foreign_admin\n- predictions.guest.save_rate_limit\n- existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive\n- existing.AuthImprovementTests.Scenario4_ChangePassword_ShouldRevokeAllExistingSessions_AndRequireNewPassword\n- users.password.missing_challenge_fields\n- users.password.wrong_code\n- admin.logout_all.revokes_target\n- existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "POST /api/auth/two-factor/login (Admin)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "const otpRe = /^[0-9]{8}$/;",
+                                                                                    "function haltAt2FA(msg) {",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.setNextRequest === \u0027function\u0027) { pm.execution.setNextRequest(null); }",
+                                                                                    "  pm.test(\u00272FA OTP provided before completing login\u0027, function () { pm.expect.fail(msg); });",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(msg);",
+                                                                                    "}",
+                                                                                    "const runId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "const adminSession = String(pm.variables.get(\u0027adminSessionRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (runId \u0026\u0026 adminSession === runId \u0026\u0026 String(pm.variables.get(\u0027admin_auth_token\u0027) || \u0027\u0027).trim()) {",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  return;",
+                                                                                    "}",
+                                                                                    "const ch = String(pm.variables.get(\u0027adminTwoFactorLoginChallengeId\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (!guidRe.test(ch)) {",
+                                                                                    "  haltAt2FA(\u0027Blocked unsafe request: adminTwoFactorLoginChallengeId is required when Admin login returns 202.\u0027);",
+                                                                                    "}",
+                                                                                    "const code = String(pm.variables.get(\u0027verificationCode\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (!otpRe.test(code) || code === \u002700000000\u0027) {",
+                                                                                    "  haltAt2FA(\u0027Stopped at 2FA OTP step: set the 8-digit email OTP for Admin challenge \u0027 + ch + \u0027 in verificationCode before continuing.\u0027);",
+                                                                                    "}"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "function saveVar(key, value) {",
+                                                                                    "  if (value === undefined || value === null || value === \u0027\u0027) return;",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
+                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
+                                                                                    "}",
+                                                                                    "function clearVar(key) {",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, \u0027\u0027); }",
+                                                                                    "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
+                                                                                    "}",
+                                                                                    "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
+                                                                                    "pm.test(\u0027Admin 2FA login returns 200\u0027, function () { pm.expect(pm.response.code).to.eql(200); });",
+                                                                                    "const json = safeJson();",
+                                                                                    "if (pm.response.code === 200) {",
+                                                                                    "  const hasToken = Boolean(json \u0026\u0026 typeof json.token === \u0027string\u0027 \u0026\u0026 json.token.trim().length \u003e 0);",
+                                                                                    "  pm.test(\u0027Admin 2FA login returns non-empty token\u0027, function () { pm.expect(hasToken).to.eql(true); });",
+                                                                                    "  pm.test(\u00272FA account has Admin role\u0027, function () { pm.expect(json \u0026\u0026 json.user \u0026\u0026 json.user.role).to.eql(\u0027Admin\u0027); });",
+                                                                                    "  if (hasToken \u0026\u0026 json.user \u0026\u0026 json.user.role === \u0027Admin\u0027) {",
+                                                                                    "    saveVar(\u0027admin_auth_token\u0027, json.token);",
+                                                                                    "    saveVar(\u0027adminSessionRunId\u0027, pm.variables.get(\u0027fixtureRunId\u0027));",
+                                                                                    "    if (json.user.id) saveVar(\u0027adminUserId\u0027, json.user.id);",
+                                                                                    "    clearVar(\u0027adminTwoFactorLoginChallengeId\u0027);",
+                                                                                    "    clearVar(\u0027verificationCode\u0027);",
+                                                                                    "  }",
+                                                                                    "}"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               },
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{base_url}}/api/auth/two-factor/login",
+                                                                  "host":  [
+                                                                               "{{base_url}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "auth",
+                                                                               "two-factor",
+                                                                               "login"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{adminTwoFactorLoginChallengeId}}\",\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "description":  "Auth: None (Public / Guest)\n\nMapped API test cases (api_manifest.json):\n- auth.two_factor.lifecycle"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "POST /api/auth/register",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "function setVar(key, value) {",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
+                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
+                                                                                    "}",
+                                                                                    "function ensureVar(key, fallback) {",
+                                                                                    "  if (!String(pm.variables.get(key) || \u0027\u0027).trim()) { setVar(key, fallback); }",
+                                                                                    "}",
+                                                                                    "function ensureFixtureNames() {",
+                                                                                    "  let r = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  if (!r) { r = Date.now().toString(36) + \u0027-\u0027 + Math.random().toString(36).slice(2, 8); setVar(\u0027fixtureRunId\u0027, r); }",
+                                                                                    "  ensureVar(\u0027userUpdatedFullName\u0027, \u0027Postman Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027warningMessageMarker\u0027, \u0027Postman fixture warning [\u0027 + r + \u0027]\u0027);",
+                                                                                    "  ensureVar(\u0027plantFixtureName\u0027, \u0027Ca_chua_postman_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027plantUpdatedName\u0027, \u0027Ca_chua_postman_upd_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027diseaseFixtureName\u0027, \u0027Benh_mau_postman_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027diseaseUpdatedName\u0027, \u0027Benh_mau_postman_upd_\u0027 + r);",
+                                                                                    "  ensureVar(\u0027profileFixtureName\u0027, \u0027Vuon Ca Chua \u0027 + r);",
+                                                                                    "  ensureVar(\u0027profileUpdatedName\u0027, \u0027Vuon Ca Chua Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027medicineFixtureName\u0027, \u0027Postman Medicine \u0027 + r);",
+                                                                                    "  ensureVar(\u0027medicineUpdatedName\u0027, \u0027Postman Medicine Updated \u0027 + r);",
+                                                                                    "  ensureVar(\u0027knowledgeDocTitle\u0027, \u0027Postman Tomato Guide \u0027 + r);",
+                                                                                    "  ensureVar(\u0027knowledgeDocUpdatedTitle\u0027, \u0027Postman Tomato Guide Updated \u0027 + r);",
+                                                                                    "}",
+                                                                                    "function abortRegister(msg) {",
+                                                                                    "  const fullMsg = \u0027Blocked unsafe request: \u0027 + msg;",
+                                                                                    "  pm.test(\u0027Pre-request safety guard passed\u0027, function () { pm.expect.fail(fullMsg); });",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(fullMsg);",
+                                                                                    "}",
+                                                                                    "const runId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "const adminSession = String(pm.variables.get(\u0027adminSessionRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (!String(pm.variables.get(\u0027admin_auth_token\u0027) || \u0027\u0027).trim() || !runId || adminSession !== runId) {",
+                                                                                    "  abortRegister(\u0027complete Admin login (and Admin 2FA if 202) in this run before registering a fixture user.\u0027);",
+                                                                                    "}",
+                                                                                    "ensureFixtureNames();",
+                                                                                    "if (!String(pm.variables.get(\u0027login_email\u0027) || \u0027\u0027).trim()) { setVar(\u0027login_email\u0027, \u0027postman_\u0027 + runId + \u0027@example.com\u0027); }",
+                                                                                    "setVar(\u0027auth_token\u0027, \u0027\u0027);",
+                                                                                    "setVar(\u0027userId\u0027, \u0027\u0027);",
+                                                                                    "setVar(\u0027userSessionRunId\u0027, \u0027\u0027);",
+                                                                                    "setVar(\u0027targetUserId\u0027, \u0027\u0027);",
+                                                                                    "setVar(\u0027targetUserRunId\u0027, \u0027\u0027);"
                                                                                 ]
                                                                    }
                                                     },
@@ -514,7 +756,7 @@
                                                                                     "      if (json.user \u0026\u0026 json.user.id) saveVar(\u0027userId\u0027, json.user.id);",
                                                                                     "      clearVar(\u0027userTwoFactorLoginChallengeId\u0027);",
                                                                                     "      clearVar(\u0027verificationCode\u0027);",
-                                                                                    "      if (pm.execution \u0026\u0026 typeof pm.execution.setNextRequest === \u0027function\u0027) { pm.execution.setNextRequest(\u0027POST /api/auth/login (Admin)\u0027); }",
+                                                                                    "      if (pm.execution \u0026\u0026 typeof pm.execution.setNextRequest === \u0027function\u0027) { pm.execution.setNextRequest(\u0027GET /api/auth/me\u0027); }",
                                                                                     "    }",
                                                                                     "  }",
                                                                                     "} else if (pm.response.code === 202) {",
@@ -661,219 +903,6 @@
                                                       "body":  {
                                                                    "mode":  "raw",
                                                                    "raw":  "{\r\n    \"challengeId\":  \"{{userTwoFactorLoginChallengeId}}\",\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
-                                                                   "options":  {
-                                                                                   "raw":  {
-                                                                                               "language":  "json"
-                                                                                           }
-                                                                               }
-                                                               },
-                                                      "description":  "Auth: None (Public / Guest)\n\nMapped API test cases (api_manifest.json):\n- auth.two_factor.lifecycle"
-                                                  }
-                                  },
-                                  {
-                                      "name":  "POST /api/auth/login (Admin)",
-                                      "event":  [
-                                                    {
-                                                        "listen":  "prerequest",
-                                                        "script":  {
-                                                                       "type":  "text/javascript",
-                                                                       "exec":  [
-                                                                                    "function setVar(key, value) {",
-                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
-                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
-                                                                                    "}",
-                                                                                    "function ensureVar(key, fallback) {",
-                                                                                    "  if (!String(pm.variables.get(key) || \u0027\u0027).trim()) { setVar(key, fallback); }",
-                                                                                    "}",
-                                                                                    "function ensureFixtureNames() {",
-                                                                                    "  let r = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
-                                                                                    "  if (!r) { r = Date.now().toString(36) + \u0027-\u0027 + Math.random().toString(36).slice(2, 8); setVar(\u0027fixtureRunId\u0027, r); }",
-                                                                                    "  ensureVar(\u0027userUpdatedFullName\u0027, \u0027Postman Updated \u0027 + r);",
-                                                                                    "  ensureVar(\u0027warningMessageMarker\u0027, \u0027Postman fixture warning [\u0027 + r + \u0027]\u0027);",
-                                                                                    "  ensureVar(\u0027plantFixtureName\u0027, \u0027Ca_chua_postman_\u0027 + r);",
-                                                                                    "  ensureVar(\u0027plantUpdatedName\u0027, \u0027Ca_chua_postman_upd_\u0027 + r);",
-                                                                                    "  ensureVar(\u0027diseaseFixtureName\u0027, \u0027Benh_mau_postman_\u0027 + r);",
-                                                                                    "  ensureVar(\u0027diseaseUpdatedName\u0027, \u0027Benh_mau_postman_upd_\u0027 + r);",
-                                                                                    "  ensureVar(\u0027profileFixtureName\u0027, \u0027Vuon Ca Chua \u0027 + r);",
-                                                                                    "  ensureVar(\u0027profileUpdatedName\u0027, \u0027Vuon Ca Chua Updated \u0027 + r);",
-                                                                                    "  ensureVar(\u0027medicineFixtureName\u0027, \u0027Postman Medicine \u0027 + r);",
-                                                                                    "  ensureVar(\u0027medicineUpdatedName\u0027, \u0027Postman Medicine Updated \u0027 + r);",
-                                                                                    "  ensureVar(\u0027knowledgeDocTitle\u0027, \u0027Postman Tomato Guide \u0027 + r);",
-                                                                                    "  ensureVar(\u0027knowledgeDocUpdatedTitle\u0027, \u0027Postman Tomato Guide Updated \u0027 + r);",
-                                                                                    "}",
-                                                                                    "ensureFixtureNames();",
-                                                                                    "setVar(\u0027admin_auth_token\u0027, \u0027\u0027);",
-                                                                                    "setVar(\u0027adminUserId\u0027, \u0027\u0027);",
-                                                                                    "setVar(\u0027adminSessionRunId\u0027, \u0027\u0027);",
-                                                                                    "setVar(\u0027adminTwoFactorLoginChallengeId\u0027, \u0027\u0027);"
-                                                                                ]
-                                                                   }
-                                                    },
-                                                    {
-                                                        "listen":  "test",
-                                                        "script":  {
-                                                                       "type":  "text/javascript",
-                                                                       "exec":  [
-                                                                                    "function saveVar(key, value) {",
-                                                                                    "  if (value === undefined || value === null || value === \u0027\u0027) return;",
-                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
-                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
-                                                                                    "}",
-                                                                                    "function clearVar(key) {",
-                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, \u0027\u0027); }",
-                                                                                    "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
-                                                                                    "}",
-                                                                                    "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
-                                                                                    "pm.test(\u0027Admin login returns 200 or 202 (2FA)\u0027, function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });",
-                                                                                    "const json = safeJson();",
-                                                                                    "if (pm.response.code === 200) {",
-                                                                                    "  const hasToken = Boolean(json \u0026\u0026 typeof json.token === \u0027string\u0027 \u0026\u0026 json.token.trim().length \u003e 0);",
-                                                                                    "  pm.test(\u0027Admin login returns non-empty token\u0027, function () { pm.expect(hasToken).to.eql(true); });",
-                                                                                    "  pm.test(\u0027Logged-in account has Admin role\u0027, function () { pm.expect(json \u0026\u0026 json.user \u0026\u0026 json.user.role).to.eql(\u0027Admin\u0027); });",
-                                                                                    "  if (hasToken \u0026\u0026 json.user \u0026\u0026 json.user.role === \u0027Admin\u0027) {",
-                                                                                    "    saveVar(\u0027admin_auth_token\u0027, json.token);",
-                                                                                    "    saveVar(\u0027adminSessionRunId\u0027, pm.variables.get(\u0027fixtureRunId\u0027));",
-                                                                                    "    if (json.user.id) saveVar(\u0027adminUserId\u0027, json.user.id);",
-                                                                                    "    if (pm.execution \u0026\u0026 typeof pm.execution.setNextRequest === \u0027function\u0027) { pm.execution.setNextRequest(\u0027GET /api/auth/me\u0027); }",
-                                                                                    "  }",
-                                                                                    "} else if (pm.response.code === 202) {",
-                                                                                    "  const hasChallenge = Boolean(json \u0026\u0026 typeof json.challengeId === \u0027string\u0027 \u0026\u0026 json.challengeId.trim().length \u003e 0);",
-                                                                                    "  pm.test(\u0027Admin 202 returns challengeId\u0027, function () { pm.expect(hasChallenge).to.eql(true); });",
-                                                                                    "  if (hasChallenge) {",
-                                                                                    "    saveVar(\u0027adminTwoFactorLoginChallengeId\u0027, json.challengeId);",
-                                                                                    "    clearVar(\u0027verificationCode\u0027);",
-                                                                                    "  }",
-                                                                                    "}"
-                                                                                ]
-                                                                   }
-                                                    }
-                                                ],
-                                      "request":  {
-                                                      "auth":  {
-                                                                   "type":  "noauth"
-                                                               },
-                                                      "method":  "POST",
-                                                      "header":  [
-                                                                     {
-                                                                         "key":  "Content-Type",
-                                                                         "value":  "application/json"
-                                                                     }
-                                                                 ],
-                                                      "url":  {
-                                                                  "raw":  "{{base_url}}/api/auth/login",
-                                                                  "host":  [
-                                                                               "{{base_url}}"
-                                                                           ],
-                                                                  "path":  [
-                                                                               "api",
-                                                                               "auth",
-                                                                               "login"
-                                                                           ]
-                                                              },
-                                                      "body":  {
-                                                                   "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"email\":  \"{{admin_email}}\",\r\n    \"password\":  \"{{admin_password}}\"\r\n}",
-                                                                   "options":  {
-                                                                                   "raw":  {
-                                                                                               "language":  "json"
-                                                                                           }
-                                                                               }
-                                                               },
-                                                      "description":  "Auth: None (Public / Guest)\n\nMapped API test cases (api_manifest.json):\n- auth.login.validation\n- auth.malformed_body\n- existing.SecurityAuthorizationTests.Login_ShouldRejectWrongPasswordAndUnknownAccount_WithSamePublicError\n- existing.AuthImprovementTests.Scenario5_Race_PasswordChangeBeforeLogin_ShouldRejectLoginWithOldPassword\n- existing.AuthImprovementTests.Scenario6_Race_LoginBeforePasswordChange_ShouldRevokeNewlyIssuedToken\n- auth.rate_limit\n- existing.AuthControllerTests.RegisterAndLogin_ShouldSucceed_WhenValidDataProvided\n- auth.two_factor.lifecycle\n- auth.password_reset\n- auth.password_reset.negative\n- admin.deactivate_revokes_and_audits\n- admin.role_change_revokes_and_audits\n- predictions.rate_same_user_sessions\n- profiles.foreign_admin\n- predictions.guest.save_rate_limit\n- existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive\n- existing.AuthImprovementTests.Scenario4_ChangePassword_ShouldRevokeAllExistingSessions_AndRequireNewPassword\n- users.password.missing_challenge_fields\n- users.password.wrong_code\n- admin.logout_all.revokes_target\n- existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
-                                                  }
-                                  },
-                                  {
-                                      "name":  "POST /api/auth/two-factor/login (Admin)",
-                                      "event":  [
-                                                    {
-                                                        "listen":  "prerequest",
-                                                        "script":  {
-                                                                       "type":  "text/javascript",
-                                                                       "exec":  [
-                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
-                                                                                    "const otpRe = /^[0-9]{8}$/;",
-                                                                                    "function haltAt2FA(msg) {",
-                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.setNextRequest === \u0027function\u0027) { pm.execution.setNextRequest(null); }",
-                                                                                    "  pm.test(\u00272FA OTP provided before completing login\u0027, function () { pm.expect.fail(msg); });",
-                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
-                                                                                    "  throw new Error(msg);",
-                                                                                    "}",
-                                                                                    "const runId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
-                                                                                    "const adminSession = String(pm.variables.get(\u0027adminSessionRunId\u0027) || \u0027\u0027).trim();",
-                                                                                    "if (runId \u0026\u0026 adminSession === runId \u0026\u0026 String(pm.variables.get(\u0027admin_auth_token\u0027) || \u0027\u0027).trim()) {",
-                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
-                                                                                    "  return;",
-                                                                                    "}",
-                                                                                    "const ch = String(pm.variables.get(\u0027adminTwoFactorLoginChallengeId\u0027) || \u0027\u0027).trim();",
-                                                                                    "if (!guidRe.test(ch)) {",
-                                                                                    "  haltAt2FA(\u0027Blocked unsafe request: adminTwoFactorLoginChallengeId is required when Admin login returns 202.\u0027);",
-                                                                                    "}",
-                                                                                    "const code = String(pm.variables.get(\u0027verificationCode\u0027) || \u0027\u0027).trim();",
-                                                                                    "if (!otpRe.test(code) || code === \u002700000000\u0027) {",
-                                                                                    "  haltAt2FA(\u0027Stopped at 2FA OTP step: set the 8-digit email OTP for Admin challenge \u0027 + ch + \u0027 in verificationCode before continuing.\u0027);",
-                                                                                    "}"
-                                                                                ]
-                                                                   }
-                                                    },
-                                                    {
-                                                        "listen":  "test",
-                                                        "script":  {
-                                                                       "type":  "text/javascript",
-                                                                       "exec":  [
-                                                                                    "function saveVar(key, value) {",
-                                                                                    "  if (value === undefined || value === null || value === \u0027\u0027) return;",
-                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
-                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
-                                                                                    "}",
-                                                                                    "function clearVar(key) {",
-                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, \u0027\u0027); }",
-                                                                                    "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
-                                                                                    "}",
-                                                                                    "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
-                                                                                    "pm.test(\u0027Admin 2FA login returns 200\u0027, function () { pm.expect(pm.response.code).to.eql(200); });",
-                                                                                    "const json = safeJson();",
-                                                                                    "if (pm.response.code === 200) {",
-                                                                                    "  const hasToken = Boolean(json \u0026\u0026 typeof json.token === \u0027string\u0027 \u0026\u0026 json.token.trim().length \u003e 0);",
-                                                                                    "  pm.test(\u0027Admin 2FA login returns non-empty token\u0027, function () { pm.expect(hasToken).to.eql(true); });",
-                                                                                    "  pm.test(\u00272FA account has Admin role\u0027, function () { pm.expect(json \u0026\u0026 json.user \u0026\u0026 json.user.role).to.eql(\u0027Admin\u0027); });",
-                                                                                    "  if (hasToken \u0026\u0026 json.user \u0026\u0026 json.user.role === \u0027Admin\u0027) {",
-                                                                                    "    saveVar(\u0027admin_auth_token\u0027, json.token);",
-                                                                                    "    saveVar(\u0027adminSessionRunId\u0027, pm.variables.get(\u0027fixtureRunId\u0027));",
-                                                                                    "    if (json.user.id) saveVar(\u0027adminUserId\u0027, json.user.id);",
-                                                                                    "    clearVar(\u0027adminTwoFactorLoginChallengeId\u0027);",
-                                                                                    "    clearVar(\u0027verificationCode\u0027);",
-                                                                                    "  }",
-                                                                                    "}"
-                                                                                ]
-                                                                   }
-                                                    }
-                                                ],
-                                      "request":  {
-                                                      "auth":  {
-                                                                   "type":  "noauth"
-                                                               },
-                                                      "method":  "POST",
-                                                      "header":  [
-                                                                     {
-                                                                         "key":  "Content-Type",
-                                                                         "value":  "application/json"
-                                                                     }
-                                                                 ],
-                                                      "url":  {
-                                                                  "raw":  "{{base_url}}/api/auth/two-factor/login",
-                                                                  "host":  [
-                                                                               "{{base_url}}"
-                                                                           ],
-                                                                  "path":  [
-                                                                               "api",
-                                                                               "auth",
-                                                                               "two-factor",
-                                                                               "login"
-                                                                           ]
-                                                              },
-                                                      "body":  {
-                                                                   "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{adminTwoFactorLoginChallengeId}}\",\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -7396,7 +7425,8 @@
                                                                                     "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
                                                                                     "}",
                                                                                     "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
-                                                                                    "pm.test(\u0027Deleted resource is no longer readable (404)\u0027, function () { pm.expect(pm.response.code).to.eql(404); });"
+                                                                                    "pm.test(\u0027Deleted resource is no longer readable (404)\u0027, function () { pm.expect(pm.response.code).to.eql(404); });",
+                                                                                    "if (pm.response.code === 404) { saveVar(\u0027predictionCleanupDoneRunId\u0027, pm.variables.get(\u0027fixtureRunId\u0027)); }"
                                                                                 ]
                                                                    }
                                                     }
@@ -7511,6 +7541,90 @@
                                                                            ]
                                                               },
                                                       "description":  "Auth: Bearer {{auth_token}} (Authenticated user, current-run session)\n\nMapped API test cases (api_manifest.json):\n- existing.SecurityAuthorizationTests.History_ShouldIsolateAccounts_AndRejectForeignOrGuestDeletion\n- predictions.admin_delete_without_read\n- existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints\n- existing.SecurityAuthorizationTests.ProtectedEndpoints_ShouldRejectInvalidBearer\n- predictions.guest.saved_delete_replay\n- predictions.delete_retry_preserves_history"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "GET /api/predictions/{{guestSavedPredictionId}} (Verify Guest Saved Deleted)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  const fullMsg = \u0027Blocked unsafe request: \u0027 + msg;",
+                                                                                    "  pm.test(\u0027Pre-request safety guard passed\u0027, function () { pm.expect.fail(fullMsg); });",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(fullMsg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "if (!String(pm.variables.get(\u0027auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027auth_token is missing (complete User login / 2FA first).\u0027); }",
+                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);",
+                                                                                    "requireGuid(\u0027guestSavedPredictionId\u0027, \u0027save a guest prediction via POST /api/predictions/guest/save in this run\u0027);",
+                                                                                    "requireCurrentRun(\u0027guestSavedPredictionRunId\u0027, \u0027guestSavedPredictionId must belong to this run\u0027);"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "function saveVar(key, value) {",
+                                                                                    "  if (value === undefined || value === null || value === \u0027\u0027) return;",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
+                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
+                                                                                    "}",
+                                                                                    "function clearVar(key) {",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, \u0027\u0027); }",
+                                                                                    "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
+                                                                                    "}",
+                                                                                    "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
+                                                                                    "pm.test(\u0027Deleted resource is no longer readable (404)\u0027, function () { pm.expect(pm.response.code).to.eql(404); });",
+                                                                                    "if (pm.response.code === 404) { saveVar(\u0027guestSavedPredictionCleanupDoneRunId\u0027, pm.variables.get(\u0027fixtureRunId\u0027)); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{auth_token}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{base_url}}/api/predictions/{{guestSavedPredictionId}}",
+                                                                  "host":  [
+                                                                               "{{base_url}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "predictions",
+                                                                               "{{guestSavedPredictionId}}"
+                                                                           ]
+                                                              },
+                                                      "description":  "Auth: Bearer {{auth_token}} (Authenticated user, current-run session)\n\nMapped API test cases (api_manifest.json):\n- existing.PredictionsControllerTests.StoredSnapshot_ShouldSurviveCatalogChangesAndExpiry_AndRequireOwner\n- existing.SecurityAuthorizationTests.ProtectedEndpoints_ShouldRejectInvalidBearer\n- predictions.admin_delete_without_read\n- predictions.missing_object\n- knowledge.prediction_snapshot\n- history.persistence_reload\n- history.stable_pagination\n- history.snapshot_expiry\n- history.guest_no_persistence\n- history.profile_lifecycle\n- existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints\n- existing.SecurityAuthorizationTests.History_ShouldIsolateAccounts_AndRejectForeignOrGuestDeletion\n- catalog.permanent-delete\n- predictions.guest.save_rate_limit\n- predictions.delete_retry_preserves_history"
                                                   }
                                   },
                                   {
@@ -7645,7 +7759,8 @@
                                                                                     "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
                                                                                     "}",
                                                                                     "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
-                                                                                    "pm.test(\u0027Deleted resource is no longer readable (404)\u0027, function () { pm.expect(pm.response.code).to.eql(404); });"
+                                                                                    "pm.test(\u0027Deleted resource is no longer readable (404)\u0027, function () { pm.expect(pm.response.code).to.eql(404); });",
+                                                                                    "if (pm.response.code === 404) { saveVar(\u0027profileCleanupDoneRunId\u0027, pm.variables.get(\u0027fixtureRunId\u0027)); }"
                                                                                 ]
                                                                    }
                                                     }
@@ -7707,7 +7822,11 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027auth_token is missing (complete User login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);",
+                                                                                    "const _run = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027predictionRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027predictionCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027guestSavedPredictionRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027guestSavedPredictionCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027guest-saved prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027agriculturalProfileRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027profileCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027agricultural profile created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }"
                                                                                 ]
                                                                    }
                                                     },
@@ -7793,7 +7912,11 @@
                                                                                     "const targetUserId = requireGuid(\u0027targetUserId\u0027, \u0027run POST /api/auth/register in this run\u0027);",
                                                                                     "requireCurrentRun(\u0027targetUserRunId\u0027, \u0027register a dedicated fixture user in this run before mutating\u0027);",
                                                                                     "const adminUserId = String(pm.variables.get(\u0027adminUserId\u0027) || \u0027\u0027).trim();",
-                                                                                    "if (adminUserId \u0026\u0026 targetUserId.toLowerCase() === adminUserId.toLowerCase()) { abortRequest(\u0027targetUserId must not match adminUserId.\u0027); }"
+                                                                                    "if (adminUserId \u0026\u0026 targetUserId.toLowerCase() === adminUserId.toLowerCase()) { abortRequest(\u0027targetUserId must not match adminUserId.\u0027); }",
+                                                                                    "const _run = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027predictionRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027predictionCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027guestSavedPredictionRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027guestSavedPredictionCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027guest-saved prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027agriculturalProfileRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027profileCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027agricultural profile created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }"
                                                                                 ]
                                                                    }
                                                     },
@@ -7880,7 +8003,11 @@
                                                                                     "const targetUserId = requireGuid(\u0027targetUserId\u0027, \u0027run POST /api/auth/register in this run\u0027);",
                                                                                     "requireCurrentRun(\u0027targetUserRunId\u0027, \u0027register a dedicated fixture user in this run before mutating\u0027);",
                                                                                     "const adminUserId = String(pm.variables.get(\u0027adminUserId\u0027) || \u0027\u0027).trim();",
-                                                                                    "if (adminUserId \u0026\u0026 targetUserId.toLowerCase() === adminUserId.toLowerCase()) { abortRequest(\u0027targetUserId must not match adminUserId.\u0027); }"
+                                                                                    "if (adminUserId \u0026\u0026 targetUserId.toLowerCase() === adminUserId.toLowerCase()) { abortRequest(\u0027targetUserId must not match adminUserId.\u0027); }",
+                                                                                    "const _run = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027predictionRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027predictionCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027guestSavedPredictionRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027guestSavedPredictionCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027guest-saved prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027agriculturalProfileRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027profileCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027agricultural profile created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }"
                                                                                 ]
                                                                    }
                                                     },
@@ -7899,7 +8026,118 @@
                                                                                     "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
                                                                                     "}",
                                                                                     "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
-                                                                                    "pm.test(\u0027Request returns 200 OK\u0027, function () { pm.expect(pm.response.code).to.eql(200); });"
+                                                                                    "pm.test(\u0027Change user role returns 200 with role Admin\u0027, function () {",
+                                                                                    "  pm.expect(pm.response.code).to.eql(200);",
+                                                                                    "  const json = safeJson();",
+                                                                                    "  pm.expect(json \u0026\u0026 json.role).to.eql(\u0027Admin\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{admin_auth_token}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{base_url}}/api/admin/users/{{targetUserId}}/role",
+                                                                  "host":  [
+                                                                               "{{base_url}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "admin",
+                                                                               "users",
+                                                                               "{{targetUserId}}",
+                                                                               "role"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\r\n    \"role\":  \"Admin\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "description":  "Auth: Bearer {{admin_auth_token}} (Admin role required, current-run session)\n\nMapped API test cases (api_manifest.json):\n- admin.authorization.guest\n- admin.authorization.user\n- admin.invalid_role\n- admin.self_protection\n- admin.noop\n- admin.role_change_revokes_and_audits\n- admin.missing_user"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "PUT /api/admin/users/{{targetUserId}}/role (Revert to User)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  const fullMsg = \u0027Blocked unsafe request: \u0027 + msg;",
+                                                                                    "  pm.test(\u0027Pre-request safety guard passed\u0027, function () { pm.expect.fail(fullMsg); });",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(fullMsg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "if (!String(pm.variables.get(\u0027admin_auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027admin_auth_token is missing (complete Admin login / 2FA first).\u0027); }",
+                                                                                    "requireCurrentRun(\u0027adminSessionRunId\u0027, \u0027complete Admin login (and 2FA if 202) in the current run before calling Admin endpoints\u0027);",
+                                                                                    "const targetUserId = requireGuid(\u0027targetUserId\u0027, \u0027run POST /api/auth/register in this run\u0027);",
+                                                                                    "requireCurrentRun(\u0027targetUserRunId\u0027, \u0027register a dedicated fixture user in this run before mutating\u0027);",
+                                                                                    "const adminUserId = String(pm.variables.get(\u0027adminUserId\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (adminUserId \u0026\u0026 targetUserId.toLowerCase() === adminUserId.toLowerCase()) { abortRequest(\u0027targetUserId must not match adminUserId.\u0027); }",
+                                                                                    "const _run = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027predictionRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027predictionCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027guestSavedPredictionRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027guestSavedPredictionCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027guest-saved prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027agriculturalProfileRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027profileCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027agricultural profile created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "function saveVar(key, value) {",
+                                                                                    "  if (value === undefined || value === null || value === \u0027\u0027) return;",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
+                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
+                                                                                    "}",
+                                                                                    "function clearVar(key) {",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, \u0027\u0027); }",
+                                                                                    "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
+                                                                                    "}",
+                                                                                    "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
+                                                                                    "pm.test(\u0027Revert user role returns 200 with role User\u0027, function () {",
+                                                                                    "  pm.expect(pm.response.code).to.eql(200);",
+                                                                                    "  const json = safeJson();",
+                                                                                    "  pm.expect(json \u0026\u0026 json.role).to.eql(\u0027User\u0027);",
+                                                                                    "});"
                                                                                 ]
                                                                    }
                                                     }
@@ -7979,7 +8217,11 @@
                                                                                     "const targetUserId = requireGuid(\u0027targetUserId\u0027, \u0027run POST /api/auth/register in this run\u0027);",
                                                                                     "requireCurrentRun(\u0027targetUserRunId\u0027, \u0027register a dedicated fixture user in this run before mutating\u0027);",
                                                                                     "const adminUserId = String(pm.variables.get(\u0027adminUserId\u0027) || \u0027\u0027).trim();",
-                                                                                    "if (adminUserId \u0026\u0026 targetUserId.toLowerCase() === adminUserId.toLowerCase()) { abortRequest(\u0027targetUserId must not match adminUserId.\u0027); }"
+                                                                                    "if (adminUserId \u0026\u0026 targetUserId.toLowerCase() === adminUserId.toLowerCase()) { abortRequest(\u0027targetUserId must not match adminUserId.\u0027); }",
+                                                                                    "const _run = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027predictionRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027predictionCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027guestSavedPredictionRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027guestSavedPredictionCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027guest-saved prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }",
+                                                                                    "if (_run \u0026\u0026 String(pm.variables.get(\u0027agriculturalProfileRunId\u0027) || \u0027\u0027).trim() === _run \u0026\u0026 String(pm.variables.get(\u0027profileCleanupDoneRunId\u0027) || \u0027\u0027).trim() !== _run) { abortRequest(\u0027agricultural profile created in this run has not been verified deleted (404); keeping user session active for cleanup.\u0027); }"
                                                                                 ]
                                                                    }
                                                     },
@@ -7998,7 +8240,11 @@
                                                                                     "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
                                                                                     "}",
                                                                                     "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
-                                                                                    "pm.test(\u0027Request returns 200 OK\u0027, function () { pm.expect(pm.response.code).to.eql(200); });"
+                                                                                    "pm.test(\u0027Deactivate user returns 200 with isActive === false\u0027, function () {",
+                                                                                    "  pm.expect(pm.response.code).to.eql(200);",
+                                                                                    "  const json = safeJson();",
+                                                                                    "  pm.expect(json \u0026\u0026 json.isActive).to.eql(false);",
+                                                                                    "});"
                                                                                 ]
                                                                    }
                                                     }
@@ -9128,9 +9374,9 @@
                                                                                     "  \u0027admin_auth_token\u0027, \u0027adminUserId\u0027, \u0027adminSessionRunId\u0027,",
                                                                                     "  \u0027targetUserId\u0027, \u0027targetUserRunId\u0027, \u0027warningSentRunId\u0027,",
                                                                                     "  \u0027plantId\u0027, \u0027diseaseId\u0027, \u0027plantDiseaseId\u0027, \u0027catalogItemId\u0027,",
-                                                                                    "  \u0027agriculturalProfileId\u0027, \u0027agriculturalProfileRunId\u0027,",
-                                                                                    "  \u0027predictionId\u0027, \u0027predictionImageId\u0027, \u0027adminImageId\u0027, \u0027predictionRunId\u0027,",
-                                                                                    "  \u0027guestSavedPredictionId\u0027, \u0027guestSavedPredictionImageId\u0027, \u0027guestSavedAdminImageId\u0027, \u0027guestSavedPredictionRunId\u0027,",
+                                                                                    "  \u0027agriculturalProfileId\u0027, \u0027agriculturalProfileRunId\u0027, \u0027profileCleanupDoneRunId\u0027,",
+                                                                                    "  \u0027predictionId\u0027, \u0027predictionImageId\u0027, \u0027adminImageId\u0027, \u0027predictionRunId\u0027, \u0027predictionCleanupDoneRunId\u0027,",
+                                                                                    "  \u0027guestSavedPredictionId\u0027, \u0027guestSavedPredictionImageId\u0027, \u0027guestSavedAdminImageId\u0027, \u0027guestSavedPredictionRunId\u0027, \u0027guestSavedPredictionCleanupDoneRunId\u0027,",
                                                                                     "  \u0027notificationId\u0027, \u0027notificationRunId\u0027, \u0027medicineId\u0027, \u0027knowledgeDocumentId\u0027,",
                                                                                     "  \u0027userTwoFactorSetupChallengeId\u0027, \u0027userTwoFactorLoginChallengeId\u0027, \u0027adminTwoFactorLoginChallengeId\u0027, \u0027passwordChangeChallengeId\u0027,",
                                                                                     "  \u0027verificationCode\u0027, \u0027guestToken\u0027, \u0027avatarKey\u0027",
@@ -9208,89 +9454,6 @@
                                                   }
                                   },
                                   {
-                                      "name":  "POST /api/auth/google",
-                                      "event":  [
-                                                    {
-                                                        "listen":  "test",
-                                                        "script":  {
-                                                                       "type":  "text/javascript",
-                                                                       "exec":  [
-                                                                                    "function saveVar(key, value) {",
-                                                                                    "  if (value === undefined || value === null || value === \u0027\u0027) return;",
-                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
-                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
-                                                                                    "}",
-                                                                                    "function clearVar(key) {",
-                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, \u0027\u0027); }",
-                                                                                    "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
-                                                                                    "}",
-                                                                                    "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
-                                                                                    "pm.test(\u0027Login returns 200 or 202 (2FA)\u0027, function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });",
-                                                                                    "const json = safeJson();",
-                                                                                    "if (pm.response.code === 200) {",
-                                                                                    "  const hasToken = Boolean(json \u0026\u0026 typeof json.token === \u0027string\u0027 \u0026\u0026 json.token.trim().length \u003e 0);",
-                                                                                    "  pm.test(\u0027Login returns non-empty token\u0027, function () { pm.expect(hasToken).to.eql(true); });",
-                                                                                    "  if (hasToken) {",
-                                                                                    "    const role = json.user \u0026\u0026 json.user.role;",
-                                                                                    "    if (role === \u0027Admin\u0027) {",
-                                                                                    "      saveVar(\u0027admin_auth_token\u0027, json.token);",
-                                                                                    "      saveVar(\u0027adminSessionRunId\u0027, pm.variables.get(\u0027fixtureRunId\u0027));",
-                                                                                    "      if (json.user \u0026\u0026 json.user.id) saveVar(\u0027adminUserId\u0027, json.user.id);",
-                                                                                    "    } else {",
-                                                                                    "      saveVar(\u0027auth_token\u0027, json.token);",
-                                                                                    "      saveVar(\u0027userSessionRunId\u0027, pm.variables.get(\u0027fixtureRunId\u0027));",
-                                                                                    "      if (json.user \u0026\u0026 json.user.id) saveVar(\u0027userId\u0027, json.user.id);",
-                                                                                    "      clearVar(\u0027userTwoFactorLoginChallengeId\u0027);",
-                                                                                    "      clearVar(\u0027verificationCode\u0027);",
-                                                                                    "    }",
-                                                                                    "  }",
-                                                                                    "} else if (pm.response.code === 202) {",
-                                                                                    "  const hasChallenge = Boolean(json \u0026\u0026 typeof json.challengeId === \u0027string\u0027 \u0026\u0026 json.challengeId.trim().length \u003e 0);",
-                                                                                    "  pm.test(\u0027Login 202 returns challengeId\u0027, function () { pm.expect(hasChallenge).to.eql(true); });",
-                                                                                    "  if (hasChallenge) {",
-                                                                                    "    saveVar(\u0027userTwoFactorLoginChallengeId\u0027, json.challengeId);",
-                                                                                    "    clearVar(\u0027verificationCode\u0027);",
-                                                                                    "  }",
-                                                                                    "}"
-                                                                                ]
-                                                                   }
-                                                    }
-                                                ],
-                                      "request":  {
-                                                      "auth":  {
-                                                                   "type":  "noauth"
-                                                               },
-                                                      "method":  "POST",
-                                                      "header":  [
-                                                                     {
-                                                                         "key":  "Content-Type",
-                                                                         "value":  "application/json"
-                                                                     }
-                                                                 ],
-                                                      "url":  {
-                                                                  "raw":  "{{base_url}}/api/auth/google",
-                                                                  "host":  [
-                                                                               "{{base_url}}"
-                                                                           ],
-                                                                  "path":  [
-                                                                               "api",
-                                                                               "auth",
-                                                                               "google"
-                                                                           ]
-                                                              },
-                                                      "body":  {
-                                                                   "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"credential\":  \"replace-with-google-id-token\"\r\n}",
-                                                                   "options":  {
-                                                                                   "raw":  {
-                                                                                               "language":  "json"
-                                                                                           }
-                                                                               }
-                                                               },
-                                                      "description":  "Auth: None (Public / Guest)\n\nMapped API test cases (api_manifest.json):\n- auth.google.invalid"
-                                                  }
-                                  },
-                                  {
                                       "name":  "POST /api/auth/two-factor/setup",
                                       "event":  [
                                                     {
@@ -9318,7 +9481,11 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027auth_token is missing (complete User login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);",
+                                                                                    "const _uid = requireGuid(\u0027userId\u0027, \u0027logged-in fixture user required\u0027);",
+                                                                                    "const _tid = requireGuid(\u0027targetUserId\u0027, \u0027register a dedicated fixture user in this run\u0027);",
+                                                                                    "requireCurrentRun(\u0027targetUserRunId\u0027, \u0027account security mutations require a dedicated fixture user created in this run\u0027);",
+                                                                                    "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest(\u0027logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).\u0027); }"
                                                                                 ]
                                                                    }
                                                     },
@@ -9410,7 +9577,12 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027auth_token is missing (complete User login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);",
+                                                                                    "const _uid = requireGuid(\u0027userId\u0027, \u0027logged-in fixture user required\u0027);",
+                                                                                    "const _tid = requireGuid(\u0027targetUserId\u0027, \u0027register a dedicated fixture user in this run\u0027);",
+                                                                                    "requireCurrentRun(\u0027targetUserRunId\u0027, \u0027account security mutations require a dedicated fixture user created in this run\u0027);",
+                                                                                    "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest(\u0027logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).\u0027); }",
+                                                                                    "requireGuid(\u0027userTwoFactorSetupChallengeId\u0027, \u0027call POST /api/auth/two-factor/setup first\u0027);"
                                                                                 ]
                                                                    }
                                                     },
@@ -9515,7 +9687,14 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027auth_token is missing (complete User login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);",
+                                                                                    "const _uid = requireGuid(\u0027userId\u0027, \u0027logged-in fixture user required\u0027);",
+                                                                                    "const _tid = requireGuid(\u0027targetUserId\u0027, \u0027register a dedicated fixture user in this run\u0027);",
+                                                                                    "requireCurrentRun(\u0027targetUserRunId\u0027, \u0027account security mutations require a dedicated fixture user created in this run\u0027);",
+                                                                                    "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest(\u0027logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).\u0027); }",
+                                                                                    "requireGuid(\u0027userTwoFactorSetupChallengeId\u0027, \u0027call POST /api/auth/two-factor/setup first\u0027);",
+                                                                                    "const _otp = String(pm.variables.get(\u0027verificationCode\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (!/^[0-9]{8}$/.test(_otp) || _otp === \u002700000000\u0027) { abortRequest(\u0027verificationCode must be set to a real 8-digit OTP before verification.\u0027); }"
                                                                                 ]
                                                                    }
                                                     },
@@ -9594,6 +9773,34 @@
                                       "name":  "POST /api/auth/two-factor/login/resend (User)",
                                       "event":  [
                                                     {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  const fullMsg = \u0027Blocked unsafe request: \u0027 + msg;",
+                                                                                    "  pm.test(\u0027Pre-request safety guard passed\u0027, function () { pm.expect.fail(fullMsg); });",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(fullMsg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "requireGuid(\u0027userTwoFactorLoginChallengeId\u0027, \u0027User login must return 202 challengeId before resending\u0027);"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
                                                         "listen":  "test",
                                                         "script":  {
                                                                        "type":  "text/javascript",
@@ -9654,6 +9861,34 @@
                                   {
                                       "name":  "POST /api/auth/two-factor/login/resend (Admin)",
                                       "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  const fullMsg = \u0027Blocked unsafe request: \u0027 + msg;",
+                                                                                    "  pm.test(\u0027Pre-request safety guard passed\u0027, function () { pm.expect.fail(fullMsg); });",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(fullMsg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "requireGuid(\u0027adminTwoFactorLoginChallengeId\u0027, \u0027Admin login must return 202 challengeId before resending\u0027);"
+                                                                                ]
+                                                                   }
+                                                    },
                                                     {
                                                         "listen":  "test",
                                                         "script":  {
@@ -9740,7 +9975,11 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027auth_token is missing (complete User login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);",
+                                                                                    "const _uid = requireGuid(\u0027userId\u0027, \u0027logged-in fixture user required\u0027);",
+                                                                                    "const _tid = requireGuid(\u0027targetUserId\u0027, \u0027register a dedicated fixture user in this run\u0027);",
+                                                                                    "requireCurrentRun(\u0027targetUserRunId\u0027, \u0027account security mutations require a dedicated fixture user created in this run\u0027);",
+                                                                                    "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest(\u0027logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).\u0027); }"
                                                                                 ]
                                                                    }
                                                     },
@@ -9824,7 +10063,12 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027auth_token is missing (complete User login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);",
+                                                                                    "const _uid = requireGuid(\u0027userId\u0027, \u0027logged-in fixture user required\u0027);",
+                                                                                    "const _tid = requireGuid(\u0027targetUserId\u0027, \u0027register a dedicated fixture user in this run\u0027);",
+                                                                                    "requireCurrentRun(\u0027targetUserRunId\u0027, \u0027account security mutations require a dedicated fixture user created in this run\u0027);",
+                                                                                    "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest(\u0027logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).\u0027); }",
+                                                                                    "requireGuid(\u0027passwordChangeChallengeId\u0027, \u0027call POST /api/users/change-password/code first\u0027);"
                                                                                 ]
                                                                    }
                                                     },
@@ -9921,7 +10165,17 @@
                                                                                     "  }",
                                                                                     "}",
                                                                                     "if (!String(pm.variables.get(\u0027auth_token\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027auth_token is missing (complete User login / 2FA first).\u0027); }",
-                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);"
+                                                                                    "requireCurrentRun(\u0027userSessionRunId\u0027, \u0027complete User login (and 2FA if 202) in the current run before calling User endpoints\u0027);",
+                                                                                    "const _uid = requireGuid(\u0027userId\u0027, \u0027logged-in fixture user required\u0027);",
+                                                                                    "const _tid = requireGuid(\u0027targetUserId\u0027, \u0027register a dedicated fixture user in this run\u0027);",
+                                                                                    "requireCurrentRun(\u0027targetUserRunId\u0027, \u0027account security mutations require a dedicated fixture user created in this run\u0027);",
+                                                                                    "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest(\u0027logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).\u0027); }",
+                                                                                    "requireGuid(\u0027passwordChangeChallengeId\u0027, \u0027call POST /api/users/change-password/code first\u0027);",
+                                                                                    "const _otp = String(pm.variables.get(\u0027verificationCode\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (!/^[0-9]{8}$/.test(_otp) || _otp === \u002700000000\u0027) { abortRequest(\u0027verificationCode must be set to a real 8-digit OTP before verification.\u0027); }",
+                                                                                    "const _curPwd = String(pm.variables.get(\u0027login_password\u0027) || \u0027\u0027);",
+                                                                                    "const _newPwd = String(pm.variables.get(\u0027new_password\u0027) || \u0027\u0027);",
+                                                                                    "if (!_newPwd || _newPwd === _curPwd) { abortRequest(\u0027new_password must be non-empty and different from login_password.\u0027); }"
                                                                                 ]
                                                                    }
                                                     },
@@ -9940,10 +10194,11 @@
                                                                                     "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
                                                                                     "}",
                                                                                     "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
-                                                                                    "pm.test(\u0027Password update returns 204 No Content\u0027, function () { pm.expect(pm.response.code).to.eql(204); });",
+                                                                                    "pm.test(\u0027Password change returns 204 No Content\u0027, function () { pm.expect(pm.response.code).to.eql(204); });",
                                                                                     "if (pm.response.code === 204) {",
                                                                                     "  clearVar(\u0027auth_token\u0027);",
                                                                                     "  clearVar(\u0027userSessionRunId\u0027);",
+                                                                                    "  clearVar(\u0027verificationCode\u0027);",
                                                                                     "  const nextPwd = pm.variables.get(\u0027new_password\u0027);",
                                                                                     "  if (nextPwd) saveVar(\u0027login_password\u0027, nextPwd);",
                                                                                     "}"
@@ -10279,6 +10534,35 @@
                                       "name":  "POST /api/auth/reset-password/verify",
                                       "event":  [
                                                     {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  const fullMsg = \u0027Blocked unsafe request: \u0027 + msg;",
+                                                                                    "  pm.test(\u0027Pre-request safety guard passed\u0027, function () { pm.expect.fail(fullMsg); });",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(fullMsg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "const _otp = String(pm.variables.get(\u0027verificationCode\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (!/^[0-9]{8}$/.test(_otp) || _otp === \u002700000000\u0027) { abortRequest(\u0027verificationCode must be set to a real 8-digit OTP before verification.\u0027); }"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
                                                         "listen":  "test",
                                                         "script":  {
                                                                        "type":  "text/javascript",
@@ -10337,6 +10621,38 @@
                                       "name":  "POST /api/auth/reset-password",
                                       "event":  [
                                                     {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  const fullMsg = \u0027Blocked unsafe request: \u0027 + msg;",
+                                                                                    "  pm.test(\u0027Pre-request safety guard passed\u0027, function () { pm.expect.fail(fullMsg); });",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(fullMsg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "const _otp = String(pm.variables.get(\u0027verificationCode\u0027) || \u0027\u0027).trim();",
+                                                                                    "if (!/^[0-9]{8}$/.test(_otp) || _otp === \u002700000000\u0027) { abortRequest(\u0027verificationCode must be set to a real 8-digit OTP before verification.\u0027); }",
+                                                                                    "const _curPwd = String(pm.variables.get(\u0027login_password\u0027) || \u0027\u0027);",
+                                                                                    "const _rstPwd = String(pm.variables.get(\u0027reset_password\u0027) || \u0027\u0027);",
+                                                                                    "if (!_rstPwd || _rstPwd === _curPwd) { abortRequest(\u0027reset_password must be non-empty and different from current login_password.\u0027); }"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
                                                         "listen":  "test",
                                                         "script":  {
                                                                        "type":  "text/javascript",
@@ -10351,12 +10667,13 @@
                                                                                     "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
                                                                                     "}",
                                                                                     "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
-                                                                                    "pm.test(\u0027Password update returns 204 No Content\u0027, function () { pm.expect(pm.response.code).to.eql(204); });",
+                                                                                    "pm.test(\u0027Password reset returns 204 No Content\u0027, function () { pm.expect(pm.response.code).to.eql(204); });",
                                                                                     "if (pm.response.code === 204) {",
                                                                                     "  clearVar(\u0027auth_token\u0027);",
                                                                                     "  clearVar(\u0027userSessionRunId\u0027);",
-                                                                                    "  const nextPwd = pm.variables.get(\u0027new_password\u0027);",
-                                                                                    "  if (nextPwd) saveVar(\u0027login_password\u0027, nextPwd);",
+                                                                                    "  clearVar(\u0027verificationCode\u0027);",
+                                                                                    "  const rstPwd = pm.variables.get(\u0027reset_password\u0027);",
+                                                                                    "  if (rstPwd) saveVar(\u0027login_password\u0027, rstPwd);",
                                                                                     "}"
                                                                                 ]
                                                                    }
@@ -10386,7 +10703,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"code\":  \"{{verificationCode}}\",\r\n    \"password\":  \"{{new_password}}\"\r\n}",
+                                                                   "raw":  "{\r\n    \"code\":  \"{{verificationCode}}\",\r\n    \"password\":  \"{{reset_password}}\"\r\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -10702,6 +11019,71 @@
                                                                            ]
                                                               },
                                                       "description":  "Auth: Bearer {{auth_token}} (Authenticated user, current-run session)\n\nMapped API test cases (api_manifest.json):\n- existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive\n- existing.AuthImprovementTests.Scenario3_ConcurrentLogout_ShouldNotCorruptOrThrow_AndEndInRevokedState\n- auth.revocation_ahead_clock\n- existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "POST /api/auth/google",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "function saveVar(key, value) {",
+                                                                                    "  if (value === undefined || value === null || value === \u0027\u0027) return;",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
+                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
+                                                                                    "}",
+                                                                                    "function clearVar(key) {",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, \u0027\u0027); }",
+                                                                                    "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
+                                                                                    "}",
+                                                                                    "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
+                                                                                    "pm.test(\u0027Google login returns 200 or 202 (2FA)\u0027, function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });",
+                                                                                    "const json = safeJson();",
+                                                                                    "if (pm.response.code === 200) {",
+                                                                                    "  const hasToken = Boolean(json \u0026\u0026 typeof json.token === \u0027string\u0027 \u0026\u0026 json.token.trim().length \u003e 0);",
+                                                                                    "  pm.test(\u0027Google login returns non-empty token (without overwriting fixture session)\u0027, function () { pm.expect(hasToken).to.eql(true); });",
+                                                                                    "} else if (pm.response.code === 202) {",
+                                                                                    "  const hasChallenge = Boolean(json \u0026\u0026 typeof json.challengeId === \u0027string\u0027 \u0026\u0026 json.challengeId.trim().length \u003e 0);",
+                                                                                    "  pm.test(\u0027Google login 202 returns challengeId\u0027, function () { pm.expect(hasChallenge).to.eql(true); });",
+                                                                                    "}"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               },
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{base_url}}/api/auth/google",
+                                                                  "host":  [
+                                                                               "{{base_url}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "auth",
+                                                                               "google"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\r\n    \"credential\":  \"replace-with-google-id-token\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "description":  "Auth: None (Public / Guest)\n\nMapped API test cases (api_manifest.json):\n- auth.google.invalid"
                                                   }
                                   }
                               ]
