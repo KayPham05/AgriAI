@@ -228,6 +228,8 @@ jobs:
           python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
+          # Only the four result artifacts; the optional Run History summary must never block this job.
+          pattern: testcase-*-results
           path: .cache/test-results
       - name: Validate result artifacts
         # Also run when the download failed, so the summary still records the failure.
@@ -289,6 +291,8 @@ jobs:
           python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
+          # Only the four result artifacts; the optional Run History summary must never block this job.
+          pattern: testcase-*-results
           path: .cache/test-results
       - name: Install workflow dependencies
         run: python -m pip install -r tools/testcase-workflow/requirements.txt

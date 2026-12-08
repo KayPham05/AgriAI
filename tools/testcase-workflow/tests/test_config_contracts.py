@@ -247,8 +247,15 @@ class ConfigContractTests(unittest.TestCase):
         download = workflow.split("- name: Download result artifacts", 1)[1].split("- name:", 1)[0]
         self.assertIn("gh api --paginate", download, "Read every page of artifacts")
         self.assertIn("--retry 3 --retry-all-errors", download)
+        # A re-run of the writer for an old attempt must still reach that attempt's artifacts.
+        self.assertIn("ATTEMPT_STARTED_AT: ${{ github.event.workflow_run.run_started_at }}", download)
+        self.assertIn("(.created_at // \"\") < $ENV.ATTEMPT_STARTED_AT", download)
+        self.assertIn("sort -t $'\\t' -k2,2n \"$RUNNER_TEMP/artifacts.tsv\"", download)
         self.assertRegex(download, r'::error::[^\n]*exit 1; \}', "A failed download must stop before any row is written")
         self.assertIn("--summary-out .cache/result-summary/result-summary.json", tested)
+        downloads = re.findall(r"uses: actions/download-artifact@v4\n\s+with:\n(?:\s+#[^\n]*\n)*\s+pattern: ([^\n]+)\n", tested)
+        self.assertEqual(downloads, ["testcase-*-results", "testcase-*-results"], "The optional summary must not block the gate or publish")
+        self.assertEqual(tested.count("uses: actions/download-artifact@v4"), 2)
         self.assertRegex(tested, r"- name: Validate result artifacts\n(\s+#[^\n]*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}\n")
         self.assertRegex(
             tested, r"- name: Upload result summary for Run History\n(\s+#[^\n]*\n)*\s+continue-on-error: true\n",

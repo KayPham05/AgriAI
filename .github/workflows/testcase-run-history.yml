@@ -35,6 +35,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT_STARTED_AT: ${{ github.event.workflow_run.run_started_at }}
           MAX_ARTIFACT_BYTES: "52428800"
         run: |
           set -euo pipefail
@@ -43,20 +44,28 @@ jobs:
           names=(testcase-backend-results testcase-live-contract-results testcase-frontend-results
                  testcase-playwright-results testcase-result-summary)
           # Keep only exact allowed names in jq, so no other artifact name reaches the shell.
+          # Artifacts created before this attempt started belong to an earlier attempt.
           ALLOWED="${names[*]}" gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" \
             --jq '.artifacts[] | select((.expired | not) and (.name | IN($ENV.ALLOWED | split(" ")[])))
-                  | "\(.name)\t\(.id)\t\(.size_in_bytes)"' \
+                  | if ($ENV.ATTEMPT_STARTED_AT != "" and (.created_at // "") < $ENV.ATTEMPT_STARTED_AT)
+                    then "\(.name)\t\(.id)\t\(.size_in_bytes)\tearlier" else "\(.name)\t\(.id)\t\(.size_in_bytes)\tthis" end' \
             > "$RUNNER_TEMP/artifacts.tsv"
           # Re-runs can leave one artifact per attempt under the same name. Download the
-          # newest five of each into <name>/<artifact id>.zip; the writer keeps only
-          # results whose run ID and attempt match this run. A download that still fails
-          # after retries stops the job before any row is written, so a re-run of this
-          # workflow can record the full row instead of a permanent partial one.
+          # oldest five of each created since this attempt started into <name>/<artifact id>.zip,
+          # so a later re-run of this writer still finds this attempt's artifacts after newer
+          # attempts upload theirs; the writer keeps only results whose run ID and attempt
+          # match this run. A download that still fails after retries stops the job before
+          # any row is written, so a re-run of this workflow can record the full row instead
+          # of a permanent partial one.
           declare -A taken=()
-          while IFS=$'\t' read -r name id size; do
+          while IFS=$'\t' read -r name id size attempt; do
             [[ "$id" =~ ^[0-9]+$ && "$size" =~ ^[0-9]+$ ]] || continue
+            if [ "$attempt" != "this" ]; then
+              echo "::warning::$name artifact $id skipped (created before this attempt started)"
+              continue
+            fi
             if [ "${taken[$name]:-0}" -ge 5 ]; then
-              echo "::warning::$name artifact $id skipped (older than the newest five)"
+              echo "::warning::$name artifact $id skipped (newer than the first five of this attempt)"
               continue
             fi
             if [ "$size" -gt "$MAX_ARTIFACT_BYTES" ]; then
@@ -69,7 +78,7 @@ jobs:
               -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
               -o "$dest/$name/$id.zip" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" \
               || { rm -f "$dest/$name/$id.zip"; echo "::error::$name artifact $id could not be downloaded; no row written"; exit 1; }
-          done < <(sort -t $'\t' -k2,2nr "$RUNNER_TEMP/artifacts.tsv")
+          done < <(sort -t $'\t' -k2,2n "$RUNNER_TEMP/artifacts.tsv")
       - name: Decode Service Account key
         if: ${{ env.WRITE_ENABLED == 'true' }}
         env:
