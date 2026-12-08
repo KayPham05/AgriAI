@@ -2,7 +2,7 @@
 
 - **Lập lúc:** 2026-12-07 21:10 +07:00 · **Nhánh:** `AGRI-145-bug-reporting` tại `feb8e78` (local, chưa push) · **PR:** [#95](https://github.com/KayPham05/AgriAI/pull/95) tại `6bda94a`
 - **Nguồn:** [Đặc tả hiện trạng và phạm vi sửa](../reports/AGRI-145/bug_reporting_spec.md). Plan bám S1–S7 ([mục 4](../reports/AGRI-145/bug_reporting_spec.md#4-phạm-vi-sửa-đã-chốt)), quyết định ở [mục 4.1](../reports/AGRI-145/bug_reporting_spec.md#41-quyết-định-đã-chốt-2026-12-07) và nghiệm thu ở [mục 5](../reports/AGRI-145/bug_reporting_spec.md#5-tiêu-chí-nghiệm-thu-đích).
-- **Trạng thái (2026-12-08):** B1, B2, B4, B7 xong; B6 đã triển khai trên #95; B5 đang làm. Các mục bên dưới giữ nguyên nội dung lúc lập. Plan này thay kế hoạch Bug Log `AA:AS` cũ ([bản tại `6bda94a`](https://github.com/KayPham05/AgriAI/blob/6bda94a/docs/plans/AGRI-145-bug-reporting-plan.md)), phần đã gác theo S6.
+- **Trạng thái (2026-12-08):** B1, B2, B4, B7 xong; B6 xong trên nhánh của #95; B5 đang làm. Các mục bên dưới giữ nội dung lúc lập, trừ cột Chặn của các quyết định đã chốt. B6 khác kế hoạch ở ba điểm: `run-history` chỉ nhận metadata sự kiện qua biến môi trường `AGRIVISION_RUN_*`; workflow tải zip qua API thay cho `download-artifact` và không giải nén; test ghi xen kẽ chạy tuần tự, còn trùng dòng khi ghi đồng thời được chấp nhận theo D19. Plan này thay kế hoạch Bug Log `AA:AS` cũ ([bản tại `6bda94a`](https://github.com/KayPham05/AgriAI/blob/6bda94a/docs/plans/AGRI-145-bug-reporting-plan.md)), phần đã gác theo S6.
 - **Chặn:** Một bước chỉ được bắt đầu khi các điểm ở [mục 6](#6-mâu-thuẫn-thiếu-bằng-chứng-và-điểm-cần-quyết-định) có ghi bước đó trong cột "Chặn" đã được trả lời.
 
 ## 1. Nguyên tắc chung
