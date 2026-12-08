@@ -14,3 +14,8 @@ Implemented and unified the in-app notification shortcut popover in `reactNative
 - `pnpm typecheck`: passed (0 errors)
 - `pnpm lint`: passed (0 warnings)
 - `pnpm test`: 51/51 suites, 343/343 tests passed
+
+## Update (2026-12-08 15:53 +07:00)
+- `reactNative/src/features/catalog/screens/CatalogScreen.tsx`: Replaced `Georgia`/`serif` heading overrides and `theme.introduction` peach/terracotta palette with the app-wide `theme.colors` botanical palette and standard sans-serif typography so the Catalog tab matches `HomeScreen`, `HistoryScreen`, `CatalogList`, and `CatalogDetail`.
+- `reactNative/src/components/ui/ShellTabBar.tsx`: Refined dock morphing orb dimensions (`ORB_SIZE` 40, `ORB_GROUP_SIZE` 50, `ACTIVE_ICON_SCALE` 0.96).
+- Verification via `reactNative/pnpm.ps1`: `typecheck` passed (0 errors), `lint` passed (0 warnings), `tests/component/ShellScreens.test.tsx` passed (7/7 tests).
