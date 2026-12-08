@@ -1,6 +1,6 @@
 # AGRI-203 - Postman API Collection & CI Integration
 
-- **Status:** Ready for commit & PR CI re-run (all Blocker, High, and Medium review findings resolved; default 2-iteration Run Collection, exact CI 10-folder run, and Folder 11 crash recovery all passed on real ASP.NET Core API + isolated PostgreSQL 16 with 0 failures; uncommitted / push pending user confirmation)
+- **Status:** In Progress — review fixes pass local validator, generator parity and 29/29 Newman mock regressions (2026-12-09); real API/external services and GitHub Actions not rerun. Earlier evidence below is historical, not acceptance of this working tree.
 - **Branch:** `AGRI-203-postman-api-collection`
 - **Pull Request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Task Log:** [AGRI-203-postman-collection.md](../../task-logs/AGRI-203/AGRI-203-postman-collection.md)
@@ -32,3 +32,15 @@
 - `postman/validate_collection.cjs`
 - `.github/workflows/ci.yml`
 - `backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json`
+
+## [2026-12-09 04:42 +07:00] Review-fix verification
+
+- **Changed:** Skip-safe boundaries and role prerequisite; shared [recovery script](../../../postman/scripts/orphan-sweep.js) snapshots pagination, scopes all six stages to the aborted run, and retains its marker on incomplete/error/capped scans. OTP pauses explicitly stop and preserve resume state/mailbox; invalid list JSON fails. The earlier uncommitted backend role restriction was removed: backend contract is unchanged.
+- **Verified:** `node postman/validate_collection.cjs` passed (138 requests / 92 routes, 47 bodies, 266 scripts); fresh generator semantic parity, JS syntax, `git diff --check`, and CI YAML (7 jobs) passed. `NODE_PATH=<Newman 6.2.3 modules> node --test postman/tests/newman_regression.test.cjs` passed **29/29**, including 101-item offset cleanup and a 9-run exported-environment OTP journey. [Suite](../../../postman/tests/newman_regression.test.cjs) uses localhost mocks only and is wired into CI; Newman emits an upstream Node 24 `fs.F_OK` deprecation warning.
+- **Limits / correction:** The 2026-12-08 22:43 claim of complete OTP stop guards was premature; the validator conflated unset navigation with explicit halt. This run tests the actual distinction. API/PostgreSQL, SMTP/OTP delivery, R2, Google and GitHub Actions remain unrun for these edits. Recovery intentionally fails above 50 pages and never targets custom-mailbox accounts; those require exact-account manual cleanup. Folder 12 descriptions document OTP resume/export and manual resend (30s for 2FA/change challenges; forgot-password is throttled for 60s). No commit/push.
+
+## [2026-12-09 04:46 +07:00] Authorized commit preparation
+
+- **Changed:** Commit/push authorized for the ten review-fix files; backend contract remains unchanged.
+- **Verified:** Fresh pre-commit validator (138 requests / 92 routes), generator semantic parity, Newman 6.2.3 localhost regressions **29/29** (zero failures/skips), and `git diff --check` passed.
+- **Remaining:** Push and remote CI verification; real-service acceptance remains unverified for these edits.

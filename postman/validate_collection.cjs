@@ -395,6 +395,71 @@ const UUID_3 = '33333333-3333-3333-3333-333333333333';
 const UUID_4 = '44444444-4444-4444-4444-444444444444';
 const UUID_9 = '99999999-9999-9999-9999-999999999999';
 
+// A 200 status cannot hide an invalid list body (including JSON null and scalars).
+for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /api/predictions']) {
+  const entry = findOne((e) => e.item.name === name, name);
+  for (const body of [null, false, 0, {}, { items: null }]) {
+    const result = runScript(entry, 'test', { statusCode: 200, body, collectTestFailures: true });
+    assert.ok(result.testFailures.length > 0, `${name} must reject invalid JSON/list shape: ${JSON.stringify(body)}`);
+  }
+  const result = runScript(entry, 'test', { statusCode: 200, body: { items: [] }, collectTestFailures: true });
+  assert.equal(result.testFailures.length, 0, `${name} must accept an empty items array`);
+}
+
+// Recovery is successful only when every stage in the attempt has finished.
+{
+  const stages = flatItems.filter((entry) => entry.item.name.includes('(Sweep Orphan '));
+  const initialVars = { base_url: 'http://localhost:5080', admin_auth_token: 'admin', lastAbortedRunId: 'recover-me' };
+  const emptyBody = (entry) => ['/api/plants', '/api/diseases'].includes(entry.normalizedPath)
+    ? [] : { items: [], pageNumber: 1, pageSize: 100, totalCount: 0 };
+  const users = stages.find((entry) => entry.normalizedPath === '/api/admin/users');
+  const blockedUsers = runScript(users, 'prerequest', { initialVars: {}, collectTestFailures: true });
+  assert.equal(blockedUsers.wasNextRequestSet(), true, 'Skipped final recovery request must stop before Folder 12');
+  assert.equal(blockedUsers.getNextRequest(), null);
+  const onlyUsers = runScript(users, 'test', { initialVars, body: emptyBody(users), collectTestFailures: true });
+  assert.equal(onlyUsers.envStore.get('lastAbortedRunId'), 'recover-me', 'User sweep alone must not certify other stages');
+  const images = stages.find((entry) => entry.normalizedPath === '/api/admin/images');
+  const imageResult = runScript(images, 'test', {
+    initialVars, body: { items: [
+      { id: UUID_1, userEmail: 'postman_recover-me@example.com', status: 'Available' },
+      { id: UUID_2, userEmail: 'standalone_another-run@example.com', status: 'Available' },
+    ], pageNumber: 1, pageSize: 100, totalCount: 2 },
+    sendRequestHandler: (req, cb) => cb(null, { code: 204 }),
+  });
+  assert.deepEqual(imageResult.sentRequests.map(req => req.url), [`http://localhost:5080/api/admin/images/${UUID_1}`]);
+  for (const brokenStage of [null, ...stages]) {
+    let vars = { ...initialVars };
+    for (const entry of stages) {
+      const result = runScript(entry, 'test', {
+        initialVars: vars, body: entry === brokenStage ? null : emptyBody(entry), collectTestFailures: true,
+      });
+      if (entry === brokenStage) assert.ok(result.testFailures.length, 'Malformed recovery response must fail');
+      vars = Object.fromEntries(result.envStore);
+    }
+    assert.equal(vars.lastAbortedRunId, brokenStage ? 'recover-me' : '', 'Only a complete valid sweep may clear recovery marker');
+  }
+  for (const entry of stages.filter((stage) => !['/api/plants', '/api/diseases'].includes(stage.normalizedPath))) {
+    for (const response of ['cap', 'malformed', 'http-error']) {
+      let reads = 0;
+      const result = runScript(entry, 'test', {
+        initialVars, collectTestFailures: true,
+        body: { items: Array.from({ length: 100 }, () => ({ id: UUID_1 })), pageNumber: 1, pageSize: 100, totalCount: 5001 },
+        sendRequestHandler: (req, cb) => {
+          assert.equal(req.method, 'GET', 'Do not mutate before all pages are validated');
+          reads += 1;
+          cb(null, { code: response === 'http-error' ? 500 : 200, json: () => response === 'malformed' ? {} : {
+            items: Array.from({ length: 100 }, () => ({ id: UUID_1 })),
+            pageNumber: reads + 1, pageSize: 100, totalCount: 5001,
+          } });
+        },
+      });
+      assert.ok(result.testFailures.length > 0, `${entry.item.name} must reject incomplete pagination (${response})`);
+      assert.equal(result.envStore.get('lastAbortedRunId'), 'recover-me');
+      assert.equal(result.envStore.get('orphanSweepFailed'), 'true');
+    }
+  }
+}
+
 // 1. P2 #2 & Repeatability: Admin Login initializes the run (clears BOTH User & Admin sessions, generates unique email & fixture names) BEFORE Register creates any fixture user!
 {
   const adminLogin = findOne((e) => e.item.name === 'POST /api/auth/login (Admin)', 'POST /api/auth/login (Admin)');
@@ -782,7 +847,7 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
       `${name} must block stale targetUserId`,
     );
     runScript(entry, 'prerequest', {
-      initialVars: { fixtureRunId: 'run-2', admin_auth_token: 'adm', adminSessionRunId: 'run-2', targetUserId: UUID_2, targetUserRunId: 'run-2', adminUserId: UUID_1, warningMessageMarker: 'Postman fixture warning [run-2]' },
+        initialVars: { fixtureRunId: 'run-2', admin_auth_token: 'adm', adminSessionRunId: 'run-2', targetUserId: UUID_2, targetUserRunId: 'run-2', targetUserDeactivatedRunId: 'run-2', adminUserId: UUID_1, warningMessageMarker: 'Postman fixture warning [run-2]' },
     });
   }
 
@@ -1041,18 +1106,212 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
   assert.equal(standaloneResume.wasSkipped(), true, 'Standalone register must skip during Resume-from-2FA');
   assert.equal(standaloneResume.getNextRequest(), 'POST /api/auth/two-factor/login (User - After Password Change)');
 
+  // New regression coverage: every interactive OTP boundary must stop safely and resume at the blocked step.
+  const configuredEmail = 'configured-standalone@example.com';
+  const standaloneConfigured = runScript(standaloneReg, 'prerequest', {
+    initialVars: { fixtureRunId: 'run-S2', login_email: configuredEmail },
+  });
+  assert.equal(
+    standaloneConfigured.envStore.get('login_email'),
+    configuredEmail,
+    'Standalone register must preserve the configured OTP destination email',
+  );
+
+  const setup = findOne((e) => e.item.name === 'POST /api/auth/two-factor/setup', '2FA setup');
+  const setupResponse = runScript(setup, 'test', {
+    initialVars: { fixtureRunId: 'run-S2' },
+    statusCode: 200,
+    body: { challengeId: UUID_2 },
+  });
+  assert.equal(
+    setupResponse.getNextRequest(),
+    'POST /api/auth/two-factor/setup/verify',
+    '2FA setup must skip the immediate resend and continue to verification',
+  );
+
+  const setupVerify = findOne((e) => e.item.name === 'POST /api/auth/two-factor/setup/verify', '2FA setup verify');
+  const setupPause = runScript(setupVerify, 'prerequest', {
+    initialVars: {
+      fixtureRunId: 'run-S2', auth_token: 'user-tok', userSessionRunId: 'run-S2',
+      userId: UUID_1, targetUserId: UUID_1, targetUserRunId: 'run-S2',
+      userTwoFactorSetupChallengeId: UUID_2, verificationCode: '',
+    },
+    collectTestFailures: true,
+  });
+  assert.equal(setupPause.wasSkipped(), true, 'Setup verification must skip without an OTP');
+  assert.equal(setupPause.wasNextRequestSet(), true, 'Missing setup OTP must explicitly halt, not merely skip');
+  assert.equal(setupPause.getNextRequest(), null, 'Setup verification must stop the runner without an OTP');
+  assert.ok(setupPause.testFailures.some((f) => /verificationCode/.test(f.message)));
+
+  const setupResume = runScript(standaloneReg, 'prerequest', {
+    initialVars: {
+      fixtureRunId: 'run-S2', targetUserRunId: 'run-S2',
+      targetUserId: UUID_1,
+      userTwoFactorSetupChallengeId: UUID_2, verificationCode: '48291037',
+      standaloneResumeTarget: 'POST /api/auth/two-factor/setup/verify',
+    },
+  });
+  assert.equal(setupResume.wasSkipped(), true, 'Standalone register must support setup-verification resume');
+  assert.equal(setupResume.getNextRequest(), 'POST /api/auth/two-factor/setup/verify');
+  const resumeWithoutOtp = runScript(standaloneReg, 'prerequest', {
+    initialVars: { ...Object.fromEntries(setupResume.envStore), verificationCode: '' },
+    collectTestFailures: true,
+  });
+  assert.equal(resumeWithoutOtp.wasSkipped(), true, 'Rerunning without OTP must not register another fixture');
+  assert.equal(resumeWithoutOtp.envStore.get('fixtureRunId'), 'run-S2');
+
+  const setupVerified = runScript(setupVerify, 'test', {
+    initialVars: { verificationCode: '48291037', standaloneResumeTarget: 'POST /api/auth/two-factor/setup/verify' },
+    statusCode: 204,
+  });
+  assert.equal(setupVerified.envStore.get('verificationCode'), '', 'Setup OTP must not leak into a later challenge');
+
+  for (const name of ['POST /api/auth/two-factor/setup', 'POST /api/auth/two-factor/setup/verify',
+    'POST /api/users/change-password/code', 'POST /api/users/change-password',
+    'POST /api/auth/forgot-password', 'POST /api/auth/reset-password/verify', 'POST /api/auth/reset-password']) {
+    const entry = findOne((e) => e.item.name === name, name);
+    const failed = runScript(entry, 'test', { statusCode: 500, collectTestFailures: true });
+    assert.equal(failed.wasNextRequestSet(), true, `${name} failure must explicitly halt the standalone flow`);
+    assert.equal(failed.getNextRequest(), null);
+  }
+
+  const changeCode = findOne((e) => e.item.name === 'POST /api/users/change-password/code', 'Password change code');
+  const changeCodeResponse = runScript(changeCode, 'test', {
+    initialVars: { fixtureRunId: 'run-S2' },
+    statusCode: 200,
+    body: { challengeId: UUID_3 },
+  });
+  assert.equal(
+    changeCodeResponse.getNextRequest(),
+    'POST /api/users/change-password',
+    'Password code must skip the immediate resend and continue to password change',
+  );
+
+  const changePassword = findOne((e) => e.item.name === 'POST /api/users/change-password', 'Password change');
+  const changePause = runScript(changePassword, 'prerequest', {
+    initialVars: {
+      fixtureRunId: 'run-S2', auth_token: 'user-tok', userSessionRunId: 'run-S2',
+      userId: UUID_1, targetUserId: UUID_1, targetUserRunId: 'run-S2',
+      passwordChangeChallengeId: UUID_3, verificationCode: '',
+      standaloneCurrentPassword: 'Old!1', new_password: 'New!2',
+    },
+    collectTestFailures: true,
+  });
+  assert.equal(changePause.wasSkipped(), true, 'Password change must skip without an OTP');
+  assert.equal(changePause.wasNextRequestSet(), true, 'Missing password OTP must explicitly halt');
+  assert.equal(changePause.getNextRequest(), null, 'Password change must stop the runner without an OTP');
+
+  const changeResume = runScript(standaloneReg, 'prerequest', {
+    initialVars: {
+      fixtureRunId: 'run-S2', targetUserRunId: 'run-S2',
+      targetUserId: UUID_1,
+      passwordChangeChallengeId: UUID_3, verificationCode: '48291037',
+      standaloneResumeTarget: 'POST /api/users/change-password',
+    },
+  });
+  assert.equal(changeResume.wasSkipped(), true, 'Standalone register must support password-change resume');
+  assert.equal(changeResume.getNextRequest(), 'POST /api/users/change-password');
+
+  const resetVerify = findOne((e) => e.item.name === 'POST /api/auth/reset-password/verify', 'Reset verification');
+  const resetPause = runScript(resetVerify, 'prerequest', {
+    initialVars: { fixtureRunId: 'run-S2', verificationCode: '' },
+    collectTestFailures: true,
+  });
+  assert.equal(resetPause.wasSkipped(), true, 'Reset verification must skip without an OTP');
+  assert.equal(resetPause.wasNextRequestSet(), true, 'Missing reset OTP must explicitly halt');
+  assert.equal(resetPause.getNextRequest(), null, 'Reset verification must stop the runner without an OTP');
+
+  const standaloneLoginTrigger = findOne(
+    (e) => e.item.name === 'POST /api/auth/login (User - Trigger 2FA Login)',
+    'Standalone login trigger',
+  );
+  const login202 = runScript(standaloneLoginTrigger, 'test', {
+    initialVars: { fixtureRunId: 'run-S2' },
+    statusCode: 202,
+    body: { challengeId: UUID_4 },
+  });
+  assert.equal(
+    login202.getNextRequest(),
+    'POST /api/auth/two-factor/login (User - Complete 2FA Login)',
+    'Standalone login must skip the immediate resend and continue to 2FA verification',
+  );
+  assert.equal(login202.envStore.get('standaloneResumeTarget'), 'POST /api/auth/two-factor/login (User - Complete 2FA Login)');
+
+  const forgotPassword = findOne((e) => e.item.name === 'POST /api/auth/forgot-password', 'Forgot password');
+  const forgotResponse = runScript(forgotPassword, 'test', {
+    initialVars: { fixtureRunId: 'run-S2' },
+    statusCode: 202,
+  });
+  assert.equal(
+    forgotResponse.getNextRequest(),
+    'POST /api/auth/reset-password/verify',
+    'Forgot-password must continue to reset verification as an explicit resume boundary',
+  );
+  assert.equal(forgotResponse.envStore.get('standaloneResumeTarget'), 'POST /api/auth/reset-password/verify');
+
+  const resetVerifyResponse = runScript(resetVerify, 'test', {
+    initialVars: { fixtureRunId: 'run-S2', verificationCode: '48291037' },
+    statusCode: 204,
+  });
+  assert.equal(resetVerifyResponse.envStore.get('standaloneResumeTarget'), 'POST /api/auth/reset-password');
+
+  // Skipped requests must preserve both collection-level control-flow boundaries.
+  const skippedDismissRequest = findOne((e) => e.item.name === 'DELETE /api/users/notifications', 'DELETE notifications');
+  const skippedDismissNotifs = runScript(skippedDismissRequest, 'prerequest', {
+    initialVars: {
+      enable_r2_tests: 'false', fixtureRunId: 'run-boundary',
+      auth_token: 'user-tok', userSessionRunId: 'run-boundary',
+      userId: UUID_1, targetUserId: UUID_1, targetUserRunId: 'run-boundary',
+      warningSentRunId: '', agriculturalProfileId: UUID_2,
+    },
+    collectTestFailures: true,
+  });
+  assert.equal(skippedDismissNotifs.wasSkipped(), true, 'Notification cleanup must be skipped when its fixture warning is absent');
+  assert.equal(
+    skippedDismissNotifs.getNextRequest(),
+    'DELETE /api/agricultural-profiles/{{agriculturalProfileId}}',
+    'Skipped notification cleanup must still jump past Folder 09 when R2 is disabled',
+  );
+
+  const finalPlantVerify = findOne(
+    (e) => e.item.name === 'GET /api/plants/{{plantId}} (Verify Permanently Deleted as Admin)',
+    'Final plant delete verification',
+  );
+  const skippedFinalPlantVerify = runScript(finalPlantVerify, 'prerequest', {
+    initialVars: {
+      enable_r2_tests: 'false', fixtureRunId: 'run-boundary',
+      admin_auth_token: 'admin-tok', adminSessionRunId: 'run-boundary', plantId: '',
+    },
+    collectTestFailures: true,
+  });
+  assert.equal(skippedFinalPlantVerify.wasSkipped(), true, 'Final plant verification must skip when plant creation failed');
+  assert.equal(skippedFinalPlantVerify.getNextRequest(), null, 'Skipped final plant verification must stop before Folder 11');
+
+  // Role elevation is safe only after the same-run fixture has been deactivated successfully.
+  const roleChangeGuard = findOne((e) => e.item.name === 'PUT /api/admin/users/{{targetUserId}}/role', 'PUT role');
+  const roleBeforeDeactivate = runScript(roleChangeGuard, 'prerequest', {
+    initialVars: {
+      fixtureRunId: 'run-role', admin_auth_token: 'admin-tok', adminSessionRunId: 'run-role',
+      adminUserId: UUID_1, targetUserId: UUID_2, targetUserRunId: 'run-role',
+      targetUserDeactivatedRunId: '',
+    },
+    collectTestFailures: true,
+  });
+  assert.equal(roleBeforeDeactivate.wasSkipped(), true, 'Role elevation must skip before deactivation succeeds');
+  assert.ok(roleBeforeDeactivate.testFailures.some((f) => /targetUserDeactivatedRunId/.test(f.message)));
+
   // Folder 11 behavioral tests via mocked pm.sendRequest: pagination (page 1 -> page 2), sequential status->role, failure preserves lastAbortedRunId!
   const sweepMed = findOne((e) => e.item.name === 'GET /api/admin/medicines (Sweep Orphan Medicines)', 'Sweep medicines');
   const medPages = [];
   const medDeleted = [];
   runScript(sweepMed, 'test', {
-    initialVars: { base_url: 'http://localhost:5080', admin_auth_token: 'adm-tok' },
+    initialVars: { base_url: 'http://localhost:5080', admin_auth_token: 'adm-tok', lastAbortedRunId: 'run-basic' },
     statusCode: 200,
     body: { items: Array.from({ length: 100 }, (_, i) => ({ id: UUID_1, productName: `Real Med ${i}` })), pageNumber: 1, pageSize: 100, totalCount: 101 },
     sendRequestHandler: (req, cb) => {
       if (req.method === 'GET' && req.url.includes('pageNumber=2')) {
         medPages.push(2);
-        cb(null, { code: 200, json: () => ({ items: [{ id: UUID_4, productName: 'Postman Medicine page2-orphan' }], pageNumber: 2, pageSize: 100, totalCount: 101 }) });
+        cb(null, { code: 200, json: () => ({ items: [{ id: UUID_4, productName: 'Postman Medicine run-basic' }], pageNumber: 2, pageSize: 100, totalCount: 101 }) });
       } else if (req.method === 'DELETE') {
         medDeleted.push(req.url);
         cb(null, { code: 204 });
@@ -1062,13 +1321,85 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
   assert.deepStrictEqual(medPages, [2], 'Sweep medicines must fetch page 2 when totalCount > pageSize');
   assert.ok(medDeleted.some((u) => u.endsWith(`/api/admin/catalog/medicines/${UUID_4}`)), 'Sweep medicines must delete page-2 orphan');
 
+  // Deleting page 1 before requesting page 2 must not make Skip/Take hide the final orphan.
+  const pagedMedicines = Array.from({ length: 101 }, (_, i) => ({
+    id: `medicine-${i}`,
+    productName: 'Postman Medicine run-page-shift',
+  }));
+  const pagedMedicineDeletes = [];
+  runScript(sweepMed, 'test', {
+    initialVars: {
+      base_url: 'http://localhost:5080', admin_auth_token: 'adm-tok',
+      lastAbortedRunId: 'run-page-shift',
+    },
+    statusCode: 200,
+    body: { items: pagedMedicines.slice(0, 100), pageNumber: 1, pageSize: 100, totalCount: 101 },
+    sendRequestHandler: (req, cb) => {
+      if (req.method === 'GET' && req.url.includes('pageNumber=2')) {
+        cb(null, {
+          code: 200,
+          json: () => ({ items: pagedMedicines.slice(100, 200), pageNumber: 2, pageSize: 100, totalCount: pagedMedicines.length }),
+        });
+      } else if (req.method === 'DELETE') {
+        const id = req.url.split('/').pop();
+        pagedMedicineDeletes.push(id);
+        const index = pagedMedicines.findIndex((item) => item.id === id);
+        if (index >= 0) pagedMedicines.splice(index, 1);
+        cb(null, { code: 204 });
+      }
+    },
+  });
+  assert.equal(pagedMedicines.length, 0, 'Medicine sweep must collect pages before deleting so no Skip/Take item remains');
+
+  // Every sweep must be scoped to the single aborted run, never to a shared name prefix.
+  const sweepPlants = findOne((e) => e.item.name === 'GET /api/plants (Sweep Orphan Plants)', 'Sweep plants');
+  const plantDeletes = [];
+  runScript(sweepPlants, 'test', {
+    initialVars: { base_url: 'http://localhost:5080', admin_auth_token: 'adm-tok', lastAbortedRunId: 'run-keep' },
+    statusCode: 200,
+    body: [
+      { id: UUID_1, name: 'Ca_chua_postman_run-keep' },
+      { id: UUID_2, name: 'Ca_chua_postman_run-other' },
+      { id: UUID_3, name: 'Ca_chua_postman_upd_run-keep' },
+    ],
+    sendRequestHandler: (req, cb) => {
+      if (req.method === 'DELETE') plantDeletes.push(req.url);
+      cb(null, { code: 204 });
+    },
+  });
+  assert.equal(plantDeletes.length, 2, 'Plant sweep must only delete fixtures from lastAbortedRunId');
+  assert.ok(plantDeletes.some((url) => url.endsWith(`/plants/${UUID_1}`)));
+  assert.ok(plantDeletes.some((url) => url.endsWith(`/plants/${UUID_3}`)));
+  assert.ok(!plantDeletes.some((url) => url.endsWith(`/plants/${UUID_2}`)));
+
+  // A failed medicine delete must remain visible to the final user sweep and preserve lastAbortedRunId.
   const sweepUsers = findOne((e) => e.item.name === 'GET /api/admin/users (Sweep Orphan Fixture Users)', 'Sweep users');
+  const failedMedicineSweep = runScript(sweepMed, 'test', {
+    initialVars: {
+      base_url: 'http://localhost:5080', admin_auth_token: 'adm-tok', lastAbortedRunId: 'run-failure',
+    },
+    statusCode: 200,
+    body: { items: [{ id: UUID_4, productName: 'Postman Medicine run-failure' }], pageNumber: 1, pageSize: 100, totalCount: 1 },
+    collectTestFailures: true,
+    sendRequestHandler: (req, cb) => cb(null, { code: 500 }),
+  });
+  const failedUserSweep = runScript(sweepUsers, 'test', {
+    initialVars: Object.fromEntries(failedMedicineSweep.envStore),
+    statusCode: 200,
+    body: { items: [], pageNumber: 1, pageSize: 100, totalCount: 0 },
+  });
+  assert.equal(
+    failedUserSweep.envStore.get('lastAbortedRunId'),
+    'run-failure',
+    'A failed non-user sweep must prevent the final user sweep from clearing lastAbortedRunId',
+  );
+
   const callOrder = [];
   const userSweepOk = runScript(sweepUsers, 'test', {
     initialVars: { base_url: 'http://localhost:5080', admin_auth_token: 'adm-tok', adminUserId: UUID_1, lastAbortedRunId: 'run-old' },
     statusCode: 200,
     body: {
-      items: [{ id: UUID_2, email: 'postman_abc@example.com', isActive: true, role: 'Admin' }],
+      items: [{ id: UUID_2, email: 'postman_run-old@example.com', isActive: true, role: 'Admin' }],
       pageNumber: 1, pageSize: 100, totalCount: 1,
     },
     sendRequestHandler: (req, cb) => {
@@ -1083,13 +1414,14 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
   assert.equal(callOrder.length, 2);
   assert.ok(callOrder[0].endsWith(`/api/admin/users/${UUID_2}/status`));
   assert.ok(callOrder[1].endsWith(`/api/admin/users/${UUID_2}/role`));
-  assert.equal(userSweepOk.envStore.get('lastAbortedRunId'), '', 'Successful user sweep must clear lastAbortedRunId after callbacks finish');
+  assert.equal(userSweepOk.envStore.get('orphanSweepDone_users'), 'run-old', 'Successful user sweep completes its own stage');
+  assert.equal(userSweepOk.envStore.get('lastAbortedRunId'), 'run-old', 'Other stages have not completed in this attempt');
 
   // If a sweep mutation fails, lastAbortedRunId must NOT be cleared!
   const userSweepFail = runScript(sweepUsers, 'test', {
     initialVars: { base_url: 'http://localhost:5080', admin_auth_token: 'adm-tok', adminUserId: UUID_1, lastAbortedRunId: 'run-keep' },
     statusCode: 200,
-    body: { items: [{ id: UUID_2, email: 'postman_abc@example.com', isActive: true, role: 'User' }], pageNumber: 1, pageSize: 100, totalCount: 1 },
+    body: { items: [{ id: UUID_2, email: 'postman_run-keep@example.com', isActive: true, role: 'User' }], pageNumber: 1, pageSize: 100, totalCount: 1 },
     collectTestFailures: true,
     sendRequestHandler: (req, cb) => cb(null, { code: 500 }),
   });

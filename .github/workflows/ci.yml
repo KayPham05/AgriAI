@@ -80,6 +80,8 @@ jobs:
           node -e 'const fs=require("node:fs"),a=require("node:assert/strict"); a.deepStrictEqual(JSON.parse(fs.readFileSync("postman/AgriVision-API.postman_collection.json","utf8")), JSON.parse(fs.readFileSync("/tmp/generated-postman-collection.json","utf8"))); console.log("Generator parity OK");'
       - name: Validate Postman collection and environment
         run: node postman/validate_collection.cjs
+      - name: Test Postman failure and recovery flows (localhost mock)
+        run: NODE_PATH="$(npm root --global)" node --test postman/tests/newman_regression.test.cjs
       - name: Download and verify GSMOCNN v8 checkpoints
         run: bash .github/scripts/download_gsmocnn_v8.sh
       - name: Build containers and verify real AI inference

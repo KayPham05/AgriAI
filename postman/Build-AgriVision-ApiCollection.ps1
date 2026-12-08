@@ -596,29 +596,28 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "setVar('adminUserId', '');",
             "setVar('adminSessionRunId', '');",
             "setVar('adminLoginLastStatus', '');",
-            "setVar('adminTwoFactorLoginChallengeId', '');"
+            "setVar('adminTwoFactorLoginChallengeId', '');",
+            "setVar('orphanSweepFailed', '');",
+            "for (const stage of ['medicines', 'knowledge-docs', 'images', 'diseases', 'plants', 'users']) { setVar('orphanSweepDone_' + stage, ''); }"
         ))
     }
 
     # 1c. Standalone Folder 12 starts at POST /api/auth/register (Standalone Scenario User), uses transient standaloneCurrentPassword (never overwrites login_password), and supports Resume-from-2FA.
     if ($method -eq 'POST' -and $route -eq '/api/auth/register' -and $variant -eq 'standalone') {
         return @($setVarFn + @(
-            'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
-            'const otpRe = /^[0-9]{8}$/;',
             "const resumeTarget = String(pm.variables.get('standaloneResumeTarget') || '').trim();",
-            "const pendingUserCh = String(pm.variables.get('userTwoFactorLoginChallengeId') || '').trim();",
-            "const pendingOtp = String(pm.variables.get('verificationCode') || '').trim();",
             "const prevRunId = String(pm.variables.get('fixtureRunId') || '').trim();",
-            "const existingUserSess = String(pm.variables.get('userSessionRunId') || '').trim();",
-            "if (resumeTarget && prevRunId && String(pm.variables.get('targetUserRunId') || '').trim() === prevRunId && guidRe.test(pendingUserCh) && otpRe.test(pendingOtp) && pendingOtp !== '00000000' && !existingUserSess) {",
-            "  setVar('userLoginLastStatus', '202');",
+            "const sameFixture = prevRunId && String(pm.variables.get('targetUserRunId') || '').trim() === prevRunId;",
+            "const resumeTargets = ['POST /api/auth/two-factor/setup/verify', 'POST /api/users/change-password', 'POST /api/auth/reset-password/verify', 'POST /api/auth/reset-password', 'POST /api/auth/two-factor/login (User - Complete 2FA Login)', 'POST /api/auth/two-factor/login (User - After Password Change)', 'POST /api/auth/two-factor/login (User - After Password Reset)'];",
+            "if (sameFixture && resumeTargets.includes(resumeTarget)) {",
+            "  if (resumeTarget.includes('/two-factor/login ')) setVar('userLoginLastStatus', '202');",
             "  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(resumeTarget); }",
             "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
             "  return;",
             "}",
             "const runId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);",
             "setVar('fixtureRunId', runId);",
-            "setVar('login_email', 'standalone_' + runId + '@example.com');",
+            "if (!String(pm.variables.get('login_email') || '').trim()) { setVar('login_email', 'standalone_' + runId + '@example.com'); }",
             "setVar('standaloneCurrentPassword', String(pm.variables.get('login_password') || ''));",
             "const resetKeys = [",
             "  'auth_token', 'userId', 'userSessionRunId', 'userLoginLastStatus',",
@@ -775,11 +774,13 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
     }
 
     $lines = [System.Collections.Generic.List[string]]::new()
+    $haltOnGuard = if ($route -in @('/api/auth/two-factor/setup', '/api/auth/two-factor/setup/resend', '/api/auth/two-factor/setup/verify', '/api/users/change-password/code', '/api/users/change-password/code/resend', '/api/users/change-password', '/api/auth/reset-password/verify', '/api/auth/reset-password')) { 'true' } else { 'false' }
     $helper = @(
         'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
         "function abortRequest(msg) {",
         "  const fullMsg = 'Blocked unsafe request: ' + msg;",
         "  pm.test('Pre-request safety guard passed', function () { pm.expect.fail(fullMsg); });",
+        "  if ($haltOnGuard && pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }",
         "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
         "  throw new Error(fullMsg);",
         "}",
@@ -799,6 +800,26 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
 
     $needsHelper = $false
     $guards = [System.Collections.Generic.List[string]]::new()
+
+    # Preserve collection boundaries even when Newman skips this request before its response script runs.
+    if ($method -eq 'DELETE' -and $route -eq '/api/users/notifications') {
+        $needsHelper = $true
+        $lines.Add("if (String(pm.variables.get('enable_r2_tests') || '').trim().toLowerCase() !== 'true' && pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('DELETE /api/agricultural-profiles/{{agriculturalProfileId}}'); }")
+    }
+    if ($variant -eq 'verify-deleted-admin' -and $route -eq '/api/plants/{id:guid}') {
+        $needsHelper = $true
+        $lines.Add("if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
+    }
+    if ($variant.StartsWith('sweep-')) {
+        $needsHelper = $true
+        foreach ($line in $setVarFn) { $lines.Add($line) }
+        $stage = $variant.Substring(6)
+        $lines.Add("setVar('orphanSweepDone_$stage', '');")
+        $guards.Add("if (!String(pm.variables.get('lastAbortedRunId') || '').trim()) { abortRequest('lastAbortedRunId is required for recovery.'); }")
+        if ($variant -eq 'sweep-users') {
+            $lines.Add("if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
+        }
+    }
 
     # 4. Enforce current-run session provenance on EVERY authenticated User or Admin request (Medium #1 & #2).
     if ($authMode -eq 'admin') {
@@ -826,6 +847,9 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         $guards.Add("if (adminUserId && targetUserId.toLowerCase() === adminUserId.toLowerCase()) { abortRequest('targetUserId must not match adminUserId.'); }")
         if ($route -eq '/api/admin/users/{id:guid}/warnings') {
             $guards.Add("if (!String(pm.variables.get('warningMessageMarker') || '').trim()) { abortRequest('warningMessageMarker must be set by this run.'); }")
+        }
+        if ($route -eq '/api/admin/users/{id:guid}/role') {
+            $guards.Add("requireCurrentRun('targetUserDeactivatedRunId', 'deactivate the fixture user successfully before changing its role');")
         }
     }
 
@@ -1095,187 +1119,20 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     $lines.Add("  else { pm.collectionVariables.set(key, ''); }")
     $lines.Add("}")
     $lines.Add("function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }")
+    if ($variant -in @('standalone', 'standalone-relogin') -or $route -in @(
+        '/api/auth/two-factor/setup', '/api/auth/two-factor/setup/resend', '/api/auth/two-factor/setup/verify',
+        '/api/users/change-password/code', '/api/users/change-password/code/resend', '/api/users/change-password',
+        '/api/auth/forgot-password', '/api/auth/reset-password/verify', '/api/auth/reset-password'
+    )) {
+        $lines.Add("if (pm.response.code < 200 || pm.response.code >= 300) { if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); } }")
+    }
 
-    # Orphan fixture sweep handlers (Folder 11 - Admin Recovery):
-    if ($variant -eq 'sweep-plants') {
-        $lines.Add("pm.test('Admin plants list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
-        $lines.Add("const json = safeJson();")
-        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
-        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
-        $lines.Add("if (pm.response.code === 200 && Array.isArray(json) && base && tok) {")
-        $lines.Add("  const orphans = json.filter(p => p && typeof p.name === 'string' && p.name.startsWith('Ca_chua_postman_'));")
-        $lines.Add("  for (const p of orphans) {")
-        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/catalog/plants/' + p.id, method: 'DELETE', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
-        $lines.Add("      pm.test('Sweep permanently deleted orphan plant ' + p.name, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.be.oneOf([204, 404]); });")
-        $lines.Add("    });")
-        $lines.Add("  }")
-        $lines.Add("}")
-        return @($lines)
-    }
-    if ($variant -eq 'sweep-diseases') {
-        $lines.Add("pm.test('Admin diseases list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
-        $lines.Add("const json = safeJson();")
-        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
-        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
-        $lines.Add("if (pm.response.code === 200 && Array.isArray(json) && base && tok) {")
-        $lines.Add("  const orphans = json.filter(d => d && typeof d.name === 'string' && d.name.startsWith('Benh_mau_postman_'));")
-        $lines.Add("  for (const d of orphans) {")
-        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/catalog/diseases/' + d.id, method: 'DELETE', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
-        $lines.Add("      pm.test('Sweep permanently deleted orphan disease ' + d.name, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.be.oneOf([204, 404]); });")
-        $lines.Add("    });")
-        $lines.Add("  }")
-        $lines.Add("}")
-        return @($lines)
-    }
-    if ($variant -eq 'sweep-medicines') {
-        $lines.Add("pm.test('Admin medicines list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
-        $lines.Add("const json = safeJson();")
-        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
-        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
-        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && base && tok) {")
-        $lines.Add("  const pageSize = Number(json.pageSize || 100);")
-        $lines.Add("  const totalCount = Number(json.totalCount || json.items.length);")
-        $lines.Add("  function sweepItems(items) {")
-        $lines.Add("    const orphans = (items || []).filter(m => m && typeof m.productName === 'string' && m.productName.startsWith('Postman Medicine '));")
-        $lines.Add("    for (const m of orphans) {")
-        $lines.Add("      pm.sendRequest({ url: base + '/api/admin/catalog/medicines/' + m.id, method: 'DELETE', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
-        $lines.Add("        pm.test('Sweep permanently deleted orphan medicine ' + m.productName, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.be.oneOf([204, 404]); });")
-        $lines.Add("      });")
-        $lines.Add("    }")
-        $lines.Add("  }")
-        $lines.Add("  function fetchPage(page) {")
-        $lines.Add("    if (page > 50 || (page - 1) * pageSize >= totalCount) return;")
-        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/medicines?pageNumber=' + page + '&pageSize=' + pageSize, method: 'GET', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
-        $lines.Add("      pm.test('Sweep medicines page ' + page + ' returns 200', function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
-        $lines.Add("      if (!err && res && res.code === 200) {")
-        $lines.Add("        let pJson = null; try { pJson = res.json(); } catch (e) {}")
-        $lines.Add("        if (pJson && Array.isArray(pJson.items)) { sweepItems(pJson.items); if (pJson.items.length === pageSize) fetchPage(page + 1); }")
-        $lines.Add("      }")
-        $lines.Add("    });")
-        $lines.Add("  }")
-        $lines.Add("  sweepItems(json.items);")
-        $lines.Add("  if (pageSize < totalCount) { fetchPage(2); }")
-        $lines.Add("}")
-        return @($lines)
-    }
-    if ($variant -eq 'sweep-knowledge-docs') {
-        $lines.Add("pm.test('Admin knowledge documents list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
-        $lines.Add("const json = safeJson();")
-        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
-        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
-        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && base && tok) {")
-        $lines.Add("  const pageSize = Number(json.pageSize || 100);")
-        $lines.Add("  const totalCount = Number(json.totalCount || json.items.length);")
-        $lines.Add("  function sweepItems(items) {")
-        $lines.Add("    const orphans = (items || []).filter(d => d && typeof d.title === 'string' && d.title.startsWith('Postman Tomato Guide ') && (d.isActive || d.isPublic));")
-        $lines.Add("    for (const d of orphans) {")
-        $lines.Add("      pm.sendRequest({ url: base + '/api/admin/knowledge-documents/' + d.id, method: 'DELETE', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
-        $lines.Add("        pm.test('Sweep deactivated orphan knowledge doc ' + d.title, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.be.oneOf([204, 404]); });")
-        $lines.Add("      });")
-        $lines.Add("    }")
-        $lines.Add("  }")
-        $lines.Add("  function fetchPage(page) {")
-        $lines.Add("    if (page > 50 || (page - 1) * pageSize >= totalCount) return;")
-        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/knowledge-documents?pageNumber=' + page + '&pageSize=' + pageSize, method: 'GET', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
-        $lines.Add("      pm.test('Sweep knowledge docs page ' + page + ' returns 200', function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
-        $lines.Add("      if (!err && res && res.code === 200) {")
-        $lines.Add("        let pJson = null; try { pJson = res.json(); } catch (e) {}")
-        $lines.Add("        if (pJson && Array.isArray(pJson.items)) { sweepItems(pJson.items); if (pJson.items.length === pageSize) fetchPage(page + 1); }")
-        $lines.Add("      }")
-        $lines.Add("    });")
-        $lines.Add("  }")
-        $lines.Add("  sweepItems(json.items);")
-        $lines.Add("  if (pageSize < totalCount) { fetchPage(2); }")
-        $lines.Add("}")
-        return @($lines)
-    }
-    if ($variant -eq 'sweep-images') {
-        $lines.Add("pm.test('Admin images list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
-        $lines.Add("const json = safeJson();")
-        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
-        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
-        $lines.Add("const fixtureEmailRe = /^(postman|standalone)_.+@example\.com$/i;")
-        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && base && tok) {")
-        $lines.Add("  const pageSize = Number(json.pageSize || 100);")
-        $lines.Add("  const totalCount = Number(json.totalCount || json.items.length);")
-        $lines.Add("  function sweepItems(items) {")
-        $lines.Add("    const orphans = (items || []).filter(i => i && i.status === 'Available' && typeof i.userEmail === 'string' && fixtureEmailRe.test(i.userEmail));")
-        $lines.Add("    for (const img of orphans) {")
-        $lines.Add("      pm.sendRequest({ url: base + '/api/admin/images/' + img.id, method: 'DELETE', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
-        $lines.Add("        pm.test('Sweep deleted orphan fixture image ' + img.id, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.be.oneOf([204, 404]); });")
-        $lines.Add("      });")
-        $lines.Add("    }")
-        $lines.Add("  }")
-        $lines.Add("  function fetchPage(page) {")
-        $lines.Add("    if (page > 50 || (page - 1) * pageSize >= totalCount) return;")
-        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/images?pageNumber=' + page + '&pageSize=' + pageSize, method: 'GET', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
-        $lines.Add("      pm.test('Sweep images page ' + page + ' returns 200', function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
-        $lines.Add("      if (!err && res && res.code === 200) {")
-        $lines.Add("        let pJson = null; try { pJson = res.json(); } catch (e) {}")
-        $lines.Add("        if (pJson && Array.isArray(pJson.items)) { sweepItems(pJson.items); if (pJson.items.length === pageSize) fetchPage(page + 1); }")
-        $lines.Add("      }")
-        $lines.Add("    });")
-        $lines.Add("  }")
-        $lines.Add("  sweepItems(json.items);")
-        $lines.Add("  if (pageSize < totalCount) { fetchPage(2); }")
-        $lines.Add("}")
-        return @($lines)
-    }
-    if ($variant -eq 'sweep-users') {
-        $lines.Add("pm.test('Admin users list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
-        $lines.Add("const json = safeJson();")
-        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
-        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
-        $lines.Add("const selfId = String(pm.variables.get('adminUserId') || '').trim().toLowerCase();")
-        $lines.Add("const fixtureEmailRe = /^(postman|standalone)_.+@example\.com$/i;")
-        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && base && tok) {")
-        $lines.Add("  const pageSize = Number(json.pageSize || 100);")
-        $lines.Add("  const totalCount = Number(json.totalCount || json.items.length);")
-        $lines.Add("  let pendingOps = 0;")
-        $lines.Add("  let pagesDone = false;")
-        $lines.Add("  let hadFailure = false;")
-        $lines.Add("  function checkDone() {")
-        $lines.Add("    if (pagesDone && pendingOps === 0 && !hadFailure) { clearVar('lastAbortedRunId'); }")
-        $lines.Add("  }")
-        $lines.Add("  function demoteUser(u) {")
-        $lines.Add("    pendingOps += 1;")
-        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/users/' + u.id + '/role', method: 'PUT', header: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify({ role: 'User' }) } }, function (err, res) {")
-        $lines.Add("      if (err || !res || res.code !== 200) { hadFailure = true; }")
-        $lines.Add("      pm.test('Sweep demoted orphan fixture user ' + u.email, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
-        $lines.Add("      pendingOps -= 1; checkDone();")
-        $lines.Add("    });")
-        $lines.Add("  }")
-        $lines.Add("  function sweepItems(items) {")
-        $lines.Add("    const orphans = (items || []).filter(u => u && typeof u.email === 'string' && fixtureEmailRe.test(u.email) && String(u.id || '').toLowerCase() !== selfId && (u.isActive || u.role === 'Admin'));")
-        $lines.Add("    for (const u of orphans) {")
-        $lines.Add("      if (u.isActive) {")
-        $lines.Add("        pendingOps += 1;")
-        $lines.Add("        pm.sendRequest({ url: base + '/api/admin/users/' + u.id + '/status', method: 'PUT', header: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify({ isActive: false, reason: 'Orphan fixture sweep' }) } }, function (err, res) {")
-        $lines.Add("          if (err || !res || res.code !== 200) { hadFailure = true; }")
-        $lines.Add("          pm.test('Sweep deactivated orphan fixture user ' + u.email, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
-        $lines.Add("          if (!err && res && res.code === 200 && u.role === 'Admin') { demoteUser(u); }")
-        $lines.Add("          pendingOps -= 1; checkDone();")
-        $lines.Add("        });")
-        $lines.Add("      } else if (u.role === 'Admin') {")
-        $lines.Add("        demoteUser(u);")
-        $lines.Add("      }")
-        $lines.Add("    }")
-        $lines.Add("  }")
-        $lines.Add("  function fetchPage(page) {")
-        $lines.Add("    if (page > 50 || (page - 1) * pageSize >= totalCount) { pagesDone = true; checkDone(); return; }")
-        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/users?pageNumber=' + page + '&pageSize=' + pageSize, method: 'GET', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
-        $lines.Add("      if (err || !res || res.code !== 200) { hadFailure = true; }")
-        $lines.Add("      pm.test('Sweep users page ' + page + ' returns 200', function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
-        $lines.Add("      if (!err && res && res.code === 200) {")
-        $lines.Add("        let pJson = null; try { pJson = res.json(); } catch (e) {}")
-        $lines.Add("        if (pJson && Array.isArray(pJson.items)) { sweepItems(pJson.items); if (pJson.items.length === pageSize) { fetchPage(page + 1); return; } }")
-        $lines.Add("      }")
-        $lines.Add("      pagesDone = true; checkDone();")
-        $lines.Add("    });")
-        $lines.Add("  }")
-        $lines.Add("  sweepItems(json.items);")
-        $lines.Add("  if (pageSize < totalCount) { fetchPage(2); } else { pagesDone = true; checkDone(); }")
-        $lines.Add("}")
+    # Share the recovery algorithm across all resource types to keep failure accounting consistent.
+    if ($variant.StartsWith('sweep-')) {
+        $lines.Add("const sweepKind = '$variant';")
+        foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'scripts/orphan-sweep.js'))) {
+            $lines.Add($line)
+        }
         return @($lines)
     }
 
@@ -1500,6 +1357,9 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("    saveVar('userTwoFactorLoginChallengeId', json.challengeId);")
         if ($resumeTarget) {
             $lines.Add("    saveVar('standaloneResumeTarget', '$resumeTarget');")
+            if ($variant -eq 'standalone-relogin') {
+                $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('$resumeTarget'); }")
+            }
         }
         $lines.Add("    clearVar('verificationCode');")
         $lines.Add("  }")
@@ -1525,6 +1385,9 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("pm.test('User 2FA setup challenge returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 200 && json && json.challengeId) saveVar('userTwoFactorSetupChallengeId', json.challengeId);")
+        if ($route -eq '/api/auth/two-factor/setup') {
+            $lines.Add("if (pm.response.code === 200 && json && json.challengeId) { saveVar('standaloneResumeTarget', 'POST /api/auth/two-factor/setup/verify'); if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/auth/two-factor/setup/verify'); } }")
+        }
     }
     elseif ($route -eq '/api/auth/two-factor/login/resend' -and $variant -eq 'admin') {
         $lines.Add("pm.test('Admin 2FA login resend returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
@@ -1540,6 +1403,9 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("pm.test('Password change code returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 200 && json && json.challengeId) saveVar('passwordChangeChallengeId', json.challengeId);")
+        if ($route -eq '/api/users/change-password/code') {
+            $lines.Add("if (pm.response.code === 200 && json && json.challengeId) { saveVar('standaloneResumeTarget', 'POST /api/users/change-password'); if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/users/change-password'); } }")
+        }
     }
     elseif ($route -eq '/api/users/change-password') {
         $lines.Add("pm.test('Password change returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
@@ -1710,7 +1576,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     elseif ($route -in @('/api/plant-diseases', '/api/admin/plant-diseases') -and $method -eq 'GET') {
         $lines.Add("pm.test('Plant-diseases list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
+        $lines.Add("pm.test('Has items array', function () { pm.expect(json !== null && Array.isArray(json.items)).to.eql(true); });")
     }
     elseif ($route -eq '/api/admin/plant-diseases' -and $method -eq 'POST') {
         $lines.Add("pm.test('Link plant-disease returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
@@ -1807,22 +1673,22 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     elseif ($route -eq '/api/predictions' -and $method -eq 'GET') {
         $lines.Add("pm.test('Prediction history returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
+        $lines.Add("pm.test('Has items array', function () { pm.expect(json !== null && Array.isArray(json.items)).to.eql(true); });")
     }
     elseif ($route -eq '/api/admin/users' -and $method -eq 'GET') {
         $lines.Add("pm.test('Admin users list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
+        $lines.Add("pm.test('Has items array', function () { pm.expect(json !== null && Array.isArray(json.items)).to.eql(true); });")
     }
     elseif ($route -eq '/api/admin/images' -and $method -eq 'GET') {
         $lines.Add("pm.test('Admin images list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
+        $lines.Add("pm.test('Has items array', function () { pm.expect(json !== null && Array.isArray(json.items)).to.eql(true); });")
     }
     elseif ($route -in @('/api/medicines', '/api/admin/medicines') -and $method -eq 'GET') {
         $lines.Add("pm.test('Medicines list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
+        $lines.Add("pm.test('Has items array', function () { pm.expect(json !== null && Array.isArray(json.items)).to.eql(true); });")
     }
     elseif ($route -eq '/api/admin/medicines' -and $method -eq 'POST') {
         $lines.Add("pm.test('Create medicine returns 201 with initial name', function () {")
@@ -1850,7 +1716,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     elseif ($route -in @('/api/knowledge-documents', '/api/admin/knowledge-documents') -and $method -eq 'GET') {
         $lines.Add("pm.test('Knowledge documents list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json) { pm.test('Has items array', function () { pm.expect(Array.isArray(json.items)).to.eql(true); }); }")
+        $lines.Add("pm.test('Has items array', function () { pm.expect(json !== null && Array.isArray(json.items)).to.eql(true); });")
     }
     elseif ($route -eq '/api/admin/knowledge-documents' -and $method -eq 'POST') {
         $lines.Add("pm.test('Create knowledge document returns 201 with initial title', function () {")
@@ -1932,10 +1798,17 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     }
     elseif ($route -eq '/api/auth/forgot-password') {
         $lines.Add("pm.test('Forgot password returns 202 Accepted', function () { pm.expect(pm.response.code).to.eql(202); });")
+        $lines.Add("if (pm.response.code === 202) { saveVar('standaloneResumeTarget', 'POST /api/auth/reset-password/verify'); if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/auth/reset-password/verify'); } }")
+    }
+    elseif ($route -eq '/api/auth/two-factor/setup/verify') {
+        $lines.Add("pm.test('Setup verification returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
+        $lines.Add("if (pm.response.code === 204) { clearVar('verificationCode'); clearVar('userTwoFactorSetupChallengeId'); clearVar('standaloneResumeTarget'); }")
+    }
+    elseif ($route -eq '/api/auth/reset-password/verify') {
+        $lines.Add("pm.test('Reset password verification returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
+        $lines.Add("if (pm.response.code === 204) { saveVar('standaloneResumeTarget', 'POST /api/auth/reset-password'); }")
     }
     elseif ($method -eq 'DELETE' -or $route -in @(
-        '/api/auth/reset-password/verify',
-        '/api/auth/two-factor/setup/verify',
         '/api/users/notifications/{id:guid}/read',
         '/api/users/notifications/read',
         '/api/predictions/{id:guid}/agricultural-profile',
@@ -2252,10 +2125,17 @@ if ($missingFromSpecs.Count -gt 0) {
 }
 
 $items = foreach ($folder in $folders.Keys) {
-    [ordered]@{
+    $folderItem = [ordered]@{
         name = $folder
         item = @($folders[$folder])
     }
+    if ($folder.StartsWith('11 -')) {
+        $folderItem.description = 'Recovery is opt-in: select only this folder and set lastAbortedRunId to the exact failed fixture run. All six stages must finish before the marker is cleared. Only exact generated names/emails from that run are eligible; custom-mailbox standalone accounts are not swept. Pagination is collected before mutation; invalid/changing pages or the 50-page safety limit fail and retain the marker. The final request stops the runner before Folder 12, even when skipped.'
+    }
+    if ($folder.StartsWith('12 -')) {
+        $folderItem.description = 'Use a dedicated NEW test mailbox in login_email and set login_password, new_password and reset_password locally. Select only this folder. It pauses with an intentional failed guard at each missing OTP. Read the email, set verificationCode, then rerun this folder with the SAME environment (Postman: retain variable values; Newman: --export-environment to a private ignored file, then use that file with -e). Registration is skipped on resume; the fixture, challenge and current password are retained. Resend requests are manual only: wait at least 30 seconds, send the matching resend request, then enter the latest code and rerun. Setup/login/change codes are cleared after use; reset verification retains its code for reset. On HTTP failure the runner stops: correct the error and rerun the failed request or obtain a fresh challenge if expired. Google is independent and last; run it manually with its own credential. Custom mailbox accounts are NOT eligible for prefix recovery: deactivate the exact account separately after testing; do not clear fixture state or reuse its email to start another registration.'
+    }
+    $folderItem
 }
 
 $collection = [ordered]@{
