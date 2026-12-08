@@ -123,7 +123,7 @@ Trạng thái trong tài liệu này được hiểu như sau:
 - `Blocked`: không thể thực thi do môi trường, dependency, service hoặc credential; không được coi là Passed và phải làm workflow thất bại nếu là required check.
 - `Skipped`: chỉ dùng khi có điều kiện rõ ràng và phải ghi lý do.
 - `Deprecated`: testcase không còn trong `cases.json`; không xóa dòng lịch sử và không tính vào active dashboard.
-- PR không ghi vào Google Sheets production. Run trên `main` ghi kết quả sau khi policy kiểm tra hoàn tất.
+- PR không ghi vào các tab kết quả testcase trên Google Sheets production. Run trên `main` ghi kết quả sau khi policy kiểm tra hoàn tất. Riêng tab `Run History` có thể nhận dòng từ lượt PR khi bật `AGRIVISION_WRITE_RUN_HISTORY` (mục 5).
 - Trạng thái: **Đã chốt trong validator và runner**. `Passed`/`Failed`/`Blocked` được ghi rõ; `Failed` và `Blocked` làm gate trả exit khác 0; `Skipped`/`Deprecated` được giữ trong schema và lịch sử.
 
 ---
@@ -201,15 +201,16 @@ Developer không cần quyền ghi vào Google Sheets và không cần file Serv
 
 ## 5. Cấu hình GitHub Actions hiện tại
 
-`.github/workflows/testcase-workflow.yml` là nguồn chuẩn. Workflow hiện có 7 job:
+`.github/workflows/testcase-workflow.yml` là nguồn chuẩn. Workflow hiện có 8 job:
 
 - `workflow-smoke`: compile, test Python workflow/sheets, dry-run và kiểm tra credential không bị Git track.
 - `playwright-contract`: cài frontend, build/start, readiness check, chạy `workflow.py run playwright` (`frontend/tests/browser/e2e/run_suite.py` ánh xạ 40 mã `E2E-*` trong `test-groups.json`), upload `RUN-playwright` và evidence.
 - `backend-tests`: restore .NET, chạy `workflow.py run api`, upload `RUN-api`.
 - `live-contract`: khởi động PostgreSQL/AI/backend bằng Docker, chạy `API-HEALTH-01` và `API-PRED-GUEST-01`, upload result per-case.
 - `frontend-tests`: cài pnpm, chạy `workflow.py run screen`, upload `RUN-screen`.
-- `test-result-summary`: download artifact, validate đủ `RUN-api`, `RUN-screen`, `RUN-playwright`, `API-HEALTH-01`, `API-PRED-GUEST-01`; Failed/Blocked làm job fail. Các ID bắt buộc phải có trạng thái Passed. Bước này luôn ghi tóm tắt kết quả (ID kỳ vọng theo workbook, ID thiếu, ID fail, lỗi) và upload artifact `testcase-result-summary` với `if: always()`.
-- `sheets-sync`: chỉ chạy sau summary thành công trên push `main` khi bật `AGRIVISION_WRITE_SHEETS`; có concurrency lock, import artifact hiện tại rồi mới `sync --sheets`.
+- `test-result-summary`: download artifact, validate đủ `RUN-api`, `RUN-screen`, `RUN-playwright`, `API-HEALTH-01`, `API-PRED-GUEST-01`; Failed/Blocked làm job fail. Các ID bắt buộc phải có trạng thái Passed. Bước này cố ghi tóm tắt kết quả (ID kỳ vọng theo workbook, ID thiếu, ID fail, lỗi) và upload artifact `testcase-result-summary` với `if: always()`. Ghi hoặc upload lỗi chỉ cảnh báo, không đổi kết quả gate; khi đó `Run History` ghi `Unknown: no result summary`.
+- `testcase-gate`: chỉ đạt khi mọi job phía trên đều `success`; đây là check bắt buộc trên `main`.
+- `sheets-sync`: chỉ chạy trên `main` sau khi `testcase-gate` đạt, khi push và bật `AGRIVISION_WRITE_SHEETS`, hoặc khi chạy tay (`workflow_dispatch`) với `force_sheets_sync=true`; có concurrency lock, import artifact hiện tại rồi mới `sync --sheets`.
 
 Workflow riêng `.github/workflows/testcase-run-history.yml` chạy theo `workflow_run` sau mỗi lượt Testcase workflow: PR, push `main` và lượt chạy tay trên bất kỳ nhánh nào. Workflow dùng code của nhánh mặc định và environment `testcase-sheets`, chỉ có quyền `actions: read`, `contents: read`. Writer thêm một dòng vào tab `Run History` của mỗi workbook theo khóa `(Run ID, Attempt)` và bỏ qua lượt `cancelled`. Mặc định workflow chỉ in dòng sẽ ghi vào job summary; chỉ ghi Sheets khi biến repo `AGRIVISION_WRITE_RUN_HISTORY` là `true`. Tab và header phải được tạo tay trước, theo [README của tool](../../tools/testcase-workflow/README.md#run-history). Workflow này chỉ chạy sau khi file đã có trên `main`.
 

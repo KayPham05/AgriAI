@@ -110,7 +110,7 @@ Lệnh `--migrate` áp dụng migration và nạp dữ liệu khởi tạo. Khi 
 - Khi chạy frontend ngoài Docker, dùng Node.js 24.15.0 và pnpm 10.34.5. Frontend dev chạy ở cổng `3000` và chuyển `/api/*` tới `http://127.0.0.1:5034` theo mặc định. Đặt `API_PROXY_TARGET` nếu dùng cổng backend khác. [Hướng dẫn frontend](frontend/README.md)
 - Backend có các suite xUnit Unit, Integration và API. Integration và đối chiếu route API thực tế cần Docker cho PostgreSQL qua Testcontainers. Frontend dùng Vitest và Testing Library. AI dùng Python unittest. [Quy chuẩn và lệnh kiểm thử](TESTING.md)
 - Playwright dùng API giả lập để kiểm tra giao diện. Các hành trình `LIVE-*` chạy riêng qua stack thật. Manual E2E có đặc tả và mã ca riêng. [Báo cáo AGRI-145](docs/reports/AGRI-145/README.md)
-- GitHub Actions có hai gate là `ci-gate` và `testcase-gate`. Workflow testcase tổng hợp kết quả API và Screen. Đồng bộ Google Sheets chỉ chạy cho revision hiện tại của `main` sau khi gate đạt và đã bật ghi. Workbook Viewpoint được giữ để tra cứu lịch sử. [Cấu hình CI](.github/workflows/ci.yml) · [Workflow testcase](tools/testcase-workflow/README.md)
+- GitHub Actions có hai gate là `ci-gate` và `testcase-gate`; ruleset `main_protection` còn bắt buộc check `bug-fix-pr` và 1 approval trước khi merge. Workflow testcase tổng hợp kết quả API và Screen. Đồng bộ Google Sheets chỉ chạy cho revision hiện tại của `main` sau khi gate đạt và đã bật ghi. Workbook Viewpoint được giữ để tra cứu lịch sử. [Cấu hình CI](.github/workflows/ci.yml) · [Workflow testcase](tools/testcase-workflow/README.md)
 
 ---
 

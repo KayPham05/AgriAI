@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-145-bug-reporting` | **Pull request:** [PR #95](https://github.com/KayPham05/AgriAI/pull/95) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — B2, B4, bản sửa Kestrel, B6 và B5 nằm trên #95; CI đạt trên `58c6bf4`, chờ CI trên head mới. Tiếp theo: sửa mô tả #95, Codex review toàn PR, 1 approval, rồi B8 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) khi được cho phép. Jira chưa xác minh.
+- **Next / Blocker** — B2, B4, bản sửa Kestrel, B6 và B5 nằm trên #95; CI đạt trên `58c6bf4`, chờ CI trên head mới. Codex review toàn PR đã xong (11 vòng). Tiếp theo: sửa mô tả #95, 1 approval, rồi B8 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) khi được cho phép. Jira chưa xác minh.
 
 ## Log
 
@@ -558,6 +558,12 @@
 - **Changed** — `Bug ID` nhập tay ở `N` (API) và `L` (Screen), header dòng 13. `TESTING.md` §13.1 mô tả luồng Jira → `Bug List` → PR `bug` → retest. `Bug List` có 11 cột `A:K`, `COUNTIFS` ở dòng 2–3. Tài liệu đã cập nhật ở README của tool và hướng dẫn vận hành. Thêm hai test giữ `Bug ID`. Chốt D8–D11. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Verified** — `compileall`, unittest **187/187** (một lần lỗi chập chờn ở test khóa tiến trình có sẵn, chạy lại đạt), `.github/scripts` **43/43**; dry-run cô lập 128 unchanged; mutation; CI `58c6bf4` đạt (`47978628856`, `47978629011`, `47978629008`); dry-run writer trên run `47978629011` cho 131 ID kỳ vọng, API 87, Screen 44, không thiếu ID; Codex review 3 vòng. Unrun: B8, ghi Sheets thật, `dotnet test`, Vitest, Playwright.
 - **Remaining** — CI trên head mới, sửa mô tả #95, Codex review toàn PR, 1 approval; B8 cần cho phép riêng.
+
+### [2026-12-08 12:37 +07:00] Sửa sau Codex review toàn PR #95
+
+- **Changed** — Gate và publish chỉ tải `testcase-*-results`. Summary có `exact_ids`. Writer chỉ tải artifact từ lúc attempt bắt đầu, lấy 5 cái cũ nhất mỗi tên; câu "5 artifact mới nhất" trong mục B6 không còn đúng. Redact quét tuyến tính, che thêm khóa có dấu ngoặc và YAML block, chạy hai lần vẫn ra cùng kết quả. B8 bước 4 theo D18: lượt đầu chỉ in, đối chiếu xong mới bật ghi; thứ tự này thay cho mục Remaining của B6. Sửa đặc tả S2, README gốc, hướng dẫn vận hành và các mục cũ của báo cáo. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — `compileall`, unittest **191/191**, `.github/scripts` **43/43**, dry-run cô lập không đổi (128 ca), `git diff --check`, 0 link gãy mới, fuzz JWT và fuzz chạy hai lần không lệch. Codex review toàn PR 11 vòng, vòng 11 không còn finding. Unrun: jq local, actionlint, CI trên head mới, `workflow_run` thật, ghi Sheets thật.
+- **Remaining** — CI trên head mới, sửa mô tả #95, 1 approval; B8 cần cho phép riêng.
 
 ## Còn lại
 

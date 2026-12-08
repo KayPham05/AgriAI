@@ -216,7 +216,7 @@ Chia PR theo D2 (registry trước) và D4 (B4–B6 trên #95) đã chốt:
   1. Đọc header các tab chi tiết và các cột còn trống (chỉ đọc).
   2. Thêm header `Bug ID` vào tab mẫu (`Template`, `WEB-DIAG-01 Diagnosis`) và các tab đã có.
   3. Theo D11 và D12, tạo trên mỗi workbook tab `Bug List` (header, `COUNTIFS`) và tab `Run History` (header).
-  4. Bật biến ghi của writer và chờ lượt chạy thật đầu tiên.
+  4. Theo D18, để biến ghi tắt cho lượt chạy thật đầu tiên, đối chiếu các dòng writer in trong job summary, rồi mới bật `AGRIVISION_WRITE_RUN_HISTORY` và chờ lượt kế tiếp.
 - **File:** Không có file trong repo. Kết quả đọc lại ghi vào README AGRI-145.
 - **Kiểm chứng:**
   - Đọc lại qua Sheets API: hai tab tồn tại và header đúng.
