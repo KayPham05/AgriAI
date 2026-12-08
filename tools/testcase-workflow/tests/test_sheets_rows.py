@@ -1,9 +1,17 @@
-from tests.helpers.fake_sheets import RowClientFixture
+from tests.helpers.fake_sheets import RowClientFixture, parse_a1
+from tests.helpers.fixtures import ApiSheetsHarness
 import json
+import tempfile
 import unittest
+from pathlib import Path
+from urllib.parse import unquote
 
+from tcworkflow.registry import loader as registry_loader
 from tcworkflow.registry.loader import CONFIG
-from tcworkflow.sheets.rows import build_sheet_row, upsert_row, validate_detail_schema
+from tcworkflow.sheets.rows import build_sheet_row, column_number, upsert_row, validate_detail_schema
+
+# Bug ID is typed by hand in the first column after each workbook's mapped range.
+BUG_ID_COLUMNS = {"api": "N", "screen": "L"}
 
 
 class SheetsRowsTests(unittest.TestCase):
@@ -296,3 +304,65 @@ class SheetsRowsTests(unittest.TestCase):
         self.assertEqual(res1["row"], 15)
         self.assertEqual(res2["row"], 16)
         self.assertEqual(len(client.appended), 2)
+
+    def test_sync_keeps_bug_id_cells_and_new_tabs_never_copy_the_template_bug_id(self):
+        sheets = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]
+        for kind, column in BUG_ID_COLUMNS.items():
+            mapped = max(column_number(letter) for letter in sheets[kind]["detail_mapping"].values())
+            self.assertEqual(column_number(column), mapped + 1, f"{kind} Bug ID must be the first unmapped column")
+        harness = ApiSheetsHarness()
+        api_tab, screen_tab = "API-QA-01 GET /api/fixture", "WEB-DIAG-01 Diagnosis"
+        api_book, screen_book = harness.books[harness.api_sid], harness.books[harness.screen_sid]
+
+        def set_bug_id(grid, case_id, column, key):
+            row = next(row for row in grid if row and row[0] == case_id)
+            row.extend([""] * (column_number(column) - len(row)))
+            row[column_number(column) - 1] = key
+            return row
+
+        api_row = set_bug_id(api_book[api_tab], "API-QA-01", "N", "AGRI-901")
+        # The Screen template is a real tab: its first data row (15) carries a Bug ID too.
+        screen_row = set_bug_id(screen_book[screen_tab], "WEB-FIXTURE-01", "L", "AGRI-902")
+        # Change the registry copy only (prior_cases shares the dict), so sync rewrites the Screen row.
+        index = next(i for i, case in enumerate(harness.all_cases) if case["id"] == "WEB-FIXTURE-01")
+        harness.all_cases[index] = {**harness.all_cases[index], "expected": "Fixture is shown", "expected_result": "Fixture is shown"}
+        template_row = api_book["Template"][15]
+        template_row.extend([""] * (14 - len(template_row)))
+        template_row[13] = "AGRI-903"
+        new_screen_tab = "WEB-NEWTAB Fixture"
+        harness.all_cases.append(registry_loader.normalize_case({
+            "id": "WEB-NEWTAB-01", "kind": "screen", "tab": new_screen_tab, "summary_name": "New tab",
+            "runner": "vitest", "name": "New tab", "main_category": "Fixture", "sub_category": "New tab",
+            "type": "Function", "execution": "Auto", "expected": "Fixture is visible",
+        }))
+        written = []
+        request = harness.fake_request
+
+        def recording_request(method, url, body=None, **kwargs):
+            sid = url.split("/spreadsheets/", 1)[1].split("/", 1)[0].split(":", 1)[0]
+            if method == "PUT" and "/values/" in url:  # SheetsClient.update
+                written.append((sid, (body or {})["range"]))
+            elif method == "POST" and "/values:batchUpdate" in url:
+                written.extend((sid, entry["range"]) for entry in (body or {}).get("data", []))
+            elif method == "POST" and (":append?" in url or url.endswith(":clear")):
+                written.append((sid, unquote(url.split("/values/", 1)[1].split(":", 1)[0])))
+            return request(method, url, body, **kwargs)
+
+        harness.fake_request = recording_request
+        with tempfile.TemporaryDirectory() as tmp:
+            harness.run_sync(Path(tmp) / "state.json")
+        self.assertEqual(api_row[7], "200 OK", "the API row must have been rewritten")
+        expected_column = column_number(sheets["screen"]["detail_mapping"]["expected_result"]) - 1
+        self.assertEqual(screen_row[expected_column], "Fixture is shown", "the Screen row must have been rewritten")
+        self.assertEqual((api_row[13], screen_row[11]), ("AGRI-901", "AGRI-902"))
+        # Sync must not even send the Bug ID value it read back: a hand edit made meanwhile would be lost.
+        bug_columns = {harness.api_sid: column_number("N") - 1, harness.screen_sid: column_number("L") - 1}
+        detail_tabs = {api_tab, screen_tab, "API-QA-03 GET /api/fixture/items", new_screen_tab}
+        self.assertTrue(written)
+        for sid, a1 in written:
+            tab, _, _, first, last = parse_a1(a1)
+            if tab in detail_tabs:
+                self.assertFalse(first <= bug_columns[sid] <= last, a1)
+        new_api_tab = api_book["API-QA-03 GET /api/fixture/items"]
+        self.assertNotIn("AGRI-903", [cell for row in new_api_tab for cell in row])
+        self.assertNotIn("AGRI-902", [cell for row in screen_book[new_screen_tab] for cell in row])
