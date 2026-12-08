@@ -1,21 +1,28 @@
 # AGRI-203 - Postman API Collection & CI Integration
 
-- **Status:** Ready for PR review (`54ce7f8`: all 4 P2 review findings from `ae4f975` fixed and verified locally with validator, `void pm;` mutation checks, Newman v6 probes, and live PostgreSQL 16 2-iteration run; CI re-run pending push)
+- **Status:** Ready for commit & PR CI re-run (all Blocker, High, and Medium review findings resolved; default 2-iteration Run Collection, exact CI 10-folder run, and Folder 11 crash recovery all passed on real ASP.NET Core API + isolated PostgreSQL 16 with 0 failures; uncommitted / push pending user confirmation)
 - **Branch:** `AGRI-203-postman-api-collection`
 - **Pull Request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Task Log:** [AGRI-203-postman-collection.md](../../task-logs/AGRI-203/AGRI-203-postman-collection.md)
 
-## Summary
+## Verification Evidence (by Source)
 
-| Check / Artifact | Result | Source |
-|---|---|---|
-| Collection generation (`Build-AgriVision-ApiCollection.ps1`) | 120 requests covering 92/92 routes in `api_manifest.json` (folders `00`–`09` Admin-first repeatable flow + folder `10` standalone 2FA/password-recovery/isolated Google OAuth) | `postman/AgriVision-API.postman_collection.json` |
-| Static + universal behavioral validation (`node postman/validate_collection.cjs`) | Pass (`44` JSON bodies, `229` JS scripts, `44` vars, `0` generic `{{id}}`, universal HTTP-500 test rejection + missing-auth/empty-ID pre-request guard enforcement across all 120 requests, Google session isolation, Admin-before-Register & teardown preservation guards, real `User→Admin→User` role transition & distinct `reset_password`, empty secrets) | `postman/validate_collection.cjs` |
-| Validator `void pm;` mutation check (`GET /api/admin/sessions` pre-request & test) | Pass (`2/2` mutations caught with exit code `1`) | `postman/validate_collection.cjs` |
-| Newman v6 P2 runtime probes (Admin `202` 2-iter + failed `DELETE prediction` teardown) | Pass (`0` hits to `POST /api/auth/register` on Admin `202`; `0` hits to `logout`, `logout-all`, and `status` when prediction delete fails) | `postman/AgriVision-API.postman_collection.json` |
-| Isolated PostgreSQL 16 + real ASP.NET Core API 2-iteration run (`npx newman@6 run`, folders `00`–`09`, 120-req layout `54ce7f8`) | `182/232` assertions passed (`75/87` HTTP reqs/iter); `50` failures (`12` R2-unconfigured `503` + `13` pre-request guard blocks per iter, `0` empty-ID `404`s); DB post-run: only `Ca_chua` in `plants`, `10` `plant_diseases`, `0` `agricultural_profiles`/`predictions`, seeded accounts active; `admin_audit_logs`: `ChangeRoleTo_Admin=2`, `ChangeRoleTo_User=2`, `DeactivateUser=2`, `DeleteCatalog_plants_*=2`, `RevokeAllSessions=2`, `WarnUser=2` | `postman/AgriVision-API.postman_collection.json` |
-| CI workflow YAML (`yaml.safe_load`) | Pass (`7` jobs; fork-PR guard verified on `Publish Newman test results`) | `.github/workflows/ci.yml` |
-| GitHub Actions PR #102 CI (`54ce7f8`) | Pending push / CI re-run | `.github/workflows/ci.yml` |
+| Evidence Source | Scope | Result | Source Path |
+|---|---|---|---|
+| **Real API + Isolated PostgreSQL 16 — Default Run Collection** (`newman@6.2.3`, no `--folder`, `--iteration-count 2`) | Default "Run collection" (`00`–`08` → auto-skip `09` when `enable_r2_tests=false` → `10 - Cleanup & Teardown` → halt cleanly before `11`/`12`, AI stub + dummy CI R2) | **Pass (`0` failures)**: `2/2` iterations, `176/176` HTTP requests, `160/160` pre-request guards, `210/210` assertions; post-teardown SQL `1\|10\|10\|0\|0\|0\|0\|1` (`plants=1`, `diseases=10`, `plant_diseases=10`, `medicines=0`, `agricultural_profiles=0`, `predictions=0`, `0` active/public `knowledge_documents`, `1` active CI admin `user`) | `postman/AgriVision-API.postman_collection.json` |
+| **Real API + Isolated PostgreSQL 16 — Exact CI 10-Folder Run** (`newman@6.2.3`) | Explicit `--folder` list `00`–`08` + `10` matching `.github/workflows/ci.yml` | **Pass (`0` failures)**: `1/1` iteration, `88/88` HTTP requests, `80/80` pre-request guards, `105/105` assertions; post-teardown SQL `1\|10\|10\|0\|0\|0\|0\|1` | `.github/workflows/ci.yml` |
+| **Real API + Isolated PostgreSQL 16 — Crash Recovery** (`newman@6.2.3`) | Aborted run after Folder `04` (SQL `2\|11\|1\|1\|2`) → Folder `11 - Orphan Fixture Sweep (Admin Recovery)` | **Pass (`0` failures)**: `12/12` requests, `7/7` pre-request guards, `14/14` assertions; post-sweep SQL restored to `1\|10\|0\|0\|1` | `postman/AgriVision-API.postman_collection.json` |
+| **Static + Backend-Auth + Behavioral Validator** (`node postman/validate_collection.cjs`) | All `138` requests covering `92/92` routes in `api_manifest.json`, case-sensitive `AgriVision.API` controller check, cross-request 2FA resume/400 halt, partial teardown check, `enable_r2_tests` branching, `guestToken` guards, Folder 11 multi-page pagination & sequential user sweep via mocked `pm.sendRequest`, universal `GET`/`POST`/`PUT`/`DELETE` `{param}` guards | **Pass (`exit 0`)**: `47` JSON bodies, `266` JS scripts, `45` vars, `0` generic `{{id}}`, backend C# auth parity across all 19 controllers | `postman/validate_collection.cjs` |
+| **Generator Semantic Parity** (`Build-AgriVision-ApiCollection.ps1 -OutputPath`) | Committed/working-tree JSON vs fresh generator output | **Pass (`SEMANTIC_PARITY=OK`)** | `postman/Build-AgriVision-ApiCollection.ps1` |
+| **GitHub Actions CI (previous commit `027fc72`, run `48010329798`)** | Prior CI scope (`validate_collection.cjs` + Newman `00 - Health` only) | Historical Pass (`15` passed, `sheets-sync` skipped; Newman `6.2.3`: `2` reqs, `4` assertions) | `.github/workflows/ci.yml` |
+| **GitHub Actions CI (updated workflow)** | Pinned `newman@6.2.3`, `pwsh` generator parity, `validate_collection.cjs` (`AgriVision.API`), 10-folder core CRUD (`00`–`08` + `10`) on real Compose stack (PostgreSQL 16 + ASP.NET Core + GSMOCNN v8) + 8-metric post-teardown SQL check (`1\|10\|10\|0\|0\|0\|0\|1`) | **Unrun** (local YAML check passed `7` jobs; pending commit & push) | `.github/workflows/ci.yml` |
+| **External Boundaries** | Folder `09` (real Cloudflare R2 uploads/downloads/deletes; opt-in via `enable_r2_tests=true`) & Folder `12` (real SMTP OTP & Google OAuth token) | **Unrun** (requires real sandbox R2/SMTP/Google credentials) | `postman/AgriVision-API.postman_collection.json` |
+
+## Known API-Bounded Leftovers & Environment Notes
+
+- **Leftovers with no hard-delete endpoint in backend:** `knowledge_documents` (deactivated: `isActive=false, isPublic=false`), fixture `users` (deactivated by teardown; Folder `12` standalone user stays active unless swept by Folder `11`), R2 user `avatar` (when Folder `09` runs; `UsersController` has no `DELETE /api/users/avatar`), and owner-only `agricultural_profiles`/`predictions` rows if a run aborts before Folder `10` (Folder `11` sweeps orphan `prediction_images` via `/api/admin/images` plus catalog items and fixture users across all pages).
+- **Multipart fixture path:** Upload requests use repo-relative `frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg` — run Newman from repo root, or configure Postman Desktop **Settings → General → Working directory** to the repo root.
+- **Auth rate limit:** `StorageTrafficLimits.cs` limits `/api/auth/register` and `/api/auth/login` to `10 req/min` per IP (`3` calls/iteration for `00`–`08`+`10`; `6` if also running `12`). Wait 60s or pass `--delay-request` when running >3 consecutive iterations.
 
 ## Related Source Paths
 
