@@ -248,7 +248,7 @@ Tasklog tại `docs/task-logs/<JIRA-KEY>/` giữ ngắn: thay đổi chính, ki�
    - `Status` ghi đúng tên trạng thái trên Jira, không tự đặt tên khác.
    - Tổng hợp bằng `COUNTIFS` ở dòng 2–3 của chính tab này, ví dụ `=COUNTA($A$6:$A)` cho tổng số bug và `=COUNTIFS($F$6:$F;"<tên trạng thái>")` cho từng trạng thái. Không đặt công thức ở tab `Report`/`Report bug`, vì các tab đó do sync quản lý.
 4. **PR sửa bug.** Khai báo `Bug fix` trong template PR, gắn label `bug`, ghi key Jira, root cause, cách sửa, ID test hồi quy và evidence trước/sau. Check `bug-fix-pr` kiểm các mục này.
-5. **Retest.** Test hồi quy fail trước khi sửa và pass sau khi sửa. Ghi run và kết quả vào cột `Retest` của `Bug List`, điền `Fix PR`, rồi cập nhật trạng thái trên Jira. Tab `Run History` của mỗi workbook có một dòng cho mỗi lượt `Testcase workflow` đã chạy xong, gồm PR, push `main` và lượt chạy tay trên bất kỳ nhánh nào (trừ lượt bị huỷ; cột `Source` ghi nhánh và sự kiện), sau khi bật biến repo `AGRIVISION_WRITE_RUN_HISTORY` (xem [README của tool](tools/testcase-workflow/README.md#run-history)).
+5. **Retest.** Test hồi quy fail trước khi sửa và pass sau khi sửa. Ghi run và kết quả vào cột `Retest` của `Bug List`, điền `Fix PR`, rồi cập nhật trạng thái trên Jira. Tab `Run History` của mỗi workbook có một dòng cho mỗi lượt `Testcase workflow` đã chạy xong, gồm PR, push `main` và lượt chạy tay trên bất kỳ nhánh nào (chỉ lượt kết thúc `success`, `failure` hoặc `timed_out`; lượt bị huỷ, đang chờ duyệt hay kết thúc khác bị bỏ qua; cột `Source` ghi nhánh và sự kiện), sau khi bật biến repo `AGRIVISION_WRITE_RUN_HISTORY` (xem [README của tool](tools/testcase-workflow/README.md#run-history)).
 
 ## 14. Bảo trì quy chuẩn
 

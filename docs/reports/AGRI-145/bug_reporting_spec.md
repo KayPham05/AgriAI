@@ -146,7 +146,7 @@ Việc còn mở: người tạo và người được giao các Jira Bug do nh�
 | Thiếu kết quả | Thiếu artifact hoặc job chưa chạy thì ghi trạng thái lượt chạy cùng các ID thiếu. Không suy ra `Passed`, không bịa số kết quả. |
 | Chống ghi trùng | Khóa `(run_id, attempt)` chỉ có một dòng trên mỗi workbook. Trước khi ghi, đọc cột khóa: đã có thì bỏ qua, chưa có thì thêm bằng `values.append`. Sau khi ghi, đọc lại để xác nhận. Attempt mới tạo dòng mới. |
 | Chạy đồng thời | Mỗi lượt có khóa riêng nên không cần khóa toàn cục. Không dùng `concurrency` group cho writer, vì group chỉ giữ một job chờ và huỷ job chờ cũ hơn, làm mất dòng khi nhiều PR chạy cùng lúc. |
-| Lượt bị huỷ | Mặc định bỏ qua lượt có `conclusion=cancelled` (đã bị lượt mới hơn của cùng PR thay thế) và ghi vào job summary. Đổi mặc định này nếu nhóm muốn giữ cả dòng `Cancelled`. |
+| Lượt bị huỷ hoặc chưa chạy xong | Chỉ ghi lượt có `conclusion` là `success`, `failure` hoặc `timed_out`. Lượt khác (`cancelled` vì lượt mới hơn của cùng PR thay thế, `action_required` khi PR từ fork chờ duyệt, `skipped`, `stale`, `startup_failure`, `neutral`) bị bỏ qua và ghi vào job summary. Lượt chờ duyệt giữ nguyên run ID và attempt sau khi được duyệt, nên một dòng ghi sớm sẽ chặn dòng thật. Đổi mặc định này nếu nhóm muốn giữ cả dòng `Cancelled`. |
 
 ## 5. Tiêu chí nghiệm thu đích
 

@@ -2,7 +2,7 @@
 
 - **Owner:** kats205 | **Branch:** `AGRI-145-bug-reporting` | **Pull request:** [PR #95](https://github.com/KayPham05/AgriAI/pull/95) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — B2, B4, bản sửa Kestrel, B6 và B5 nằm trên #95; CI và Testcase workflow đạt trên head `e7a6887`. Codex review toàn PR đã xong (11 vòng); bản sửa Run History khi chạy lại một phần đã push, chờ CI. Tiếp theo: CI trên head mới, 1 approval, rồi B8 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) khi được cho phép. Jira chưa xác minh.
+- **Next / Blocker** — B2, B4, bản sửa Kestrel, B6 và B5 nằm trên #95. Codex review toàn PR đã xong (11 vòng); bản sửa Run History khi chạy lại một phần đã push; CI và Testcase workflow đạt trên head `ffc58c0`; bản sửa 2 finding review đã push, chờ CI. Tiếp theo: CI trên head mới, 1 approval, rồi B8 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) khi được cho phép. Jira chưa xác minh.
 
 ## Log
 
@@ -575,6 +575,18 @@
 
 - **Changed** — Writer tính kết quả của job mà lượt chạy lại một phần giữ từ attempt cũ (gate cũng tính), dựa trên danh sách job và artifact từ API; chỉ tính artifact tạo trong khoảng chạy của job đó. Workflow sắp artifact theo thời gian tạo. Summary có workbook lạ bị bỏ qua; ID thiếu không rõ workbook hiện ở cả hai dòng. Thêm `Owner`. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Verified** — RED rồi GREEN; `compileall`, unittest **193/193**, `.github/scripts` **43/43**, dry-run cô lập giống từng byte, 7/7 mutation; mô phỏng bước tải trên 3 run thật và 5 ca offline; Codex 2 vòng, vòng 2 NO NEW FINDINGS. Unrun: actionlint, `workflow_run` thật, writer trên artifact thật, ghi Sheets thật, CI trên bản sửa.
+- **Remaining** — CI trên head mới; 1 approval cho #95; B8 cần cho phép riêng.
+
+### [2026-12-08 13:30 +07:00] CI đạt trên head `ffc58c0`
+
+- **Changed** — Chỉ tài liệu: mô tả #95 bổ sung bản sửa `6525d0c`, commit tài liệu `ffc58c0` và kết quả CI trên `ffc58c0`; làm mới dòng trạng thái. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — CI `48001802202` đạt 7/7 job, Testcase `48001802057` đạt 7 job (`sheets-sync` skipped), Bug fix PR `48001802148` đạt, cùng attempt 1 trên `ffc58c0`. Unrun: actionlint, `workflow_run` thật, chạy bản sửa writer trên artifact thật của một lượt chạy lại một phần, kiểm tra link ở lượt này, ghi Sheets thật, `dotnet test`, Vitest và Playwright local (dựa vào CI).
+- **Remaining** — 1 approval cho #95; B8 cần cho phép riêng.
+
+### [2026-12-08 17:45 +07:00] Sửa 2 finding review của #95
+
+- **Changed** — `run_history.py` và `testcase-run-history.yml` chỉ xử lý lượt `success`/`failure`/`timed_out` (bỏ qua `action_required` và lượt chưa chạy xong); `results.py` tính kết quả attempt sớm hơn cùng run trong summary như gate và loại attempt không hợp lệ. Tài liệu liên quan đã cập nhật. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — RED rồi GREEN; `compileall` exit 0, unittest **193/193**, dry-run 128 ca `unchanged`, `git diff --check` sạch; mô phỏng lượt chạy lại một phần không còn note `validation` sai; Codex 2 vòng, vòng 2 NO NEW FINDINGS. Unrun: actionlint, `workflow_run` thật, ghi Sheets thật, CI trên bản sửa.
 - **Remaining** — CI trên head mới; 1 approval cho #95; B8 cần cho phép riêng.
 
 ## Còn lại
