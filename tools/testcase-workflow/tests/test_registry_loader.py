@@ -127,6 +127,7 @@ class RegistryLayoutTests(unittest.TestCase):
                     self.assertEqual(result.returncode, code, result.stderr)
                     summary = json.loads(out.read_text(encoding="utf-8"))
                     self.assertEqual((summary["run_id"], summary["run_attempt"]), ("101", "2"))
+                    self.assertIs(summary["exact_ids"], True)
                     self.assertEqual(summary["expected"], {"API-1": "api", "WEB-1": "screen"})
                     self.assertEqual(summary["valid"], code == 0)
                     self.assertEqual(summary["missing"], ["API-1"] if name == "missing" else [])
@@ -166,6 +167,14 @@ class RegistryLayoutTests(unittest.TestCase):
             result = subprocess.run(unwritable, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("warning: result summary not written", result.stderr)
+
+    def test_unreadable_groups_file_only_loses_the_workbook_split(self):
+        import validate_results
+
+        bad_utf8 = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        for error in (bad_utf8, json.JSONDecodeError("bad", "{", 0), OSError("missing"), RecursionError("deep")):
+            with self.subTest(type(error).__name__), patch.object(validate_results, "read_json", side_effect=error):
+                self.assertEqual(validate_results._test_groups(), {})
 
     def test_result_summary_skips_only_invalid_entries(self):
         from tcworkflow.registry.results import describe_results

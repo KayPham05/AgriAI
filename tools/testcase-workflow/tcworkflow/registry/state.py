@@ -19,18 +19,107 @@ from . import loader
 from .loader import ROOT, CONFIG
 
 STATE = ROOT / loader.read_json(CONFIG / "runtime.json")["state_file"]
+# A run of base64url segments joined by dots is matched once, from its first character, so text
+# such as "eyJ-eyJ-..." is scanned in linear time; _redact_jwts then finds the JWTs inside it.
+DOTTED_RUN = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*")
+JWT_HEADER = re.compile(r"\beyJ[A-Za-z0-9_-]")
+
+
+def _redact_jwts(match: re.Match[str]) -> str:
+    """Replace each JWT in a dotted run: a segment from "eyJ" on, then two more segments."""
+    segments = match.group(0).split(".")
+    pieces: list[str] = []
+    index, offset = 0, match.start()
+    while index < len(segments):
+        segment = segments[index]
+        header = JWT_HEADER.search(match.string, offset, offset + len(segment)) if index + 2 < len(segments) else None
+        if header:
+            pieces.append(segment[: header.start() - offset] + "[REDACTED]")
+            offset += sum(len(part) + 1 for part in segments[index : index + 3])
+            index += 3
+        else:
+            pieces.append(segment)
+            offset += len(segment) + 1
+            index += 1
+    return ".".join(pieces)
+
+
+# A YAML block scalar header under a password key, matched against one line without its "\r".
+YAML_PASSWORD_BLOCK = re.compile(r"""(?i)([ \t]*)(-[ \t]+)?(["']?(?:password|pwd)["']?[ \t]*:[ \t]*)[|>][^\r\n]*""")
+
+
+def _redact_yaml_password_blocks(text: str) -> str:
+    """Replace each YAML password block scalar in one pass over the lines.
+
+    The block holds the lines indented deeper than the key itself (after any "- ") and the blank
+    lines between them; blank lines before the next sibling key are kept.
+    """
+    kept: list[str] = []
+    blanks: list[str] = []
+    column: int | None = None
+    dropped = False
+    for line in text.split("\n"):
+        body = line[:-1] if line.endswith("\r") else line
+        if column is not None:
+            content = body.lstrip(" \t")
+            if not content:
+                blanks.append(line)
+                continue
+            if len(body) - len(content) > column:
+                blanks.clear()
+                dropped = True
+                continue
+            column = None
+            kept.extend(blanks)
+            blanks.clear()
+        header = YAML_PASSWORD_BLOCK.fullmatch(body)
+        if header:
+            indent, dash, key = header.group(1), header.group(2) or "", header.group(3)
+            column, dropped = len(indent) + len(dash), False
+            kept.append(f"{indent}{dash}{key}[REDACTED]{line[len(body):]}")
+        else:
+            kept.append(line)
+    if column is not None and dropped and not blanks:
+        # The text ended inside the block: the header's "\r" lost the "\n" of its line end.
+        kept[-1] = kept[-1].removesuffix("\r")
+    kept.extend(blanks)
+    return "\n".join(kept)
+
+
 SENSITIVE_PATTERNS = (
-    (re.compile(r"(?i)(authorization\s*:\s*bearer\s+)[^\s;]+"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)(guestToken\s*[=:]\s*)[^;\s]+"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)(access_token\s*[=:]\s*)[^;\s]+"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)(private_key\s*[=:]\s*)[^;\s]+"), r"\1[REDACTED]"),
-    (re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"), "[REDACTED]"),
-    (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^\s:/@]+:)[^\s@/]+@"), r"\1[REDACTED]@"),
+    # A key may be quoted, as in a JSON body or a Python repr; a quoted value is replaced up to
+    # its closing quote. Spaces around ":" or "=" stay on one line, so a key with an empty value
+    # never takes the next line's key. A value already "[REDACTED]" is kept as it is, so text that
+    # is redacted twice (evidence, then a Sheets row) keeps what follows it.
+    (re.compile(r"""(?i)(authorization["']?[ \t]*:[ \t]*["']?bearer[ \t]+)[^\s;"']+"""), r"\1[REDACTED]"),
+    (
+        re.compile(
+            r"""(?i)((?:guestToken|access_token|private_key)["']?[ \t]*[=:][ \t]*)"""
+            r"""(\[REDACTED\]|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|[^;\s]+)"""
+        ),
+        r"\1[REDACTED]",
+    ),
+    # A password key followed by ":", as in JSON, YAML or a Python repr. A quoted value ends at its
+    # closing quote; any other value takes the rest of the line.
+    (
+        re.compile(
+            r"""(?i)((?<![\w-])["']?(?:password|pwd)["']?[ \t]*:[ \t]*)"""
+            r"""(\[REDACTED\]|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|[^\r\n]+)"""
+        ),
+        r"\1[REDACTED]",
+    ),
+    (DOTTED_RUN, _redact_jwts),
+    # URL userinfo: start at "://" rather than the scheme, so any scheme and an empty user name
+    # match, and each "://" is scanned once.
+    (re.compile(r"(://[^\s:/@]*:)[^\s@/]+@"), r"\1[REDACTED]@"),
     # A password URL parameter ends at "&"; a query value such as q=password=x is left alone.
     (re.compile(r"(?i)((?<=[?&])(?:password|pwd)=)[^&#\s]*"), r"\1[REDACTED]"),
     # A connection-string password ends at ";" or the line end, quoted values may double quotes.
     (
-        re.compile(r"""(?i)((?<![=\w?&])(?:password|pwd)\s*=\s*)("(?:[^"]|"")*"|'(?:[^']|'')*'|[^;\r\n]*)"""),
+        re.compile(
+            r"""(?i)((?<![=\w?&])(?:password|pwd)[ \t]*=[ \t]*)"""
+            r"""(\[REDACTED\]|"(?:[^"]|"")*"|'(?:[^']|'')*'|[^;\r\n]*)"""
+        ),
         r"\1[REDACTED]",
     ),
 )
@@ -87,7 +176,8 @@ def state_lock(path: Path | None = None, *, wait: bool = False):
 
 
 def redact_sensitive(value: str) -> str:
-    redacted = str(value)
+    # Blocks first, so no single-line pattern can change a block header before it is seen.
+    redacted = _redact_yaml_password_blocks(str(value))
     for pattern, replacement in SENSITIVE_PATTERNS:
         redacted = pattern.sub(replacement, redacted)
     return redacted

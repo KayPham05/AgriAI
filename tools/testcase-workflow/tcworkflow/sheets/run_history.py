@@ -84,8 +84,8 @@ class RunEvent:
 
 
 def _clip(value: Any, limit: int) -> str:
-    # Redact before every cut, so a cut never removes the context a pattern needs; replace
-    # lone surrogates so the text can always be encoded as UTF-8.
+    # Redact the whole text before the cut, so the cut never removes the context a pattern needs;
+    # the patterns scan in linear time. Replace lone surrogates so the text can always be encoded.
     return redact_sensitive(str(value)).encode("utf-8", "replace").decode("utf-8")[:limit]
 
 
@@ -229,7 +229,7 @@ def load_summary(artifacts: Path, event: RunEvent, notes: list[str]) -> dict[str
     ):
         notes.append(f"{label}: skipped (invalid structure)")
         return None
-    return {"expected": expected, **dict(zip(("missing", "failed", "errors"), lists))}
+    return {"expected": expected, "exact_ids": payload.get("exact_ids") is True, **dict(zip(("missing", "failed", "errors"), lists))}
 
 
 def build_rows(artifacts: Path, event: RunEvent) -> dict[str, list[Any]]:
@@ -239,8 +239,13 @@ def build_rows(artifacts: Path, event: RunEvent) -> dict[str, list[Any]]:
     expected: dict[str, str] = summary["expected"] if summary else {}
     if summary and summary["errors"]:
         shared.append(f"validation: {_clip(summary['errors'][0], 300)}")
-    # An ID the summary assigns to a workbook counts there, whichever artifact reported it.
     for workbook in WORKBOOKS:
+        # Like the validator with --expected-cases, results for IDs outside the expected set never count.
+        if summary and summary["exact_ids"] and (unexpected := sorted(i for i in statuses[workbook] if i not in expected)):
+            notes[workbook].append(f"not counted, IDs the validator does not expect: {', '.join(unexpected)}")
+            for case_id in unexpected:
+                del statuses[workbook][case_id]
+        # An ID the summary assigns to a workbook counts there, whichever artifact reported it.
         if stray := sorted(i for i in statuses[workbook] if expected.get(i) in WORKBOOKS and expected[i] != workbook):
             notes[workbook].append(f"results for IDs of the other workbook, counted there: {', '.join(stray)}")
             for case_id in stray:

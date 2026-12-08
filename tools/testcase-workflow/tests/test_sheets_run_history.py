@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -46,13 +47,14 @@ def write_artifact(root, name, cases, *, run_id="101", attempt="1", rel="results
     path.write_text(json.dumps(payload), encoding="utf-8")
 
 
-def write_summary(root, missing=(), expected=None, errors=(), failed=(), run_id="101", attempt="1"):
+def write_summary(root, missing=(), expected=None, errors=(), failed=(), run_id="101", attempt="1", exact=None):
     path = root / history.SUMMARY_ARTIFACT / history.SUMMARY_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     expected = expected or {"API-1": "api", "API-2": "api", "WEB-1": "screen", "E2E-1": "screen"}
     path.write_text(json.dumps({
         "run_id": run_id, "run_attempt": attempt, "expected": expected,
         "missing": list(missing), "failed": list(failed), "errors": list(errors),
+        **({} if exact is None else {"exact_ids": exact}),
     }), encoding="utf-8")
 
 
@@ -314,6 +316,29 @@ class RunHistoryTests(unittest.TestCase):
                 self.assertNotIn(secret, text)
             self.assertLessEqual(len(row[11]), history.MAX_NOTES_CHARS)
         self.assertEqual(len(rows["api"][11]), history.MAX_NOTES_CHARS)
+
+    def test_long_artifact_text_is_clipped_quickly(self):
+        # Runs such as "a-a-a-..." and "eyJ-eyJ-..." once made the URL and JWT patterns scan in
+        # quadratic time. The whole text is still redacted, so a secret far past the cut stays hidden.
+        long_text = "postgres://user:early-secret@db " + "a-" * 500_000 + "eyJ-" * 250_000 + "x://u:late-secret@db"
+        started = time.perf_counter()
+        cell = history._clip(long_text, history.MAX_NOTES_CHARS)
+        self.assertLess(time.perf_counter() - started, 5.0)
+        self.assertNotIn("early-secret", cell)
+        self.assertNotIn("late-secret", history.redact_sensitive(long_text))
+        self.assertEqual(len(cell), history.MAX_NOTES_CHARS)
+
+    def test_ids_outside_an_exact_summary_are_not_counted(self):
+        passing_run(self.root)
+        write_artifact(self.root, "testcase-backend-results", [("API-EXTRA", "Passed")], rel="extra/results.json")
+        expected = {"API-1": "api", "RUN-api": "api", "API-2": "api", "WEB-1": "screen", "E2E-1": "screen"}
+        write_summary(self.root, expected=expected, exact=True)
+        api = history.build_rows(self.root, event())["api"]
+        self.assertEqual(api[6:11], [3, 0, 0, "", ""])
+        self.assertIn("not counted, IDs the validator does not expect: API-EXTRA", api[11])
+        # Without --expected-cases the validator accepts extra IDs, so they still count.
+        write_summary(self.root, expected=expected)
+        self.assertEqual(history.build_rows(self.root, event())["api"][6], 4)
 
     def test_header_contract_matches_the_documented_tab(self):
         self.assertEqual(HEADER, [

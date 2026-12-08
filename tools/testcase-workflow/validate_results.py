@@ -17,14 +17,18 @@ from tcworkflow.registry.loader import CONFIG, load_cases, read_json
 def _test_groups() -> dict[str, Any]:
     try:
         groups = read_json(CONFIG / "test-groups.json").get("groups", {})
-    except (OSError, json.JSONDecodeError, AttributeError):
+    # Any unreadable groups file (including bad UTF-8) only loses the summary's workbook split;
+    # it must not change the validation exit code.
+    except (OSError, ValueError, AttributeError, RecursionError):
         return {}
     return groups if isinstance(groups, dict) else {}
 
 
-def _write_summary(path: Path, root: Path, workbooks: dict[str, str], error: str) -> None:
+def _write_summary(path: Path, root: Path, workbooks: dict[str, str], error: str, exact: bool) -> None:
     run = (os.getenv("GITHUB_RUN_ID", ""), os.getenv("GITHUB_RUN_ATTEMPT", ""))
     report = describe_results(root, workbooks, run)
+    # With --expected-cases the validator rejects IDs outside "expected"; the writer then leaves them out too.
+    report["exact_ids"] = exact
     report["errors"] = list(dict.fromkeys([error, *report["errors"]] if error else report["errors"]))
     report["valid"] = not error and not report["failed"] and not report["missing"]
     report["run_id"], report["run_attempt"] = run
@@ -43,8 +47,8 @@ def main() -> int:
     workbooks: dict[str, str] = {}
     error = ""
     summary = None
+    exact = args.expected_cases is not None
     try:
-        exact = args.expected_cases is not None
         cases = load_cases(args.expected_cases) if exact else []
         workbooks = expected_workbooks(cases, args.expected_id, _test_groups() if args.summary_out else {})
         expected = set(workbooks)
@@ -53,7 +57,7 @@ def main() -> int:
         error = "result artifact nested too deeply" if isinstance(caught, RecursionError) else str(caught)
     if args.summary_out is not None:
         try:
-            _write_summary(args.summary_out, args.root, workbooks, error)
+            _write_summary(args.summary_out, args.root, workbooks, error, exact)
         except OSError as caught:  # the summary is only a record; keep the validation exit code
             print(f"warning: result summary not written: {caught}", file=sys.stderr)
     if summary is None:
