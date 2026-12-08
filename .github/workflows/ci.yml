@@ -71,9 +71,13 @@ jobs:
         with:
           node-version: '24'
       - name: Install Newman
-        run: npm install --global newman@6
+        run: npm install --global newman@6.2.3
       - name: Check Newman
         run: newman --version
+      - name: Check Postman generator parity
+        run: |
+          pwsh -NoProfile -File postman/Build-AgriVision-ApiCollection.ps1 -OutputPath /tmp/generated-postman-collection.json
+          node -e 'const fs=require("node:fs"),a=require("node:assert/strict"); a.deepStrictEqual(JSON.parse(fs.readFileSync("postman/AgriVision-API.postman_collection.json","utf8")), JSON.parse(fs.readFileSync("/tmp/generated-postman-collection.json","utf8"))); console.log("Generator parity OK");'
       - name: Validate Postman collection and environment
         run: node postman/validate_collection.cjs
       - name: Download and verify GSMOCNN v8 checkpoints
@@ -109,12 +113,43 @@ jobs:
           curl --fail --silent --show-error --max-time 15 http://127.0.0.1:5080/api/health/deps > .cache/compose/ai-health.json
           python3 -c 'import json,sys; assert json.load(sys.stdin)["checks"]["aiService"] == "Healthy"' < .cache/compose/ai-health.json
           mkdir -p .cache/postman
+          CI_ADMIN_EMAIL="ci-admin-$(openssl rand -hex 6)@example.com"
+          CI_ADMIN_PASSWORD="CiAdmin!$(openssl rand -hex 8)"
+          CI_USER_PASSWORD="CiUser!$(openssl rand -hex 8)"
+          CI_NEW_PASSWORD="CiNew!$(openssl rand -hex 8)"
+          CI_RESET_PASSWORD="CiReset!$(openssl rand -hex 8)"
+          curl --fail --silent --show-error --max-time 15 \
+            -H "Content-Type: application/json" \
+            -d "{\"fullName\":\"CI Smoke Admin\",\"email\":\"${CI_ADMIN_EMAIL}\",\"password\":\"${CI_ADMIN_PASSWORD}\"}" \
+            http://127.0.0.1:5080/api/auth/register > /dev/null
+          docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
+            psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 \
+            -c "UPDATE users SET role = 'Admin' WHERE email = '${CI_ADMIN_EMAIL}';"
           newman run postman/AgriVision-API.postman_collection.json \
             -e postman/AgriVision-Local.postman_environment.json \
             --folder "00 - Health" \
+            --folder "01 - Auth (Sequential Session Setup)" \
+            --folder "02 - Users (Profile)" \
+            --folder "03 - Catalog Setup & Read" \
+            --folder "04 - Admin Catalog Links, Medicines & Knowledge" \
+            --folder "05 - Knowledge & Medicines (Public)" \
+            --folder "06 - Agricultural Profiles" \
+            --folder "07 - Guest Predictions & History" \
+            --folder "08 - Admin Workspace & User Notifications" \
+            --folder "10 - Cleanup & Teardown" \
             --env-var base_url=http://127.0.0.1:5080 \
+            --env-var admin_email="$CI_ADMIN_EMAIL" \
+            --env-var admin_password="$CI_ADMIN_PASSWORD" \
+            --env-var login_password="$CI_USER_PASSWORD" \
+            --env-var new_password="$CI_NEW_PASSWORD" \
+            --env-var reset_password="$CI_RESET_PASSWORD" \
             --reporters cli,junit \
             --reporter-junit-export .cache/postman/results.xml
+          docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
+            psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A \
+            -c "SELECT (SELECT count(*) FROM plants), (SELECT count(*) FROM diseases), (SELECT count(*) FROM plant_diseases), (SELECT count(*) FROM medicines), (SELECT count(*) FROM agricultural_profiles), (SELECT count(*) FROM predictions), (SELECT count(*) FROM knowledge_documents WHERE is_active OR is_public), (SELECT count(*) FROM users WHERE is_active);" \
+            | tee .cache/postman/db-post-teardown.txt
+          test "$(cat .cache/postman/db-post-teardown.txt)" = "1|10|10|0|0|0|0|1"
           tomato='frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg'
           outside='frontend/src/assets/banner-leaves/rice-leaf-cutout.png'
           curl --fail --silent --show-error --max-time 60 \
