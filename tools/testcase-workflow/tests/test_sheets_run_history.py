@@ -58,6 +58,17 @@ def write_summary(root, missing=(), expected=None, errors=(), failed=(), run_id=
     }), encoding="utf-8")
 
 
+def zip_payload(root, name, artifact_id, payload, filename="results.json"):
+    (root / name).mkdir(exist_ok=True)
+    with zipfile.ZipFile(root / name / f"{artifact_id}.zip", "w") as bundle:
+        bundle.writestr(filename, json.dumps(payload))
+
+
+def write_tsv(path, rows):
+    path.write_text("".join("\t".join(row) + "\n" for row in rows), encoding="utf-8")
+    return str(path)
+
+
 def passing_run(root, run_id="101", attempt="1"):
     run = {"run_id": run_id, "attempt": attempt}
     write_artifact(root, "testcase-backend-results", [("API-1", "Passed"), ("RUN-api", "Passed")], **run)
@@ -102,13 +113,21 @@ class RunHistoryTests(unittest.TestCase):
         self.write(event(conclusion="failure", event="push", head_branch="main", pr_number=""))
         api, screen = self.books.rows("api")[0], self.books.rows("screen")[0]
         self.assertEqual(api[1], "main")
-        self.assertEqual(api[5:11], ["failure", 0, 2, 0, "API-1, RUN-api", "API-2"])
-        self.assertEqual(screen[6:11], [1, 0, 1, "E2E-1", ""])
+        # A missing ID without a workbook shows in both Missing IDs cells, so neither looks complete.
+        self.assertEqual(api[5:11], ["failure", 0, 2, 0, "API-1, RUN-api", "API-2; unknown workbook: RUN-x"])
+        self.assertEqual(screen[6:11], [1, 0, 1, "E2E-1", "unknown workbook: RUN-x"])
         self.assertIn("missing artifact testcase-live-contract-results", api[11])
         self.assertNotIn("testcase-live-contract-results", screen[11])
         for row in (api, screen):
             self.assertIn("validation: missing testcase results", row[11])
-            self.assertIn("missing IDs without a workbook: RUN-x", row[11])
+
+    def test_summary_with_a_workbook_outside_the_allowlist_is_not_used(self):
+        passing_run(self.root)
+        write_summary(self.root, expected={"API-1": "api", "API-2": "qa"})
+        rows = history.build_rows(self.root, event())
+        for row in rows.values():
+            self.assertEqual(row[10], NO_SUMMARY)
+            self.assertIn("result-summary.json: skipped (invalid structure)", row[11])
 
     def test_bad_artifacts_are_skipped_with_a_reason(self):
         write_artifact(self.root, "testcase-backend-results", [("API-1", "Passed")], run_id="999")
@@ -271,6 +290,67 @@ class RunHistoryTests(unittest.TestCase):
         first = history.build_rows(self.root, event(run_attempt="1"))["api"]
         # Missing IDs are the expected IDs without a result here, not the summary's own list.
         self.assertEqual(first[6:11], [0, 1, 0, "API-1", "API-2"])
+
+    def test_results_of_jobs_kept_from_an_earlier_attempt_count_after_a_partial_rerun(self):
+        # Times of run 46883140829: attempt 2 re-ran only backend-tests. GitHub lists the other jobs
+        # under attempt 2 with their attempt 1 times, and the gate passed with their attempt 1 results.
+        def results(attempt, *cases):
+            return {"run_id": "101", "run_attempt": attempt, "cases": [{"id": i, "status": "Passed", "execution": "Auto"} for i in cases]}
+
+        zip_payload(self.root, "testcase-backend-results", "900", {**results("1"), "cases": [{"id": "API-1", "status": "Failed", "execution": "Auto"}]})
+        zip_payload(self.root, "testcase-backend-results", "901", results("2", "API-1", "RUN-api"))
+        zip_payload(self.root, "testcase-live-contract-results", "902", results("1", "API-2"))
+        zip_payload(self.root, "testcase-frontend-results", "903", results("1", "WEB-1"))
+        zip_payload(self.root, "testcase-playwright-results", "904", results("1", "E2E-1"))
+        zip_payload(self.root, history.SUMMARY_ARTIFACT, "905", {
+            "run_id": "101", "run_attempt": "1", "expected": {"API-1": "api", "API-2": "api", "WEB-1": "screen", "E2E-1": "screen"},
+            "missing": [], "failed": [], "errors": [],
+        }, history.SUMMARY_FILE)
+        jobs = write_tsv(self.root / "jobs.tsv", [
+            ["backend-tests", "2026-12-02T12:47:56Z", "2026-12-02T12:48:15Z"],
+            ["frontend-tests", "2026-12-02T12:38:58Z", "2026-12-02T12:39:32Z"],
+            ["live-contract", "2026-12-02T12:38:58Z", "2026-12-02T12:42:32Z"],
+            ["playwright-contract", "2026-12-02T12:38:57Z", "2026-12-02T12:41:28Z"],
+            ["test-result-summary", "2026-12-02T12:38:40Z", "2026-12-02T12:44:00Z"],
+            ["workflow-smoke", "2026-12-02T12:38:36Z", "2026-12-02T12:38:54Z"],
+        ])
+        listed = [
+            ["testcase-backend-results", "900", "10", "2026-12-02T12:42:49Z", "earlier"],
+            ["testcase-backend-results", "901", "10", "2026-12-02T12:48:11Z", "this"],
+            ["testcase-live-contract-results", "902", "10", "2026-12-02T12:42:27Z", "earlier"],
+            ["testcase-frontend-results", "903", "10", "2026-12-02T12:39:28Z", "earlier"],
+            ["testcase-playwright-results", "904", "10", "2026-12-02T12:41:23Z", "earlier"],
+            ["testcase-result-summary", "905", "10", "2026-12-02T12:43:59Z", "earlier"],
+        ]
+        artifacts = write_tsv(self.root / "artifacts.tsv", listed)
+        rerun = event(run_attempt="2", started_at="2026-12-02T12:47:50Z")
+        env = {"AGRIVISION_RUN_JOBS_FILE": jobs, "AGRIVISION_RUN_ARTIFACTS_FILE": artifacts}
+        with patch.dict(os.environ, env):
+            self.write(rerun)
+        api, screen = self.books.rows("api")[0], self.books.rows("screen")[0]
+        self.assertEqual(api[6:11], [3, 0, 0, "", ""])
+        self.assertEqual(screen[6:11], [2, 0, 0, "", ""])
+        self.assertIn("testcase-frontend-results/903/results.json: counted from attempt 1 (job not re-run)", screen[11])
+        self.assertIn("testcase-backend-results/900/results.json: not counted (results from attempt 1)", api[11])
+        # An artifact counts only if a kept job uploaded it while it ran, and only under its own name.
+        self.assertEqual(history.kept_artifacts(rerun, jobs, artifacts), {
+            ("testcase-live-contract-results", "902"), ("testcase-frontend-results", "903"),
+            ("testcase-playwright-results", "904"), (history.SUMMARY_ARTIFACT, "905"),
+        })
+        for changed in (
+            ["testcase-frontend-results", "903", "10", "2026-12-02T12:30:00Z", "earlier"],  # before the job started
+            ["testcase-playwright-results", "903", "10", "2026-12-02T12:39:28Z", "earlier"],  # listed under another name
+            [history.SUMMARY_ARTIFACT, "905", "10", "2026-12-02T12:44:01Z", "earlier"],  # after the job finished
+            ["testcase-frontend-results", "903", "10", "not-a-time", "earlier"],
+        ):
+            edited = [changed if entry[1] == changed[1] else entry for entry in listed]
+            kept = history.kept_artifacts(rerun, jobs, write_tsv(self.root / "edited.tsv", edited))
+            with self.subTest(changed):
+                original = next(entry for entry in listed if entry[1] == changed[1])
+                self.assertNotIn((original[0], original[1]), kept)
+        # Without job metadata, or with jobs that all ran in this attempt, nothing earlier counts.
+        self.assertEqual(history.kept_artifacts(rerun, "", artifacts), set())
+        self.assertEqual(history.kept_artifacts(event(run_attempt="2", started_at="2026-12-02T12:38:00Z"), jobs, artifacts), set())
 
     def test_file_limit_applies_per_zip_and_duplicates_keep_the_worse_status(self):
         folder = self.root / "testcase-backend-results"

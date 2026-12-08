@@ -35,31 +35,64 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           ATTEMPT_STARTED_AT: ${{ github.event.workflow_run.run_started_at }}
           MAX_ARTIFACT_BYTES: "52428800"
         run: |
           set -euo pipefail
           dest="$RUNNER_TEMP/run-artifacts"
           mkdir -p "$dest"
-          names=(testcase-backend-results testcase-live-contract-results testcase-frontend-results
-                 testcase-playwright-results testcase-result-summary)
-          # Keep only exact allowed names in jq, so no other artifact name reaches the shell.
+          declare -A job_of=([testcase-backend-results]=backend-tests [testcase-live-contract-results]=live-contract
+                             [testcase-frontend-results]=frontend-tests [testcase-playwright-results]=playwright-contract
+                             [testcase-result-summary]=test-result-summary)
+          # Keep only exact allowed names in jq, so no other artifact or job name reaches the shell.
           # Artifacts created before this attempt started belong to an earlier attempt.
-          ALLOWED="${names[*]}" gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" \
+          ALLOWED="${!job_of[*]}" gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" \
             --jq '.artifacts[] | select((.expired | not) and (.name | IN($ENV.ALLOWED | split(" ")[])))
-                  | if ($ENV.ATTEMPT_STARTED_AT != "" and (.created_at // "") < $ENV.ATTEMPT_STARTED_AT)
-                    then "\(.name)\t\(.id)\t\(.size_in_bytes)\tearlier" else "\(.name)\t\(.id)\t\(.size_in_bytes)\tthis" end' \
+                  | "\(.name)\t\(.id)\t\(.size_in_bytes)\t\(.created_at // "")\t"
+                    + (if ($ENV.ATTEMPT_STARTED_AT != "" and (.created_at // "") < $ENV.ATTEMPT_STARTED_AT) then "earlier" else "this" end)' \
             > "$RUNNER_TEMP/artifacts.tsv"
+          # A partial re-run lists the jobs it did not repeat under this attempt with their old times,
+          # and the testcase gate counts their old artifacts. The writer gets the same lists.
+          ALLOWED="${job_of[*]}" gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name | IN($ENV.ALLOWED | split(" ")[])) | "\(.name)\t\(.started_at // "")\t\(.completed_at // "")"' \
+            > "$RUNNER_TEMP/run-jobs.tsv"
+          declare -A kept_start=() kept_end=()
+          while IFS=$'\t' read -r job started completed; do
+            if [[ -n "$started" && "$started" < "$ATTEMPT_STARTED_AT" ]]; then kept_start[$job]=$started kept_end[$job]=$completed; fi
+          done < "$RUNNER_TEMP/run-jobs.tsv"
+          # A download that still fails after retries stops the job before any row is written,
+          # so a re-run of this workflow can record the full row instead of a permanent partial one.
+          fetch() {
+            if [ "$3" -gt "$MAX_ARTIFACT_BYTES" ]; then
+              echo "::warning::$1 artifact $2 skipped ($3 bytes is over the limit)"
+              return
+            fi
+            mkdir -p "$dest/$1"
+            curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 --max-filesize "$MAX_ARTIFACT_BYTES" \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              -o "$dest/$1/$2.zip" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$2/zip" \
+              || { rm -f "$dest/$1/$2.zip"; echo "::error::$1 artifact $2 could not be downloaded; no row written"; exit 1; }
+          }
           # Re-runs can leave one artifact per attempt under the same name. Download the
-          # oldest five of each created since this attempt started into <name>/<artifact id>.zip,
-          # so a later re-run of this writer still finds this attempt's artifacts after newer
-          # attempts upload theirs; the writer keeps only results whose run ID and attempt
-          # match this run. A download that still fails after retries stops the job before
-          # any row is written, so a re-run of this workflow can record the full row instead
-          # of a permanent partial one.
-          declare -A taken=()
-          while IFS=$'\t' read -r name id size attempt; do
+          # oldest five of each created since this attempt started (by creation time; artifact
+          # IDs do not follow it) into <name>/<artifact id>.zip, so a later re-run of this writer
+          # still finds this attempt's artifacts after newer attempts upload theirs. For a job this
+          # attempt kept, download instead only the newest artifact created while that job ran:
+          # its newer ones belong to later attempts. The writer checks the same window and keeps
+          # other results only when their run ID and attempt match this run.
+          declare -A taken=() newest=() newest_at=() newest_size=()
+          while IFS=$'\t' read -r name id size created attempt; do
             [[ "$id" =~ ^[0-9]+$ && "$size" =~ ^[0-9]+$ ]] || continue
+            job=${job_of[$name]}
+            if [ -n "${kept_start[$job]:-}" ]; then
+              if [[ "$created" < "${kept_start[$job]}" || "$created" > "${kept_end[$job]}" ]]; then
+                echo "::warning::$name artifact $id skipped (not created while the kept $job job ran)"
+              elif [[ "$created" > "${newest_at[$name]:-}" ]]; then
+                newest[$name]=$id newest_at[$name]=$created newest_size[$name]=$size
+              fi
+              continue
+            fi
             if [ "$attempt" != "this" ]; then
               echo "::warning::$name artifact $id skipped (created before this attempt started)"
               continue
@@ -68,17 +101,12 @@ jobs:
               echo "::warning::$name artifact $id skipped (newer than the first five of this attempt)"
               continue
             fi
-            if [ "$size" -gt "$MAX_ARTIFACT_BYTES" ]; then
-              echo "::warning::$name artifact $id skipped ($size bytes is over the limit)"
-              continue
-            fi
-            taken[$name]=$(( ${taken[$name]:-0} + 1 ))
-            mkdir -p "$dest/$name"
-            curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 --max-filesize "$MAX_ARTIFACT_BYTES" \
-              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-              -o "$dest/$name/$id.zip" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" \
-              || { rm -f "$dest/$name/$id.zip"; echo "::error::$name artifact $id could not be downloaded; no row written"; exit 1; }
-          done < <(sort -t $'\t' -k2,2n "$RUNNER_TEMP/artifacts.tsv")
+            if [ "$size" -le "$MAX_ARTIFACT_BYTES" ]; then taken[$name]=$(( ${taken[$name]:-0} + 1 )); fi
+            fetch "$name" "$id" "$size"
+          done < <(sort -t $'\t' -k4,4 -k2,2n "$RUNNER_TEMP/artifacts.tsv")
+          for name in "${!newest[@]}"; do
+            fetch "$name" "${newest[$name]}" "${newest_size[$name]}"
+          done
       - name: Decode Service Account key
         if: ${{ env.WRITE_ENABLED == 'true' }}
         env:
@@ -103,6 +131,8 @@ jobs:
           AGRIVISION_RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           AGRIVISION_RUN_PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
           AGRIVISION_RUN_STARTED_AT: ${{ github.event.workflow_run.run_started_at }}
+          AGRIVISION_RUN_JOBS_FILE: ${{ runner.temp }}/run-jobs.tsv
+          AGRIVISION_RUN_ARTIFACTS_FILE: ${{ runner.temp }}/artifacts.tsv
         run: |
           set -euo pipefail
           mode=()

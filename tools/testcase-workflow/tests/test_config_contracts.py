@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tcworkflow.registry.loader import load_cases, normalize_tab_name
-from tcworkflow.sheets.run_history import ARTIFACT_WORKBOOK, SUMMARY_ARTIFACT
+from tcworkflow.sheets.run_history import ARTIFACT_JOB, ARTIFACT_WORKBOOK, SUMMARY_ARTIFACT
 from tests.helpers import REPO_ROOT as ROOT, WORKFLOW_DIR
 from tests.helpers.csharp_selector import _validate_dotnet_selector_in_source
 
@@ -239,7 +239,7 @@ class ConfigContractTests(unittest.TestCase):
         self.assertIn("RUN_ID: ${{ github.event.workflow_run.id }}", workflow)
         self.assertNotIn("download-artifact", workflow, "Download zips without extracting them")
         for name in [*ARTIFACT_WORKBOOK, SUMMARY_ARTIFACT]:
-            self.assertRegex(workflow, rf"[ (]{re.escape(name)}[ )\n]")
+            self.assertRegex(workflow, rf"[ (\[]{re.escape(name)}[ )\]\n]")
             self.assertRegex(tested, rf"(?m)^\s+name: {re.escape(name)}$")
         script = workflow.split("- name: Append Run History rows", 1)[1].split("run: |", 1)[1].split("- name:", 1)[0]
         self.assertIn("workflow.py run-history", script)
@@ -250,8 +250,19 @@ class ConfigContractTests(unittest.TestCase):
         # A re-run of the writer for an old attempt must still reach that attempt's artifacts.
         self.assertIn("ATTEMPT_STARTED_AT: ${{ github.event.workflow_run.run_started_at }}", download)
         self.assertIn("(.created_at // \"\") < $ENV.ATTEMPT_STARTED_AT", download)
-        self.assertIn("sort -t $'\\t' -k2,2n \"$RUNNER_TEMP/artifacts.tsv\"", download)
+        # Oldest first by creation time, then ID: artifact IDs do not follow creation time.
+        self.assertIn("sort -t $'\\t' -k4,4 -k2,2n \"$RUNNER_TEMP/artifacts.tsv\"", download)
         self.assertRegex(download, r'::error::[^\n]*exit 1; \}', "A failed download must stop before any row is written")
+        # Jobs a partial re-run kept: the shell map, the writer and the tested workflow name the same jobs.
+        self.assertEqual(set(ARTIFACT_JOB), {*ARTIFACT_WORKBOOK, SUMMARY_ARTIFACT})
+        for name, job in ARTIFACT_JOB.items():
+            self.assertIn(f"[{name}]={job}", download)
+            self.assertRegex(tested, rf"(?m)^  {re.escape(job)}:$")
+        self.assertIn('"repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100"', download)
+        self.assertIn("RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}", download)
+        for variable, path in (("JOBS", "run-jobs.tsv"), ("ARTIFACTS", "artifacts.tsv")):
+            self.assertIn(f"AGRIVISION_RUN_{variable}_FILE: ${{{{ runner.temp }}}}/{path}", workflow)
+            self.assertIn(f'> "$RUNNER_TEMP/{path}"', download)
         self.assertIn("--summary-out .cache/result-summary/result-summary.json", tested)
         downloads = re.findall(r"uses: actions/download-artifact@v4\n\s+with:\n(?:\s+#[^\n]*\n)*\s+pattern: ([^\n]+)\n", tested)
         self.assertEqual(downloads, ["testcase-*-results", "testcase-*-results"], "The optional summary must not block the gate or publish")

@@ -16,7 +16,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Any, Mapping
+from typing import AbstractSet, Any, Mapping
 
 from tcworkflow.registry.loader import load_sheets
 from tcworkflow.registry.results import result_entry, worse_status
@@ -37,6 +37,16 @@ ARTIFACT_WORKBOOK = {
     "testcase-playwright-results": "screen",
 }
 SUMMARY_ARTIFACT, SUMMARY_FILE = "testcase-result-summary", "result-summary.json"
+# The Testcase workflow job that uploads each artifact.
+ARTIFACT_JOB = {
+    "testcase-backend-results": "backend-tests",
+    "testcase-live-contract-results": "live-contract",
+    "testcase-frontend-results": "frontend-tests",
+    "testcase-playwright-results": "playwright-contract",
+    SUMMARY_ARTIFACT: "test-result-summary",
+}
+ArtifactKeys = AbstractSet[tuple[str, str]]  # (artifact name, artifact ID)
+TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 NO_SUMMARY = "Unknown: no result summary"
 MAX_FILE_BYTES = 2_000_000
 MAX_RESULT_FILES = 10
@@ -120,20 +130,22 @@ def _read_member(bundle: zipfile.ZipFile, member: zipfile.ZipInfo) -> bytes:
     return data
 
 
-def artifact_json(artifacts: Path, name: str, filename: str, notes: list[str]) -> list[tuple[str, Any]] | None:
-    """Parse each `filename` of artifact `name`; None if the artifact is absent.
+def artifact_json(artifacts: Path, name: str, filename: str, notes: list[str]) -> list[tuple[str, Any, str]] | None:
+    """Parse each `filename` of artifact `name` as (label, payload, artifact ID); None if absent.
 
     Accepts `<name>.zip`, `<name>/<artifact id>.zip` (one zip per uploaded artifact, for
     example from several attempts) and loose files under `<name>/`. Zips are never extracted.
+    Only `<name>/<artifact id>.zip` files carry an artifact ID; the others give "".
     """
     folder = artifacts / name
     archives = [path for path in [artifacts / f"{name}.zip", *sorted(folder.glob("*.zip"))] if path.is_file()]
     loose = sorted(path for path in folder.rglob(filename) if path.is_file()) if folder.is_dir() else []
     if not archives and not loose:
         return None
-    parsed: list[tuple[str, Any]] = []
+    parsed: list[tuple[str, Any, str]] = []
     for archive in archives:
-        label = name if archive.parent == artifacts else f"{name}/{archive.stem}"
+        artifact_id = "" if archive.parent == artifacts else archive.stem
+        label = f"{name}/{artifact_id}" if artifact_id else name
         # Each zip is read and limited on its own, so files of one attempt never hide another.
         with ExitStack() as stack:
             try:
@@ -142,10 +154,10 @@ def artifact_json(artifacts: Path, name: str, filename: str, notes: list[str]) -
             except UNREADABLE as error:
                 notes.append(f"{label}: unreadable artifact ({type(error).__name__})")
                 continue
-            parsed += _parse_entries(label, filename, [
+            parsed += [(entry_label, payload, artifact_id) for entry_label, payload in _parse_entries(label, filename, [
                 (m.filename, m.file_size if m.compress_type in SAFE_COMPRESSION else -1, partial(_read_member, bundle, m))
                 for m in members
-            ], notes)
+            ], notes)]
     if loose:
         entries = []
         for path in loose:
@@ -154,28 +166,65 @@ def artifact_json(artifacts: Path, name: str, filename: str, notes: list[str]) -
             except OSError:
                 size = -1
             entries.append((path.relative_to(folder).as_posix(), size, path.read_bytes))
-        parsed += _parse_entries(name, filename, entries, notes)
+        parsed += [(label, payload, "") for label, payload in _parse_entries(name, filename, entries, notes)]
     return parsed
 
 
-def _same_run(payload: dict[str, Any], event: RunEvent, label: str, notes: list[str]) -> bool:
-    # Count only this attempt. Results kept from an earlier attempt of the run are
-    # reported but not counted, since a re-run job may have stopped before uploading.
+def _tsv_rows(path: str, width: int) -> list[list[str]]:
+    if not path:
+        return []
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return []
+    return [fields for line in text.splitlines() if len(fields := line.split("\t")) == width]
+
+
+def kept_artifacts(event: RunEvent, jobs_file: str, artifacts_file: str) -> set[tuple[str, str]]:
+    """(name, artifact ID) of artifacts uploaded by jobs this attempt kept from an earlier attempt.
+
+    A partial re-run lists the jobs it did not repeat under the new attempt with their old
+    times, so they started before this attempt did. Their artifact was created while they ran.
+    `jobs_file` holds `job, started_at, completed_at` and `artifacts_file` holds
+    `name, id, size, created_at, flag` rows from the GitHub API, tab separated.
+    """
+    if not TIMESTAMP.fullmatch(event.started_at):
+        return set()
+    windows = {
+        job: (started, completed) for job, started, completed in _tsv_rows(jobs_file, 3)
+        if job in ARTIFACT_JOB.values() and TIMESTAMP.fullmatch(started) and TIMESTAMP.fullmatch(completed)
+        and started < event.started_at
+    }
+    kept = set()
+    for name, artifact_id, _size, created, _flag in _tsv_rows(artifacts_file, 5):
+        window = windows.get(ARTIFACT_JOB.get(name, ""))
+        if window and _is_int(artifact_id) and TIMESTAMP.fullmatch(created) and window[0] <= created <= window[1]:
+            kept.add((name, artifact_id))
+    return kept
+
+
+def _same_run(payload: dict[str, Any], event: RunEvent, label: str, notes: list[str], kept: bool = False) -> bool:
+    # Count this attempt, and an earlier attempt only for an artifact of a job this attempt kept.
+    # Other results of an earlier attempt are reported but not counted, since a re-run job may
+    # have stopped before uploading.
     run_id, attempt = _clip(payload.get("run_id", ""), 40), _clip(payload.get("run_attempt", ""), 10)
     if (run_id, attempt) == (event.run_id, event.run_attempt):
         return True
     if run_id == event.run_id and _is_int(attempt) and int(attempt) < int(event.run_attempt):
+        if kept:
+            notes.append(f"{label}: counted from attempt {attempt} (job not re-run)")
+            return True
         notes.append(f"{label}: not counted (results from attempt {attempt})")
     else:
         notes.append(f"{label}: skipped (run {run_id or '?'} attempt {attempt or '?'} does not match this run)")
     return False
 
 
-def _artifact_cases(payload: Any, event: RunEvent, label: str, notes: list[str]) -> list[tuple[str, str]]:
+def _artifact_cases(payload: Any, event: RunEvent, label: str, notes: list[str], kept: bool) -> list[tuple[str, str]]:
     if not isinstance(payload, dict) or not isinstance(payload.get("cases"), list):
         notes.append(f"{label}: skipped (no cases list)")
         return []
-    if not _same_run(payload, event, label, notes):
+    if not _same_run(payload, event, label, notes, kept):
         return []
     found = []
     for index, case in enumerate(payload["cases"], start=1):
@@ -187,30 +236,34 @@ def _artifact_cases(payload: Any, event: RunEvent, label: str, notes: list[str])
     return found
 
 
-def collect_results(artifacts: Path, event: RunEvent) -> tuple[dict[str, dict[str, str]], dict[str, list[str]]]:
+def collect_results(
+    artifacts: Path, event: RunEvent, kept: ArtifactKeys = frozenset(),
+) -> tuple[dict[str, dict[str, str]], dict[str, list[str]]]:
     statuses: dict[str, dict[str, str]] = {workbook: {} for workbook in WORKBOOKS}
     notes: dict[str, list[str]] = {workbook: [] for workbook in WORKBOOKS}
     for name, workbook in ARTIFACT_WORKBOOK.items():
         payloads = artifact_json(artifacts, name, "results.json", notes[workbook])
         if payloads is None:
             notes[workbook].append(f"missing artifact {name}")
-        for label, payload in payloads or []:
-            for case_id, status in _artifact_cases(payload, event, label, notes[workbook]):
+        for label, payload, artifact_id in payloads or []:
+            for case_id, status in _artifact_cases(payload, event, label, notes[workbook], (name, artifact_id) in kept):
                 if case_id in statuses[workbook]:
                     notes[workbook].append(f"{label}: duplicate result {case_id} (worse status kept)")
                 statuses[workbook][case_id] = worse_status(statuses[workbook].get(case_id), status)
     return statuses, notes
 
 
-def load_summary(artifacts: Path, event: RunEvent, notes: list[str]) -> dict[str, Any] | None:
+def load_summary(
+    artifacts: Path, event: RunEvent, notes: list[str], kept: ArtifactKeys = frozenset(),
+) -> dict[str, Any] | None:
     payloads = artifact_json(artifacts, SUMMARY_ARTIFACT, SUMMARY_FILE, notes)
     if payloads is None:
         notes.append(f"missing artifact {SUMMARY_ARTIFACT}")
     matching = []
-    for candidate_label, candidate in payloads or []:
+    for candidate_label, candidate, artifact_id in payloads or []:
         if not isinstance(candidate, dict):
             notes.append(f"{candidate_label}: skipped (invalid structure)")
-        elif _same_run(candidate, event, candidate_label, notes):
+        elif _same_run(candidate, event, candidate_label, notes, (SUMMARY_ARTIFACT, artifact_id) in kept):
             matching.append((candidate_label, candidate))
     if len(matching) != 1:
         if matching:
@@ -224,7 +277,8 @@ def load_summary(artifacts: Path, event: RunEvent, notes: list[str]) -> dict[str
         return None
     if (
         not isinstance(expected, dict) or not expected or not all(isinstance(items, list) for items in lists)
-        or not all(isinstance(key, str) and isinstance(value, str) for key, value in expected.items())
+        # The validator gives "" when it cannot tell an ID's workbook; any other value is not a workbook.
+        or not all(isinstance(key, str) and value in (*WORKBOOKS, "") for key, value in expected.items())
         or not all(isinstance(item, str) for items in lists for item in items)
     ):
         notes.append(f"{label}: skipped (invalid structure)")
@@ -232,10 +286,10 @@ def load_summary(artifacts: Path, event: RunEvent, notes: list[str]) -> dict[str
     return {"expected": expected, "exact_ids": payload.get("exact_ids") is True, **dict(zip(("missing", "failed", "errors"), lists))}
 
 
-def build_rows(artifacts: Path, event: RunEvent) -> dict[str, list[Any]]:
-    statuses, notes = collect_results(artifacts, event)
+def build_rows(artifacts: Path, event: RunEvent, kept: ArtifactKeys = frozenset()) -> dict[str, list[Any]]:
+    statuses, notes = collect_results(artifacts, event, kept)
     shared: list[str] = []
-    summary = load_summary(artifacts, event, shared)
+    summary = load_summary(artifacts, event, shared, kept)
     expected: dict[str, str] = summary["expected"] if summary else {}
     if summary and summary["errors"]:
         shared.append(f"validation: {_clip(summary['errors'][0], 300)}")
@@ -255,8 +309,8 @@ def build_rows(artifacts: Path, event: RunEvent) -> dict[str, list[Any]]:
     # list, so a summary job that could not download every artifact never marks a result missing.
     seen = {case_id for workbook in WORKBOOKS for case_id in statuses[workbook]}
     missing_ids = sorted(set(expected) - seen)
-    if unassigned := [i for i in missing_ids if expected[i] not in WORKBOOKS]:
-        shared.append(f"missing IDs without a workbook: {', '.join(unassigned)}")
+    # A missing ID without a workbook is listed in both rows, so neither row looks complete.
+    unassigned = [i for i in missing_ids if expected[i] not in WORKBOOKS]
     rows = {}
     for workbook in WORKBOOKS:
         found = statuses[workbook]
@@ -264,7 +318,10 @@ def build_rows(artifacts: Path, event: RunEvent) -> dict[str, list[Any]]:
         # Like the validator, an expected ID that did not pass (for example Skipped) also fails.
         failed = {i for i, status in found.items() if status in {"Failed", "Blocked"} or (i in expected and status != "Passed")}
         own = notes[workbook]
-        missing = NO_SUMMARY if summary is None else ", ".join(i for i in missing_ids if expected[i] == workbook)
+        missing = NO_SUMMARY if summary is None else "; ".join(filter(None, [
+            ", ".join(i for i in missing_ids if expected[i] == workbook),
+            f"unknown workbook: {', '.join(unassigned)}" if unassigned else "",
+        ]))
         row = [
             event.started_at, event.source(), event.head_sha, event.run_id, event.run_attempt, event.conclusion,
             *counts, ", ".join(sorted(failed)), missing, "; ".join(dict.fromkeys([*own, *shared])),
@@ -307,7 +364,10 @@ def write_rows(client: Any, sheets: Mapping[str, Mapping[str, Any]], rows: Mappi
 def run_history(artifacts: Path, event: RunEvent, *, write: bool, client: Any = None) -> list[str]:
     if event.conclusion == "cancelled":
         return [f"Skipped cancelled run {event.run_id} attempt {event.run_attempt}; nothing written."]
-    rows = build_rows(artifacts, event)
+    # The workflow lists this attempt's jobs and the run's artifacts from the GitHub API, so the
+    # results of jobs a partial re-run kept count as they did for the testcase gate.
+    kept = kept_artifacts(event, os.getenv("AGRIVISION_RUN_JOBS_FILE", ""), os.getenv("AGRIVISION_RUN_ARTIFACTS_FILE", ""))
+    rows = build_rows(artifacts, event, kept)
     if not write:
         return [json.dumps({"workbook": workbook, "row": row}, ensure_ascii=False) for workbook, row in rows.items()]
     if os.getenv("AGRIVISION_WRITE_SHEETS", "").lower() != "true":
