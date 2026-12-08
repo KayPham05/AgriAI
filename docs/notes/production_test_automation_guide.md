@@ -27,6 +27,7 @@ Dữ liệu xác nhận trực tiếp từ hệ thống Google Sheets của dự
   - Cột K: Result (Passed / Failed / Blocked / Not run)
   - Cột L: Execution (Auto / Manual / N/A)
   - Cột M: Note / Evidence (Bằng chứng thực thi, mã run_id, stderr nếu có lỗi)
+  - Cột N: Bug ID (nhập tay key Jira, sync không ghi; header thêm khi rollout B8)
 
 ### 1.2. Sheet 2: Testcase Screen
 - Workbook đồng bộ — [Testcase Screen](https://docs.google.com/spreadsheets/d/1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ/edit#gid=0).
@@ -44,8 +45,11 @@ Dữ liệu xác nhận trực tiếp từ hệ thống Google Sheets của dự
   - Cột I: Testing result Chrome (Passed / Failed / Blocked / Not run)
   - Cột J: Execution (Auto / Manual / N/A)
   - Cột K: Remarks (Bằng chứng, lỗi và ghi chú)
+  - Cột L: Bug ID (nhập tay key Jira, sync không ghi; header thêm khi rollout B8)
 
 Workbook Viewpoint cũ được giữ làm tài liệu lịch sử bên ngoài phạm vi sync.
+
+Khi rollout (B8 của [kế hoạch AGRI-145](../plans/AGRI-145-bug-reporting-plan.md)), mỗi workbook có thêm hai tab được bảo vệ, sync không bao giờ ghi: `Bug List` (nhập tay từ Jira, 11 cột `A:K`, header dòng 5) và `Run History` (writer chỉ thêm dòng, xem mục 5). Luồng báo lỗi và cách nhập `Bug ID`, `Bug List` nằm ở [TESTING.md](../../TESTING.md) §13.1.
 
 ---
 
@@ -207,7 +211,7 @@ Developer không cần quyền ghi vào Google Sheets và không cần file Serv
 - `test-result-summary`: download artifact, validate đủ `RUN-api`, `RUN-screen`, `RUN-playwright`, `API-HEALTH-01`, `API-PRED-GUEST-01`; Failed/Blocked làm job fail. Các ID bắt buộc phải có trạng thái Passed. Bước này luôn ghi tóm tắt kết quả (ID kỳ vọng theo workbook, ID thiếu, ID fail, lỗi) và upload artifact `testcase-result-summary` với `if: always()`.
 - `sheets-sync`: chỉ chạy sau summary thành công trên push `main` khi bật `AGRIVISION_WRITE_SHEETS`; có concurrency lock, import artifact hiện tại rồi mới `sync --sheets`.
 
-Workflow riêng `.github/workflows/testcase-run-history.yml` chạy theo `workflow_run` sau mỗi lượt Testcase workflow, cả PR lẫn `main`. Workflow dùng code của nhánh mặc định và environment `testcase-sheets`, chỉ có quyền `actions: read`, `contents: read`. Writer thêm một dòng vào tab `Run History` của mỗi workbook theo khóa `(Run ID, Attempt)` và bỏ qua lượt `cancelled`. Mặc định workflow chỉ in dòng sẽ ghi vào job summary; chỉ ghi Sheets khi biến repo `AGRIVISION_WRITE_RUN_HISTORY` là `true`. Tab và header phải được tạo tay trước, theo [README của tool](../../tools/testcase-workflow/README.md#run-history). Workflow này chỉ chạy sau khi file đã có trên `main`.
+Workflow riêng `.github/workflows/testcase-run-history.yml` chạy theo `workflow_run` sau mỗi lượt Testcase workflow: PR, push `main` và lượt chạy tay trên bất kỳ nhánh nào. Workflow dùng code của nhánh mặc định và environment `testcase-sheets`, chỉ có quyền `actions: read`, `contents: read`. Writer thêm một dòng vào tab `Run History` của mỗi workbook theo khóa `(Run ID, Attempt)` và bỏ qua lượt `cancelled`. Mặc định workflow chỉ in dòng sẽ ghi vào job summary; chỉ ghi Sheets khi biến repo `AGRIVISION_WRITE_RUN_HISTORY` là `true`. Tab và header phải được tạo tay trước, theo [README của tool](../../tools/testcase-workflow/README.md#run-history). Workflow này chỉ chạy sau khi file đã có trên `main`.
 
 Mọi test job upload result với `if: ${{ always() }}`. Hợp đồng artifact là `results.json` do wrapper tạo, gồm `run_id`, job, testcase ID, status, exit code, duration và evidence. Không dùng ví dụ raw `dotnet test` hoặc raw `vitest` làm nguồn kết quả cho Sheets.
 
