@@ -32,12 +32,11 @@ describe('NotificationShortcutPopover (AGRI-192)', () => {
     jest.useRealTimers();
   });
 
-  it('renders unread count, items, and wires mark-read / dismiss / close actions', async () => {
+  it('renders unread count, items, hides delete-all, and wires read / open-all / close actions', async () => {
     const onClose = jest.fn();
     const onOpenAll = jest.fn();
     const onSelectItem = jest.fn();
     const onMarkAllRead = jest.fn();
-    const onDismissAll = jest.fn();
 
     await render(
       <NotificationShortcutPopover
@@ -49,23 +48,20 @@ describe('NotificationShortcutPopover (AGRI-192)', () => {
         onOpenAll={onOpenAll}
         onSelectItem={onSelectItem}
         onMarkAllRead={onMarkAllRead}
-        onDismissAll={onDismissAll}
       />,
     );
 
     expect(screen.getByText('Thông báo')).toBeTruthy();
     expect(screen.getByText('1 mới')).toBeTruthy();
     expect(screen.getByText('Đạo ôn lá trên Ruộng lúa OM18 có độ tin cậy thấp.')).toBeTruthy();
-    expect(screen.getByText(/Tài khoản ·/)).toBeTruthy();
+    expect(screen.queryByText('Tài khoản của bạn đã được khôi phục thành công.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Xóa tất cả' })).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: /Đạo ôn lá/ }));
     expect(onSelectItem).toHaveBeenCalledWith(SAMPLE_ITEMS[0]);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Đọc tất cả' }));
     expect(onMarkAllRead).toHaveBeenCalledTimes(1);
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Xóa tất cả' }));
-    expect(onDismissAll).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Xem tất cả' }));
     expect(onOpenAll).toHaveBeenCalledTimes(1);

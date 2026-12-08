@@ -9,6 +9,7 @@ import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
 import { DiagnosisDraftProvider } from '@/features/diagnosis/diagnosisDraft';
+import { TabsSwipeLockProvider } from '@/features/notifications/TabsSwipeLockContext';
 import { theme } from '@/theme/tokens';
 import { RouteBackGesture } from '@/components/navigation/SwipeNavigation';
 import { standaloneTabTarget } from '@/components/navigation/gesturePolicy';
@@ -53,6 +54,7 @@ function SessionStack() {
       <Stack.Screen name="profiles/index" />
       <Stack.Screen name="profiles/editor" />
       <Stack.Screen name="profiles/[id]" />
+      <Stack.Screen name="notifications" />
       <Stack.Screen name="gallery" />
     </Stack>
   );
@@ -76,9 +78,11 @@ export default function RootLayout() {
     <GluestackUIProvider mode="light">
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        <StartupSessionProvider>
-          <SessionExperience />
-        </StartupSessionProvider>
+        <TabsSwipeLockProvider>
+          <StartupSessionProvider>
+            <SessionExperience />
+          </StartupSessionProvider>
+        </TabsSwipeLockProvider>
       </SafeAreaProvider>
     </GluestackUIProvider>
   );

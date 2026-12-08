@@ -4,6 +4,7 @@ import { Animated, Easing, Keyboard, PanResponder, StyleSheet, View } from 'reac
 
 import { navigateAdjacentTab, type SwipeDirection, type TabNavigation } from '@/components/navigation/gesturePolicy';
 import { TabGestureBar } from '@/components/navigation/TabGestureBar';
+import { useTabsSwipeLock } from '@/features/notifications/TabsSwipeLockContext';
 
 const SWIPE_EDGE_GUARD = 24;
 const SWIPE_MIN_DX = 44;
@@ -12,6 +13,7 @@ const SWIPE_VELOCITY_MIN_DX = 20;
 const SILKY_EASING = Easing.bezier(0.16, 1, 0.3, 1);
 
 export default function TabsLayout() {
+  const { locked } = useTabsSwipeLock();
   const controllerRef = useRef<TabNavigation | null>(null);
   const startX = useRef<number | null>(null);
   const multipleTouches = useRef(false);
@@ -23,12 +25,13 @@ export default function TabsLayout() {
       PanResponder.create({
         onStartShouldSetPanResponder: () => false,
         onStartShouldSetPanResponderCapture: (event) => {
+          if (locked) return false;
           startX.current = event.nativeEvent.pageX;
           multipleTouches.current = event.nativeEvent.touches.length > 1;
           return false;
         },
         onMoveShouldSetPanResponder: (_evt, gesture) => {
-          if (multipleTouches.current || gesture.numberActiveTouches !== 1) return false;
+          if (locked || multipleTouches.current || gesture.numberActiveTouches !== 1) return false;
           const originX = startX.current ?? gesture.x0;
           if (originX <= SWIPE_EDGE_GUARD) return false;
           return Math.abs(gesture.dx) > 16 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.6;
@@ -37,7 +40,7 @@ export default function TabsLayout() {
           if (gesture.numberActiveTouches > 1) multipleTouches.current = true;
         },
         onPanResponderMove: (_evt, gesture) => {
-          if (multipleTouches.current) return;
+          if (locked || multipleTouches.current) return;
           const clamped = Math.max(-120, Math.min(120, gesture.dx));
           dragX.setValue(clamped);
         },
@@ -53,7 +56,7 @@ export default function TabsLayout() {
             useNativeDriver: true,
           }).start();
 
-          if (multipleTouches.current) return;
+          if (locked || multipleTouches.current) return;
           const direction: SwipeDirection | null = swipedLeft ? 'next' : swipedRight ? 'previous' : null;
           if (direction && controllerRef.current) {
             Keyboard.dismiss();
@@ -70,7 +73,7 @@ export default function TabsLayout() {
           }).start();
         },
       }),
-    [dragX],
+    [dragX, locked],
   );
 
   const dragTranslateX = dragX.interpolate({

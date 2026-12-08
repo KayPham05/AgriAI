@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
   Easing,
   Image,
   Modal,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,8 +32,8 @@ export interface NotificationShortcutPopoverProps {
   onOpenAll?: () => void;
   onRetry?: () => void;
   onSelectItem?: (item: NotificationItem) => void;
+  onSwipeMarkRead?: (item: NotificationItem) => void;
   onMarkAllRead?: () => void;
-  onDismissAll?: () => void;
 }
 
 function formatKindLabel(kind: string): string {
@@ -57,6 +58,117 @@ function formatShortDate(raw: string): string {
   return `${day}/${month}/${parsed.getFullYear()}`;
 }
 
+/** Swipeable shortcut row: tap to open in Notifications screen, swipe horizontally to mark read. */
+function SwipeableShortcutRow({
+  item,
+  onSelect,
+  onSwipeRead,
+}: {
+  item: NotificationItem;
+  onSelect?: (item: NotificationItem) => void;
+  onSwipeRead?: (item: NotificationItem) => void;
+}) {
+  const isUnread = !item.readAt;
+  const isWarning = isWarningKind(item.kind);
+  const timeLabel = isUnread
+    ? formatShortDate(item.createdAt)
+    : `${formatShortDate(item.createdAt)} · Đã đọc`;
+
+  const [translateX] = useState(() => new Animated.Value(0));
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_evt, gesture) =>
+          isUnread && Boolean(onSwipeRead) && Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4,
+        onPanResponderMove: (_evt, gesture) => {
+          const clamped = Math.max(-90, Math.min(90, gesture.dx));
+          translateX.setValue(clamped);
+        },
+        onPanResponderRelease: (_evt, gesture) => {
+          const triggered = Math.abs(gesture.dx) >= 48 || (Math.abs(gesture.vx) > 0.35 && Math.abs(gesture.dx) >= 24);
+          if (triggered && isUnread && onSwipeRead) {
+            onSwipeRead(item);
+          }
+          Animated.spring(translateX, {
+            toValue: 0,
+            tension: 200,
+            friction: 18,
+            useNativeDriver: true,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(translateX, {
+            toValue: 0,
+            tension: 200,
+            friction: 18,
+            useNativeDriver: true,
+          }).start();
+        },
+      }),
+    [isUnread, item, onSwipeRead, translateX],
+  );
+
+  return (
+    <Box className="relative overflow-hidden rounded-[14px]">
+      {isUnread && (
+        <Box className="absolute inset-0 bg-secondary flex-row items-center justify-between px-3 rounded-[14px]">
+          <Text size="2xs" bold className="text-primary">
+            ✓ Đã đọc
+          </Text>
+          <Text size="2xs" bold className="text-primary">
+            ✓ Đã đọc
+          </Text>
+        </Box>
+      )}
+      <Animated.View style={{ transform: [{ translateX }] }} {...panResponder.panHandlers}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${formatKindLabel(item.kind)}: ${item.message}`}
+          onPress={() => onSelect?.(item)}
+          className={`flex-row items-center gap-2.5 p-2.5 rounded-[14px] ${
+            isUnread ? 'bg-muted active:bg-secondary' : 'bg-card active:bg-muted'
+          }`}
+        >
+          <Box
+            className={`w-9 h-9 rounded-[10px] items-center justify-center ${
+              isWarning && isUnread ? 'bg-warning-muted' : 'bg-muted'
+            }`}
+          >
+            <Text
+              size="xs"
+              bold
+              className={
+                isWarning && isUnread
+                  ? 'text-warning'
+                  : isUnread
+                    ? 'text-primary'
+                    : 'text-muted-foreground'
+              }
+            >
+              {isWarning ? '!' : isUnread ? 'AI' : '✓'}
+            </Text>
+          </Box>
+          <VStack space="xs" className="flex-1">
+            <Text
+              size="xs"
+              bold={isUnread}
+              numberOfLines={2}
+              className={isUnread ? 'text-foreground' : 'text-muted-foreground'}
+            >
+              {item.message}
+            </Text>
+            <Text size="2xs" className="text-muted-foreground">
+              {`${formatKindLabel(item.kind)} · ${timeLabel}`}
+            </Text>
+          </VStack>
+          {isUnread && <Box className="w-2 h-2 rounded-full bg-primary" />}
+        </Pressable>
+      </Animated.View>
+    </Box>
+  );
+}
+
 /** Floating Zalo/Messenger-style notification shortcut popover anchored to the top-right bell. */
 export function NotificationShortcutPopover({
   visible,
@@ -69,8 +181,8 @@ export function NotificationShortcutPopover({
   onOpenAll,
   onRetry,
   onSelectItem,
+  onSwipeMarkRead,
   onMarkAllRead,
-  onDismissAll,
 }: NotificationShortcutPopoverProps) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -117,6 +229,8 @@ export function NotificationShortcutPopover({
     inputRange: [0, 1],
     outputRange: [-110, 0],
   });
+
+  const unreadItems = items.filter((item) => !item.readAt);
 
   if (!visible) return null;
 
@@ -234,7 +348,7 @@ export function NotificationShortcutPopover({
                 </Pressable>
               )}
             </VStack>
-          ) : items.length === 0 ? (
+          ) : unreadItems.length === 0 ? (
             <VStack space="xs" className="items-center py-6">
               <Text size="sm" bold className="text-foreground">
                 Chưa có thông báo mới
@@ -246,58 +360,14 @@ export function NotificationShortcutPopover({
           ) : (
             <ScrollView style={styles.listScroll} showsVerticalScrollIndicator={false}>
               <VStack space="xs">
-                {items.slice(0, 6).map((item) => {
-                  const isUnread = !item.readAt;
-                  const isWarning = isWarningKind(item.kind);
-                  const timeLabel = isUnread
-                    ? formatShortDate(item.createdAt)
-                    : `${formatShortDate(item.createdAt)} · Đã đọc`;
-                  return (
-                    <Pressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${formatKindLabel(item.kind)}: ${item.message}`}
-                      onPress={() => onSelectItem?.(item)}
-                      className={`flex-row items-center gap-2.5 p-2.5 rounded-[14px] ${
-                        isUnread ? 'bg-muted/75 active:bg-muted' : 'bg-card active:bg-muted'
-                      }`}
-                    >
-                      <Box
-                        className={`w-9 h-9 rounded-[10px] items-center justify-center ${
-                          isWarning && isUnread ? 'bg-warning-muted' : 'bg-muted'
-                        }`}
-                      >
-                        <Text
-                          size="xs"
-                          bold
-                          className={
-                            isWarning && isUnread
-                              ? 'text-warning'
-                              : isUnread
-                                ? 'text-primary'
-                                : 'text-muted-foreground'
-                          }
-                        >
-                          {isWarning ? '!' : isUnread ? 'AI' : '✓'}
-                        </Text>
-                      </Box>
-                      <VStack space="xs" className="flex-1">
-                        <Text
-                          size="xs"
-                          bold={isUnread}
-                          numberOfLines={2}
-                          className={isUnread ? 'text-foreground' : 'text-muted-foreground'}
-                        >
-                          {item.message}
-                        </Text>
-                        <Text size="2xs" className="text-muted-foreground">
-                          {`${formatKindLabel(item.kind)} · ${timeLabel}`}
-                        </Text>
-                      </VStack>
-                      {isUnread && <Box className="w-2 h-2 rounded-full bg-primary" />}
-                    </Pressable>
-                  );
-                })}
+                {unreadItems.slice(0, 6).map((item) => (
+                  <SwipeableShortcutRow
+                    key={item.id}
+                    item={item}
+                    onSelect={onSelectItem}
+                    onSwipeRead={onSwipeMarkRead}
+                  />
+                ))}
               </VStack>
             </ScrollView>
           )}
@@ -305,46 +375,31 @@ export function NotificationShortcutPopover({
           <Box className="h-px bg-border" />
 
           <HStack className="items-center justify-between pt-0.5">
-            {items.length > 0 && onDismissAll ? (
+            {onOpenAll ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Xóa tất cả"
+                accessibilityLabel="Xem tất cả"
                 disabled={busy}
-                onPress={onDismissAll}
-                className="py-1.5 px-2 rounded-full active:bg-muted"
+                onPress={onOpenAll}
+                className="py-1.5 px-2.5 rounded-full active:bg-muted"
               >
-                <Text size="xs" className="text-muted-foreground">
-                  Xóa tất cả
+                <Text size="xs" bold className="text-primary">
+                  Xem tất cả
                 </Text>
               </Pressable>
             ) : (
               <Box />
             )}
-            <HStack space="xs" className="items-center">
-              {onOpenAll && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Xem tất cả"
-                  disabled={busy}
-                  onPress={onOpenAll}
-                  className="py-1.5 px-2.5 rounded-full active:bg-muted"
-                >
-                  <Text size="xs" bold className="text-primary">
-                    Xem tất cả
-                  </Text>
-                </Pressable>
-              )}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Đóng"
-                onPress={onClose}
-                className="py-1.5 px-3 rounded-full active:bg-muted"
-              >
-                <Text size="xs" bold className="text-muted-foreground">
-                  Đóng
-                </Text>
-              </Pressable>
-            </HStack>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Đóng"
+              onPress={onClose}
+              className="py-1.5 px-3 rounded-full active:bg-muted"
+            >
+              <Text size="xs" bold className="text-muted-foreground">
+                Đóng
+              </Text>
+            </Pressable>
           </HStack>
         </Animated.View>
       </Box>

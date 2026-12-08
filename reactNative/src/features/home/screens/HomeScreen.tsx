@@ -13,6 +13,7 @@ import { ScrollView } from '@/components/ui/scroll-view';
 import { StatePanel } from '@/components/ui/StatePanel';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
+import type { HomeWeatherState } from '@/features/home/fetchGardenWeather';
 import type { RecentPredictionItem } from '@/features/home/fetchRecentPredictions';
 import { theme } from '@/theme/tokens';
 
@@ -25,6 +26,7 @@ export interface HomeScreenProps {
   isAuthenticated: boolean;
   fullName?: string;
   history?: HomeHistoryState;
+  weather?: HomeWeatherState;
   onDiagnose: () => void;
   onLogin?: () => void;
   onCatalog?: () => void;
@@ -34,6 +36,7 @@ export interface HomeScreenProps {
   unreadNotificationCount?: number;
   onSelectPrediction?: (id: string) => void;
   onRetryHistory?: () => void;
+  onRefreshWeather?: () => void;
 }
 
 const LOW_CONFIDENCE_THRESHOLD = 0.8;
@@ -92,6 +95,7 @@ export function HomeScreen({
   isAuthenticated,
   fullName,
   history = { status: 'loaded', items: [] },
+  weather,
   onDiagnose,
   onLogin,
   onCatalog,
@@ -101,6 +105,7 @@ export function HomeScreen({
   unreadNotificationCount = 0,
   onSelectPrediction,
   onRetryHistory,
+  onRefreshWeather,
 }: HomeScreenProps) {
   const greeting = isAuthenticated && fullName?.trim() ? `Chào ${fullName.trim()}` : 'Chào bạn';
   const unavailableHint = 'Chức năng đang được chuẩn bị.';
@@ -183,6 +188,79 @@ export function HomeScreen({
               </Pressable>
             </Box>
           </Box>
+
+          {weather && (
+            <Card variant="outline" size="md" className="rounded-[18px]">
+              {weather.status === 'loading' ? (
+                <HStack space="md" className="items-center justify-between">
+                  <VStack space="xs" className="flex-1">
+                    <Text size="sm" bold className="text-foreground">
+                      Thời tiết & Tưới nước
+                    </Text>
+                    <Text size="xs" className="text-muted-foreground">
+                      Đang cập nhật thời tiết vườn...
+                    </Text>
+                  </VStack>
+                  <Badge action="info" size="sm">
+                    <BadgeText>Đang tải</BadgeText>
+                  </Badge>
+                </HStack>
+              ) : weather.status === 'error' ? (
+                <HStack space="md" className="items-center justify-between">
+                  <VStack space="xs" className="flex-1">
+                    <Text size="sm" bold className="text-foreground">
+                      Nhắc nhở tưới nước
+                    </Text>
+                    <Text size="xs" className="text-muted-foreground">
+                      Không tải được thời tiết. Hãy kiểm tra độ ẩm đất trước khi tưới.
+                    </Text>
+                  </VStack>
+                  {onRefreshWeather && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Làm mới thời tiết"
+                      onPress={onRefreshWeather}
+                      className="px-3 py-1.5 rounded-full bg-secondary active:bg-muted"
+                    >
+                      <Text size="xs" bold className="text-primary">
+                        Thử lại
+                      </Text>
+                    </Pressable>
+                  )}
+                </HStack>
+              ) : (
+                <VStack space="sm">
+                  <HStack space="md" className="items-center justify-between">
+                    <HStack space="sm" className="items-center flex-1">
+                      <Box className="w-11 h-11 rounded-xl bg-muted items-center justify-center">
+                        <Text accessible={false} size="lg">
+                          {weather.data.weatherLabel === 'Có mưa'
+                            ? '🌧️'
+                            : weather.data.weatherLabel === 'Có mây'
+                              ? '⛅'
+                              : '☀️'}
+                        </Text>
+                      </Box>
+                      <VStack className="flex-1">
+                        <Text size="md" bold className="text-foreground">
+                          {`${weather.data.temperatureC}°C · ${weather.data.weatherLabel}`}
+                        </Text>
+                        <Text size="xs" className="text-muted-foreground">
+                          {`Độ ẩm ${weather.data.humidityPercent}%`}
+                        </Text>
+                      </VStack>
+                    </HStack>
+                    <Badge action={weather.data.wateringTone} size="md">
+                      <BadgeText>{weather.data.wateringBadge}</BadgeText>
+                    </Badge>
+                  </HStack>
+                  <Text size="xs" className="text-muted-foreground">
+                    {weather.data.wateringReminder}
+                  </Text>
+                </VStack>
+              )}
+            </Card>
+          )}
 
           <HStack space="md">
             {isAuthenticated && (

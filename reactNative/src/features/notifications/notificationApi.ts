@@ -53,3 +53,12 @@ export async function markNotificationRead(id: string, deps: AccountDependencies
     return response.status === 204 ? { kind: 'updated' } as const : unavailable;
   });
 }
+
+export async function dismissNotification(id: string, deps: AccountDependencies): Promise<{ kind: 'updated' } | AccountFailure> {
+  if (!guid.test(id)) return unavailable;
+  return authorized(deps, async ({ request }) => {
+    const response = await request(`/api/users/notifications/${encodeURIComponent(id)}`, 'DELETE');
+    if (response.status === 401) return { kind: 'expired' } as const;
+    return response.status === 204 ? { kind: 'updated' } as const : unavailable;
+  });
+}

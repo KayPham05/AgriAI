@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AccountFailure } from '@/features/account/accountApi';
 import { useStartupSession } from '@/features/auth/StartupSession';
+import { fetchGardenWeather, type HomeWeatherState } from '@/features/home/fetchGardenWeather';
 import { fetchRecentPredictions } from '@/features/home/fetchRecentPredictions';
 import { HomeScreen, type HomeHistoryState } from '@/features/home/screens/HomeScreen';
 import { NotificationShortcutPopover } from '@/features/notifications/components/NotificationShortcutPopover';
@@ -13,14 +14,18 @@ import {
   updateAllNotifications,
   type NotificationItem,
 } from '@/features/notifications/notificationApi';
+import { useTabsSwipeLock } from '@/features/notifications/TabsSwipeLockContext';
 import { sessionToken } from '@/lib/storage/sessionToken';
 
 export default function HomeTabRoute() {
   const { session, clearSession } = useStartupSession();
+  const { setLocked: setSwipeLocked } = useTabsSwipeLock();
   const isUser = session.status === 'user';
   const userId = session.status === 'user' ? session.userId : null;
   const [history, setHistory] = useState<HomeHistoryState>({ status: 'loading' });
   const [retryTick, setRetryTick] = useState(0);
+  const [weather, setWeather] = useState<HomeWeatherState>({ status: 'loading' });
+  const [weatherTick, setWeatherTick] = useState(0);
 
   const [notifOwner, setNotifOwner] = useState<string | null>(userId);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -40,12 +45,29 @@ export default function HomeTabRoute() {
   }
 
   useEffect(() => {
+    setSwipeLocked(notifOpen);
+    return () => setSwipeLocked(false);
+  }, [notifOpen, setSwipeLocked]);
+
+  useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       notifRequest.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    if (!isUser) return;
+    const controller = new AbortController();
+    void fetchGardenWeather({
+      request: globalThis.fetch,
+      signal: controller.signal,
+    }).then((result) => {
+      if (!controller.signal.aborted) setWeather(result);
+    });
+    return () => controller.abort();
+  }, [isUser, weatherTick]);
 
   useEffect(() => {
     if (!isUser) return;
@@ -126,7 +148,7 @@ export default function HomeTabRoute() {
     router.push('/notifications');
   }
 
-  async function handleSelectNotification(item: NotificationItem) {
+  async function markItemReadInPopover(item: NotificationItem) {
     if (item.readAt || notifBusy) return;
     const previous = notifItems;
     const nowIso = new Date().toISOString();
@@ -145,6 +167,12 @@ export default function HomeTabRoute() {
     if (!(await handleAuthFailure(result))) {
       setNotifMutationError('Không thể cập nhật thông báo. Vui lòng thử lại.');
     }
+  }
+
+  function handleSelectNotification(item: NotificationItem) {
+    setNotifOpen(false);
+    void markItemReadInPopover(item);
+    router.push({ pathname: '/notifications', params: { openId: item.id } });
   }
 
   async function handleMarkAllRead() {
@@ -171,39 +199,13 @@ export default function HomeTabRoute() {
     }
   }
 
-  async function handleDismissAll() {
-    if (notifBusy) return;
-    const previous = notifItems;
-    setNotifBusy(true);
-    setNotifMutationError(null);
-    setNotifItems([]);
-    try {
-      const result = await updateAllNotifications(true, {
-        ...sessionToken,
-        request: fetch,
-        apiOrigin: process.env.EXPO_PUBLIC_API_URL,
-        allowHttp: __DEV__,
-      });
-      if (!mounted.current) return;
-      if (result.kind === 'updated') {
-        setNotifOpen(false);
-        return;
-      }
-      setNotifItems(previous);
-      if (!(await handleAuthFailure(result))) {
-        setNotifMutationError('Không thể xóa thông báo. Vui lòng thử lại.');
-      }
-    } finally {
-      if (mounted.current) setNotifBusy(false);
-    }
-  }
-
   return (
     <>
       <HomeScreen
         isAuthenticated={isUser}
         fullName={session.status === 'user' ? session.fullName : undefined}
         history={history}
+        weather={isUser ? weather : undefined}
         onDiagnose={() => router.push('/(tabs)/diagnosis')}
         onCatalog={() => router.push('/(tabs)/catalog')}
         onHistory={() => router.push('/(tabs)/history')}
@@ -213,6 +215,10 @@ export default function HomeTabRoute() {
         onSelectPrediction={(id) => router.push({ pathname: '/prediction/[id]', params: { id } })}
         onLogin={() => router.push({ pathname: '/login', params: { returnTo: '/(tabs)/home' } })}
         onRetryHistory={handleRetry}
+        onRefreshWeather={() => {
+          setWeather({ status: 'loading' });
+          setWeatherTick((prev) => prev + 1);
+        }}
       />
       {isUser && (
         <NotificationShortcutPopover
@@ -229,9 +235,9 @@ export default function HomeTabRoute() {
             setNotifMutationError(null);
             loadLatestNotifications();
           }}
-          onSelectItem={(item) => void handleSelectNotification(item)}
+          onSelectItem={handleSelectNotification}
+          onSwipeMarkRead={(item) => void markItemReadInPopover(item)}
           onMarkAllRead={() => void handleMarkAllRead()}
-          onDismissAll={() => void handleDismissAll()}
         />
       )}
     </>
