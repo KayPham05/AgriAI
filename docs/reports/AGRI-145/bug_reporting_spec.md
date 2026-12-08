@@ -132,6 +132,7 @@
 | 12 | Code của S3, S4 và S7 nằm ở PR nào (D4)? | **#95**, sau khi dọn ở B2: B4 (S7), B5 (S3) và B6 (S4) làm trên #95, đúng bảng chia PR ở mục 3 của kế hoạch. Chốt ngày 2026-12-07. |
 | 13 | Giữ hay gỡ tài liệu và ảnh nghiệm thu Bug Log (D17)? | **Giữ** [tài liệu nghiệm thu](bug_reporting_acceptance.md) và hai ảnh, ghi rõ đã gác và đó là dữ liệu mô phỏng. B2 dựng lại #95 từ `main`, không đưa code của `fc948ac` vào. Chốt ngày 2026-12-08. |
 | 14 | Các điểm còn mở của B6 (D12, D13, D18, D19 trong [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md#6-mâu-thuẫn-thiếu-bằng-chứng-và-điểm-cần-quyết-định))? | **Theo đề xuất của kế hoạch.** Tab `Run History` và header tạo tay một lần, writer báo lỗi khi thiếu và không tự tạo. `test-result-summary` luôn cố ghi và upload tóm tắt validator (artifact `testcase-result-summary`), lỗi ghi hoặc upload chỉ cảnh báo và không chặn gate; thiếu tóm tắt thì không suy ra ID thiếu. Biến repo `AGRIVISION_WRITE_RUN_HISTORY` bật ghi, mặc định chỉ in dòng sẽ ghi. Chấp nhận rủi ro trùng dòng khi chạy lại cùng khóa đồng thời và báo trong job summary. Chốt ngày 2026-12-08. |
+| 15 | Các điểm còn mở của B5 (D8–D11 trong [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md#6-mâu-thuẫn-thiếu-bằng-chứng-và-điểm-cần-quyết-định))? | **Theo lựa chọn của người dùng.** `Status` trong `Bug List` ghi đúng tên trạng thái trên Jira, link dạng `https://phamtan.atlassian.net/browse/AGRI-XXX` (D8). `Bug List` có 11 cột `A:K`, header dòng 5, dữ liệu từ dòng 6 (D9). `Bug ID` nằm ở cột trống đầu tiên ngoài vùng map: `N` trên tab chi tiết API, `L` trên tab chi tiết Screen, header dòng 13 (D10). `COUNTIFS` đặt ở dòng 2–3 của chính tab `Bug List`, không đổi `summary.py` (D11). Chốt ngày 2026-12-08. |
 
 Việc còn mở: người tạo và người được giao các Jira Bug do nhóm quyết định. Repo chỉ ghi key sau khi issue đã tồn tại.
 
@@ -149,7 +150,7 @@ Việc còn mở: người tạo và người được giao các Jira Bug do nh�
 
 ## 5. Tiêu chí nghiệm thu đích
 
-- [ ] Ít nhất một bug thật đi đủ chu trình: Jira Bug → lượt chạy `Failed` có trên `Run History` → PR sửa có label `bug` kèm mục Bug → retest `Passed` → `Bug List` ở trạng thái `Closed` với đủ link.
+- [ ] Ít nhất một bug thật đi đủ chu trình: Jira Bug → lượt chạy `Failed` có trên `Run History` → PR sửa có label `bug` kèm mục Bug → retest `Passed` → `Bug List` ở trạng thái đóng của Jira, ghi đúng tên trên Jira (D8, ví dụ `Closed` hoặc `Done`), với đủ link.
 - [ ] Mỗi workbook chính có `Bug List` chứa bug thật. `Run History` có ít nhất một lượt `Failed` trên PR, kèm lượt retest `Passed` của cùng PR.
 - [ ] Sync không ghi đè `Bug List`, còn `Run History` chỉ được thêm dòng. Có test trong `test_sheets_sync.py`, và `test_config_contracts.py` kiểm `reserved_tabs`.
 - [ ] Mọi PR sửa bug sau rollout đều khai báo `Bug fix`, có label `bug`, key Jira và mục Bug đầy đủ. Check nhận diện cả tiêu đề `fix:`/`fix(scope):` và chạy lại khi sửa tiêu đề/body hoặc thêm/gỡ label.

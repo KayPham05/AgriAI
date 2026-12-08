@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-145-bug-reporting` | **Pull request:** [PR #95](https://github.com/KayPham05/AgriAI/pull/95) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — B2, B4 và bản sửa test Kestrel đã push, CI đạt trên `8512cdd`. B6 (`Run History`) đã xong trên nhánh, chờ CI trên head mới; tiếp theo B5, sửa mô tả #95 và 1 approval theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md). Jira chưa xác minh.
+- **Next / Blocker** — B2, B4, bản sửa Kestrel, B6 và B5 nằm trên #95; CI đạt trên `58c6bf4`, chờ CI trên head mới. Tiếp theo: sửa mô tả #95, Codex review toàn PR, 1 approval, rồi B8 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) khi được cho phép. Jira chưa xác minh.
 
 ## Log
 
@@ -552,6 +552,12 @@
 - **Changed** — `workflow.py run-history` và workflow `testcase-run-history.yml` (`workflow_run`, code nhánh mặc định, `testcase-sheets`, chỉ quyền đọc). Workflow tải zip giới hạn, không giải nén; tải lỗi thì dừng trước khi ghi. Mỗi workbook nhận một dòng RAW cho mỗi `(Run ID, Attempt)`, chỉ tính kết quả cùng attempt. Missing IDs là ID `expected` của summary chưa có kết quả cùng attempt; Failed IDs gồm `Failed`/`Blocked` và ID `expected` khác `Passed`. Ô chữ được che dữ liệu nhạy cảm, `Notes` ≤ 400 ký tự. `validate_results.py --summary-out` (ghi summary theo kiểu best effort); `redact_sensitive()` thêm JWT và mật khẩu. Ghi Sheets chỉ khi `AGRIVISION_WRITE_RUN_HISTORY=true`. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Verified** — `compileall`, unittest **187/187**, `.github/scripts` **43/43**; dry-run cô lập 128 unchanged (baseline `8512cdd`, `607b2e7`); dry-run writer trên artifact run `47931182583` cho API 87, Screen 44; mô phỏng bước tải; mutation; `git diff --check`; Codex review 8 vòng, vòng cuối không còn finding. Unrun: `actionlint`, `workflow_run` thật (sau merge), ghi Sheets thật, `dotnet test`, Vitest, Playwright.
 - **Remaining** — CI trên head mới. Sau merge: tạo tab `Run History` với header và bật biến repo. B5, sửa mô tả #95.
+
+### [2026-12-08 10:43 +07:00] Cột `Bug ID` và tab `Bug List` (B5, S3)
+
+- **Changed** — `Bug ID` nhập tay ở `N` (API) và `L` (Screen), header dòng 13. `TESTING.md` §13.1 mô tả luồng Jira → `Bug List` → PR `bug` → retest. `Bug List` có 11 cột `A:K`, `COUNTIFS` ở dòng 2–3. Tài liệu đã cập nhật ở README của tool và hướng dẫn vận hành. Thêm hai test giữ `Bug ID`. Chốt D8–D11. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — `compileall`, unittest **187/187** (một lần lỗi chập chờn ở test khóa tiến trình có sẵn, chạy lại đạt), `.github/scripts` **43/43**; dry-run cô lập 128 unchanged; mutation; CI `58c6bf4` đạt (`47978628856`, `47978629011`, `47978629008`); dry-run writer trên run `47978629011` cho 131 ID kỳ vọng, API 87, Screen 44, không thiếu ID; Codex review 3 vòng. Unrun: B8, ghi Sheets thật, `dotnet test`, Vitest, Playwright.
+- **Remaining** — CI trên head mới, sửa mô tả #95, Codex review toàn PR, 1 approval; B8 cần cho phép riêng.
 
 ## Còn lại
 
