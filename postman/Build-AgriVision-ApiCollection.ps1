@@ -12,6 +12,35 @@ function U([string]$s) {
     return [System.Text.RegularExpressions.Regex]::Unescape($s)
 }
 
+function Format-JsonString([string]$value) {
+    $escaped = $value.Replace('\', '\\').Replace('"', '\"').Replace("`r", '\r').Replace("`n", '\n').Replace("`t", '\t')
+    return "`"$escaped`""
+}
+
+function Format-BodyJson($obj) {
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $lines.Add('{')
+    $keys = @($obj.Keys)
+    for ($i = 0; $i -lt $keys.Count; $i++) {
+        $k = [string]$keys[$i]
+        $v = $obj[$k]
+        $comma = if ($i -lt ($keys.Count - 1)) { ',' } else { '' }
+        if ($v -is [bool]) {
+            $rendered = if ($v) { 'true' } else { 'false' }
+        }
+        elseif ($v -is [System.Array] -or ($v -is [System.Collections.IList])) {
+            $items = @($v | ForEach-Object { Format-JsonString ([string]$_) })
+            $rendered = '[' + ($items -join ', ') + ']'
+        }
+        else {
+            $rendered = Format-JsonString ([string]$v)
+        }
+        $lines.Add("  $(Format-JsonString $k): $rendered$comma")
+    }
+    $lines.Add('}')
+    return ($lines -join "`n")
+}
+
 $collectionVariables = @(
     @{ key = 'base_url'; value = 'http://localhost:5080' },
     @{ key = 'enable_r2_tests'; value = 'false' },
@@ -1976,7 +2005,7 @@ function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [str
             $headers.Add([ordered]@{ key = 'Content-Type'; value = 'application/json' })
             $request.body = [ordered]@{
                 mode = 'raw'
-                raw = ($body | ConvertTo-Json -Depth 5)
+                raw = (Format-BodyJson $body)
                 options = [ordered]@{ raw = [ordered]@{ language = 'json' } }
             }
         }

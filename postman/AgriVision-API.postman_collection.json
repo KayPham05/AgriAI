@@ -515,7 +515,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"email\":  \"{{admin_email}}\",\r\n    \"password\":  \"{{admin_password}}\"\r\n}",
+                                                                   "raw":  "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -628,7 +628,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{adminTwoFactorLoginChallengeId}}\",\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
+                                                                   "raw":  "{\n  \"challengeId\": \"{{adminTwoFactorLoginChallengeId}}\",\n  \"code\": \"{{verificationCode}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -758,7 +758,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"fullName\":  \"Postman User\",\r\n    \"email\":  \"{{login_email}}\",\r\n    \"password\":  \"{{login_password}}\"\r\n}",
+                                                                   "raw":  "{\n  \"fullName\": \"Postman User\",\n  \"email\": \"{{login_email}}\",\n  \"password\": \"{{login_password}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -889,7 +889,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"email\":  \"{{login_email}}\",\r\n    \"password\":  \"{{login_password}}\"\r\n}",
+                                                                   "raw":  "{\n  \"email\": \"{{login_email}}\",\n  \"password\": \"{{login_password}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1011,7 +1011,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{userTwoFactorLoginChallengeId}}\",\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
+                                                                   "raw":  "{\n  \"challengeId\": \"{{userTwoFactorLoginChallengeId}}\",\n  \"code\": \"{{verificationCode}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1361,7 +1361,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"fullName\":  \"{{userUpdatedFullName}}\"\r\n}",
+                                                                   "raw":  "{\n  \"fullName\": \"{{userUpdatedFullName}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1553,7 +1553,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"name\":  \"{{plantFixtureName}}\",\r\n    \"vietnameseName\":  \"Cà chua mẫu Postman\",\r\n    \"scientificName\":  \"Solanum lycopersicum\",\r\n    \"description\":  \"Initial plant created for run {{fixtureRunId}}\",\r\n    \"category\":  \"Cây ăn trái\"\r\n}",
+                                                                   "raw":  "{\n  \"name\": \"{{plantFixtureName}}\",\n  \"vietnameseName\": \"Cà chua mẫu Postman\",\n  \"scientificName\": \"Solanum lycopersicum\",\n  \"description\": \"Initial plant created for run {{fixtureRunId}}\",\n  \"category\": \"Cây ăn trái\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1782,7 +1782,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"name\":  \"{{plantUpdatedName}}\",\r\n    \"vietnameseName\":  \"Cà chua mẫu Postman (Updated)\",\r\n    \"scientificName\":  \"Solanum lycopersicum L.\",\r\n    \"description\":  \"Updated plant description for run {{fixtureRunId}}\",\r\n    \"isActive\":  true,\r\n    \"category\":  \"Khác\"\r\n}",
+                                                                   "raw":  "{\n  \"name\": \"{{plantUpdatedName}}\",\n  \"vietnameseName\": \"Cà chua mẫu Postman (Updated)\",\n  \"scientificName\": \"Solanum lycopersicum L.\",\n  \"description\": \"Updated plant description for run {{fixtureRunId}}\",\n  \"isActive\": true,\n  \"category\": \"Khác\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1957,7 +1957,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"name\":  \"{{diseaseFixtureName}}\",\r\n    \"vietnameseName\":  \"Bệnh mẫu Postman\",\r\n    \"description\":  \"Initial disease created for run {{fixtureRunId}}\",\r\n    \"symptoms\":  \"Initial leaf spots\",\r\n    \"treatment\":  \"Initial recommended treatment\",\r\n    \"prevention\":  \"Initial field sanitation\",\r\n    \"conditionType\":  \"Disease\"\r\n}",
+                                                                   "raw":  "{\n  \"name\": \"{{diseaseFixtureName}}\",\n  \"vietnameseName\": \"Bệnh mẫu Postman\",\n  \"description\": \"Initial disease created for run {{fixtureRunId}}\",\n  \"symptoms\": \"Initial leaf spots\",\n  \"treatment\": \"Initial recommended treatment\",\n  \"prevention\": \"Initial field sanitation\",\n  \"conditionType\": \"Disease\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -2186,7 +2186,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"name\":  \"{{diseaseUpdatedName}}\",\r\n    \"vietnameseName\":  \"Bệnh mẫu Postman (Updated)\",\r\n    \"description\":  \"Updated disease description for run {{fixtureRunId}}\",\r\n    \"symptoms\":  \"Updated symptoms\",\r\n    \"treatment\":  \"Updated treatment\",\r\n    \"prevention\":  \"Updated prevention\",\r\n    \"isActive\":  true,\r\n    \"conditionType\":  \"Disease\"\r\n}",
+                                                                   "raw":  "{\n  \"name\": \"{{diseaseUpdatedName}}\",\n  \"vietnameseName\": \"Bệnh mẫu Postman (Updated)\",\n  \"description\": \"Updated disease description for run {{fixtureRunId}}\",\n  \"symptoms\": \"Updated symptoms\",\n  \"treatment\": \"Updated treatment\",\n  \"prevention\": \"Updated prevention\",\n  \"isActive\": true,\n  \"conditionType\": \"Disease\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -2363,7 +2363,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"isContentApproved\":  true\r\n}",
+                                                                   "raw":  "{\n  \"isContentApproved\": true\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -2465,7 +2465,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"plantId\":  \"{{plantId}}\",\r\n    \"diseaseId\":  \"{{diseaseId}}\"\r\n}",
+                                                                   "raw":  "{\n  \"plantId\": \"{{plantId}}\",\n  \"diseaseId\": \"{{diseaseId}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -2748,7 +2748,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"isActive\":  true\r\n}",
+                                                                   "raw":  "{\n  \"isActive\": true\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -2847,7 +2847,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"productName\":  \"{{medicineFixtureName}}\",\r\n    \"activeIngredient\":  \"Mancozeb 80%\",\r\n    \"targetUse\":  \"Initial tomato fungal leaf spot\",\r\n    \"sourceUrl\":  \"https://example.com/medicine-source\",\r\n    \"safetyWarning\":  \"Wear protective gear when spraying\",\r\n    \"labelReference\":  \"Label ref #001\"\r\n}",
+                                                                   "raw":  "{\n  \"productName\": \"{{medicineFixtureName}}\",\n  \"activeIngredient\": \"Mancozeb 80%\",\n  \"targetUse\": \"Initial tomato fungal leaf spot\",\n  \"sourceUrl\": \"https://example.com/medicine-source\",\n  \"safetyWarning\": \"Wear protective gear when spraying\",\n  \"labelReference\": \"Label ref #001\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -3139,7 +3139,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"productName\":  \"{{medicineUpdatedName}}\",\r\n    \"activeIngredient\":  \"Azoxystrobin 25%\",\r\n    \"targetUse\":  \"Updated tomato fungal target use\",\r\n    \"sourceUrl\":  \"https://example.com/medicine-source-updated\",\r\n    \"safetyWarning\":  \"Updated safety warning\",\r\n    \"labelReference\":  \"Label ref #002\"\r\n}",
+                                                                   "raw":  "{\n  \"productName\": \"{{medicineUpdatedName}}\",\n  \"activeIngredient\": \"Azoxystrobin 25%\",\n  \"targetUse\": \"Updated tomato fungal target use\",\n  \"sourceUrl\": \"https://example.com/medicine-source-updated\",\n  \"safetyWarning\": \"Updated safety warning\",\n  \"labelReference\": \"Label ref #002\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -3327,7 +3327,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"isApproved\":  true,\r\n    \"isPublic\":  true,\r\n    \"isActive\":  true\r\n}",
+                                                                   "raw":  "{\n  \"isApproved\": true,\n  \"isPublic\": true,\n  \"isActive\": true\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -3425,7 +3425,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"labelDirections\":  \"Follow label dosage and safety interval\",\r\n    \"isApproved\":  true\r\n}",
+                                                                   "raw":  "{\n  \"labelDirections\": \"Follow label dosage and safety interval\",\n  \"isApproved\": true\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -3525,7 +3525,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"title\":  \"{{knowledgeDocTitle}}\",\r\n    \"content\":  \"Initial tomato disease management guide for run {{fixtureRunId}}.\",\r\n    \"sourceUrl\":  \"https://example.com/knowledge-source\",\r\n    \"plantDiseaseIds\":  [\r\n                            \"{{plantDiseaseId}}\"\r\n                        ]\r\n}",
+                                                                   "raw":  "{\n  \"title\": \"{{knowledgeDocTitle}}\",\n  \"content\": \"Initial tomato disease management guide for run {{fixtureRunId}}.\",\n  \"sourceUrl\": \"https://example.com/knowledge-source\",\n  \"plantDiseaseIds\": [\"{{plantDiseaseId}}\"]\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -3818,7 +3818,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"title\":  \"{{knowledgeDocUpdatedTitle}}\",\r\n    \"content\":  \"Updated tomato disease management guide for run {{fixtureRunId}}.\",\r\n    \"sourceUrl\":  \"https://example.com/knowledge-source-updated\",\r\n    \"plantDiseaseIds\":  [\r\n                            \"{{plantDiseaseId}}\"\r\n                        ]\r\n}",
+                                                                   "raw":  "{\n  \"title\": \"{{knowledgeDocUpdatedTitle}}\",\n  \"content\": \"Updated tomato disease management guide for run {{fixtureRunId}}.\",\n  \"sourceUrl\": \"https://example.com/knowledge-source-updated\",\n  \"plantDiseaseIds\": [\"{{plantDiseaseId}}\"]\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -4007,7 +4007,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"isApproved\":  true,\r\n    \"isPublic\":  true,\r\n    \"isActive\":  true\r\n}",
+                                                                   "raw":  "{\n  \"isApproved\": true,\n  \"isPublic\": true,\n  \"isActive\": true\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -4422,7 +4422,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"name\":  \"{{profileFixtureName}}\",\r\n    \"description\":  \"Initial profile for run {{fixtureRunId}}\"\r\n}",
+                                                                   "raw":  "{\n  \"name\": \"{{profileFixtureName}}\",\n  \"description\": \"Initial profile for run {{fixtureRunId}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -4696,7 +4696,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"name\":  \"{{profileUpdatedName}}\",\r\n    \"description\":  \"Updated profile for run {{fixtureRunId}}\"\r\n}",
+                                                                   "raw":  "{\n  \"name\": \"{{profileUpdatedName}}\",\n  \"description\": \"Updated profile for run {{fixtureRunId}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -5448,7 +5448,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"message\":  \"{{warningMessageMarker}}\"\r\n}",
+                                                                   "raw":  "{\n  \"message\": \"{{warningMessageMarker}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -6660,7 +6660,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"guestToken\":  \"{{guestToken}}\"\r\n}",
+                                                                   "raw":  "{\n  \"guestToken\": \"{{guestToken}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -7037,7 +7037,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"agriculturalProfileId\":  \"{{agriculturalProfileId}}\"\r\n}",
+                                                                   "raw":  "{\n  \"agriculturalProfileId\": \"{{agriculturalProfileId}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -7308,7 +7308,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"message\":  \"{{warningMessageMarker}}\"\r\n}",
+                                                                   "raw":  "{\n  \"message\": \"{{warningMessageMarker}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -8512,7 +8512,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"isActive\":  false,\r\n    \"reason\":  \"Postman local status test\"\r\n}",
+                                                                   "raw":  "{\n  \"isActive\": false,\n  \"reason\": \"Postman local status test\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -8619,7 +8619,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"role\":  \"Admin\"\r\n}",
+                                                                   "raw":  "{\n  \"role\": \"Admin\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -8731,7 +8731,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"role\":  \"User\"\r\n}",
+                                                                   "raw":  "{\n  \"role\": \"User\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -10411,7 +10411,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"email\":  \"{{admin_email}}\",\r\n    \"password\":  \"{{admin_password}}\"\r\n}",
+                                                                   "raw":  "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -10524,7 +10524,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{adminTwoFactorLoginChallengeId}}\",\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
+                                                                   "raw":  "{\n  \"challengeId\": \"{{adminTwoFactorLoginChallengeId}}\",\n  \"code\": \"{{verificationCode}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -11342,7 +11342,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"fullName\":  \"Postman User\",\r\n    \"email\":  \"{{login_email}}\",\r\n    \"password\":  \"{{login_password}}\"\r\n}",
+                                                                   "raw":  "{\n  \"fullName\": \"Postman User\",\n  \"email\": \"{{login_email}}\",\n  \"password\": \"{{login_password}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -11548,7 +11548,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{userTwoFactorSetupChallengeId}}\"\r\n}",
+                                                                   "raw":  "{\n  \"challengeId\": \"{{userTwoFactorSetupChallengeId}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -11658,7 +11658,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{userTwoFactorSetupChallengeId}}\",\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
+                                                                   "raw":  "{\n  \"challengeId\": \"{{userTwoFactorSetupChallengeId}}\",\n  \"code\": \"{{verificationCode}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -11790,7 +11790,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"email\":  \"{{login_email}}\",\r\n    \"password\":  \"{{standaloneCurrentPassword}}\"\r\n}",
+                                                                   "raw":  "{\n  \"email\": \"{{login_email}}\",\n  \"password\": \"{{standaloneCurrentPassword}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -11879,7 +11879,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{userTwoFactorLoginChallengeId}}\"\r\n}",
+                                                                   "raw":  "{\n  \"challengeId\": \"{{userTwoFactorLoginChallengeId}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -12001,7 +12001,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{userTwoFactorLoginChallengeId}}\",\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
+                                                                   "raw":  "{\n  \"challengeId\": \"{{userTwoFactorLoginChallengeId}}\",\n  \"code\": \"{{verificationCode}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -12191,7 +12191,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{passwordChangeChallengeId}}\"\r\n}",
+                                                                   "raw":  "{\n  \"challengeId\": \"{{passwordChangeChallengeId}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -12301,7 +12301,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"currentPassword\":  \"{{standaloneCurrentPassword}}\",\r\n    \"newPassword\":  \"{{new_password}}\",\r\n    \"confirmPassword\":  \"{{new_password}}\",\r\n    \"verificationChallengeId\":  \"{{passwordChangeChallengeId}}\",\r\n    \"verificationCode\":  \"{{verificationCode}}\"\r\n}",
+                                                                   "raw":  "{\n  \"currentPassword\": \"{{standaloneCurrentPassword}}\",\n  \"newPassword\": \"{{new_password}}\",\n  \"confirmPassword\": \"{{new_password}}\",\n  \"verificationChallengeId\": \"{{passwordChangeChallengeId}}\",\n  \"verificationCode\": \"{{verificationCode}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -12433,7 +12433,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"email\":  \"{{login_email}}\",\r\n    \"password\":  \"{{standaloneCurrentPassword}}\"\r\n}",
+                                                                   "raw":  "{\n  \"email\": \"{{login_email}}\",\n  \"password\": \"{{standaloneCurrentPassword}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -12555,7 +12555,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{userTwoFactorLoginChallengeId}}\",\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
+                                                                   "raw":  "{\n  \"challengeId\": \"{{userTwoFactorLoginChallengeId}}\",\n  \"code\": \"{{verificationCode}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -12612,7 +12612,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"email\":  \"{{login_email}}\"\r\n}",
+                                                                   "raw":  "{\n  \"email\": \"{{login_email}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -12699,7 +12699,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
+                                                                   "raw":  "{\n  \"code\": \"{{verificationCode}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -12795,7 +12795,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"code\":  \"{{verificationCode}}\",\r\n    \"password\":  \"{{reset_password}}\"\r\n}",
+                                                                   "raw":  "{\n  \"code\": \"{{verificationCode}}\",\n  \"password\": \"{{reset_password}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -12927,7 +12927,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"email\":  \"{{login_email}}\",\r\n    \"password\":  \"{{standaloneCurrentPassword}}\"\r\n}",
+                                                                   "raw":  "{\n  \"email\": \"{{login_email}}\",\n  \"password\": \"{{standaloneCurrentPassword}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -13049,7 +13049,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"challengeId\":  \"{{userTwoFactorLoginChallengeId}}\",\r\n    \"code\":  \"{{verificationCode}}\"\r\n}",
+                                                                   "raw":  "{\n  \"challengeId\": \"{{userTwoFactorLoginChallengeId}}\",\n  \"code\": \"{{verificationCode}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -13196,7 +13196,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\r\n    \"credential\":  \"replace-with-google-id-token\"\r\n}",
+                                                                   "raw":  "{\n  \"credential\": \"replace-with-google-id-token\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
