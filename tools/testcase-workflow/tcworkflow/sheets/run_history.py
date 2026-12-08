@@ -55,6 +55,9 @@ MAX_NOTES_CHARS = 400
 SAFE_COMPRESSION = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
 UNREADABLE = (OSError, ValueError, EOFError, RuntimeError, NotImplementedError, zipfile.BadZipFile, zlib.error)
 ENV_PREFIX = "AGRIVISION_RUN_"
+# Only runs whose jobs ran to the end get a row. A run waiting for approval (action_required)
+# keeps its run ID and attempt once approved, so a row written for it would block the real one.
+RECORDED_CONCLUSIONS = frozenset({"success", "failure", "timed_out"})
 
 
 def _is_int(text: str) -> bool:
@@ -362,8 +365,8 @@ def write_rows(client: Any, sheets: Mapping[str, Mapping[str, Any]], rows: Mappi
 
 
 def run_history(artifacts: Path, event: RunEvent, *, write: bool, client: Any = None) -> list[str]:
-    if event.conclusion == "cancelled":
-        return [f"Skipped cancelled run {event.run_id} attempt {event.run_attempt}; nothing written."]
+    if event.conclusion not in RECORDED_CONCLUSIONS:
+        return [f"Skipped {_clip(event.conclusion, 40)} run {event.run_id} attempt {event.run_attempt}; nothing written."]
     # The workflow lists this attempt's jobs and the run's artifacts from the GitHub API, so the
     # results of jobs a partial re-run kept count as they did for the testcase gate.
     kept = kept_artifacts(event, os.getenv("AGRIVISION_RUN_JOBS_FILE", ""), os.getenv("AGRIVISION_RUN_ARTIFACTS_FILE", ""))

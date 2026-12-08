@@ -199,11 +199,18 @@ class RunHistoryTests(unittest.TestCase):
         self.write()
         self.assertEqual([row[3] for row in self.books.rows("screen")], ["101", "202"])
 
-    def test_cancelled_run_is_skipped_without_reading_or_writing(self):
-        report = self.write(event(conclusion="cancelled"))
-        self.assertEqual(report, ["Skipped cancelled run 101 attempt 1; nothing written."])
-        self.assertEqual(self.books.get_log, [])
-        self.assertEqual(self.books.rows("api"), [])
+    def test_runs_whose_jobs_did_not_finish_are_skipped_without_reading_or_writing(self):
+        # A run that waits for approval keeps its run ID and attempt once approved, so a row
+        # written now would make the writer skip the real results later.
+        passing_run(self.root)
+        for conclusion in ("cancelled", "action_required", "skipped", "stale", "startup_failure", "neutral"):
+            with self.subTest(conclusion):
+                report = self.write(event(conclusion=conclusion))
+                self.assertEqual(report, [f"Skipped {conclusion} run 101 attempt 1; nothing written."])
+                self.assertEqual(self.books.get_log, [])
+                self.assertEqual(self.books.rows("api"), [])
+        self.write(event(conclusion="timed_out"))
+        self.assertEqual([row[5] for row in self.books.rows("api")], ["timed_out"])
 
     def test_formula_like_text_is_written_verbatim(self):
         formula = '=HYPERLINK("https://example.invalid","x")'

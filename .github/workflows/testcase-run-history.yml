@@ -18,7 +18,10 @@ jobs:
     timeout-minutes: 10
     environment: testcase-sheets
     env:
-      WRITE_ENABLED: ${{ vars.AGRIVISION_WRITE_RUN_HISTORY == 'true' && github.event.workflow_run.conclusion != 'cancelled' }}
+      # Only the conclusions the writer records (RECORDED_CONCLUSIONS in run_history.py); for any
+      # other run nothing is downloaded or decoded, and the writer only prints why it skipped.
+      RECORDED: ${{ contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion) }}
+      WRITE_ENABLED: ${{ vars.AGRIVISION_WRITE_RUN_HISTORY == 'true' && contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,7 +34,7 @@ jobs:
       # Download only the five known artifact names as zip files, capped in size and never
       # extracted; the writer reads the expected JSON members straight from each zip.
       - name: Download result artifacts of the finished run
-        if: ${{ github.event.workflow_run.conclusion != 'cancelled' }}
+        if: ${{ env.RECORDED == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}

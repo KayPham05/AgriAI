@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tcworkflow.registry.loader import load_cases, normalize_tab_name
-from tcworkflow.sheets.run_history import ARTIFACT_JOB, ARTIFACT_WORKBOOK, SUMMARY_ARTIFACT
+from tcworkflow.sheets.run_history import ARTIFACT_JOB, ARTIFACT_WORKBOOK, RECORDED_CONCLUSIONS, SUMMARY_ARTIFACT
 from tests.helpers import REPO_ROOT as ROOT, WORKFLOW_DIR
 from tests.helpers.csharp_selector import _validate_dotnet_selector_in_source
 
@@ -236,6 +236,13 @@ class ConfigContractTests(unittest.TestCase):
         for forbidden in ("pull_request_target", "concurrency", "write-all", ": write", "ref:"):
             self.assertNotIn(forbidden, workflow)
         self.assertIn("vars.AGRIVISION_WRITE_RUN_HISTORY == 'true'", workflow)
+        # Runs the writer skips download nothing and never decode the key, so they cannot fail first.
+        recorded = re.findall(r"contains\(fromJSON\('(\[[^']*\])'\), github\.event\.workflow_run\.conclusion\)", workflow)
+        self.assertEqual(len(recorded), 2, "RECORDED and WRITE_ENABLED must both use the writer's list")
+        self.assertEqual([sorted(json.loads(item)) for item in recorded], [sorted(RECORDED_CONCLUSIONS)] * 2)
+        self.assertIn("WRITE_ENABLED: ${{ vars.AGRIVISION_WRITE_RUN_HISTORY == 'true' && contains(", workflow)
+        self.assertRegex(workflow, r"- name: Download result artifacts of the finished run\n\s+if: \$\{\{ env\.RECORDED == 'true' \}\}\n")
+        self.assertNotIn("!= 'cancelled'", workflow)
         self.assertIn("RUN_ID: ${{ github.event.workflow_run.id }}", workflow)
         self.assertNotIn("download-artifact", workflow, "Download zips without extracting them")
         for name in [*ARTIFACT_WORKBOOK, SUMMARY_ARTIFACT]:
