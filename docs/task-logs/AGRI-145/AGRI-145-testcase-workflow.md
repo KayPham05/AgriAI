@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Branch:** `AGRI-145-bug-reporting` | **Pull request:** [PR #95](https://github.com/KayPham05/AgriAI/pull/95) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
+- **Owner:** kats205 | **Branch:** `AGRI-145-bug-reporting` | **Pull request:** [PR #95](https://github.com/KayPham05/AgriAI/pull/95) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — B2, B4, bản sửa Kestrel, B6 và B5 nằm trên #95; CI đạt trên `58c6bf4`, chờ CI trên head mới. Codex review toàn PR đã xong (11 vòng). Tiếp theo: sửa mô tả #95, 1 approval, rồi B8 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) khi được cho phép. Jira chưa xác minh.
+- **Next / Blocker** — B2, B4, bản sửa Kestrel, B6 và B5 nằm trên #95; CI và Testcase workflow đạt trên head `e7a6887`. Codex review toàn PR đã xong (11 vòng); bản sửa Run History khi chạy lại một phần đã push, chờ CI. Tiếp theo: CI trên head mới, 1 approval, rồi B8 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) khi được cho phép. Jira chưa xác minh.
 
 ## Log
 
@@ -564,6 +564,18 @@
 - **Changed** — Gate và publish chỉ tải `testcase-*-results`. Summary có `exact_ids`. Writer chỉ tải artifact từ lúc attempt bắt đầu, lấy 5 cái cũ nhất mỗi tên; câu "5 artifact mới nhất" trong mục B6 không còn đúng. Redact quét tuyến tính, che thêm khóa có dấu ngoặc và YAML block, chạy hai lần vẫn ra cùng kết quả. B8 bước 4 theo D18: lượt đầu chỉ in, đối chiếu xong mới bật ghi; thứ tự này thay cho mục Remaining của B6. Sửa đặc tả S2, README gốc, hướng dẫn vận hành và các mục cũ của báo cáo. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Verified** — `compileall`, unittest **191/191**, `.github/scripts` **43/43**, dry-run cô lập không đổi (128 ca), `git diff --check`, 0 link gãy mới, fuzz JWT và fuzz chạy hai lần không lệch. Codex review toàn PR 11 vòng, vòng 11 không còn finding. Unrun: jq local, actionlint, CI trên head mới, `workflow_run` thật, ghi Sheets thật.
 - **Remaining** — CI trên head mới, sửa mô tả #95, 1 approval; B8 cần cho phép riêng.
+
+### [2026-12-08 12:44 +07:00] CI đạt trên head `e7a6887`
+
+- **Changed** — Chỉ tài liệu: tick hai ô CI trong mô tả #95, làm mới dòng trạng thái. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — CI `47995937646` đạt 7/7 job, Testcase `47995937697` đạt 7 job (`sheets-sync` skipped), cùng attempt 1 trên `e7a6887`. Unrun: jq local, actionlint, `workflow_run` thật, ghi Sheets thật, `dotnet test`, Vitest và Playwright local (dựa vào CI).
+- **Remaining** — 1 approval cho #95; B8 cần cho phép riêng. Yêu cầu chạy CI Ubuntu trong mục Còn lại (run `43570450037`) đã cũ: hai run trên thay cho yêu cầu đó ở head `e7a6887`.
+
+### [2026-12-08 13:21 +07:00] Sửa sau Codex review: Run History khi chạy lại một phần
+
+- **Changed** — Writer tính kết quả của job mà lượt chạy lại một phần giữ từ attempt cũ (gate cũng tính), dựa trên danh sách job và artifact từ API; chỉ tính artifact tạo trong khoảng chạy của job đó. Workflow sắp artifact theo thời gian tạo. Summary có workbook lạ bị bỏ qua; ID thiếu không rõ workbook hiện ở cả hai dòng. Thêm `Owner`. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — RED rồi GREEN; `compileall`, unittest **193/193**, `.github/scripts` **43/43**, dry-run cô lập giống từng byte, 7/7 mutation; mô phỏng bước tải trên 3 run thật và 5 ca offline; Codex 2 vòng, vòng 2 NO NEW FINDINGS. Unrun: actionlint, `workflow_run` thật, writer trên artifact thật, ghi Sheets thật, CI trên bản sửa.
+- **Remaining** — CI trên head mới; 1 approval cho #95; B8 cần cho phép riêng.
 
 ## Còn lại
 
