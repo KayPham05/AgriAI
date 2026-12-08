@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { theme } from '@/theme/tokens';
@@ -13,9 +13,9 @@ type BrowseCategory = 'plants' | 'diseases';
 
 const tiles = [
   { id: 'diseases', title: 'Bệnh và tình trạng', subtitle: 'Triệu chứng và cách chăm sóc',
-    icon: require('../../../../assets/shell/bug.png'), tint: theme.introduction.accent },
+    icon: require('../../../../assets/shell/bug.png'), tint: theme.colors.primary },
   { id: 'documents', title: 'Tài liệu', subtitle: 'Hướng dẫn và kiến thức',
-    icon: require('../../../../assets/shell/tab-catalog.png'), tint: theme.catalog.documentAccent },
+    icon: require('../../../../assets/shell/tab-catalog.png'), tint: theme.colors.primary },
 ] as const;
 const searchCategories = [
   { id: 'plants', title: 'Cây trồng' },
@@ -29,7 +29,6 @@ const featured = [
 ].filter(crop => availableCropIds.has(crop.id));
 const tomatoPhoto = plantReferencePhoto('tomato')?.source;
 const chevron = require('../../../../assets/shell/chevron-right.png');
-const palette = theme.introduction;
 
 type CatalogScreenProps = {
   onSelectCategory: (category: CatalogCategory) => void;
@@ -159,7 +158,7 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
                 onPress={() => onSelectCategory('medicines')}
                 style={({ pressed }) => [styles.card, styles.medicine, pressed && styles.pressed]}>
                 <View style={[styles.iconTile, styles.medicineIcon]}>
-                  <Image accessible={false} source={require('../../../../assets/shell/pill.png')} style={styles.icon} />
+                  <Image accessible={false} source={require('../../../../assets/shell/pill.png')} style={[styles.icon, { tintColor: theme.colors.primary }]} />
                 </View>
                 <View style={styles.copy}>
                   <View style={styles.medicineTitle}>
@@ -183,68 +182,66 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
   );
 }
 
-const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.canvas },
+  screen: { flex: 1, backgroundColor: theme.colors.background },
   scrollContent: { flexGrow: 1, padding: theme.spacing.control, paddingBottom: theme.spacing.xl },
   content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.sm },
-  title: { ...theme.typography.headerTitle, fontFamily: serif, color: theme.colors.text },
-  intro: { ...theme.typography.caption, color: theme.colors.text, marginBottom: theme.spacing.sm },
+  title: { ...theme.typography.headerTitle, color: theme.colors.text },
+  intro: { ...theme.typography.caption, color: theme.colors.textMuted, marginBottom: theme.spacing.sm },
   clearGlyph: { ...theme.typography.subtitle, color: theme.colors.text },
   toolbar: { flexDirection: 'row', alignItems: 'stretch', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
   stack: { flexDirection: 'column' },
   search: { flex: 1, minWidth: 0, minHeight: theme.layout.touchMin, borderRadius: theme.radius.pill, borderWidth: 1,
-    borderColor: palette.border, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center',
+    borderColor: theme.colors.border, backgroundColor: theme.colors.surface, flexDirection: 'row', alignItems: 'center',
     gap: theme.spacing.sm, paddingLeft: theme.spacing.control, paddingRight: theme.spacing.sm },
   stackedSearch: { flex: 0 },
   searchGlyph: { width: theme.spacing.md, height: theme.spacing.md },
-  searchLens: { width: theme.spacing.control, height: theme.spacing.control, borderWidth: 1.5, borderRadius: theme.radius.pill, borderColor: theme.colors.text },
-  searchHandle: { position: 'absolute', width: theme.spacing.xs, borderTopWidth: 1.5, borderColor: theme.colors.text,
+  searchLens: { width: theme.spacing.control, height: theme.spacing.control, borderWidth: 1.5, borderRadius: theme.radius.pill, borderColor: theme.colors.textMuted },
+  searchHandle: { position: 'absolute', width: theme.spacing.xs, borderTopWidth: 1.5, borderColor: theme.colors.textMuted,
     right: 0, bottom: theme.spacing.xs, transform: [{ rotate: '45deg' }] },
   searchInput: { flex: 1, minWidth: 0, minHeight: theme.layout.touchMin, ...theme.typography.caption, color: theme.colors.text, paddingVertical: theme.spacing.sm },
   clearButton: { width: theme.layout.touchMin, minHeight: theme.layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   saved: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, minHeight: theme.layout.touchMin,
-    paddingHorizontal: theme.spacing.control, backgroundColor: palette.highlight, borderColor: palette.border, borderWidth: 1, borderRadius: theme.radius.pill },
-  bookmark: { width: theme.spacing.sm, height: theme.spacing.control, backgroundColor: palette.primary,
-    borderBottomWidth: theme.spacing.xs, borderBottomColor: palette.highlight, borderLeftWidth: theme.spacing.xs, borderLeftColor: palette.primary },
+    paddingHorizontal: theme.spacing.control, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.pill },
+  bookmark: { width: theme.spacing.sm, height: theme.spacing.control, backgroundColor: theme.colors.primary,
+    borderBottomWidth: theme.spacing.xs, borderBottomColor: theme.colors.surface, borderLeftWidth: theme.spacing.xs, borderLeftColor: theme.colors.primary },
   savedText: { ...theme.typography.caption, fontWeight: '700', color: theme.colors.text },
-  savedCount: { ...theme.typography.caption, fontWeight: '700', color: palette.primary },
+  savedCount: { ...theme.typography.caption, fontWeight: '700', color: theme.colors.primary },
   list: { gap: theme.spacing.control },
-  card: { backgroundColor: palette.surface, borderColor: palette.border, borderWidth: 1, borderRadius: theme.radius.media },
+  card: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.media },
   plantCard: { padding: theme.spacing.control, paddingBottom: theme.spacing.xs },
   plantLink: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control, minHeight: theme.layout.touchMin },
   plantPhoto: { width: theme.catalog.relationPhotoSize, height: theme.catalog.relationPhotoSize, borderRadius: theme.radius.input, backgroundColor: theme.colors.surfaceMuted },
   copy: { flex: 1, minWidth: 0, gap: theme.spacing.xs },
-  featureTitle: { ...theme.typography.section, fontFamily: serif, color: theme.colors.text },
+  featureTitle: { ...theme.typography.section, color: theme.colors.text },
   categoryTitle: { ...theme.typography.label, fontWeight: '700', color: theme.colors.text },
   subtitle: { ...theme.typography.caption, color: theme.colors.textMuted },
-  chevron: { width: theme.spacing.md, height: theme.spacing.md, flexShrink: 0, tintColor: theme.colors.text },
-  tileArrow: { ...theme.typography.label, color: theme.colors.text },
+  chevron: { width: theme.spacing.md, height: theme.spacing.md, flexShrink: 0, tintColor: theme.colors.textMuted },
+  tileArrow: { ...theme.typography.label, color: theme.colors.textMuted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border, marginTop: theme.spacing.sm },
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, marginTop: theme.spacing.sm },
   chipTarget: { minHeight: theme.layout.touchMin, minWidth: theme.layout.touchMin, justifyContent: 'center', alignItems: 'center' },
   chip: { ...theme.typography.caption, paddingHorizontal: theme.spacing.sm, paddingVertical: theme.spacing.xs,
-    borderRadius: theme.radius.pill, overflow: 'hidden', backgroundColor: palette.highlight, color: palette.accent },
-  primaryChip: { backgroundColor: palette.logoSurface, color: palette.primary },
+    borderRadius: theme.radius.pill, overflow: 'hidden', backgroundColor: theme.colors.surfaceMuted, color: theme.colors.onSecondary },
+  primaryChip: { backgroundColor: theme.colors.secondary, color: theme.colors.primary },
   tiles: { flexDirection: 'row', gap: theme.spacing.control },
   tile: { flex: 1, gap: theme.spacing.control, padding: theme.spacing.md },
   stackedTile: { flex: 0 },
   tileHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconTile: { width: theme.spacing.xxl, height: theme.spacing.xxl, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: palette.secondary, borderRadius: theme.radius.input },
+    backgroundColor: theme.colors.surfaceMuted, borderRadius: theme.radius.input },
   icon: { width: theme.shell.iconSize, height: theme.shell.iconSize },
-  medicine: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control, padding: theme.spacing.md, backgroundColor: palette.highlight },
-  medicineIcon: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
+  medicine: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control, padding: theme.spacing.md, backgroundColor: theme.colors.surface },
+  medicineIcon: { backgroundColor: theme.colors.secondary, borderWidth: 1, borderColor: theme.colors.border },
   medicineTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.xs },
   availability: { ...theme.typography.caption, paddingHorizontal: theme.spacing.sm, borderRadius: theme.radius.pill,
-    overflow: 'hidden', backgroundColor: palette.secondary, color: palette.accent },
+    overflow: 'hidden', backgroundColor: theme.colors.secondary, color: theme.colors.primary },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: theme.spacing.sm, paddingTop: theme.spacing.sm },
   disclaimer: { ...theme.typography.caption, color: theme.colors.textMuted, fontStyle: 'italic', flexShrink: 1 },
-  infoIcon: { ...theme.typography.caption, color: palette.accent },
+  infoIcon: { ...theme.typography.caption, color: theme.colors.primary },
   pressed: { opacity: theme.catalog.pressedOpacity },
   searchGroup: { gap: theme.spacing.xs },
   searchResult: { minHeight: theme.layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm,
-    padding: theme.spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border },
+    padding: theme.spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
   empty: { paddingVertical: theme.spacing.lg },
 });
