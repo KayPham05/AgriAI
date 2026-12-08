@@ -60,7 +60,7 @@ $collectionVariables = @(
     @{ key = 'userTwoFactorLoginChallengeId'; value = '' },
     @{ key = 'adminTwoFactorLoginChallengeId'; value = '' },
     @{ key = 'passwordChangeChallengeId'; value = '' },
-    @{ key = 'verificationCode'; value = '00000000' },
+    @{ key = 'verificationCode'; value = '' },
     @{ key = 'guestToken'; value = '' },
     @{ key = 'avatarKey'; value = '' }
 )
@@ -164,6 +164,7 @@ function Convert-Route([string]$route, [string]$variant = '') {
 function Get-AuthMode([string]$method, [string]$route, [string]$variant = '') {
     if ($variant -eq 'guest') { return 'noauth' }
     if ($variant -eq 'auth') { return 'user' }
+    if ($variant -in @('verify-inactive-admin', 'verify-deleted-admin')) { return 'admin' }
 
     # Admin-only endpoints
     if ($route -match '^/api/admin/') { return 'admin' }
@@ -477,7 +478,7 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "  'guestSavedPredictionId', 'guestSavedPredictionImageId', 'guestSavedAdminImageId', 'guestSavedPredictionRunId',",
             "  'notificationId', 'notificationRunId', 'medicineId', 'knowledgeDocumentId',",
             "  'userTwoFactorSetupChallengeId', 'userTwoFactorLoginChallengeId', 'adminTwoFactorLoginChallengeId', 'passwordChangeChallengeId',",
-            "  'guestToken', 'avatarKey'",
+            "  'verificationCode', 'guestToken', 'avatarKey'",
             "];",
             "for (const k of resetKeys) { setVar(k, ''); }"
         ))
@@ -524,10 +525,21 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         ))
     }
 
-    # 3. Conditional 2FA completion steps: auto-skip cleanly when login already returned 200; require valid challengeId when login returned 202.
+    # 3. Conditional 2FA completion steps:
+    #    - Auto-skip cleanly when login already returned 200.
+    #    - When login returned 202, require BOTH a valid challengeId AND a real 8-digit OTP (non-empty, non-placeholder);
+    #      otherwise halt the runner cleanly (setNextRequest(null) + failing pm.test BEFORE skipRequest, because Newman v6
+    #      terminates pre-request execution immediately upon skipRequest).
     if ($method -eq 'POST' -and $route -eq '/api/auth/two-factor/login' -and $variant -eq 'admin') {
         return @(
             'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
+            'const otpRe = /^[0-9]{8}$/;',
+            "function haltAt2FA(msg) {",
+            "  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }",
+            "  pm.test('2FA OTP provided before completing login', function () { pm.expect.fail(msg); });",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+            "  throw new Error(msg);",
+            "}",
             "const runId = String(pm.variables.get('fixtureRunId') || '').trim();",
             "const adminSession = String(pm.variables.get('adminSessionRunId') || '').trim();",
             "if (runId && adminSession === runId && String(pm.variables.get('admin_auth_token') || '').trim()) {",
@@ -536,14 +548,24 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "}",
             "const ch = String(pm.variables.get('adminTwoFactorLoginChallengeId') || '').trim();",
             "if (!guidRe.test(ch)) {",
-            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
-            "  throw new Error('Blocked unsafe request: adminTwoFactorLoginChallengeId is required when Admin login returns 202.');",
+            "  haltAt2FA('Blocked unsafe request: adminTwoFactorLoginChallengeId is required when Admin login returns 202.');",
+            "}",
+            "const code = String(pm.variables.get('verificationCode') || '').trim();",
+            "if (!otpRe.test(code) || code === '00000000') {",
+            "  haltAt2FA('Stopped at 2FA OTP step: set the 8-digit email OTP for Admin challenge ' + ch + ' in verificationCode before continuing.');",
             "}"
         )
     }
     if ($method -eq 'POST' -and $route -eq '/api/auth/two-factor/login') {
         return @(
             'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
+            'const otpRe = /^[0-9]{8}$/;',
+            "function haltAt2FA(msg) {",
+            "  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }",
+            "  pm.test('2FA OTP provided before completing login', function () { pm.expect.fail(msg); });",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+            "  throw new Error(msg);",
+            "}",
             "const runId = String(pm.variables.get('fixtureRunId') || '').trim();",
             "const userSession = String(pm.variables.get('userSessionRunId') || '').trim();",
             "if (runId && userSession === runId && String(pm.variables.get('auth_token') || '').trim()) {",
@@ -552,8 +574,11 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "}",
             "const ch = String(pm.variables.get('userTwoFactorLoginChallengeId') || '').trim();",
             "if (!guidRe.test(ch)) {",
-            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
-            "  throw new Error('Blocked unsafe request: userTwoFactorLoginChallengeId is required when User login returns 202.');",
+            "  haltAt2FA('Blocked unsafe request: userTwoFactorLoginChallengeId is required when User login returns 202.');",
+            "}",
+            "const code = String(pm.variables.get('verificationCode') || '').trim();",
+            "if (!otpRe.test(code) || code === '00000000') {",
+            "  haltAt2FA('Stopped at 2FA OTP step: set the 8-digit email OTP for User challenge ' + ch + ' in verificationCode before continuing.');",
             "}"
         )
     }
@@ -562,8 +587,10 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
     $helper = @(
         'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
         "function abortRequest(msg) {",
+        "  const fullMsg = 'Blocked unsafe request: ' + msg;",
+        "  pm.test('Pre-request safety guard passed', function () { pm.expect.fail(fullMsg); });",
         "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
-        "  throw new Error('Blocked unsafe request: ' + msg);",
+        "  throw new Error(fullMsg);",
         "}",
         "function requireGuid(varName, hint) {",
         "  const raw = String(pm.variables.get(varName) || '').trim();",
@@ -722,7 +749,8 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         $needsHelper = $true
         $guards.Add("requireGuid('knowledgeDocumentId', 'create a fixture document via POST /api/admin/knowledge-documents or set knowledgeDocumentId explicitly');")
     }
-    if ($variant -in @('verify-updated', 'verify-deleted') -and $method -eq 'GET') {
+    # 10. Guard ALL GET requests with path ID/key parameters so empty IDs never fall back to parent list routes (200 false-positive) or hit malformed paths.
+    if ($method -eq 'GET') {
         if ($route -eq '/api/plants/{id:guid}') {
             $needsHelper = $true
             $guards.Add("requireGuid('plantId', 'create a fixture plant via POST /api/plants first');")
@@ -746,8 +774,32 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         }
         elseif ($route -eq '/api/predictions/{id:guid}') {
             $needsHelper = $true
-            $guards.Add("requireGuid('predictionId', 'create and delete a fixture prediction in this run');")
+            $guards.Add("requireGuid('predictionId', 'create a fixture prediction via POST /api/predictions in this run');")
             $guards.Add("requireCurrentRun('predictionRunId', 'predictionId must belong to this run');")
+        }
+        elseif ($route -eq '/api/predictions/{id:guid}/images/{imageid:guid}') {
+            $needsHelper = $true
+            $guards.Add("requireGuid('predictionId', 'create a fixture prediction via POST /api/predictions in this run');")
+            $guards.Add("requireCurrentRun('predictionRunId', 'predictionId must belong to this run');")
+            $guards.Add("requireGuid('predictionImageId', 'create a fixture prediction image via POST /api/predictions in this run');")
+        }
+        elseif ($route -eq '/api/admin/users/{id:guid}') {
+            $needsHelper = $true
+            $guards.Add("requireGuid('targetUserId', 'register a fixture user via POST /api/auth/register in this run');")
+            $guards.Add("requireCurrentRun('targetUserRunId', 'targetUserId must belong to this run');")
+        }
+        elseif ($route -eq '/api/admin/images/{id:guid}/content') {
+            $needsHelper = $true
+            $guards.Add("requireGuid('adminImageId', 'create a fixture prediction image via POST /api/predictions in this run');")
+            $guards.Add("requireCurrentRun('predictionRunId', 'adminImageId must belong to this run');")
+        }
+        elseif ($route -eq '/api/catalog/{kind}/{id:guid}/image') {
+            $needsHelper = $true
+            $guards.Add("requireGuid('catalogItemId', 'create a fixture catalog item before reading its image');")
+        }
+        elseif ($route -eq '/api/users/avatar/{*key}') {
+            $needsHelper = $true
+            $guards.Add("if (!String(pm.variables.get('avatarKey') || '').trim()) { abortRequest('avatarKey is missing (upload avatar via POST /api/users/avatar first).'); }")
         }
     }
 
@@ -770,7 +822,20 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     $lines.Add("}")
     $lines.Add("function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }")
 
-    # Verify-deleted GET checks (Medium #4): assert resource is genuinely gone (404).
+    # Verify-deleted / verify-inactive GET checks:
+    if ($variant -eq 'verify-inactive-admin') {
+        $lines.Add("pm.test('Soft-deleted plant remains visible to Admin with isActive === false', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.id).to.eql(pm.variables.get('plantId'));")
+        $lines.Add("  pm.expect(json && json.isActive).to.eql(false);")
+        $lines.Add("});")
+        return @($lines)
+    }
+    if ($variant -eq 'verify-deleted-admin') {
+        $lines.Add("pm.test('Permanently deleted resource returns 404 even for Admin', function () { pm.expect(pm.response.code).to.eql(404); });")
+        return @($lines)
+    }
     if ($variant -eq 'verify-deleted') {
         $lines.Add("pm.test('Deleted resource is no longer readable (404)', function () { pm.expect(pm.response.code).to.eql(404); });")
         return @($lines)
@@ -797,22 +862,28 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     elseif ($route -eq '/api/auth/register') {
         $lines.Add("pm.test('Register returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json) {")
-        $lines.Add("  saveVar('auth_token', json.token);")
-        $lines.Add("  saveVar('userSessionRunId', pm.variables.get('fixtureRunId'));")
-        $lines.Add("  if (json.user && json.user.id) {")
-        $lines.Add("    saveVar('userId', json.user.id);")
-        $lines.Add("    saveVar('targetUserId', json.user.id);")
-        $lines.Add("    saveVar('targetUserRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("if (pm.response.code === 200) {")
+        $lines.Add("  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);")
+        $lines.Add("  pm.test('Register returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });")
+        $lines.Add("  if (hasToken) {")
+        $lines.Add("    saveVar('auth_token', json.token);")
+        $lines.Add("    saveVar('userSessionRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("    if (json.user && json.user.id) {")
+        $lines.Add("      saveVar('userId', json.user.id);")
+        $lines.Add("      saveVar('targetUserId', json.user.id);")
+        $lines.Add("      saveVar('targetUserRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("    }")
         $lines.Add("  }")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/auth/login' -and $variant -eq 'admin') {
         $lines.Add("pm.test('Admin login returns 200 or 202 (2FA)', function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json) {")
-        $lines.Add("  pm.test('Logged-in account has Admin role', function () { pm.expect(json.user && json.user.role).to.eql('Admin'); });")
-        $lines.Add("  if (json.user && json.user.role === 'Admin') {")
+        $lines.Add("if (pm.response.code === 200) {")
+        $lines.Add("  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);")
+        $lines.Add("  pm.test('Admin login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });")
+        $lines.Add("  pm.test('Logged-in account has Admin role', function () { pm.expect(json && json.user && json.user.role).to.eql('Admin'); });")
+        $lines.Add("  if (hasToken && json.user && json.user.role === 'Admin') {")
         $lines.Add("    saveVar('admin_auth_token', json.token);")
         $lines.Add("    saveVar('adminSessionRunId', pm.variables.get('fixtureRunId'));")
         $lines.Add("    if (json.user.id) saveVar('adminUserId', json.user.id);")
@@ -820,43 +891,83 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
             $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('$nextOn200'); }")
         }
         $lines.Add("  }")
-        $lines.Add("} else if (pm.response.code === 202 && json && json.challengeId) {")
-        $lines.Add("  saveVar('adminTwoFactorLoginChallengeId', json.challengeId);")
+        $lines.Add("} else if (pm.response.code === 202) {")
+        $lines.Add("  const hasChallenge = Boolean(json && typeof json.challengeId === 'string' && json.challengeId.trim().length > 0);")
+        $lines.Add("  pm.test('Admin 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });")
+        $lines.Add("  if (hasChallenge) {")
+        $lines.Add("    saveVar('adminTwoFactorLoginChallengeId', json.challengeId);")
+        $lines.Add("    clearVar('verificationCode');")
+        $lines.Add("  }")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/auth/two-factor/login' -and $variant -eq 'admin') {
         $lines.Add("pm.test('Admin 2FA login returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json) {")
-        $lines.Add("  pm.test('2FA account has Admin role', function () { pm.expect(json.user && json.user.role).to.eql('Admin'); });")
-        $lines.Add("  if (json.user && json.user.role === 'Admin') {")
+        $lines.Add("if (pm.response.code === 200) {")
+        $lines.Add("  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);")
+        $lines.Add("  pm.test('Admin 2FA login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });")
+        $lines.Add("  pm.test('2FA account has Admin role', function () { pm.expect(json && json.user && json.user.role).to.eql('Admin'); });")
+        $lines.Add("  if (hasToken && json.user && json.user.role === 'Admin') {")
         $lines.Add("    saveVar('admin_auth_token', json.token);")
         $lines.Add("    saveVar('adminSessionRunId', pm.variables.get('fixtureRunId'));")
         $lines.Add("    if (json.user.id) saveVar('adminUserId', json.user.id);")
         $lines.Add("    clearVar('adminTwoFactorLoginChallengeId');")
+        $lines.Add("    clearVar('verificationCode');")
         $lines.Add("  }")
         $lines.Add("}")
     }
-    elseif ($route -in @('/api/auth/login', '/api/auth/google', '/api/auth/two-factor/login')) {
+    elseif ($route -eq '/api/auth/two-factor/login') {
+        $lines.Add("pm.test('User 2FA login returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("if (pm.response.code === 200) {")
+        $lines.Add("  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);")
+        $lines.Add("  pm.test('User 2FA login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });")
+        $lines.Add("  if (hasToken) {")
+        $lines.Add("    const role = json.user && json.user.role;")
+        $lines.Add("    if (role === 'Admin') {")
+        $lines.Add("      saveVar('admin_auth_token', json.token);")
+        $lines.Add("      saveVar('adminSessionRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("      if (json.user && json.user.id) saveVar('adminUserId', json.user.id);")
+        $lines.Add("    } else {")
+        $lines.Add("      saveVar('auth_token', json.token);")
+        $lines.Add("      saveVar('userSessionRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("      if (json.user && json.user.id) saveVar('userId', json.user.id);")
+        $lines.Add("      clearVar('userTwoFactorLoginChallengeId');")
+        $lines.Add("      clearVar('verificationCode');")
+        $lines.Add("    }")
+        $lines.Add("  }")
+        $lines.Add("}")
+    }
+    elseif ($route -in @('/api/auth/login', '/api/auth/google')) {
         $lines.Add("pm.test('Login returns 200 or 202 (2FA)', function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json) {")
-        $lines.Add("  const role = json.user && json.user.role;")
-        $lines.Add("  if (role === 'Admin') {")
-        $lines.Add("    saveVar('admin_auth_token', json.token);")
-        $lines.Add("    saveVar('adminSessionRunId', pm.variables.get('fixtureRunId'));")
-        $lines.Add("    if (json.user && json.user.id) saveVar('adminUserId', json.user.id);")
-        $lines.Add("  } else {")
-        $lines.Add("    saveVar('auth_token', json.token);")
-        $lines.Add("    saveVar('userSessionRunId', pm.variables.get('fixtureRunId'));")
-        $lines.Add("    if (json.user && json.user.id) saveVar('userId', json.user.id);")
-        $lines.Add("    clearVar('userTwoFactorLoginChallengeId');")
+        $lines.Add("if (pm.response.code === 200) {")
+        $lines.Add("  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);")
+        $lines.Add("  pm.test('Login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });")
+        $lines.Add("  if (hasToken) {")
+        $lines.Add("    const role = json.user && json.user.role;")
+        $lines.Add("    if (role === 'Admin') {")
+        $lines.Add("      saveVar('admin_auth_token', json.token);")
+        $lines.Add("      saveVar('adminSessionRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("      if (json.user && json.user.id) saveVar('adminUserId', json.user.id);")
+        $lines.Add("    } else {")
+        $lines.Add("      saveVar('auth_token', json.token);")
+        $lines.Add("      saveVar('userSessionRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("      if (json.user && json.user.id) saveVar('userId', json.user.id);")
+        $lines.Add("      clearVar('userTwoFactorLoginChallengeId');")
+        $lines.Add("      clearVar('verificationCode');")
         if ($nextOn200) {
-            $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('$nextOn200'); }")
+            $lines.Add("      if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('$nextOn200'); }")
         }
+        $lines.Add("    }")
         $lines.Add("  }")
-        $lines.Add("} else if (pm.response.code === 202 && json && json.challengeId) {")
-        $lines.Add("  saveVar('userTwoFactorLoginChallengeId', json.challengeId);")
+        $lines.Add("} else if (pm.response.code === 202) {")
+        $lines.Add("  const hasChallenge = Boolean(json && typeof json.challengeId === 'string' && json.challengeId.trim().length > 0);")
+        $lines.Add("  pm.test('Login 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });")
+        $lines.Add("  if (hasChallenge) {")
+        $lines.Add("    saveVar('userTwoFactorLoginChallengeId', json.challengeId);")
+        $lines.Add("    clearVar('verificationCode');")
+        $lines.Add("  }")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/auth/logout') {
@@ -1411,8 +1522,9 @@ $orderedSpecs = @(
     @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/diseases/{id:guid}'; name='GET /api/diseases/{{diseaseId}} (Verify Deleted)'; variant='verify-deleted'; helper=$true },
     @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/plants/{id:guid}' },
     @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Soft-Deleted)'; variant='verify-deleted'; helper=$true },
+    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Inactive as Admin)'; variant='verify-inactive-admin'; helper=$true },
     @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/catalog/{kind}/{id:guid}' },
-    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Permanently Deleted)'; variant='verify-deleted'; helper=$true },
+    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Permanently Deleted as Admin)'; variant='verify-deleted-admin'; helper=$true },
 
     # 10 - Standalone Scenarios (Google OAuth, 2FA Setup/Resend & Password Recovery)
     @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/register'; name='POST /api/auth/register (Standalone Scenario User)'; variant='standalone'; helper=$true },
