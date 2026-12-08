@@ -1,7 +1,11 @@
+﻿param(
+    [string]$OutputPath = ''
+)
+
 $ErrorActionPreference = 'Stop'
 
-$manifestPath = Join-Path $PSScriptRoot '..\backend\tests\AgriVision.ApiTests\Contracts\api_manifest.json'
-$outputPath = Join-Path $PSScriptRoot 'AgriVision-API.postman_collection.json'
+$manifestPath = [System.IO.Path]::Combine((Split-Path -Parent $PSScriptRoot), 'backend', 'tests', 'AgriVision.ApiTests', 'Contracts', 'api_manifest.json')
+$outputPath = if ($OutputPath) { $OutputPath } else { Join-Path $PSScriptRoot 'AgriVision-API.postman_collection.json' }
 $manifest = Get-Content $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 
 function U([string]$s) {
@@ -10,10 +14,12 @@ function U([string]$s) {
 
 $collectionVariables = @(
     @{ key = 'base_url'; value = 'http://localhost:5080' },
+    @{ key = 'enable_r2_tests'; value = 'false' },
     @{ key = 'login_email'; value = 'postman_user@example.com' },
     @{ key = 'login_password'; value = '' },
     @{ key = 'new_password'; value = '' },
     @{ key = 'reset_password'; value = '' },
+    @{ key = 'standaloneCurrentPassword'; value = '' },
     @{ key = 'admin_email'; value = 'admin@agrivision.ai' },
     @{ key = 'admin_password'; value = '' },
     @{ key = 'auth_token'; value = '' },
@@ -21,10 +27,15 @@ $collectionVariables = @(
     @{ key = 'fixtureRunId'; value = '' },
     @{ key = 'userSessionRunId'; value = '' },
     @{ key = 'adminSessionRunId'; value = '' },
+    @{ key = 'adminLoginLastStatus'; value = '' },
+    @{ key = 'userLoginLastStatus'; value = '' },
+    @{ key = 'teardownCompletedRunId'; value = '' },
+    @{ key = 'lastAbortedRunId'; value = '' },
     @{ key = 'userId'; value = '' },
     @{ key = 'adminUserId'; value = '' },
     @{ key = 'targetUserId'; value = '' },
     @{ key = 'targetUserRunId'; value = '' },
+    @{ key = 'targetUserDeactivatedRunId'; value = '' },
     @{ key = 'userUpdatedFullName'; value = '' },
     @{ key = 'warningMessageMarker'; value = '' },
     @{ key = 'warningSentRunId'; value = '' },
@@ -64,6 +75,7 @@ $collectionVariables = @(
     @{ key = 'userTwoFactorLoginChallengeId'; value = '' },
     @{ key = 'adminTwoFactorLoginChallengeId'; value = '' },
     @{ key = 'passwordChangeChallengeId'; value = '' },
+    @{ key = 'standaloneResumeTarget'; value = '' },
     @{ key = 'verificationCode'; value = '' },
     @{ key = 'guestToken'; value = '' },
     @{ key = 'avatarKey'; value = '' }
@@ -77,6 +89,12 @@ function Convert-Route([string]$route, [string]$variant = '') {
     }
     if ($variant -eq 'guest-saved-cleanup' -and $route -eq '/api/admin/images/{id:guid}') {
         return '/api/admin/images/{{guestSavedAdminImageId}}'
+    }
+    if ($variant -eq 'permanent-delete-medicine' -and $route -eq '/api/admin/catalog/{kind}/{id:guid}') {
+        return '/api/admin/catalog/medicines/{{medicineId}}'
+    }
+    if ($variant -eq 'permanent-delete-disease' -and $route -eq '/api/admin/catalog/{kind}/{id:guid}') {
+        return '/api/admin/catalog/diseases/{{diseaseId}}'
     }
 
     switch -Regex ($route) {
@@ -168,7 +186,7 @@ function Convert-Route([string]$route, [string]$variant = '') {
 function Get-AuthMode([string]$method, [string]$route, [string]$variant = '') {
     if ($variant -eq 'guest') { return 'noauth' }
     if ($variant -eq 'auth') { return 'user' }
-    if ($variant -in @('verify-inactive-admin', 'verify-deleted-admin')) { return 'admin' }
+    if ($variant -in @('verify-inactive-admin', 'verify-deleted-admin', 'verify-deactivated-admin', 'sweep-plants', 'sweep-diseases', 'sweep-medicines', 'sweep-knowledge-docs', 'sweep-images', 'sweep-users')) { return 'admin' }
 
     # Admin-only endpoints
     if ($route -match '^/api/admin/') { return 'admin' }
@@ -199,9 +217,16 @@ function Get-AuthMode([string]$method, [string]$route, [string]$variant = '') {
     return 'user'
 }
 
-function Get-QueryParams([string]$method, [string]$route) {
+function Get-QueryParams([string]$method, [string]$route, [string]$variant = '') {
     $q = @()
-    if ($method -eq 'GET' -and $route -in @('/api/plants', '/api/diseases')) {
+    if ($method -eq 'GET' -and $variant -in @('sweep-plants', 'sweep-diseases')) {
+        $q += @{ key = 'includeInactive'; value = 'true'; disabled = $false; description = 'Admin only: include inactive/soft-deleted items for orphan sweep' }
+    }
+    elseif ($method -eq 'GET' -and $variant -in @('sweep-medicines', 'sweep-knowledge-docs', 'sweep-images', 'sweep-users')) {
+        $q += @{ key = 'pageNumber'; value = '1'; disabled = $false }
+        $q += @{ key = 'pageSize'; value = '100'; disabled = $false }
+    }
+    elseif ($method -eq 'GET' -and $route -in @('/api/plants', '/api/diseases')) {
         $q += @{ key = 'includeInactive'; value = 'false'; disabled = $true; description = 'Admin only: include soft-deleted/inactive items' }
     }
     elseif ($method -eq 'GET' -and $route -in @(
@@ -274,8 +299,11 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
     if ($route -eq '/api/auth/register') {
         return [ordered]@{ fullName = 'Postman User'; email = '{{login_email}}'; password = '{{login_password}}' }
     }
-    if ($route -eq '/api/auth/login' -and $variant -eq 'admin') {
+    if ($route -eq '/api/auth/login' -and $variant -in @('admin', 'admin-sweep')) {
         return [ordered]@{ email = '{{admin_email}}'; password = '{{admin_password}}' }
+    }
+    if ($route -eq '/api/auth/login' -and $variant -eq 'standalone-relogin') {
+        return [ordered]@{ email = '{{login_email}}'; password = '{{standaloneCurrentPassword}}' }
     }
     if ($route -eq '/api/auth/login') {
         return [ordered]@{ email = '{{login_email}}'; password = '{{login_password}}' }
@@ -298,7 +326,7 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
     if ($route -eq '/api/auth/two-factor/setup/resend') {
         return [ordered]@{ challengeId = '{{userTwoFactorSetupChallengeId}}' }
     }
-    if ($route -eq '/api/auth/two-factor/login' -and $variant -eq 'admin') {
+    if ($route -eq '/api/auth/two-factor/login' -and $variant -in @('admin', 'admin-sweep')) {
         return [ordered]@{ challengeId = '{{adminTwoFactorLoginChallengeId}}'; code = '{{verificationCode}}' }
     }
     if ($route -eq '/api/auth/two-factor/login/resend' -and $variant -eq 'admin') {
@@ -318,7 +346,7 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
     }
     if ($route -eq '/api/users/change-password') {
         return [ordered]@{
-            currentPassword = '{{login_password}}'
+            currentPassword = '{{standaloneCurrentPassword}}'
             newPassword = '{{new_password}}'
             confirmPassword = '{{new_password}}'
             verificationChallengeId = '{{passwordChangeChallengeId}}'
@@ -456,14 +484,42 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
 
     # 1. Per-run initialization:
     #    - Main flow starts at POST /api/auth/login (Admin) so Admin auth/2FA is verified BEFORE creating any fixture user in DB.
-    #    - Standalone Folder 10 starts at POST /api/auth/register (Standalone Scenario User) and initializes its own isolated run.
-    if (($method -eq 'POST' -and $route -eq '/api/auth/login' -and $variant -eq 'admin') -or
-        ($method -eq 'POST' -and $route -eq '/api/auth/register' -and $variant -eq 'standalone')) {
-        $emailPrefix = if ($variant -eq 'standalone') { 'standalone_' } else { 'postman_' }
+    #    - Supports Resume-from-2FA for BOTH Admin AND User:
+    #      * Pending Admin 2FA challengeId + real 8-digit OTP: skips re-login and advances into POST /api/auth/two-factor/login (Admin).
+    #      * Active Admin session from this run + pending User 2FA challengeId + real 8-digit OTP: skips re-login and jumps directly to POST /api/auth/two-factor/login (User).
+    #    - Detects uncompleted previous runs (aborted or partial teardown) and records lastAbortedRunId before resetting fixture IDs.
+    if ($method -eq 'POST' -and $route -eq '/api/auth/login' -and $variant -eq 'admin') {
         return @($setVarFn + @(
+            'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
+            'const otpRe = /^[0-9]{8}$/;',
+            "const pendingAdminCh = String(pm.variables.get('adminTwoFactorLoginChallengeId') || '').trim();",
+            "const pendingUserCh = String(pm.variables.get('userTwoFactorLoginChallengeId') || '').trim();",
+            "const pendingOtp = String(pm.variables.get('verificationCode') || '').trim();",
+            "const prevRunId = String(pm.variables.get('fixtureRunId') || '').trim();",
+            "const existingAdminSess = String(pm.variables.get('adminSessionRunId') || '').trim();",
+            "const existingAdminTok = String(pm.variables.get('admin_auth_token') || '').trim();",
+            "const existingUserSess = String(pm.variables.get('userSessionRunId') || '').trim();",
+            "if (guidRe.test(pendingAdminCh) && otpRe.test(pendingOtp) && pendingOtp !== '00000000' && !existingAdminSess) {",
+            "  setVar('adminLoginLastStatus', '202');",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+            "  return;",
+            "}",
+            "if (guidRe.test(pendingUserCh) && otpRe.test(pendingOtp) && pendingOtp !== '00000000' && prevRunId && existingAdminSess === prevRunId && existingAdminTok && !existingUserSess) {",
+            "  setVar('userLoginLastStatus', '202');",
+            "  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/auth/two-factor/login (User)'); }",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+            "  return;",
+            "}",
+            "const completedRunId = String(pm.variables.get('teardownCompletedRunId') || '').trim();",
+            "const lingering = ['plantId', 'diseaseId', 'medicineId', 'knowledgeDocumentId', 'agriculturalProfileId', 'predictionId', 'guestSavedPredictionId', 'targetUserId']",
+            "  .filter(k => String(pm.variables.get(k) || '').trim());",
+            "if (prevRunId && completedRunId !== prevRunId && lingering.length > 0) {",
+            "  setVar('lastAbortedRunId', prevRunId);",
+            "  console.warn('Previous run ' + prevRunId + ' stopped before teardown with lingering IDs (' + lingering.join(', ') + '). Run folder [11 - Orphan Fixture Sweep (Admin Recovery)] to clean up any leftover fixtures.');",
+            "}",
             "const runId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);",
             "setVar('fixtureRunId', runId);",
-            "setVar('login_email', '$emailPrefix' + runId + '@example.com');",
+            "setVar('login_email', 'postman_' + runId + '@example.com');",
             "setVar('userUpdatedFullName', 'Postman Updated ' + runId);",
             "setVar('warningMessageMarker', 'Postman fixture warning [' + runId + ']');",
             "setVar('plantFixtureName', 'Ca_chua_postman_' + runId);",
@@ -477,16 +533,70 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "setVar('knowledgeDocTitle', 'Postman Tomato Guide ' + runId);",
             "setVar('knowledgeDocUpdatedTitle', 'Postman Tomato Guide Updated ' + runId);",
             "const resetKeys = [",
-            "  'auth_token', 'userId', 'userSessionRunId',",
-            "  'admin_auth_token', 'adminUserId', 'adminSessionRunId',",
-            "  'targetUserId', 'targetUserRunId', 'warningSentRunId',",
+            "  'auth_token', 'userId', 'userSessionRunId', 'userLoginLastStatus',",
+            "  'admin_auth_token', 'adminUserId', 'adminSessionRunId', 'adminLoginLastStatus',",
+            "  'targetUserId', 'targetUserRunId', 'targetUserDeactivatedRunId', 'warningSentRunId',",
             "  'plantId', 'diseaseId', 'plantDiseaseId', 'catalogItemId',",
             "  'agriculturalProfileId', 'agriculturalProfileRunId', 'profileCleanupDoneRunId',",
             "  'predictionId', 'predictionImageId', 'adminImageId', 'predictionRunId', 'predictionCleanupDoneRunId',",
             "  'guestSavedPredictionId', 'guestSavedPredictionImageId', 'guestSavedAdminImageId', 'guestSavedPredictionRunId', 'guestSavedPredictionCleanupDoneRunId',",
             "  'notificationId', 'notificationRunId', 'medicineId', 'knowledgeDocumentId',",
             "  'userTwoFactorSetupChallengeId', 'userTwoFactorLoginChallengeId', 'adminTwoFactorLoginChallengeId', 'passwordChangeChallengeId',",
-            "  'verificationCode', 'guestToken', 'avatarKey'",
+            "  'standaloneResumeTarget', 'verificationCode', 'guestToken', 'avatarKey'",
+            "];",
+            "for (const k of resetKeys) { setVar(k, ''); }"
+        ))
+    }
+
+    # 1b. Admin login for Folder 11 (Orphan Fixture Sweep): keeps lastAbortedRunId intact and supports Resume-from-2FA for Admin.
+    if ($method -eq 'POST' -and $route -eq '/api/auth/login' -and $variant -eq 'admin-sweep') {
+        return @($setVarFn + @(
+            'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
+            'const otpRe = /^[0-9]{8}$/;',
+            "const pendingAdminCh = String(pm.variables.get('adminTwoFactorLoginChallengeId') || '').trim();",
+            "const pendingOtp = String(pm.variables.get('verificationCode') || '').trim();",
+            "const existingAdminSess = String(pm.variables.get('adminSessionRunId') || '').trim();",
+            "if (guidRe.test(pendingAdminCh) && otpRe.test(pendingOtp) && pendingOtp !== '00000000' && !existingAdminSess) {",
+            "  setVar('adminLoginLastStatus', '202');",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+            "  return;",
+            "}",
+            "let runId = String(pm.variables.get('fixtureRunId') || '').trim();",
+            "if (!runId) { runId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); setVar('fixtureRunId', runId); }",
+            "setVar('admin_auth_token', '');",
+            "setVar('adminUserId', '');",
+            "setVar('adminSessionRunId', '');",
+            "setVar('adminLoginLastStatus', '');",
+            "setVar('adminTwoFactorLoginChallengeId', '');"
+        ))
+    }
+
+    # 1c. Standalone Folder 12 starts at POST /api/auth/register (Standalone Scenario User), uses transient standaloneCurrentPassword (never overwrites login_password), and supports Resume-from-2FA.
+    if ($method -eq 'POST' -and $route -eq '/api/auth/register' -and $variant -eq 'standalone') {
+        return @($setVarFn + @(
+            'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
+            'const otpRe = /^[0-9]{8}$/;',
+            "const resumeTarget = String(pm.variables.get('standaloneResumeTarget') || '').trim();",
+            "const pendingUserCh = String(pm.variables.get('userTwoFactorLoginChallengeId') || '').trim();",
+            "const pendingOtp = String(pm.variables.get('verificationCode') || '').trim();",
+            "const prevRunId = String(pm.variables.get('fixtureRunId') || '').trim();",
+            "const existingUserSess = String(pm.variables.get('userSessionRunId') || '').trim();",
+            "if (resumeTarget && prevRunId && String(pm.variables.get('targetUserRunId') || '').trim() === prevRunId && guidRe.test(pendingUserCh) && otpRe.test(pendingOtp) && pendingOtp !== '00000000' && !existingUserSess) {",
+            "  setVar('userLoginLastStatus', '202');",
+            "  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(resumeTarget); }",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+            "  return;",
+            "}",
+            "const runId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);",
+            "setVar('fixtureRunId', runId);",
+            "setVar('login_email', 'standalone_' + runId + '@example.com');",
+            "setVar('standaloneCurrentPassword', String(pm.variables.get('login_password') || ''));",
+            "const resetKeys = [",
+            "  'auth_token', 'userId', 'userSessionRunId', 'userLoginLastStatus',",
+            "  'admin_auth_token', 'adminUserId', 'adminSessionRunId', 'adminLoginLastStatus',",
+            "  'targetUserId', 'targetUserRunId', 'targetUserDeactivatedRunId', 'warningSentRunId',",
+            "  'userTwoFactorSetupChallengeId', 'userTwoFactorLoginChallengeId', 'adminTwoFactorLoginChallengeId', 'passwordChangeChallengeId',",
+            "  'standaloneResumeTarget', 'verificationCode'",
             "];",
             "for (const k of resetKeys) { setVar(k, ''); }"
         ))
@@ -515,8 +625,11 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
     )
 
     # 2. Main-flow POST /api/auth/register requires an active current-run Admin session first (prevents leaking orphan users when Admin login/2FA fails).
+    #    Also skips cleanly during User Resume-from-2FA if this run already registered its fixture user.
     if ($method -eq 'POST' -and $route -eq '/api/auth/register') {
         return @($setVarFn + $ensureNamesFn + @(
+            'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
+            'const otpRe = /^[0-9]{8}$/;',
             "function abortRegister(msg) {",
             "  const fullMsg = 'Blocked unsafe request: ' + msg;",
             "  pm.test('Pre-request safety guard passed', function () { pm.expect.fail(fullMsg); });",
@@ -528,38 +641,56 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "if (!String(pm.variables.get('admin_auth_token') || '').trim() || !runId || adminSession !== runId) {",
             "  abortRegister('complete Admin login (and Admin 2FA if 202) in this run before registering a fixture user.');",
             "}",
+            "const pendingUserCh = String(pm.variables.get('userTwoFactorLoginChallengeId') || '').trim();",
+            "const pendingOtp = String(pm.variables.get('verificationCode') || '').trim();",
+            "const existingTarget = String(pm.variables.get('targetUserId') || '').trim();",
+            "if (guidRe.test(pendingUserCh) && otpRe.test(pendingOtp) && pendingOtp !== '00000000' && guidRe.test(existingTarget) && String(pm.variables.get('targetUserRunId') || '').trim() === runId && !String(pm.variables.get('userSessionRunId') || '').trim()) {",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+            "  return;",
+            "}",
             "ensureFixtureNames();",
             "if (!String(pm.variables.get('login_email') || '').trim()) { setVar('login_email', 'postman_' + runId + '@example.com'); }",
             "setVar('auth_token', '');",
             "setVar('userId', '');",
             "setVar('userSessionRunId', '');",
             "setVar('targetUserId', '');",
-            "setVar('targetUserRunId', '');"
+            "setVar('targetUserRunId', '');",
+            "setVar('targetUserDeactivatedRunId', '');"
         ))
     }
 
-    # 2b. Clear previous user session token BEFORE user login so a 202 (OTP required) or failure never leaves a stale token behind.
+    # 2b. Clear previous user session token BEFORE user login (supports Resume-from-2FA when a real 8-digit OTP is supplied).
     if ($method -eq 'POST' -and $route -eq '/api/auth/login') {
         return @($setVarFn + $ensureNamesFn + @(
+            'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
+            'const otpRe = /^[0-9]{8}$/;',
+            "const pendingUserCh = String(pm.variables.get('userTwoFactorLoginChallengeId') || '').trim();",
+            "const pendingOtp = String(pm.variables.get('verificationCode') || '').trim();",
+            "const existingUserSess = String(pm.variables.get('userSessionRunId') || '').trim();",
+            "if (guidRe.test(pendingUserCh) && otpRe.test(pendingOtp) && pendingOtp !== '00000000' && !existingUserSess) {",
+            "  setVar('userLoginLastStatus', '202');",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
+            "  return;",
+            "}",
             "ensureFixtureNames();",
             "setVar('auth_token', '');",
             "setVar('userSessionRunId', '');",
+            "setVar('userLoginLastStatus', '');",
             "setVar('userTwoFactorLoginChallengeId', '');"
         ))
     }
 
     # 3. Conditional 2FA completion steps:
     #    - Auto-skip cleanly when login already returned 200.
-    #    - When login returned 202, require BOTH a valid challengeId AND a real 8-digit OTP (non-empty, non-placeholder);
-    #      otherwise halt the runner cleanly (setNextRequest(null) + failing pm.test BEFORE skipRequest, because Newman v6
-    #      terminates pre-request execution immediately upon skipRequest).
-    if ($method -eq 'POST' -and $route -eq '/api/auth/two-factor/login' -and $variant -eq 'admin') {
+    #    - When login failed (non-202, e.g. 401/429), halt with accurate login-failure diagnostic (never misleads with "enter OTP").
+    #    - When login returned 202, require BOTH a valid challengeId AND a real 8-digit OTP; otherwise halt cleanly and allow Resume-from-2FA on next run.
+    if ($method -eq 'POST' -and $route -eq '/api/auth/two-factor/login' -and $variant -in @('admin', 'admin-sweep')) {
         return @(
             'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
             'const otpRe = /^[0-9]{8}$/;',
-            "function haltAt2FA(msg) {",
+            "function haltFlow(testName, msg) {",
             "  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }",
-            "  pm.test('2FA OTP provided before completing login', function () { pm.expect.fail(msg); });",
+            "  pm.test(testName, function () { pm.expect.fail(msg); });",
             "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
             "  throw new Error(msg);",
             "}",
@@ -569,13 +700,17 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
             "  return;",
             "}",
+            "const lastStatus = String(pm.variables.get('adminLoginLastStatus') || '').trim();",
             "const ch = String(pm.variables.get('adminTwoFactorLoginChallengeId') || '').trim();",
+            "if (lastStatus && lastStatus !== '202') {",
+            "  haltFlow('Admin login succeeded before continuing', 'Stopped after Admin login failure (HTTP ' + lastStatus + '): fix credentials or rate-limit before continuing (2FA OTP not applicable).');",
+            "}",
             "if (!guidRe.test(ch)) {",
-            "  haltAt2FA('Blocked unsafe request: adminTwoFactorLoginChallengeId is required when Admin login returns 202.');",
+            "  haltFlow('Admin login succeeded before continuing', 'Stopped because Admin login did not return 200 or a 202 challengeId (status: ' + (lastStatus || 'missing') + ').');",
             "}",
             "const code = String(pm.variables.get('verificationCode') || '').trim();",
             "if (!otpRe.test(code) || code === '00000000') {",
-            "  haltAt2FA('Stopped at 2FA OTP step: set the 8-digit email OTP for Admin challenge ' + ch + ' in verificationCode before continuing.');",
+            "  haltFlow('2FA OTP provided before completing login', 'Stopped at 2FA OTP step: set the 8-digit email OTP for Admin challenge ' + ch + ' in verificationCode, then re-run to resume from 2FA.');",
             "}"
         )
     }
@@ -583,9 +718,9 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         return @(
             'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
             'const otpRe = /^[0-9]{8}$/;',
-            "function haltAt2FA(msg) {",
+            "function haltFlow(testName, msg) {",
             "  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }",
-            "  pm.test('2FA OTP provided before completing login', function () { pm.expect.fail(msg); });",
+            "  pm.test(testName, function () { pm.expect.fail(msg); });",
             "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
             "  throw new Error(msg);",
             "}",
@@ -595,13 +730,17 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
             "  return;",
             "}",
+            "const lastStatus = String(pm.variables.get('userLoginLastStatus') || '').trim();",
             "const ch = String(pm.variables.get('userTwoFactorLoginChallengeId') || '').trim();",
+            "if (lastStatus && lastStatus !== '202') {",
+            "  haltFlow('User login succeeded before continuing', 'Stopped after User login failure (HTTP ' + lastStatus + '): fix credentials or rate-limit (429) before continuing (2FA OTP not applicable).');",
+            "}",
             "if (!guidRe.test(ch)) {",
-            "  haltAt2FA('Blocked unsafe request: userTwoFactorLoginChallengeId is required when User login returns 202.');",
+            "  haltFlow('User login succeeded before continuing', 'Stopped because User login did not return 200 or a 202 challengeId (status: ' + (lastStatus || 'missing') + ').');",
             "}",
             "const code = String(pm.variables.get('verificationCode') || '').trim();",
             "if (!otpRe.test(code) || code === '00000000') {",
-            "  haltAt2FA('Stopped at 2FA OTP step: set the 8-digit email OTP for User challenge ' + ch + ' in verificationCode before continuing.');",
+            "  haltFlow('2FA OTP provided before completing login', 'Stopped at 2FA OTP step: set the 8-digit email OTP for User challenge ' + ch + ' in verificationCode, then re-run to resume from 2FA.');",
             "}"
         )
     }
@@ -721,7 +860,15 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         $needsHelper = $true
         $guards.Add("requireGuid('plantDiseaseId', 'create a fixture plant-disease link via POST /api/admin/plant-diseases or set plantDiseaseId explicitly');")
     }
-    if ($method -in @('PUT', 'DELETE') -and $route -in @('/api/catalog/{kind}/{id:guid}/image', '/api/admin/catalog/{kind}/{id:guid}')) {
+    if ($method -eq 'DELETE' -and $route -eq '/api/admin/catalog/{kind}/{id:guid}' -and $variant -eq 'permanent-delete-medicine') {
+        $needsHelper = $true
+        $guards.Add("requireGuid('medicineId', 'create a fixture medicine via POST /api/admin/medicines before permanent delete');")
+    }
+    elseif ($method -eq 'DELETE' -and $route -eq '/api/admin/catalog/{kind}/{id:guid}' -and $variant -eq 'permanent-delete-disease') {
+        $needsHelper = $true
+        $guards.Add("requireGuid('diseaseId', 'create a fixture disease via POST /api/diseases before permanent delete');")
+    }
+    elseif ($method -in @('PUT', 'DELETE') -and $route -in @('/api/catalog/{kind}/{id:guid}/image', '/api/admin/catalog/{kind}/{id:guid}')) {
         $needsHelper = $true
         $guards.Add("requireGuid('catalogItemId', 'create a fixture catalog item or set catalogItemId explicitly');")
     }
@@ -829,6 +976,14 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             $needsHelper = $true
             $guards.Add("if (!String(pm.variables.get('avatarKey') || '').trim()) { abortRequest('avatarKey is missing (upload avatar via POST /api/users/avatar first).'); }")
         }
+        elseif ($route -eq '/api/predictions/guest/image') {
+            $needsHelper = $true
+            $guards.Add("if (!String(pm.variables.get('guestToken') || '').trim()) { abortRequest('guestToken is missing (run POST /api/predictions (Guest - No Auth) first).'); }")
+        }
+    }
+    if ($method -eq 'POST' -and $route -eq '/api/predictions/guest/save') {
+        $needsHelper = $true
+        $guards.Add("if (!String(pm.variables.get('guestToken') || '').trim()) { abortRequest('guestToken is missing (run POST /api/predictions (Guest - No Auth) first).'); }")
     }
 
     # 11. Preserve User session until all user-owned fixtures created in THIS run are verified deleted (404).
@@ -882,15 +1037,15 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
     }
     if ($route -eq '/api/users/change-password') {
         $needsHelper = $true
-        $guards.Add("const _curPwd = String(pm.variables.get('login_password') || '');")
+        $guards.Add("const _curPwd = String(pm.variables.get('standaloneCurrentPassword') || pm.variables.get('login_password') || '');")
         $guards.Add("const _newPwd = String(pm.variables.get('new_password') || '');")
-        $guards.Add("if (!_newPwd || _newPwd === _curPwd) { abortRequest('new_password must be non-empty and different from login_password.'); }")
+        $guards.Add("if (!_newPwd || _newPwd === _curPwd) { abortRequest('new_password must be non-empty and different from current standalone password.'); }")
     }
     if ($route -eq '/api/auth/reset-password') {
         $needsHelper = $true
-        $guards.Add("const _curPwd = String(pm.variables.get('login_password') || '');")
+        $guards.Add("const _curPwd = String(pm.variables.get('standaloneCurrentPassword') || pm.variables.get('login_password') || '');")
         $guards.Add("const _rstPwd = String(pm.variables.get('reset_password') || '');")
-        $guards.Add("if (!_rstPwd || _rstPwd === _curPwd) { abortRequest('reset_password must be non-empty and different from current login_password.'); }")
+        $guards.Add("if (!_rstPwd || _rstPwd === _curPwd) { abortRequest('reset_password must be non-empty and different from current standalone password.'); }")
     }
 
     if (-not $needsHelper) { return $null }
@@ -899,7 +1054,7 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
     return @($lines)
 }
 
-function Get-TestScript([string]$method, [string]$route, [string]$variant = '', [string]$nextOn200 = '') {
+function Get-TestScript([string]$method, [string]$route, [string]$variant = '', [string]$nextOn200 = '', [string]$resumeTarget = '') {
     $lines = [System.Collections.Generic.List[string]]::new()
     $lines.Add("function saveVar(key, value) {")
     $lines.Add("  if (value === undefined || value === null || value === '') return;")
@@ -912,30 +1067,247 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     $lines.Add("}")
     $lines.Add("function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }")
 
-    # Verify-deleted / verify-inactive GET checks:
+    # Orphan fixture sweep handlers (Folder 11 - Admin Recovery):
+    if ($variant -eq 'sweep-plants') {
+        $lines.Add("pm.test('Admin plants list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
+        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
+        $lines.Add("if (pm.response.code === 200 && Array.isArray(json) && base && tok) {")
+        $lines.Add("  const orphans = json.filter(p => p && typeof p.name === 'string' && p.name.startsWith('Ca_chua_postman_'));")
+        $lines.Add("  for (const p of orphans) {")
+        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/catalog/plants/' + p.id, method: 'DELETE', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
+        $lines.Add("      pm.test('Sweep permanently deleted orphan plant ' + p.name, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.be.oneOf([204, 404]); });")
+        $lines.Add("    });")
+        $lines.Add("  }")
+        $lines.Add("}")
+        return @($lines)
+    }
+    if ($variant -eq 'sweep-diseases') {
+        $lines.Add("pm.test('Admin diseases list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
+        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
+        $lines.Add("if (pm.response.code === 200 && Array.isArray(json) && base && tok) {")
+        $lines.Add("  const orphans = json.filter(d => d && typeof d.name === 'string' && d.name.startsWith('Benh_mau_postman_'));")
+        $lines.Add("  for (const d of orphans) {")
+        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/catalog/diseases/' + d.id, method: 'DELETE', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
+        $lines.Add("      pm.test('Sweep permanently deleted orphan disease ' + d.name, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.be.oneOf([204, 404]); });")
+        $lines.Add("    });")
+        $lines.Add("  }")
+        $lines.Add("}")
+        return @($lines)
+    }
+    if ($variant -eq 'sweep-medicines') {
+        $lines.Add("pm.test('Admin medicines list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
+        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
+        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && base && tok) {")
+        $lines.Add("  const pageSize = Number(json.pageSize || 100);")
+        $lines.Add("  const totalCount = Number(json.totalCount || json.items.length);")
+        $lines.Add("  function sweepItems(items) {")
+        $lines.Add("    const orphans = (items || []).filter(m => m && typeof m.productName === 'string' && m.productName.startsWith('Postman Medicine '));")
+        $lines.Add("    for (const m of orphans) {")
+        $lines.Add("      pm.sendRequest({ url: base + '/api/admin/catalog/medicines/' + m.id, method: 'DELETE', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
+        $lines.Add("        pm.test('Sweep permanently deleted orphan medicine ' + m.productName, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.be.oneOf([204, 404]); });")
+        $lines.Add("      });")
+        $lines.Add("    }")
+        $lines.Add("  }")
+        $lines.Add("  function fetchPage(page) {")
+        $lines.Add("    if (page > 50 || (page - 1) * pageSize >= totalCount) return;")
+        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/medicines?pageNumber=' + page + '&pageSize=' + pageSize, method: 'GET', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
+        $lines.Add("      pm.test('Sweep medicines page ' + page + ' returns 200', function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
+        $lines.Add("      if (!err && res && res.code === 200) {")
+        $lines.Add("        let pJson = null; try { pJson = res.json(); } catch (e) {}")
+        $lines.Add("        if (pJson && Array.isArray(pJson.items)) { sweepItems(pJson.items); if (pJson.items.length === pageSize) fetchPage(page + 1); }")
+        $lines.Add("      }")
+        $lines.Add("    });")
+        $lines.Add("  }")
+        $lines.Add("  sweepItems(json.items);")
+        $lines.Add("  if (pageSize < totalCount) { fetchPage(2); }")
+        $lines.Add("}")
+        return @($lines)
+    }
+    if ($variant -eq 'sweep-knowledge-docs') {
+        $lines.Add("pm.test('Admin knowledge documents list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
+        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
+        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && base && tok) {")
+        $lines.Add("  const pageSize = Number(json.pageSize || 100);")
+        $lines.Add("  const totalCount = Number(json.totalCount || json.items.length);")
+        $lines.Add("  function sweepItems(items) {")
+        $lines.Add("    const orphans = (items || []).filter(d => d && typeof d.title === 'string' && d.title.startsWith('Postman Tomato Guide ') && (d.isActive || d.isPublic));")
+        $lines.Add("    for (const d of orphans) {")
+        $lines.Add("      pm.sendRequest({ url: base + '/api/admin/knowledge-documents/' + d.id, method: 'DELETE', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
+        $lines.Add("        pm.test('Sweep deactivated orphan knowledge doc ' + d.title, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.be.oneOf([204, 404]); });")
+        $lines.Add("      });")
+        $lines.Add("    }")
+        $lines.Add("  }")
+        $lines.Add("  function fetchPage(page) {")
+        $lines.Add("    if (page > 50 || (page - 1) * pageSize >= totalCount) return;")
+        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/knowledge-documents?pageNumber=' + page + '&pageSize=' + pageSize, method: 'GET', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
+        $lines.Add("      pm.test('Sweep knowledge docs page ' + page + ' returns 200', function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
+        $lines.Add("      if (!err && res && res.code === 200) {")
+        $lines.Add("        let pJson = null; try { pJson = res.json(); } catch (e) {}")
+        $lines.Add("        if (pJson && Array.isArray(pJson.items)) { sweepItems(pJson.items); if (pJson.items.length === pageSize) fetchPage(page + 1); }")
+        $lines.Add("      }")
+        $lines.Add("    });")
+        $lines.Add("  }")
+        $lines.Add("  sweepItems(json.items);")
+        $lines.Add("  if (pageSize < totalCount) { fetchPage(2); }")
+        $lines.Add("}")
+        return @($lines)
+    }
+    if ($variant -eq 'sweep-images') {
+        $lines.Add("pm.test('Admin images list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
+        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
+        $lines.Add("const fixtureEmailRe = /^(postman|standalone)_.+@example\.com$/i;")
+        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && base && tok) {")
+        $lines.Add("  const pageSize = Number(json.pageSize || 100);")
+        $lines.Add("  const totalCount = Number(json.totalCount || json.items.length);")
+        $lines.Add("  function sweepItems(items) {")
+        $lines.Add("    const orphans = (items || []).filter(i => i && i.status === 'Available' && typeof i.userEmail === 'string' && fixtureEmailRe.test(i.userEmail));")
+        $lines.Add("    for (const img of orphans) {")
+        $lines.Add("      pm.sendRequest({ url: base + '/api/admin/images/' + img.id, method: 'DELETE', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
+        $lines.Add("        pm.test('Sweep deleted orphan fixture image ' + img.id, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.be.oneOf([204, 404]); });")
+        $lines.Add("      });")
+        $lines.Add("    }")
+        $lines.Add("  }")
+        $lines.Add("  function fetchPage(page) {")
+        $lines.Add("    if (page > 50 || (page - 1) * pageSize >= totalCount) return;")
+        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/images?pageNumber=' + page + '&pageSize=' + pageSize, method: 'GET', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
+        $lines.Add("      pm.test('Sweep images page ' + page + ' returns 200', function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
+        $lines.Add("      if (!err && res && res.code === 200) {")
+        $lines.Add("        let pJson = null; try { pJson = res.json(); } catch (e) {}")
+        $lines.Add("        if (pJson && Array.isArray(pJson.items)) { sweepItems(pJson.items); if (pJson.items.length === pageSize) fetchPage(page + 1); }")
+        $lines.Add("      }")
+        $lines.Add("    });")
+        $lines.Add("  }")
+        $lines.Add("  sweepItems(json.items);")
+        $lines.Add("  if (pageSize < totalCount) { fetchPage(2); }")
+        $lines.Add("}")
+        return @($lines)
+    }
+    if ($variant -eq 'sweep-users') {
+        $lines.Add("pm.test('Admin users list returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("const base = String(pm.variables.get('base_url') || '').replace(/\/+$/, '');")
+        $lines.Add("const tok = String(pm.variables.get('admin_auth_token') || '').trim();")
+        $lines.Add("const selfId = String(pm.variables.get('adminUserId') || '').trim().toLowerCase();")
+        $lines.Add("const fixtureEmailRe = /^(postman|standalone)_.+@example\.com$/i;")
+        $lines.Add("if (pm.response.code === 200 && json && Array.isArray(json.items) && base && tok) {")
+        $lines.Add("  const pageSize = Number(json.pageSize || 100);")
+        $lines.Add("  const totalCount = Number(json.totalCount || json.items.length);")
+        $lines.Add("  let pendingOps = 0;")
+        $lines.Add("  let pagesDone = false;")
+        $lines.Add("  let hadFailure = false;")
+        $lines.Add("  function checkDone() {")
+        $lines.Add("    if (pagesDone && pendingOps === 0 && !hadFailure) { clearVar('lastAbortedRunId'); }")
+        $lines.Add("  }")
+        $lines.Add("  function demoteUser(u) {")
+        $lines.Add("    pendingOps += 1;")
+        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/users/' + u.id + '/role', method: 'PUT', header: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify({ role: 'User' }) } }, function (err, res) {")
+        $lines.Add("      if (err || !res || res.code !== 200) { hadFailure = true; }")
+        $lines.Add("      pm.test('Sweep demoted orphan fixture user ' + u.email, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
+        $lines.Add("      pendingOps -= 1; checkDone();")
+        $lines.Add("    });")
+        $lines.Add("  }")
+        $lines.Add("  function sweepItems(items) {")
+        $lines.Add("    const orphans = (items || []).filter(u => u && typeof u.email === 'string' && fixtureEmailRe.test(u.email) && String(u.id || '').toLowerCase() !== selfId && (u.isActive || u.role === 'Admin'));")
+        $lines.Add("    for (const u of orphans) {")
+        $lines.Add("      if (u.isActive) {")
+        $lines.Add("        pendingOps += 1;")
+        $lines.Add("        pm.sendRequest({ url: base + '/api/admin/users/' + u.id + '/status', method: 'PUT', header: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify({ isActive: false, reason: 'Orphan fixture sweep' }) } }, function (err, res) {")
+        $lines.Add("          if (err || !res || res.code !== 200) { hadFailure = true; }")
+        $lines.Add("          pm.test('Sweep deactivated orphan fixture user ' + u.email, function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
+        $lines.Add("          if (!err && res && res.code === 200 && u.role === 'Admin') { demoteUser(u); }")
+        $lines.Add("          pendingOps -= 1; checkDone();")
+        $lines.Add("        });")
+        $lines.Add("      } else if (u.role === 'Admin') {")
+        $lines.Add("        demoteUser(u);")
+        $lines.Add("      }")
+        $lines.Add("    }")
+        $lines.Add("  }")
+        $lines.Add("  function fetchPage(page) {")
+        $lines.Add("    if (page > 50 || (page - 1) * pageSize >= totalCount) { pagesDone = true; checkDone(); return; }")
+        $lines.Add("    pm.sendRequest({ url: base + '/api/admin/users?pageNumber=' + page + '&pageSize=' + pageSize, method: 'GET', header: { Authorization: 'Bearer ' + tok } }, function (err, res) {")
+        $lines.Add("      if (err || !res || res.code !== 200) { hadFailure = true; }")
+        $lines.Add("      pm.test('Sweep users page ' + page + ' returns 200', function () { pm.expect(err).to.eql(null); pm.expect(res && res.code).to.eql(200); });")
+        $lines.Add("      if (!err && res && res.code === 200) {")
+        $lines.Add("        let pJson = null; try { pJson = res.json(); } catch (e) {}")
+        $lines.Add("        if (pJson && Array.isArray(pJson.items)) { sweepItems(pJson.items); if (pJson.items.length === pageSize) { fetchPage(page + 1); return; } }")
+        $lines.Add("      }")
+        $lines.Add("      pagesDone = true; checkDone();")
+        $lines.Add("    });")
+        $lines.Add("  }")
+        $lines.Add("  sweepItems(json.items);")
+        $lines.Add("  if (pageSize < totalCount) { fetchPage(2); } else { pagesDone = true; checkDone(); }")
+        $lines.Add("}")
+        return @($lines)
+    }
+
+    # Verify-deleted / verify-hidden / verify-inactive / verify-deactivated GET checks:
     if ($variant -eq 'verify-inactive-admin') {
-        $lines.Add("pm.test('Soft-deleted plant remains visible to Admin with isActive === false', function () {")
+        $idVar = if ($route -eq '/api/plants/{id:guid}') { 'plantId' } elseif ($route -eq '/api/diseases/{id:guid}') { 'diseaseId' } else { 'medicineId' }
+        $lines.Add("pm.test('Soft-deleted resource remains visible to Admin with isActive === false', function () {")
         $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
         $lines.Add("  const json = safeJson();")
-        $lines.Add("  pm.expect(json && json.id).to.eql(pm.variables.get('plantId'));")
+        $lines.Add("  pm.expect(json && json.id).to.eql(pm.variables.get('$idVar'));")
         $lines.Add("  pm.expect(json && json.isActive).to.eql(false);")
+        if ($route -eq '/api/admin/medicines/{id:guid}') {
+            $lines.Add("  pm.expect(json && json.isPublic).to.eql(false);")
+        }
         $lines.Add("});")
+        return @($lines)
+    }
+    if ($variant -eq 'verify-deactivated-admin') {
+        $lines.Add("pm.test('Deactivated knowledge document remains visible to Admin with isActive === false and isPublic === false (no hard-delete API)', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.id).to.eql(pm.variables.get('knowledgeDocumentId'));")
+        $lines.Add("  pm.expect(json && json.isActive).to.eql(false);")
+        $lines.Add("  pm.expect(json && json.isPublic).to.eql(false);")
+        $lines.Add("});")
+        $lines.Add("if (pm.response.code === 200) { clearVar('knowledgeDocumentId'); }")
         return @($lines)
     }
     if ($variant -eq 'verify-deleted-admin') {
         $lines.Add("pm.test('Permanently deleted resource returns 404 even for Admin', function () { pm.expect(pm.response.code).to.eql(404); });")
+        if ($route -eq '/api/admin/medicines/{id:guid}') {
+            $lines.Add("if (pm.response.code === 404) { clearVar('medicineId'); }")
+        }
+        elseif ($route -eq '/api/diseases/{id:guid}') {
+            $lines.Add("if (pm.response.code === 404) { clearVar('diseaseId'); }")
+        }
+        elseif ($route -eq '/api/plants/{id:guid}') {
+            $lines.Add("if (pm.response.code === 404) {")
+            $lines.Add("  clearVar('plantId'); clearVar('catalogItemId'); clearVar('plantDiseaseId');")
+            $lines.Add("  const lingering = ['plantId', 'diseaseId', 'medicineId', 'knowledgeDocumentId', 'agriculturalProfileId', 'predictionId', 'guestSavedPredictionId', 'targetUserId']")
+            $lines.Add("    .filter(k => String(pm.variables.get(k) || '').trim());")
+            $lines.Add("  if (lingering.length === 0) { saveVar('teardownCompletedRunId', pm.variables.get('fixtureRunId')); }")
+            $lines.Add("}")
+            $lines.Add("if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
+        }
+        return @($lines)
+    }
+    if ($variant -eq 'verify-hidden-public') {
+        $lines.Add("pm.test('Deactivated resource is hidden from public (404)', function () { pm.expect(pm.response.code).to.eql(404); });")
         return @($lines)
     }
     if ($variant -in @('verify-deleted', 'verify-deleted-guest-saved')) {
         $lines.Add("pm.test('Deleted resource is no longer readable (404)', function () { pm.expect(pm.response.code).to.eql(404); });")
         if ($route -eq '/api/predictions/{id:guid}' -and $variant -eq 'verify-deleted-guest-saved') {
-            $lines.Add("if (pm.response.code === 404) { saveVar('guestSavedPredictionCleanupDoneRunId', pm.variables.get('fixtureRunId')); }")
+            $lines.Add("if (pm.response.code === 404) { saveVar('guestSavedPredictionCleanupDoneRunId', pm.variables.get('fixtureRunId')); clearVar('guestSavedPredictionId'); }")
         }
         elseif ($route -eq '/api/predictions/{id:guid}') {
-            $lines.Add("if (pm.response.code === 404) { saveVar('predictionCleanupDoneRunId', pm.variables.get('fixtureRunId')); }")
+            $lines.Add("if (pm.response.code === 404) { saveVar('predictionCleanupDoneRunId', pm.variables.get('fixtureRunId')); clearVar('predictionId'); }")
         }
         elseif ($route -eq '/api/agricultural-profiles/{id:guid}') {
-            $lines.Add("if (pm.response.code === 404) { saveVar('profileCleanupDoneRunId', pm.variables.get('fixtureRunId')); }")
+            $lines.Add("if (pm.response.code === 404) { saveVar('profileCleanupDoneRunId', pm.variables.get('fixtureRunId')); clearVar('agriculturalProfileId'); }")
         }
         return @($lines)
     }
@@ -975,7 +1347,8 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  }")
         $lines.Add("}")
     }
-    elseif ($route -eq '/api/auth/login' -and $variant -eq 'admin') {
+    elseif ($route -eq '/api/auth/login' -and $variant -in @('admin', 'admin-sweep')) {
+        $lines.Add("saveVar('adminLoginLastStatus', String(pm.response.code));")
         $lines.Add("pm.test('Admin login returns 200 or 202 (2FA)', function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });")
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 200) {")
@@ -999,7 +1372,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  }")
         $lines.Add("}")
     }
-    elseif ($route -eq '/api/auth/two-factor/login' -and $variant -eq 'admin') {
+    elseif ($route -eq '/api/auth/two-factor/login' -and $variant -in @('admin', 'admin-sweep')) {
         $lines.Add("pm.test('Admin 2FA login returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 200) {")
@@ -1012,7 +1385,15 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("    if (json.user.id) saveVar('adminUserId', json.user.id);")
         $lines.Add("    clearVar('adminTwoFactorLoginChallengeId');")
         $lines.Add("    clearVar('verificationCode');")
+        $lines.Add("  } else {")
+        $lines.Add("    clearVar('adminTwoFactorLoginChallengeId');")
+        $lines.Add("    clearVar('verificationCode');")
+        $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
         $lines.Add("  }")
+        $lines.Add("} else {")
+        $lines.Add("  clearVar('adminTwoFactorLoginChallengeId');")
+        $lines.Add("  clearVar('verificationCode');")
+        $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/auth/two-factor/login') {
@@ -1032,9 +1413,20 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("      saveVar('userSessionRunId', pm.variables.get('fixtureRunId'));")
         $lines.Add("      if (json.user && json.user.id) saveVar('userId', json.user.id);")
         $lines.Add("      clearVar('userTwoFactorLoginChallengeId');")
+        $lines.Add("      clearVar('standaloneResumeTarget');")
         $lines.Add("      clearVar('verificationCode');")
         $lines.Add("    }")
+        $lines.Add("  } else {")
+        $lines.Add("    clearVar('userTwoFactorLoginChallengeId');")
+        $lines.Add("    clearVar('standaloneResumeTarget');")
+        $lines.Add("    clearVar('verificationCode');")
+        $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
         $lines.Add("  }")
+        $lines.Add("} else {")
+        $lines.Add("  clearVar('userTwoFactorLoginChallengeId');")
+        $lines.Add("  clearVar('standaloneResumeTarget');")
+        $lines.Add("  clearVar('verificationCode');")
+        $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/auth/google') {
@@ -1049,6 +1441,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("}")
     }
     elseif ($route -eq '/api/auth/login') {
+        $lines.Add("saveVar('userLoginLastStatus', String(pm.response.code));")
         $lines.Add("pm.test('Login returns 200 or 202 (2FA)', function () { pm.expect(pm.response.code).to.be.oneOf([200, 202]); });")
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 200) {")
@@ -1076,13 +1469,28 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.test('Login 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });")
         $lines.Add("  if (hasChallenge) {")
         $lines.Add("    saveVar('userTwoFactorLoginChallengeId', json.challengeId);")
+        if ($resumeTarget) {
+            $lines.Add("    saveVar('standaloneResumeTarget', '$resumeTarget');")
+        }
         $lines.Add("    clearVar('verificationCode');")
         $lines.Add("  }")
         $lines.Add("}")
     }
+    elseif ($route -eq '/api/auth/me') {
+        $lines.Add("pm.test('Auth /me returns 200 for logged-in fixture user', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.id).to.eql(pm.variables.get('userId'));")
+        $lines.Add("  pm.expect(json && json.email).to.eql(pm.variables.get('login_email'));")
+        $lines.Add("});")
+    }
     elseif ($route -eq '/api/auth/logout') {
         $lines.Add("pm.test('Logout returns 204', function () { pm.expect(pm.response.code).to.eql(204); });")
-        $lines.Add("if (pm.response.code === 204) { clearVar('auth_token'); clearVar('userSessionRunId'); }")
+        if ($variant -eq 'standalone') {
+            $lines.Add("if (pm.response.code === 204) { clearVar('auth_token'); clearVar('userSessionRunId'); clearVar('standaloneCurrentPassword'); }")
+        } else {
+            $lines.Add("if (pm.response.code === 204) { clearVar('auth_token'); clearVar('userSessionRunId'); }")
+        }
     }
     elseif ($route -in @('/api/auth/two-factor/setup', '/api/auth/two-factor/setup/resend')) {
         $lines.Add("pm.test('User 2FA setup challenge returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
@@ -1111,7 +1519,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  clearVar('userSessionRunId');")
         $lines.Add("  clearVar('verificationCode');")
         $lines.Add("  const nextPwd = pm.variables.get('new_password');")
-        $lines.Add("  if (nextPwd) saveVar('login_password', nextPwd);")
+        $lines.Add("  if (nextPwd) saveVar('standaloneCurrentPassword', nextPwd);")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/auth/reset-password') {
@@ -1121,7 +1529,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  clearVar('userSessionRunId');")
         $lines.Add("  clearVar('verificationCode');")
         $lines.Add("  const rstPwd = pm.variables.get('reset_password');")
-        $lines.Add("  if (rstPwd) saveVar('login_password', rstPwd);")
+        $lines.Add("  if (rstPwd) saveVar('standaloneCurrentPassword', rstPwd);")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/admin/users/{id:guid}/role' -and $variant -eq 'revert-role') {
@@ -1130,6 +1538,11 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  const json = safeJson();")
         $lines.Add("  pm.expect(json && json.role).to.eql('User');")
         $lines.Add("});")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("if (pm.response.code === 200 && json && json.role === 'User' && String(pm.variables.get('targetUserDeactivatedRunId') || '') === String(pm.variables.get('fixtureRunId') || '')) {")
+        $lines.Add("  clearVar('targetUserId');")
+        $lines.Add("  clearVar('targetUserRunId');")
+        $lines.Add("}")
     }
     elseif ($route -eq '/api/admin/users/{id:guid}/role') {
         $lines.Add("pm.test('Change user role returns 200 with role Admin', function () {")
@@ -1144,6 +1557,8 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  const json = safeJson();")
         $lines.Add("  pm.expect(json && json.isActive).to.eql(false);")
         $lines.Add("});")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("if (pm.response.code === 200 && json && json.isActive === false) { saveVar('targetUserDeactivatedRunId', pm.variables.get('fixtureRunId')); }")
     }
     elseif ($route -eq '/api/users/profile' -and $method -eq 'PUT') {
         $lines.Add("pm.test('Update profile returns 200 with updated fullName', function () {")
@@ -1160,9 +1575,13 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("});")
     }
     elseif ($route -eq '/api/users/avatar' -and $method -eq 'POST') {
-        $lines.Add("pm.test('Upload avatar returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("pm.test('Upload avatar returns 200 with avatarUrl', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(Boolean(json && typeof json.avatarUrl === 'string' && json.avatarUrl.startsWith('/api/users/avatar/'))).to.eql(true);")
+        $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && json.avatarUrl) {")
+        $lines.Add("if (pm.response.code === 200 && json && typeof json.avatarUrl === 'string' && json.avatarUrl.startsWith('/api/users/avatar/')) {")
         $lines.Add("  saveVar('avatarKey', json.avatarUrl.replace(/^\/api\/users\/avatar\//, ''));")
         $lines.Add("}")
     }
@@ -1316,12 +1735,20 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("});")
     }
     elseif ($route -eq '/api/predictions' -and $method -eq 'POST' -and $variant -eq 'guest') {
-        $lines.Add("pm.test('Guest prediction returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("pm.test('Guest prediction returns 200 with non-empty guestToken', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(Boolean(json && typeof json.guestToken === 'string' && json.guestToken.trim().length > 0)).to.eql(true);")
+        $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && json.guestToken) { saveVar('guestToken', json.guestToken); }")
+        $lines.Add("if (pm.response.code === 200 && json && typeof json.guestToken === 'string' && json.guestToken.trim().length > 0) { saveVar('guestToken', json.guestToken); }")
     }
     elseif ($route -eq '/api/predictions/guest/save' -and $method -eq 'POST') {
-        $lines.Add("pm.test('Saved guest prediction returns 201', function () { pm.expect(pm.response.code).to.eql(201); });")
+        $lines.Add("pm.test('Saved guest prediction returns 201 with id and image', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(201);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(Boolean(json && json.id && Array.isArray(json.images) && json.images.length > 0 && json.images[0].id)).to.eql(true);")
+        $lines.Add("});")
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 201 && json) {")
         $lines.Add("  saveVar('guestSavedPredictionId', json.id);")
@@ -1333,7 +1760,11 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("}")
     }
     elseif ($route -eq '/api/predictions' -and $method -eq 'POST') {
-        $lines.Add("pm.test('Saved prediction returns 201', function () { pm.expect(pm.response.code).to.eql(201); });")
+        $lines.Add("pm.test('Saved prediction returns 201 with id and image', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(201);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(Boolean(json && json.id && Array.isArray(json.images) && json.images.length > 0 && json.images[0].id)).to.eql(true);")
+        $lines.Add("});")
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 201 && json) {")
         $lines.Add("  saveVar('predictionId', json.id);")
@@ -1415,6 +1846,61 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.expect(json && json.title).to.eql(pm.variables.get('knowledgeDocUpdatedTitle'));")
         $lines.Add("});")
     }
+    elseif ($route -eq '/api/medicines/{id:guid}' -and $method -eq 'GET') {
+        $lines.Add("pm.test('Public medicine read returns 200 with published fixture', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.id).to.eql(pm.variables.get('medicineId'));")
+        $lines.Add("  pm.expect(json && json.productName).to.eql(pm.variables.get('medicineUpdatedName'));")
+        $lines.Add("  pm.expect(json && json.isPublic).to.eql(true);")
+        $lines.Add("});")
+    }
+    elseif ($route -eq '/api/knowledge-documents/{id:guid}' -and $method -eq 'GET') {
+        $lines.Add("pm.test('Public knowledge document read returns 200 with published fixture', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.id).to.eql(pm.variables.get('knowledgeDocumentId'));")
+        $lines.Add("  pm.expect(json && json.title).to.eql(pm.variables.get('knowledgeDocUpdatedTitle'));")
+        $lines.Add("  pm.expect(json && json.isPublic).to.eql(true);")
+        $lines.Add("});")
+    }
+    elseif ($route -eq '/api/admin/diseases/{id:guid}/approval' -and $method -eq 'PUT') {
+        $lines.Add("pm.test('Disease approval returns 200 with isContentApproved === true', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.isContentApproved).to.eql(true);")
+        $lines.Add("});")
+    }
+    elseif ($route -eq '/api/admin/plant-diseases/{id:guid}/availability' -and $method -eq 'PUT') {
+        $lines.Add("pm.test('Plant-disease availability returns 200 with isActive === true', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.isActive).to.eql(true);")
+        $lines.Add("});")
+    }
+    elseif ($route -eq '/api/admin/medicines/{id:guid}/publication' -and $method -eq 'PUT') {
+        $lines.Add("pm.test('Medicine publication returns 200 with isPublic === true and isActive === true', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.isPublic).to.eql(true);")
+        $lines.Add("  pm.expect(json && json.isActive).to.eql(true);")
+        $lines.Add("});")
+    }
+    elseif ($route -eq '/api/admin/knowledge-documents/{id:guid}/publication' -and $method -eq 'PUT') {
+        $lines.Add("pm.test('Knowledge document publication returns 200 with approved/public/active flags true', function () {")
+        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
+        $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.isApproved).to.eql(true);")
+        $lines.Add("  pm.expect(json && json.isPublic).to.eql(true);")
+        $lines.Add("  pm.expect(json && json.isActive).to.eql(true);")
+        $lines.Add("});")
+    }
+    elseif ($route -eq '/api/users/notifications' -and $method -eq 'DELETE') {
+        $lines.Add("pm.test('Request returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
+        $lines.Add("if (String(pm.variables.get('enable_r2_tests') || '').trim().toLowerCase() !== 'true') {")
+        $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('DELETE /api/agricultural-profiles/{{agriculturalProfileId}}'); }")
+        $lines.Add("}")
+    }
     elseif ($route -eq '/api/auth/forgot-password') {
         $lines.Add("pm.test('Forgot password returns 202 Accepted', function () { pm.expect(pm.response.code).to.eql(202); });")
     }
@@ -1435,9 +1921,9 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     return @($lines)
 }
 
-function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [string]$customName = '', [string]$variant = '', [string]$nextOn200 = '') {
+function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [string]$customName = '', [string]$variant = '', [string]$nextOn200 = '', [string]$resumeTarget = '') {
     $converted = Convert-Route $route $variant
-    $queryParams = Get-QueryParams $method $route
+    $queryParams = Get-QueryParams $method $route $variant
     $rawQuery = ''
     $enabledQuery = @($queryParams | Where-Object { -not $_.disabled })
     if ($enabledQuery.Count -gt 0) {
@@ -1520,7 +2006,7 @@ function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [str
         })
     }
 
-    $testScript = Get-TestScript $method $route $variant $nextOn200
+    $testScript = Get-TestScript $method $route $variant $nextOn200 $resumeTarget
     $events.Add([ordered]@{
         listen = 'test'
         script = [ordered]@{
@@ -1561,14 +2047,12 @@ $orderedSpecs = @(
     @{ folder='01 - Auth (Sequential Session Setup)'; method='GET';  route='/api/auth/me' },
     @{ folder='01 - Auth (Sequential Session Setup)'; method='GET';  route='/api/auth/two-factor' },
 
-    # 02 - Users (Profile & Avatar)
-    @{ folder='02 - Users (Profile & Avatar)'; method='GET';  route='/api/users/profile' },
-    @{ folder='02 - Users (Profile & Avatar)'; method='PUT';  route='/api/users/profile' },
-    @{ folder='02 - Users (Profile & Avatar)'; method='GET';  route='/api/users/profile'; name='GET /api/users/profile (Verify Updated)'; variant='verify-updated'; helper=$true },
-    @{ folder='02 - Users (Profile & Avatar)'; method='POST'; route='/api/users/avatar' },
-    @{ folder='02 - Users (Profile & Avatar)'; method='GET';  route='/api/users/avatar/{*key}' },
+    # 02 - Users (Profile — no R2 upload required)
+    @{ folder='02 - Users (Profile)'; method='GET';  route='/api/users/profile' },
+    @{ folder='02 - Users (Profile)'; method='PUT';  route='/api/users/profile' },
+    @{ folder='02 - Users (Profile)'; method='GET';  route='/api/users/profile'; name='GET /api/users/profile (Verify Updated)'; variant='verify-updated'; helper=$true },
 
-    # 03 - Catalog (Create, Read, Update, Verify & Image)
+    # 03 - Catalog Setup & Read (Plants & Diseases — no R2 upload required)
     @{ folder='03 - Catalog Setup & Read'; method='POST'; route='/api/plants' },
     @{ folder='03 - Catalog Setup & Read'; method='GET';  route='/api/plants' },
     @{ folder='03 - Catalog Setup & Read'; method='GET';  route='/api/plants/{id:guid}' },
@@ -1580,8 +2064,6 @@ $orderedSpecs = @(
     @{ folder='03 - Catalog Setup & Read'; method='PUT';  route='/api/diseases/{id:guid}' },
     @{ folder='03 - Catalog Setup & Read'; method='GET';  route='/api/diseases/{id:guid}'; name='GET /api/diseases/{{diseaseId}} (Verify Updated)'; variant='verify-updated'; helper=$true },
     @{ folder='03 - Catalog Setup & Read'; method='PUT';  route='/api/admin/diseases/{id:guid}/approval' },
-    @{ folder='03 - Catalog Setup & Read'; method='PUT';  route='/api/catalog/{kind}/{id:guid}/image' },
-    @{ folder='03 - Catalog Setup & Read'; method='GET';  route='/api/catalog/{kind}/{id:guid}/image' },
 
     # 04 - Admin Catalog Links, Medicines & Knowledge (Create, Read, Update, Verify & Publish)
     @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='POST'; route='/api/admin/plant-diseases' },
@@ -1615,24 +2097,16 @@ $orderedSpecs = @(
     @{ folder='06 - Agricultural Profiles'; method='PUT';  route='/api/agricultural-profiles/{id:guid}' },
     @{ folder='06 - Agricultural Profiles'; method='GET';  route='/api/agricultural-profiles/{id:guid}'; name='GET /api/agricultural-profiles/{{agriculturalProfileId}} (Verify Updated)'; variant='verify-updated'; helper=$true },
 
-    # 07 - Predictions (guest-saved and authenticated predictions stored in separate variables)
-    @{ folder='07 - Predictions'; method='POST';   route='/api/predictions'; name='POST /api/predictions (Guest - No Auth)'; variant='guest'; helper=$true },
-    @{ folder='07 - Predictions'; method='GET';    route='/api/predictions/guest/image' },
-    @{ folder='07 - Predictions'; method='POST';   route='/api/predictions/guest/save' },
-    @{ folder='07 - Predictions'; method='POST';   route='/api/predictions'; name='POST /api/predictions (Authenticated)'; variant='auth' },
-    @{ folder='07 - Predictions'; method='GET';    route='/api/predictions' },
-    @{ folder='07 - Predictions'; method='GET';    route='/api/predictions/{id:guid}' },
-    @{ folder='07 - Predictions'; method='GET';    route='/api/predictions/{id:guid}/images/{imageid:guid}' },
-    @{ folder='07 - Predictions'; method='PUT';    route='/api/predictions/{id:guid}/agricultural-profile' },
-    @{ folder='07 - Predictions'; method='DELETE'; route='/api/predictions/{id:guid}/agricultural-profile/{profileId:guid}' },
+    # 07 - Guest Predictions & History (in-memory guest prediction + history read — no R2 upload required)
+    @{ folder='07 - Guest Predictions & History'; method='POST'; route='/api/predictions'; name='POST /api/predictions (Guest - No Auth)'; variant='guest'; helper=$true },
+    @{ folder='07 - Guest Predictions & History'; method='GET';  route='/api/predictions/guest/image' },
+    @{ folder='07 - Guest Predictions & History'; method='GET';  route='/api/predictions' },
 
-    # 08 - Admin Workspace & User Notifications
+    # 08 - Admin Workspace & User Notifications (no R2 upload required)
     @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/users' },
     @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/users/{id:guid}' },
     @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/images' },
-    @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/images/{id:guid}/content' },
     @{ folder='08 - Admin Workspace & User Notifications'; method='POST';   route='/api/admin/users/{id:guid}/warnings' },
-    @{ folder='08 - Admin Workspace & User Notifications'; method='POST';   route='/api/admin/images/{id:guid}/warnings' },
     @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/sessions' },
     @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/users/audit-logs' },
     @{ folder='08 - Admin Workspace & User Notifications'; method='GET';    route='/api/admin/audit-logs' },
@@ -1642,53 +2116,87 @@ $orderedSpecs = @(
     @{ folder='08 - Admin Workspace & User Notifications'; method='DELETE'; route='/api/users/notifications/{id:guid}' },
     @{ folder='08 - Admin Workspace & User Notifications'; method='DELETE'; route='/api/users/notifications' },
 
-    # 09 - Cleanup & Teardown (Delete + Verify 404 + Logout + Admin Teardown)
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/images/{id:guid}' },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/images/{id:guid}'; name='DELETE /api/admin/images/{{guestSavedAdminImageId}} (Guest Saved)'; variant='guest-saved-cleanup'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/predictions/{id:guid}' },
-    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/predictions/{id:guid}'; name='GET /api/predictions/{{predictionId}} (Verify Deleted)'; variant='verify-deleted'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/predictions/{id:guid}'; name='DELETE /api/predictions/{{guestSavedPredictionId}} (Guest Saved)'; variant='guest-saved-cleanup'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/predictions/{id:guid}'; name='GET /api/predictions/{{guestSavedPredictionId}} (Verify Guest Saved Deleted)'; variant='verify-deleted-guest-saved'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/agricultural-profiles/{id:guid}' },
-    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/agricultural-profiles/{id:guid}'; name='GET /api/agricultural-profiles/{{agriculturalProfileId}} (Verify Deleted)'; variant='verify-deleted'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='POST';   route='/api/auth/logout' },
-    @{ folder='09 - Cleanup & Teardown'; method='POST';   route='/api/admin/users/{id:guid}/logout-all' },
-    @{ folder='09 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/role' },
-    @{ folder='09 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/role'; name='PUT /api/admin/users/{{targetUserId}}/role (Revert to User)'; variant='revert-role'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/status' },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}' },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/medicines/{id:guid}' },
-    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/medicines/{id:guid}'; name='GET /api/medicines/{{medicineId}} (Verify Deleted)'; variant='verify-deleted'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/knowledge-documents/{id:guid}' },
-    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/knowledge-documents/{id:guid}'; name='GET /api/knowledge-documents/{{knowledgeDocumentId}} (Verify Deleted)'; variant='verify-deleted'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/catalog/{kind}/{id:guid}/image' },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/diseases/{id:guid}' },
-    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/diseases/{id:guid}'; name='GET /api/diseases/{{diseaseId}} (Verify Deleted)'; variant='verify-deleted'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/plants/{id:guid}' },
-    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Soft-Deleted)'; variant='verify-deleted'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Inactive as Admin)'; variant='verify-inactive-admin'; helper=$true },
-    @{ folder='09 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/catalog/{kind}/{id:guid}' },
-    @{ folder='09 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Permanently Deleted as Admin)'; variant='verify-deleted-admin'; helper=$true },
+    # 09 - Media & Saved Predictions (Requires Real R2; optional folder before Teardown, cleans its own R2 artifacts)
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='POST';   route='/api/users/avatar' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='GET';    route='/api/users/avatar/{*key}' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='PUT';    route='/api/catalog/{kind}/{id:guid}/image' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='GET';    route='/api/catalog/{kind}/{id:guid}/image' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='POST';   route='/api/predictions/guest/save' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='POST';   route='/api/predictions'; name='POST /api/predictions (Authenticated)'; variant='auth' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='GET';    route='/api/predictions/{id:guid}' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='GET';    route='/api/predictions/{id:guid}/images/{imageid:guid}' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='PUT';    route='/api/predictions/{id:guid}/agricultural-profile' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='DELETE'; route='/api/predictions/{id:guid}/agricultural-profile/{profileId:guid}' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='GET';    route='/api/admin/images/{id:guid}/content' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='POST';   route='/api/admin/images/{id:guid}/warnings' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='DELETE'; route='/api/admin/images/{id:guid}' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='GET';    route='/api/admin/images/{id:guid}/content'; name='GET /api/admin/images/{{adminImageId}}/content (Verify Deleted)'; variant='verify-deleted'; helper=$true },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='DELETE'; route='/api/admin/images/{id:guid}'; name='DELETE /api/admin/images/{{guestSavedAdminImageId}} (Guest Saved)'; variant='guest-saved-cleanup'; helper=$true },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='DELETE'; route='/api/predictions/{id:guid}' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='GET';    route='/api/predictions/{id:guid}'; name='GET /api/predictions/{{predictionId}} (Verify Deleted)'; variant='verify-deleted'; helper=$true },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='DELETE'; route='/api/predictions/{id:guid}'; name='DELETE /api/predictions/{{guestSavedPredictionId}} (Guest Saved)'; variant='guest-saved-cleanup'; helper=$true },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='GET';    route='/api/predictions/{id:guid}'; name='GET /api/predictions/{{guestSavedPredictionId}} (Verify Guest Saved Deleted)'; variant='verify-deleted-guest-saved'; helper=$true },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='DELETE'; route='/api/catalog/{kind}/{id:guid}/image' },
+    @{ folder='09 - Media & Saved Predictions (Requires Real R2)'; method='GET';    route='/api/catalog/{kind}/{id:guid}/image'; name='GET /api/catalog/{{catalogKind}}/{{catalogItemId}}/image (Verify Deleted)'; variant='verify-deleted'; helper=$true },
 
-    # 10 - Standalone Scenarios (2FA Setup/Resend, Password Recovery & Isolated Google OAuth)
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/register'; name='POST /api/auth/register (Standalone Scenario User)'; variant='standalone'; helper=$true },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/setup' },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/setup/resend' },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/setup/verify' },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login/resend'; name='POST /api/auth/two-factor/login/resend (User)' },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login/resend'; name='POST /api/auth/two-factor/login/resend (Admin)'; variant='admin'; helper=$true },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/change-password/code' },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/change-password/code/resend' },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/change-password' },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (User - Re-login after Password Change)'; nextOn200='POST /api/auth/forgot-password'; helper=$true },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (User - After Password Change)'; helper=$true },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/forgot-password' },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/reset-password/verify' },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/reset-password' },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (User - Re-login after Password Reset)'; nextOn200='POST /api/auth/logout (Standalone Scenario User)'; helper=$true },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (User - After Password Reset)'; helper=$true },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/logout'; name='POST /api/auth/logout (Standalone Scenario User)'; variant='standalone'; helper=$true },
-    @{ folder='10 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/google' }
+    # 10 - Cleanup & Teardown (Delete Profile + Logout + Deactivate User BEFORE Role Test + Permanent Delete Medicine/Disease/Plant + Admin 404 Verify)
+    @{ folder='10 - Cleanup & Teardown'; method='DELETE'; route='/api/agricultural-profiles/{id:guid}' },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/agricultural-profiles/{id:guid}'; name='GET /api/agricultural-profiles/{{agriculturalProfileId}} (Verify Deleted)'; variant='verify-deleted'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='POST';   route='/api/auth/logout' },
+    @{ folder='10 - Cleanup & Teardown'; method='POST';   route='/api/admin/users/{id:guid}/logout-all' },
+    @{ folder='10 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/status' },
+    @{ folder='10 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/role' },
+    @{ folder='10 - Cleanup & Teardown'; method='PUT';    route='/api/admin/users/{id:guid}/role'; name='PUT /api/admin/users/{{targetUserId}}/role (Revert to User)'; variant='revert-role'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}' },
+    @{ folder='10 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/medicines/{id:guid}' },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/medicines/{id:guid}'; name='GET /api/medicines/{{medicineId}} (Verify Hidden from Public)'; variant='verify-hidden-public'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/admin/medicines/{id:guid}'; name='GET /api/admin/medicines/{{medicineId}} (Verify Inactive as Admin)'; variant='verify-inactive-admin'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/catalog/{kind}/{id:guid}'; name='DELETE /api/admin/catalog/medicines/{{medicineId}} (Permanent Delete Medicine)'; variant='permanent-delete-medicine'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/admin/medicines/{id:guid}'; name='GET /api/admin/medicines/{{medicineId}} (Verify Permanently Deleted as Admin)'; variant='verify-deleted-admin'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/knowledge-documents/{id:guid}' },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/knowledge-documents/{id:guid}'; name='GET /api/knowledge-documents/{{knowledgeDocumentId}} (Verify Hidden from Public)'; variant='verify-hidden-public'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/admin/knowledge-documents/{id:guid}'; name='GET /api/admin/knowledge-documents/{{knowledgeDocumentId}} (Verify Deactivated as Admin)'; variant='verify-deactivated-admin'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='DELETE'; route='/api/diseases/{id:guid}' },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/diseases/{id:guid}'; name='GET /api/diseases/{{diseaseId}} (Verify Hidden from Public)'; variant='verify-hidden-public'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/diseases/{id:guid}'; name='GET /api/diseases/{{diseaseId}} (Verify Inactive as Admin)'; variant='verify-inactive-admin'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/catalog/{kind}/{id:guid}'; name='DELETE /api/admin/catalog/diseases/{{diseaseId}} (Permanent Delete Disease)'; variant='permanent-delete-disease'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/diseases/{id:guid}'; name='GET /api/diseases/{{diseaseId}} (Verify Permanently Deleted as Admin)'; variant='verify-deleted-admin'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='DELETE'; route='/api/plants/{id:guid}' },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Hidden from Public)'; variant='verify-hidden-public'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Inactive as Admin)'; variant='verify-inactive-admin'; helper=$true },
+    @{ folder='10 - Cleanup & Teardown'; method='DELETE'; route='/api/admin/catalog/{kind}/{id:guid}' },
+    @{ folder='10 - Cleanup & Teardown'; method='GET';    route='/api/plants/{id:guid}'; name='GET /api/plants/{{plantId}} (Verify Permanently Deleted as Admin)'; variant='verify-deleted-admin'; helper=$true },
+
+    # 11 - Orphan Fixture Sweep (Admin Recovery for aborted/crashed runs; supports Admin 2FA, full pagination, sequential user deactivation->demotion, and orphan image cleanup)
+    @{ folder='11 - Orphan Fixture Sweep (Admin Recovery)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (Admin - Orphan Sweep)'; variant='admin-sweep'; nextOn200='GET /api/admin/medicines (Sweep Orphan Medicines)'; helper=$true },
+    @{ folder='11 - Orphan Fixture Sweep (Admin Recovery)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (Admin - Orphan Sweep)'; variant='admin-sweep'; helper=$true },
+    @{ folder='11 - Orphan Fixture Sweep (Admin Recovery)'; method='GET';  route='/api/admin/medicines'; name='GET /api/admin/medicines (Sweep Orphan Medicines)'; variant='sweep-medicines'; helper=$true },
+    @{ folder='11 - Orphan Fixture Sweep (Admin Recovery)'; method='GET';  route='/api/admin/knowledge-documents'; name='GET /api/admin/knowledge-documents (Sweep Orphan Knowledge Docs)'; variant='sweep-knowledge-docs'; helper=$true },
+    @{ folder='11 - Orphan Fixture Sweep (Admin Recovery)'; method='GET';  route='/api/admin/images'; name='GET /api/admin/images (Sweep Orphan Images)'; variant='sweep-images'; helper=$true },
+    @{ folder='11 - Orphan Fixture Sweep (Admin Recovery)'; method='GET';  route='/api/diseases'; name='GET /api/diseases (Sweep Orphan Diseases)'; variant='sweep-diseases'; helper=$true },
+    @{ folder='11 - Orphan Fixture Sweep (Admin Recovery)'; method='GET';  route='/api/plants'; name='GET /api/plants (Sweep Orphan Plants)'; variant='sweep-plants'; helper=$true },
+    @{ folder='11 - Orphan Fixture Sweep (Admin Recovery)'; method='GET';  route='/api/admin/users'; name='GET /api/admin/users (Sweep Orphan Fixture Users)'; variant='sweep-users'; helper=$true },
+
+    # 12 - Standalone Scenarios (Interactive 2FA Setup/Login/Resend [note 30s backend resend cooldown], Password Recovery & Isolated Google OAuth)
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/register'; name='POST /api/auth/register (Standalone Scenario User)'; variant='standalone'; helper=$true },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/setup' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/setup/resend' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/setup/verify' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (User - Trigger 2FA Login)'; variant='standalone-relogin'; nextOn200='POST /api/users/change-password/code'; resumeTarget='POST /api/auth/two-factor/login (User - Complete 2FA Login)'; helper=$true },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login/resend'; name='POST /api/auth/two-factor/login/resend (User)' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (User - Complete 2FA Login)'; helper=$true },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/change-password/code' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/change-password/code/resend' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/change-password' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (User - Re-login after Password Change)'; variant='standalone-relogin'; nextOn200='POST /api/auth/forgot-password'; resumeTarget='POST /api/auth/two-factor/login (User - After Password Change)'; helper=$true },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (User - After Password Change)'; helper=$true },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/forgot-password' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/reset-password/verify' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/reset-password' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (User - Re-login after Password Reset)'; variant='standalone-relogin'; nextOn200='POST /api/auth/logout (Standalone Scenario User)'; resumeTarget='POST /api/auth/two-factor/login (User - After Password Reset)'; helper=$true },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (User - After Password Reset)'; helper=$true },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/logout'; name='POST /api/auth/logout (Standalone Scenario User)'; variant='standalone'; helper=$true },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/google' }
 )
 
 # Verify 100% coverage of api_manifest.json
@@ -1705,7 +2213,7 @@ foreach ($spec in $orderedSpecs) {
     if (-not $folders.Contains($folder)) {
         $folders[$folder] = [System.Collections.Generic.List[object]]::new()
     }
-    $item = New-RequestItem -method $spec.method -route $spec.route -cases $manifestLookup[$key] -customName ([string]$spec.name) -variant ([string]$spec.variant) -nextOn200 ([string]$spec.nextOn200)
+    $item = New-RequestItem -method $spec.method -route $spec.route -cases $manifestLookup[$key] -customName ([string]$spec.name) -variant ([string]$spec.variant) -nextOn200 ([string]$spec.nextOn200) -resumeTarget ([string]$spec.resumeTarget)
     $folders[$folder].Add($item)
 }
 
@@ -1725,7 +2233,7 @@ $collection = [ordered]@{
     info = [ordered]@{
         _postman_id = 'agrivision-api-tests-all'
         name = 'AgriVision - All APIs (Local & API Tests)'
-        description = 'Generated from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json and backend controllers/DTOs. Select "AgriVision Local" and set login_password, new_password, and admin_password locally (for local/isolated databases only). Folders 00-09 form a repeatable sequential end-to-end flow (unique per-run email/fixtures, session-scoped User & Admin tokens, explicit 2FA branching, and Create->Read->Update->Verify->Delete->404 CRUD assertions). Folder 10 isolates standalone interactive OAuth, 2FA setup/resend, and password recovery scenarios.'
+        description = 'Generated from backend/tests/AgriVision.ApiTests/Contracts/api_manifest.json and backend controllers/DTOs. Select "AgriVision Local" and set login_password, new_password, reset_password, and admin_password locally (for local/isolated databases only). Default "Run collection" executes core repeatable CRUD (Folders 00-08 -> jumps past Folder 09 unless enable_r2_tests=true -> Folder 10 Cleanup & Teardown -> stops cleanly before Folders 11-12). Set enable_r2_tests=true to include Folder 09 (real Cloudflare R2). Multipart uploads use repo-relative paths (run Newman from repo root, or set Postman Working Directory to repo root). Auth rate limit is 10 req/min per IP (3 auth calls/iteration; wait 60s or pass --delay-request when running >3 consecutive iterations). Folder 11 sweeps orphan fixtures across all pages (including Admin 2FA support). Folder 12 isolates standalone interactive 2FA (note 30s backend resend cooldown), password recovery, and Google OAuth scenarios.'
         schema = 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'
     }
     variable = $collectionVariables
