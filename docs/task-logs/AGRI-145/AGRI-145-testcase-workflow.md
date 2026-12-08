@@ -2,7 +2,7 @@
 
 - **Owner:** kats205 | **Branch:** `AGRI-145-bug-reporting` | **Pull request:** [PR #95](https://github.com/KayPham05/AgriAI/pull/95) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — B2, B4, bản sửa Kestrel, B6 và B5 nằm trên #95. Codex review toàn PR đã xong (11 vòng); bản sửa Run History khi chạy lại một phần đã push; CI và Testcase workflow đạt trên head `ffc58c0`; bản sửa 2 finding review đã push, chờ CI. Tiếp theo: CI trên head mới, 1 approval, rồi B8 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) khi được cho phép. Jira chưa xác minh.
+- **Next / Blocker** — B2, B4, bản sửa Kestrel, B6 và B5 nằm trên #95. Codex review toàn PR đã xong (11 vòng); bản sửa Run History khi chạy lại một phần đã push; CI và Testcase workflow đạt trên head `ffc58c0`; bản sửa 2 finding review đã push; CI và Testcase workflow đạt trên head `2c856ea`. Tiếp theo: 1 approval, rồi B8 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) khi được cho phép. Jira chưa xác minh.
 
 ## Log
 
@@ -588,6 +588,12 @@
 - **Changed** — `run_history.py` và `testcase-run-history.yml` chỉ xử lý lượt `success`/`failure`/`timed_out` (bỏ qua `action_required` và lượt chưa chạy xong); `results.py` tính kết quả attempt sớm hơn cùng run trong summary như gate và loại attempt không hợp lệ. Tài liệu liên quan đã cập nhật. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Verified** — RED rồi GREEN; `compileall` exit 0, unittest **193/193**, dry-run 128 ca `unchanged`, `git diff --check` sạch; mô phỏng lượt chạy lại một phần không còn note `validation` sai; Codex 2 vòng, vòng 2 NO NEW FINDINGS. Unrun: actionlint, `workflow_run` thật, ghi Sheets thật, CI trên bản sửa.
 - **Remaining** — CI trên head mới; 1 approval cho #95; B8 cần cho phép riêng.
+
+### [2026-12-08 21:40 +07:00] CI đạt trên head `2c856ea`
+
+- **Changed** — Chỉ tài liệu: ghi kết quả CI trên `2c856ea`, làm mới dòng trạng thái. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — CI `48042817229` đạt 7/7 job, Testcase `48042817253` đạt 7 job (`sheets-sync` skipped), Bug fix PR `48042817295` đạt, cùng attempt 1 trên `2c856ea`; merge chỉ còn chờ `REVIEW_REQUIRED`. Unrun: actionlint, `workflow_run` thật, ghi Sheets thật.
+- **Remaining** — 1 approval cho #95 (chưa request reviewer); B8 cần cho phép riêng.
 
 ## Còn lại
 
