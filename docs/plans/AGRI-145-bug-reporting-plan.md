@@ -2,7 +2,7 @@
 
 - **Lập lúc:** 2026-12-07 21:10 +07:00 · **Nhánh:** `AGRI-145-bug-reporting` tại `feb8e78` (local, chưa push) · **PR:** [#95](https://github.com/KayPham05/AgriAI/pull/95) tại `6bda94a`
 - **Nguồn:** [Đặc tả hiện trạng và phạm vi sửa](../reports/AGRI-145/bug_reporting_spec.md). Plan bám S1–S7 ([mục 4](../reports/AGRI-145/bug_reporting_spec.md#4-phạm-vi-sửa-đã-chốt)), quyết định ở [mục 4.1](../reports/AGRI-145/bug_reporting_spec.md#41-quyết-định-đã-chốt-2026-12-07) và nghiệm thu ở [mục 5](../reports/AGRI-145/bug_reporting_spec.md#5-tiêu-chí-nghiệm-thu-đích).
-- **Trạng thái:** Mới lập kế hoạch, chưa triển khai. Plan này thay kế hoạch Bug Log `AA:AS` cũ ([bản tại `6bda94a`](https://github.com/KayPham05/AgriAI/blob/6bda94a/docs/plans/AGRI-145-bug-reporting-plan.md)), phần đã gác theo S6.
+- **Trạng thái (2026-12-08):** B1, B2, B4, B7 xong; B6 đã triển khai trên #95; B5 đang làm. Các mục bên dưới giữ nguyên nội dung lúc lập. Plan này thay kế hoạch Bug Log `AA:AS` cũ ([bản tại `6bda94a`](https://github.com/KayPham05/AgriAI/blob/6bda94a/docs/plans/AGRI-145-bug-reporting-plan.md)), phần đã gác theo S6.
 - **Chặn:** Một bước chỉ được bắt đầu khi các điểm ở [mục 6](#6-mâu-thuẫn-thiếu-bằng-chứng-và-điểm-cần-quyết-định) có ghi bước đó trong cột "Chặn" đã được trả lời.
 
 ## 1. Nguyên tắc chung
@@ -299,14 +299,14 @@ Cột "Đề xuất" là gợi ý, chưa phải quyết định.
 | D9 | S3 nói `Bug List` có khoảng 11 cột nhưng chỉ kể tên 10 cột. | B5 | Chốt danh sách cột. |
 | D10 | Chưa biết vị trí cột `Bug ID`: tab thật rộng hơn vùng map (F5), và chưa rõ cột `N:O` (API), `L:R` (Screen) đang chứa gì. | B5, B8 | Đọc header (chỉ đọc), rồi đặt `Bug ID` ở cột trống đầu tiên ngoài vùng map. |
 | D11 | Chưa rõ đặt `COUNTIFS` ở tab tổng quan hay ở đầu tab `Bug List`. Tab tổng quan do `summary.py` quản lý và có thể bị chèn dòng. | B5, B8 | Đặt ở đầu tab `Bug List`, không đổi `summary.py`. |
-| D12 | Chưa rõ ai tạo tab `Bug List`, `Run History` và header của chúng. | B6, B8 | Tạo tay một lần ở B8. Writer báo lỗi rõ khi thiếu tab hoặc header, không tự tạo. |
-| D13 | Chưa rõ "ID thiếu" so với tập nào. Writer chạy code của `main`, có thể khác registry của PR. | B6 | Cho `test-result-summary` upload kết quả validator với `if: always()` để writer đọc. Nếu thiếu tập này thì ghi theo artifact hoặc job. |
+| D12 | Chưa rõ ai tạo tab `Bug List`, `Run History` và header của chúng. | **Đã chốt 2026-12-08:** theo đề xuất. | Tạo tay một lần ở B8. Writer báo lỗi rõ khi thiếu tab hoặc header, không tự tạo. |
+| D13 | Chưa rõ "ID thiếu" so với tập nào. Writer chạy code của `main`, có thể khác registry của PR. | **Đã chốt 2026-12-08:** theo đề xuất; thiếu tóm tắt thì `Missing IDs` ghi chưa xác định. | Cho `test-result-summary` upload kết quả validator với `if: always()` để writer đọc. Nếu thiếu tập này thì ghi theo artifact hoặc job. |
 | D14 | Chưa rõ check báo lỗi hay chỉ cảnh báo khi PR có label `bug` mà không khai báo `Bug fix` (trường hợp #94). | **Đã chốt 2026-12-07:** báo lỗi. | Báo lỗi, để label và khai báo luôn khớp nhau. |
 | D15 | Chưa rõ có gắn label `bug` cho PR sửa lỗi cũ (#86, #87, #89, #90) không. #64 là PR trộn với tính năng. | B9 | Chỉ gắn cho PR chỉ sửa lỗi. Với #64, link từ Jira và không gắn label. |
 | D16 | Template PR mới phải khớp template bắt buộc ở project_rules §3.2. | **Đã chốt 2026-12-07:** sửa cả hai trong cùng PR. | Sửa cả hai trong cùng PR. |
 | D17 | Chưa quyết giữ hay gỡ tài liệu và ảnh nghiệm thu Bug Log trên workbook thử. | **Đã chốt 2026-12-08:** giữ tài liệu và hai ảnh, ghi rõ đã gác và đó là dữ liệu mô phỏng. | Giữ, ghi rõ đã gác và đó là dữ liệu mô phỏng. |
-| D18 | `workflow_run` chỉ chạy theo file workflow trên nhánh mặc định, và environment chỉ cho `main`. Vì vậy writer chỉ kiểm thật được sau merge, và ghi thẳng vào workbook chính. | B6, B8 | Thêm biến repo riêng để bật ghi. Lượt đầu chỉ in dòng sẽ ghi; đối chiếu xong mới bật. |
-| D19 | Đọc rồi mới `append` là hai thao tác tách rời. Nếu chạy lại writer khi lượt trước chưa xong, hai lượt cùng khóa có thể tạo dòng trùng. Khóa khác nhau không bị ảnh hưởng. | B6 | Chấp nhận và ghi rõ giới hạn. Khi đọc lại thấy trùng thì báo trong job summary. |
+| D18 | `workflow_run` chỉ chạy theo file workflow trên nhánh mặc định, và environment chỉ cho `main`. Vì vậy writer chỉ kiểm thật được sau merge, và ghi thẳng vào workbook chính. | **Đã chốt 2026-12-08:** biến repo `AGRIVISION_WRITE_RUN_HISTORY`. | Thêm biến repo riêng để bật ghi. Lượt đầu chỉ in dòng sẽ ghi; đối chiếu xong mới bật. |
+| D19 | Đọc rồi mới `append` là hai thao tác tách rời. Nếu chạy lại writer khi lượt trước chưa xong, hai lượt cùng khóa có thể tạo dòng trùng. Khóa khác nhau không bị ảnh hưởng. | **Đã chốt 2026-12-08:** theo đề xuất. | Chấp nhận và ghi rõ giới hạn. Khi đọc lại thấy trùng thì báo trong job summary. |
 | D20 | Check PR chạy code của chính PR, nên PR có thể sửa script để qua. Đây là giới hạn chung của mọi check CI. | B7 | Reviewer kiểm kỹ thay đổi trong `.github/`, và ghi giới hạn này vào tài liệu. |
 | D21 | Bằng chứng lỗi 503 chỉ có trong state local, vốn bị Git ignore. | B9 | Triage theo B9. |
 | D22 | Repo chưa có biến môi trường đổi đường dẫn state, nên dry-run cô lập phải dùng script ngoài repo. | Không chặn | Giữ cách hiện tại. |
