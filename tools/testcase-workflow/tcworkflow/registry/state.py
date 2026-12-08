@@ -24,6 +24,15 @@ SENSITIVE_PATTERNS = (
     (re.compile(r"(?i)(guestToken\s*[=:]\s*)[^;\s]+"), r"\1[REDACTED]"),
     (re.compile(r"(?i)(access_token\s*[=:]\s*)[^;\s]+"), r"\1[REDACTED]"),
     (re.compile(r"(?i)(private_key\s*[=:]\s*)[^;\s]+"), r"\1[REDACTED]"),
+    (re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"), "[REDACTED]"),
+    (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^\s:/@]+:)[^\s@/]+@"), r"\1[REDACTED]@"),
+    # A password URL parameter ends at "&"; a query value such as q=password=x is left alone.
+    (re.compile(r"(?i)((?<=[?&])(?:password|pwd)=)[^&#\s]*"), r"\1[REDACTED]"),
+    # A connection-string password ends at ";" or the line end, quoted values may double quotes.
+    (
+        re.compile(r"""(?i)((?<![=\w?&])(?:password|pwd)\s*=\s*)("(?:[^"]|"")*"|'(?:[^']|'')*'|[^;\r\n]*)"""),
+        r"\1[REDACTED]",
+    ),
 )
 
 

@@ -8,6 +8,27 @@ from typing import Any
 
 ALLOWED_STATUS = {"Passed", "Failed", "Blocked", "Skipped", "Deprecated"}
 REQUIRED_RESULT_FIELDS = {"id", "status", "execution"}
+# Worst first: when one ID is reported twice, the worse status is kept.
+STATUS_ORDER = ("Failed", "Blocked", "Skipped", "Deprecated", "Passed")
+
+
+def result_entry(case: Any) -> tuple[str, str] | None:
+    """Return the stripped (id, status) of one entry that validate_results accepts, else None."""
+    if not isinstance(case, dict) or any(not isinstance(case.get(field), str) for field in REQUIRED_RESULT_FIELDS):
+        return None
+    case_id, status = case["id"].strip(), case["status"].strip()
+    if not case_id or not case["execution"].strip() or status not in ALLOWED_STATUS:
+        return None
+    try:
+        case_id.encode("utf-8")
+    except UnicodeEncodeError:  # a lone surrogate from JSON escapes cannot be written out
+        return None
+    return case_id, status
+
+
+def worse_status(current: str | None, new: str) -> str:
+    """Keep the worse of two results for one ID, so a duplicate Passed never hides a Failed."""
+    return new if current is None or STATUS_ORDER.index(new) < STATUS_ORDER.index(current) else current
 
 
 def _load_result_file(path: Path) -> dict[str, Any]:
@@ -65,3 +86,48 @@ def validate_results(root: Path, expected_ids: set[str] | None = None, *, exact_
         or (expected_ids is not None and case["id"] in expected_ids and case["status"] != "Passed")
     ]
     return {"artifact_files": [str(path) for path in files], "case_count": len(cases), "failed_cases": failed, "cases": cases}
+
+
+def expected_workbooks(cases: list[dict[str, Any]], extra_ids: list[str], groups: dict[str, Any]) -> dict[str, str]:
+    """Map each expected result ID to its workbook kind; group results take their cases' kind."""
+    kinds = {str(case["id"]): str(case.get("kind", "")) for case in cases}
+    expected = {str(case["id"]): str(case.get("kind", "")) for case in cases if case.get("runner")}
+    for case_id in extra_ids:
+        if case_id in expected:
+            continue
+        group = groups.get(case_id.removeprefix("RUN-")) if case_id.startswith("RUN-") else None
+        members = group.get("case_ids") if isinstance(group, dict) else None
+        group_kinds = {kinds.get(str(member), "") for member in members} if isinstance(members, list) else set()
+        expected[case_id] = kinds.get(case_id) or (group_kinds.pop() if len(group_kinds) == 1 else "")
+    return expected
+
+
+def describe_results(root: Path, expected: dict[str, str], run: tuple[str, str] = ("", "")) -> dict[str, Any]:
+    """Summarize artifacts without raising, so a failed validation still leaves a record.
+
+    With a known `(run_id, run_attempt)`, results kept from other attempts are left out.
+    """
+    statuses: dict[str, str] = {}
+    errors: list[str] = []
+    for path in sorted(root.rglob("results.json")) if root.is_dir() else []:
+        try:
+            payload = _load_result_file(path)
+        except (ValueError, RecursionError) as error:
+            errors.append(str(error) if isinstance(error, ValueError) else f"invalid result artifact {path}: nested too deeply")
+            continue
+        if all(run) and (str(payload.get("run_id", "")), str(payload.get("run_attempt", ""))) != run:
+            errors.append(f"{path}: results from another run attempt left out")
+            continue
+        # Count each valid entry on its own with the Run History writer's rules.
+        for entry in filter(None, map(result_entry, payload["cases"])):
+            statuses[entry[0]] = worse_status(statuses.get(entry[0]), entry[1])
+    return {
+        "schema_version": 1,
+        "expected": dict(sorted(expected.items())),
+        "missing": sorted(set(expected) - set(statuses)),
+        "failed": sorted(
+            case_id for case_id, status in statuses.items()
+            if status in {"Failed", "Blocked"} or (case_id in expected and status != "Passed")
+        ),
+        "errors": errors,
+    }

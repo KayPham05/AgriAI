@@ -23,7 +23,7 @@ Repository-wide guidance. Explicit user instructions take precedence; report any
 
 - Use the allowlisted `tools/testcase-workflow/config/cases/` registries. Keep stable IDs, update the matching runner group and source evidence together, and preserve API manifest and selector parity. Read the [testcase workflow rules](.agents/rules/testcase_workflow_rules.md) for the exact edit and verification scope.
 - API results map to `Report bug` and Screen results map to `Report`. `Manual E2E` is protected. The former Viewpoint workbook is historical. Run `python tools/testcase-workflow/workflow.py sync --dry-run` to review registry changes locally.
-- Live Sheets writes require explicit authorization, `sync --sheets`, `AGRIVISION_WRITE_SHEETS=true`, and authorized credentials. Keep Service Account key files Git-ignored. CI publishes only for the current `main` revision after `testcase-gate` and the write opt-in. Keep local live sync and CI `sheets-sync` from running concurrently to stay within Sheets quotas.
+- Live Sheets writes require explicit authorization, `sync --sheets` (or `run-history --write` for `Run History`), `AGRIVISION_WRITE_SHEETS=true`, and authorized credentials. Keep Service Account key files Git-ignored. CI `sheets-sync` publishes testcase rows only for the current `main` revision after `testcase-gate` and the write opt-in. The separate `Testcase run history` workflow (`workflow_run`, environment `testcase-sheets`) appends one `Run History` row per workbook for PR and `main` runs only when the repository variable `AGRIVISION_WRITE_RUN_HISTORY` is `true`; otherwise it only prints the rows. Keep local live sync and CI `sheets-sync` from running concurrently to stay within Sheets quotas.
 
 ## Documentation, Jira, and task logs
 

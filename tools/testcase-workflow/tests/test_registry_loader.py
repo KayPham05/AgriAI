@@ -97,6 +97,117 @@ class RegistryLayoutTests(unittest.TestCase):
                         "valid": True, "case_count": 1, "failed_cases": [],
                     })
 
+    def test_validator_summary_is_written_on_success_and_failure_without_changing_exit_codes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            catalog = root / "api.json"
+            catalog.write_text(json.dumps({"cases": [
+                {"id": "API-1", "kind": "api", "runner": "dotnet"},
+                {"id": "WEB-1", "kind": "screen", "runner": "vitest"},
+            ]}), encoding="utf-8")
+            results = root / "artifacts"
+            results.mkdir()
+            out = root / "summary" / "result-summary.json"
+            command = [
+                sys.executable, "-S", str(WORKFLOW_DIR / "validate_results.py"), str(results),
+                "--expected-cases", str(catalog), "--summary-out", str(out),
+            ]
+            for name, cases, code in (
+                ("pass", [("API-1", "Passed"), ("WEB-1", "Passed")], 0),
+                ("fail", [("API-1", "Failed"), ("WEB-1", "Passed")], 1),
+                ("missing", [("WEB-1", "Blocked")], 2),
+            ):
+                with self.subTest(name):
+                    out.unlink(missing_ok=True)
+                    (results / "results.json").write_text(json.dumps({"run_id": "101", "run_attempt": "2", "cases": [
+                        {"id": case_id, "status": status, "execution": "Auto"} for case_id, status in cases
+                    ]}), encoding="utf-8")
+                    env = {**os.environ, "GITHUB_RUN_ID": "101", "GITHUB_RUN_ATTEMPT": "2"}
+                    result = subprocess.run(command, capture_output=True, text=True, env=env)
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    summary = json.loads(out.read_text(encoding="utf-8"))
+                    self.assertEqual((summary["run_id"], summary["run_attempt"]), ("101", "2"))
+                    self.assertEqual(summary["expected"], {"API-1": "api", "WEB-1": "screen"})
+                    self.assertEqual(summary["valid"], code == 0)
+                    self.assertEqual(summary["missing"], ["API-1"] if name == "missing" else [])
+                    self.assertEqual(summary["failed"], {"pass": [], "fail": ["API-1"], "missing": ["WEB-1"]}[name])
+                    self.assertEqual(bool(summary["errors"]), name == "missing")
+            stale = results / "old" / "results.json"
+            stale.parent.mkdir()
+            stale.write_text(json.dumps({"run_id": "101", "run_attempt": "1", "cases": [
+                {"id": "API-1", "status": "Skipped", "execution": "Auto"},
+            ]}), encoding="utf-8")
+            (results / "results.json").write_text(json.dumps({"run_id": "101", "run_attempt": "2", "cases": [
+                {"id": "WEB-1", "status": "Passed", "execution": "Auto"},
+            ]}), encoding="utf-8")
+            subprocess.run(command, capture_output=True, text=True, env={**os.environ, "GITHUB_RUN_ID": "101", "GITHUB_RUN_ATTEMPT": "2"})
+            summary = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual((summary["missing"], summary["failed"]), (["API-1"], []))
+            self.assertIn("results from another run attempt left out", " ".join(summary["errors"]))
+            stale.unlink()
+            (results / "results.json").write_text("{broken", encoding="utf-8")
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            summary = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(summary["missing"], ["API-1", "WEB-1"])
+            self.assertEqual(len(summary["errors"]), 1)
+            # An error quoting a lone surrogate ID still leaves a summary and exit code 2.
+            (results / "results.json").write_text(json.dumps({"cases": [
+                {"id": "\ud800", "status": "Nope", "execution": "Auto"},
+            ]}), encoding="utf-8")
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("\\ud800 has invalid status", out.read_text(encoding="utf-8"))
+            # A summary that cannot be written only warns; the validation exit code stays.
+            (results / "results.json").write_text(json.dumps({"cases": [
+                {"id": "API-1", "status": "Passed", "execution": "Auto"}, {"id": "WEB-1", "status": "Passed", "execution": "Auto"},
+            ]}), encoding="utf-8")
+            unwritable = [*command[:-1], str(root)]
+            result = subprocess.run(unwritable, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("warning: result summary not written", result.stderr)
+
+    def test_result_summary_skips_only_invalid_entries(self):
+        from tcworkflow.registry.results import describe_results
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "results.json").write_text(json.dumps({"cases": [
+                {"id": "API-1", "status": "Passed", "execution": "Auto"}, {"id": "API-2", "status": ["Passed"], "execution": "Auto"}, {"id": "API-3", "status": "Maybe", "execution": "Auto"},
+            ]}), encoding="utf-8")
+            summary = describe_results(Path(tmp), {"API-1": "api", "API-2": "api", "API-3": "api"})
+        self.assertEqual((summary["missing"], summary["failed"]), (["API-2", "API-3"], []))
+        with tempfile.TemporaryDirectory() as tmp:
+            # Stripped like the strict validator, worse duplicate kept, deep nesting reported.
+            for folder, text in (
+                ("a", json.dumps({"cases": [{"id": " API-1 ", "status": "Failed", "execution": "Auto"}, {"id": "API-2", "status": "Passed ", "execution": "Auto"}]})),
+                ("b", json.dumps({"cases": [
+                    {"id": "API-1", "status": "Passed", "execution": "Auto"}, {"id": "\ud800", "status": "Failed", "execution": "Auto"}, {"id": "L" * 101, "status": "Passed", "execution": "Auto"},
+                ]})),
+                ("c", "[" * 100_000 + "]" * 100_000),
+            ):
+                (Path(tmp) / folder).mkdir()
+                (Path(tmp) / folder / "results.json").write_text(text, encoding="utf-8")
+            summary = describe_results(Path(tmp), {"API-1": "api", "API-2": "api", "L" * 101: "api"})
+        self.assertEqual((summary["missing"], summary["failed"]), ([], ["API-1"]))
+        self.assertEqual(len(summary["errors"]), 1)
+        self.assertIn("nested too deeply", summary["errors"][0])
+
+    def test_expected_workbooks_assign_group_results_to_their_cases_kind(self):
+        from tcworkflow.registry.results import expected_workbooks
+        cases = [
+            {"id": "API-1", "kind": "api", "runner": "dotnet"},
+            {"id": "WEB-1", "kind": "screen", "runner": "playwright"},
+            {"id": "API-DESIGN", "kind": "api"},
+        ]
+        groups = {
+            "api": {"case_ids": ["API-1"]}, "playwright": {"case_ids": ["WEB-1"]},
+            "mixed": {"case_ids": ["API-1", "WEB-1"]}, "null": None, "bad": {"case_ids": None},
+        }
+        ids = ["RUN-api", "RUN-playwright", "RUN-mixed", "RUN-unknown", "RUN-null", "RUN-bad", "API-1"]
+        self.assertEqual(expected_workbooks(cases, ids, groups), {
+            "API-1": "api", "WEB-1": "screen", "RUN-api": "api", "RUN-playwright": "screen",
+            "RUN-mixed": "", "RUN-unknown": "", "RUN-null": "", "RUN-bad": "",
+        })
+
     def test_git_transition_preserves_all_cases_for_old_split_and_untracked_layouts(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"GIT_CONFIG_COUNT": "0"}):
             repo = Path(tmp)

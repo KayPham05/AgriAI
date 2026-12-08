@@ -1,0 +1,109 @@
+name: Testcase run history
+
+# Runs with the default branch's code after each Testcase workflow run, including
+# pull request runs, so the main-only testcase-sheets environment can be used.
+# Artifacts of the finished run are untrusted data: they are only parsed as JSON.
+on:
+  workflow_run:
+    workflows: ["Testcase workflow"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  run-history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: testcase-sheets
+    env:
+      WRITE_ENABLED: ${{ vars.AGRIVISION_WRITE_RUN_HISTORY == 'true' && github.event.workflow_run.conclusion != 'cancelled' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install workflow dependencies
+        run: python -m pip install -r tools/testcase-workflow/requirements.txt
+      # Download only the five known artifact names as zip files, capped in size and never
+      # extracted; the writer reads the expected JSON members straight from each zip.
+      - name: Download result artifacts of the finished run
+        if: ${{ github.event.workflow_run.conclusion != 'cancelled' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          MAX_ARTIFACT_BYTES: "52428800"
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/run-artifacts"
+          mkdir -p "$dest"
+          names=(testcase-backend-results testcase-live-contract-results testcase-frontend-results
+                 testcase-playwright-results testcase-result-summary)
+          # Keep only exact allowed names in jq, so no other artifact name reaches the shell.
+          ALLOWED="${names[*]}" gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" \
+            --jq '.artifacts[] | select((.expired | not) and (.name | IN($ENV.ALLOWED | split(" ")[])))
+                  | "\(.name)\t\(.id)\t\(.size_in_bytes)"' \
+            > "$RUNNER_TEMP/artifacts.tsv"
+          # Re-runs can leave one artifact per attempt under the same name. Download the
+          # newest five of each into <name>/<artifact id>.zip; the writer keeps only
+          # results whose run ID and attempt match this run. A download that still fails
+          # after retries stops the job before any row is written, so a re-run of this
+          # workflow can record the full row instead of a permanent partial one.
+          declare -A taken=()
+          while IFS=$'\t' read -r name id size; do
+            [[ "$id" =~ ^[0-9]+$ && "$size" =~ ^[0-9]+$ ]] || continue
+            if [ "${taken[$name]:-0}" -ge 5 ]; then
+              echo "::warning::$name artifact $id skipped (older than the newest five)"
+              continue
+            fi
+            if [ "$size" -gt "$MAX_ARTIFACT_BYTES" ]; then
+              echo "::warning::$name artifact $id skipped ($size bytes is over the limit)"
+              continue
+            fi
+            taken[$name]=$(( ${taken[$name]:-0} + 1 ))
+            mkdir -p "$dest/$name"
+            curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 --max-filesize "$MAX_ARTIFACT_BYTES" \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              -o "$dest/$name/$id.zip" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" \
+              || { rm -f "$dest/$name/$id.zip"; echo "::error::$name artifact $id could not be downloaded; no row written"; exit 1; }
+          done < <(sort -t $'\t' -k2,2nr "$RUNNER_TEMP/artifacts.tsv")
+      - name: Decode Service Account key
+        if: ${{ env.WRITE_ENABLED == 'true' }}
+        env:
+          GCP_SA_KEY_BASE64: ${{ secrets.GCP_SA_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$GCP_SA_KEY_BASE64"
+          umask 077
+          key_path="$RUNNER_TEMP/google-service-account.json"
+          printf '%s' "$GCP_SA_KEY_BASE64" | base64 --decode > "$key_path"
+          chmod 600 "$key_path"
+          python -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); assert d.get("client_email") == "sheets-test-runner@angelic-tracer-477405-b6.iam.gserviceaccount.com" and d.get("project_id") == "angelic-tracer-477405-b6"' "$key_path"
+          echo "GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE=$key_path" >> "$GITHUB_ENV"
+      - name: Append Run History rows
+        env:
+          AGRIVISION_WRITE_SHEETS: ${{ env.WRITE_ENABLED }}
+          AGRIVISION_RUN_RUN_ID: ${{ github.event.workflow_run.id }}
+          AGRIVISION_RUN_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          AGRIVISION_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          AGRIVISION_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          AGRIVISION_RUN_EVENT: ${{ github.event.workflow_run.event }}
+          AGRIVISION_RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          AGRIVISION_RUN_PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          AGRIVISION_RUN_STARTED_AT: ${{ github.event.workflow_run.run_started_at }}
+        run: |
+          set -euo pipefail
+          mode=()
+          if [ "$WRITE_ENABLED" = "true" ]; then mode=(--write); fi
+          {
+            echo '### Run History'
+            echo '```text'
+            python tools/testcase-workflow/workflow.py run-history "$RUNNER_TEMP/run-artifacts" "${mode[@]}"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Remove Service Account key
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/google-service-account.json"

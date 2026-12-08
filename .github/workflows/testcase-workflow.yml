@@ -230,6 +230,8 @@ jobs:
         with:
           path: .cache/test-results
       - name: Validate result artifacts
+        # Also run when the download failed, so the summary still records the failure.
+        if: ${{ !cancelled() }}
         run: |
           python tools/testcase-workflow/validate_results.py .cache/test-results \
             --expected-cases tools/testcase-workflow/config/cases \
@@ -237,7 +239,17 @@ jobs:
             --expected-id RUN-screen \
             --expected-id RUN-playwright \
             --expected-id API-HEALTH-01 \
-            --expected-id API-PRED-GUEST-01
+            --expected-id API-PRED-GUEST-01 \
+            --summary-out .cache/result-summary/result-summary.json
+      - name: Upload result summary for Run History
+        # Run History is only a record; a failed upload must not block the testcase gate.
+        continue-on-error: true
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: testcase-result-summary
+          path: .cache/result-summary/result-summary.json
+          if-no-files-found: warn
 
   testcase-gate:
     needs: [workflow-smoke, backend-tests, frontend-tests, playwright-contract, live-contract, test-result-summary]

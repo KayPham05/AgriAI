@@ -204,8 +204,10 @@ Developer không cần quyền ghi vào Google Sheets và không cần file Serv
 - `backend-tests`: restore .NET, chạy `workflow.py run api`, upload `RUN-api`.
 - `live-contract`: khởi động PostgreSQL/AI/backend bằng Docker, chạy `API-HEALTH-01` và `API-PRED-GUEST-01`, upload result per-case.
 - `frontend-tests`: cài pnpm, chạy `workflow.py run screen`, upload `RUN-screen`.
-- `test-result-summary`: download artifact, validate đủ `RUN-api`, `RUN-screen`, `RUN-playwright`, `API-HEALTH-01`, `API-PRED-GUEST-01`; Failed/Blocked làm job fail. Các ID bắt buộc phải có trạng thái Passed.
+- `test-result-summary`: download artifact, validate đủ `RUN-api`, `RUN-screen`, `RUN-playwright`, `API-HEALTH-01`, `API-PRED-GUEST-01`; Failed/Blocked làm job fail. Các ID bắt buộc phải có trạng thái Passed. Bước này luôn ghi tóm tắt kết quả (ID kỳ vọng theo workbook, ID thiếu, ID fail, lỗi) và upload artifact `testcase-result-summary` với `if: always()`.
 - `sheets-sync`: chỉ chạy sau summary thành công trên push `main` khi bật `AGRIVISION_WRITE_SHEETS`; có concurrency lock, import artifact hiện tại rồi mới `sync --sheets`.
+
+Workflow riêng `.github/workflows/testcase-run-history.yml` chạy theo `workflow_run` sau mỗi lượt Testcase workflow, cả PR lẫn `main`. Workflow dùng code của nhánh mặc định và environment `testcase-sheets`, chỉ có quyền `actions: read`, `contents: read`. Writer thêm một dòng vào tab `Run History` của mỗi workbook theo khóa `(Run ID, Attempt)` và bỏ qua lượt `cancelled`. Mặc định workflow chỉ in dòng sẽ ghi vào job summary; chỉ ghi Sheets khi biến repo `AGRIVISION_WRITE_RUN_HISTORY` là `true`. Tab và header phải được tạo tay trước, theo [README của tool](../../tools/testcase-workflow/README.md#run-history). Workflow này chỉ chạy sau khi file đã có trên `main`.
 
 Mọi test job upload result với `if: ${{ always() }}`. Hợp đồng artifact là `results.json` do wrapper tạo, gồm `run_id`, job, testcase ID, status, exit code, duration và evidence. Không dùng ví dụ raw `dotnet test` hoặc raw `vitest` làm nguồn kết quả cho Sheets.
 

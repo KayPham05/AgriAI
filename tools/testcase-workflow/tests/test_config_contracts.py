@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tcworkflow.registry.loader import load_cases, normalize_tab_name
+from tcworkflow.sheets.run_history import ARTIFACT_WORKBOOK, SUMMARY_ARTIFACT
 from tests.helpers import REPO_ROOT as ROOT, WORKFLOW_DIR
 from tests.helpers.csharp_selector import _validate_dotnet_selector_in_source
 
@@ -225,6 +226,43 @@ class ConfigContractTests(unittest.TestCase):
         self.assertIn("needs: [testcase-gate]", sheets)
         self.assertIn("success() && github.ref == 'refs/heads/main' &&", sheets)
         self.assertRegex(sheets, r"- name: Verify current main revision\n\s+run:")
+
+    def test_run_history_writer_uses_workflow_run_with_least_privilege(self):
+        workflow = (ROOT / ".github/workflows/testcase-run-history.yml").read_text(encoding="utf-8")
+        tested = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")
+        self.assertTrue(tested.startswith("name: Testcase workflow\n"))
+        self.assertIn('on:\n  workflow_run:\n    workflows: ["Testcase workflow"]\n    types: [completed]\n', workflow)
+        self.assertIn("\npermissions:\n  actions: read\n  contents: read\n\njobs:\n", workflow)
+        for forbidden in ("pull_request_target", "concurrency", "write-all", ": write", "ref:"):
+            self.assertNotIn(forbidden, workflow)
+        self.assertIn("vars.AGRIVISION_WRITE_RUN_HISTORY == 'true'", workflow)
+        self.assertIn("RUN_ID: ${{ github.event.workflow_run.id }}", workflow)
+        self.assertNotIn("download-artifact", workflow, "Download zips without extracting them")
+        for name in [*ARTIFACT_WORKBOOK, SUMMARY_ARTIFACT]:
+            self.assertRegex(workflow, rf"[ (]{re.escape(name)}[ )\n]")
+            self.assertRegex(tested, rf"(?m)^\s+name: {re.escape(name)}$")
+        script = workflow.split("- name: Append Run History rows", 1)[1].split("run: |", 1)[1].split("- name:", 1)[0]
+        self.assertIn("workflow.py run-history", script)
+        self.assertNotIn("${{", script, "Pass event fields through env, never inline them into the script")
+        download = workflow.split("- name: Download result artifacts", 1)[1].split("- name:", 1)[0]
+        self.assertIn("gh api --paginate", download, "Read every page of artifacts")
+        self.assertIn("--retry 3 --retry-all-errors", download)
+        self.assertRegex(download, r'::error::[^\n]*exit 1; \}', "A failed download must stop before any row is written")
+        self.assertIn("--summary-out .cache/result-summary/result-summary.json", tested)
+        self.assertRegex(tested, r"- name: Validate result artifacts\n(\s+#[^\n]*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}\n")
+        self.assertRegex(
+            tested, r"- name: Upload result summary for Run History\n(\s+#[^\n]*\n)*\s+continue-on-error: true\n",
+            "A failed Run History upload must not block testcase-gate",
+        )
+        self.assertRegex(tested, r"if: \$\{\{ always\(\) \}\}\n\s+uses: actions/upload-artifact@v4\n\s+with:\n\s+name: testcase-result-summary")
+
+    def test_service_account_secret_only_reaches_testcase_sheets_jobs(self):
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            jobs = re.split(r"(?m)^  (?=[\w-]+:\n)", path.read_text(encoding="utf-8").split("\njobs:\n", 1)[-1])
+            for job in jobs:
+                if "secrets.GCP_SA_KEY_BASE64" in job:
+                    with self.subTest(workflow=path.name, job=job.split(":", 1)[0]):
+                        self.assertRegex(job, r"(?m)^    environment: testcase-sheets$")
 
     def test_ci_only_cancels_older_testcase_runs_for_the_same_pr(self):
         workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")

@@ -65,6 +65,17 @@ class CliWorkflowTests(unittest.TestCase):
         value = redact_sensitive("access_token=token-value; private_key=key-value")
         self.assertNotIn("token-value", value)
         self.assertNotIn("key-value", value)
+        fake_jwt = ".".join(["eyJ" + "fake-header", "eyJ" + "fake-body", "fake-signature"])  # built at runtime, not a secret
+        value = redact_sensitive(f"jwt {fake_jwt}; postgres://app:db-pass@db/x; Password=pw-value;")
+        for secret in ("fake-header", "db-pass", "pw-value"):
+            self.assertNotIn(secret, value)
+        self.assertIn("postgres://app:[REDACTED]@db/x", value)
+        self.assertEqual(redact_sensitive("http://localhost:5000/api user@example.com"), "http://localhost:5000/api user@example.com")
+        self.assertEqual(redact_sensitive('Host=db;Password="two words;tail";Port=5'), "Host=db;Password=[REDACTED];Port=5")
+        self.assertEqual(redact_sensitive("/search?q=password=reset&sort=recent"), "/search?q=password=reset&sort=recent")
+        self.assertEqual(redact_sensitive("/login?password=pw-value&next=/"), "/login?password=[REDACTED]&next=/")
+        self.assertEqual(redact_sensitive("Host=db;Password=a&b c;Port=5"), "Host=db;Password=[REDACTED];Port=5")
+        self.assertEqual(redact_sensitive('Password="say ""hi"";x";Port=5'), "Password=[REDACTED];Port=5")
 
     def test_tab_name_is_trimmed_to_sheets_limit(self):
         name = normalize_tab_name("API-X-01 " + "x" * 200)
