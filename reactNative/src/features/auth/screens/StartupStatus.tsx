@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { theme } from '@/theme/tokens';
 
-type StatusKind = 'loading' | 'network' | 'timeout' | 'unavailable' | 'unsupported-account';
+type StatusKind = 'loading' | keyof typeof errorCopy;
 
-const copy = {
-  loading: { title: 'Đang kiểm tra phiên', message: 'Vui lòng chờ trong giây lát.' },
+const errorCopy = {
   network: { title: 'Chưa kết nối được', message: 'Kiểm tra kết nối mạng rồi thử lại.' },
   timeout: { title: 'Kết nối quá thời gian chờ', message: 'Phiên đã lưu vẫn được giữ. Bạn có thể thử lại.' },
   unavailable: { title: 'Chưa thể kiểm tra phiên', message: 'Vui lòng thử lại sau ít phút.' },
@@ -16,7 +16,7 @@ const copy = {
   },
 };
 
-function LoadingIcon() {
+function BrandOrbit() {
   const [rotation] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -24,7 +24,7 @@ function LoadingIcon() {
     let observedChange = false;
     const animation = Animated.loop(Animated.timing(rotation, {
       toValue: 1,
-      duration: 1000,
+      duration: theme.startup.orbitDuration,
       easing: Easing.linear,
       useNativeDriver: true,
       isInteraction: false,
@@ -51,32 +51,94 @@ function LoadingIcon() {
   }, [rotation]);
 
   return (
-    <Animated.Image
-      accessible={false}
-      source={require('../../../../assets/startup/loading.png')}
-      style={[styles.icon, { transform: [{ rotate: rotation.interpolate({
+    <Animated.View
+      importantForAccessibility="no"
+      pointerEvents="none"
+      style={[styles.orbitArc, { transform: [{ rotate: rotation.interpolate({
         inputRange: [0, 1], outputRange: ['0deg', '360deg'],
       }) }] }]}
     />
   );
 }
 
-export function StartupStatus({ kind, onRetry }: { kind: StatusKind; onRetry?: () => void }) {
-  const loading = kind === 'loading';
-  const { title, message } = copy[kind];
+export function StartupFrame({ children }: { children: ReactNode }) {
+  return (
+    <SafeAreaView style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>{children}</ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function BrandMark() {
+  return (
+    <View style={styles.orbitTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <BrandOrbit />
+      <View style={styles.brandMark}>
+        <Image
+          accessible={false}
+          source={require('../../../../assets/agrivision-leaf-mark.png')}
+          resizeMode="contain"
+          style={styles.brandLeaf}
+        />
+      </View>
+    </View>
+  );
+}
+
+export function SessionConfirmation({ title, message }: { title: string; message: string }) {
+  return (
+    <StartupFrame>
+      <View style={styles.welcome} accessibilityViewIsModal>
+        <BrandMark />
+        <Text accessibilityRole="header" style={styles.welcomeTitle}>{title}</Text>
+        <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.successLabel}>{message}</Text>
+      </View>
+    </StartupFrame>
+  );
+}
+
+function StartupWelcome() {
+  return (
+    <>
+      <BrandMark />
+      <Text accessibilityRole="header" style={styles.welcomeTitle}>Welcome to AgriAI</Text>
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel="Đang kiểm tra phiên"
+        accessibilityState={{ busy: true }}
+        accessibilityLiveRegion="polite"
+        style={styles.progress}
+      >
+        <Text style={styles.loadingLabel}>Đang kiểm tra phiên</Text>
+      </View>
+    </>
+  );
+}
+
+function StartupError({ kind }: { kind: keyof typeof errorCopy }) {
+  const { title, message } = errorCopy[kind];
   const icon = kind === 'network'
     ? require('../../../../assets/startup/network.png')
     : require('../../../../assets/startup/alert.png');
 
   return (
-    <View style={styles.card}>
-      <View style={styles.status} accessibilityLiveRegion="polite">
-        <View style={styles.heading}>
-          {loading ? <LoadingIcon /> : <Image accessible={false} source={icon} style={styles.icon} />}
-          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-        </View>
-        <Text style={styles.message}>{message}</Text>
+    <View style={styles.status} accessibilityLiveRegion="polite">
+      <View style={styles.heading}>
+        <Image accessible={false} source={icon} style={styles.icon} />
+        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       </View>
+      <Text style={styles.message}>{message}</Text>
+    </View>
+  );
+}
+
+export function StartupStatus({ kind, onRetry }: { kind: StatusKind; onRetry?: () => void }) {
+  const loading = kind === 'loading';
+
+  return (
+    <View style={loading ? styles.welcome : styles.card}>
+      {loading ? <StartupWelcome /> : <StartupError kind={kind} />}
       {onRetry && (
         <Pressable
           accessibilityRole="button"
@@ -93,6 +155,37 @@ export function StartupStatus({ kind, onRetry }: { kind: StatusKind; onRetry?: (
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: theme.colors.background },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', padding: theme.spacing.gutter },
+  welcome: {
+    width: '100%', maxWidth: theme.layout.compactWidth, alignSelf: 'center',
+    alignItems: 'center', gap: theme.spacing.lg, paddingVertical: theme.spacing.xl,
+  },
+  orbitTrack: {
+    width: theme.startup.orbitSize, height: theme.startup.orbitSize,
+    borderRadius: theme.radius.pill, backgroundColor: theme.colors.surfaceMuted,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  orbitArc: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: theme.radius.pill,
+    borderWidth: theme.startup.orbitStroke,
+    borderColor: 'transparent',
+    borderTopColor: theme.colors.primary,
+    borderRightColor: theme.colors.accent,
+  },
+  brandMark: {
+    width: theme.startup.brandMarkSize, height: theme.startup.brandMarkSize,
+    borderRadius: theme.radius.pill, backgroundColor: theme.colors.secondary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  brandLeaf: { width: theme.startup.brandLeafSize, height: theme.startup.brandLeafSize },
+  welcomeTitle: {
+    ...theme.typography.display, color: theme.colors.primary, textAlign: 'center',
+  },
+  progress: { alignItems: 'center', gap: theme.spacing.sm },
+  loadingLabel: { ...theme.typography.label, color: theme.colors.textMuted, textAlign: 'center' },
+  successLabel: { ...theme.typography.subtitle, color: theme.colors.success, textAlign: 'center' },
   card: {
     width: '100%', maxWidth: theme.startup.cardMaxWidth, alignSelf: 'center',
     backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1,

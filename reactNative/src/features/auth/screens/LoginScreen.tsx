@@ -49,6 +49,7 @@ function createCaptchaCode() {
 
 type Props = {
   notice?: string;
+  rememberLogin?: { checked: boolean; onChange: (checked: boolean) => void };
   initialMode?: AuthMode;
   onBack: () => void;
   recoveryActions?: PasswordRecoveryActions;
@@ -60,7 +61,7 @@ type Props = {
   otp?: LoginOtpActions;
 };
 
-export function LoginScreen({ initialMode='login', notice, onBack, onSubmit, onRegister, onAuthenticated, onOtpRequired, onRequestPasswordReset, recoveryActions, otp }: Props) {
+export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack, onSubmit, onRegister, onAuthenticated, onOtpRequired, onRequestPasswordReset, recoveryActions, otp }: Props) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [recovering, setRecovering] = useState(false);
   const closeRecovery = useCallback(() => setRecovering(false), []);
@@ -412,17 +413,37 @@ export function LoginScreen({ initialMode='login', notice, onBack, onSubmit, onR
                         />
                       </>
                     )}
-                    {!registering && onRequestPasswordReset && (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Quên mật khẩu"
-                        disabled={pending}
-                        accessibilityState={{ disabled: pending }}
-                        onPress={() => { setPassword(''); setVisible(false); setRecovering(true); }}
-                        style={styles.recoveryButton}
-                      >
-                        <Text style={styles.recoveryLabel}>{'Quên mật khẩu?'}</Text>
-                      </Pressable>
+                    {!registering && (rememberLogin || onRequestPasswordReset) && (
+                      <View style={styles.loginOptions}>
+                        {rememberLogin && (
+                          <Pressable
+                            accessibilityRole="checkbox"
+                            accessibilityLabel="Lưu đăng nhập"
+                            accessibilityHint="Giữ phiên đăng nhập cho lần mở ứng dụng tiếp theo."
+                            accessibilityState={{ checked: rememberLogin.checked, disabled: pending }}
+                            disabled={pending}
+                            onPress={() => rememberLogin.onChange(!rememberLogin.checked)}
+                            style={styles.rememberRow}
+                          >
+                            <View style={[styles.rememberBox, rememberLogin.checked && styles.rememberChecked]}>
+                              {rememberLogin.checked && <Text style={styles.rememberTick} accessible={false}>✓</Text>}
+                            </View>
+                            <Text style={styles.rememberLabel}>Lưu đăng nhập</Text>
+                          </Pressable>
+                        )}
+                        {onRequestPasswordReset && (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Quên mật khẩu"
+                            disabled={pending}
+                            accessibilityState={{ disabled: pending }}
+                            onPress={() => { setPassword(''); setVisible(false); setRecovering(true); }}
+                            style={styles.recoveryButton}
+                          >
+                            <Text style={styles.recoveryLabel}>Quên mật khẩu?</Text>
+                          </Pressable>
+                        )}
+                      </View>
                     )}
                     {!registering && (
                       <View style={styles.field}>
@@ -492,6 +513,18 @@ export function LoginScreen({ initialMode='login', notice, onBack, onSubmit, onR
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
+  loginOptions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: theme.spacing.control },
+  rememberRow: {
+    flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm,
+    minHeight: theme.layout.touchMin, maxWidth: '100%',
+  },
+  rememberBox: {
+    width: theme.shell.iconSize, height: theme.shell.iconSize, borderWidth: 1, borderColor: theme.colors.controlOutline,
+    borderRadius: theme.spacing.xs, alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+  },
+  rememberChecked: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
+  rememberTick: { ...theme.typography.label, color: theme.colors.onPrimary, includeFontPadding: false },
+  rememberLabel: { ...theme.typography.bodyStrong, color: theme.colors.text, flexShrink: 1 },
   scrollContent: { flexGrow: 1, padding: theme.spacing.gutter },
   form: { width: '100%', maxWidth: theme.login.formMaxWidth, alignSelf: 'center', gap: theme.spacing.sm },
   panel: {
@@ -543,8 +576,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceMuted,
   },
   noticeText: { ...theme.typography.body, flex: 1, color: theme.colors.text },
-  recoveryButton: { minHeight: theme.layout.touchMin, justifyContent: 'center', alignSelf: 'flex-end' },
-  recoveryLabel: { ...theme.typography.label, color: theme.colors.primary, textDecorationLine: 'underline' },
+  recoveryButton: { minHeight: theme.layout.touchMin, maxWidth: '100%', justifyContent: 'center', marginLeft: 'auto' },
+  recoveryLabel: { ...theme.typography.label, color: theme.colors.primary, textDecorationLine: 'underline', textAlign: 'right' },
   captchaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.control },
   captchaChallenge: {
     flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm,

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { fetch } from 'expo/fetch';
 import { getItemAsync, setItemAsync } from 'expo-secure-store';
 
@@ -26,6 +26,7 @@ function AuthFlow() {
 const testProfile = { id: 'sample-user', fullName: 'Mai Anh', role: 'User' };
 
 it('enters Home after persisting login and restores the same profile on a fresh provider', async () => {
+  jest.useFakeTimers();
   const originalOrigin = process.env.EXPO_PUBLIC_API_URL;
   process.env.EXPO_PUBLIC_API_URL = 'https://api.example.test';
   let savedToken: string | null = null;
@@ -44,7 +45,13 @@ it('enters Home after persisting login and restores the same profile on a fresh 
     await fireEvent.changeText(await screen.findByLabelText('Email'), 'mai@example.test');
     await fireEvent.changeText(screen.getByLabelText('Mật khẩu'), 'fixture-password');
     await fillCaptcha();
+    const remember = screen.getByRole('checkbox', { name: 'Lưu đăng nhập' });
+    expect(remember).not.toBeChecked();
+    await user.press(remember);
+    expect(remember).toBeChecked();
     await user.press(screen.getByRole('button', { name: 'Đăng nhập' }));
+    expect(screen.getByRole('header', { name: 'Đăng nhập thành công' })).toBeVisible();
+    await act(() => { jest.advanceTimersByTime(4000); });
     expect(await screen.findByRole('header', { name: 'Trang chủ' })).toBeVisible();
     expect(screen.getByText('Chào Mai Anh')).toBeVisible();
     expect(savedToken).toBe('fixture-session');
@@ -60,6 +67,7 @@ it('enters Home after persisting login and restores the same profile on a fresh 
       headers: expect.objectContaining({ Authorization: 'Bearer fixture-session' }),
     }));
   } finally {
+    jest.useRealTimers();
     if (originalOrigin === undefined) delete process.env.EXPO_PUBLIC_API_URL;
     else process.env.EXPO_PUBLIC_API_URL = originalOrigin;
   }

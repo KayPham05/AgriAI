@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
+  type LayoutRectangle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ui/ActionButton';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { MediaPreview } from '@/components/ui/MediaPreview';
 import { ProfilePickerSheet } from '@/components/ui/ProfilePickerSheet';
-import { formatConfidencePercent, ResultSummary } from '@/components/ui/ResultSummary';
+import { formatConfidencePercent, ResultConfidence, ResultSummary } from '@/components/ui/ResultSummary';
 import { StatePanel } from '@/components/ui/StatePanel';
 import type { SaveGuestPredictionResult } from '@/features/diagnosis/saveGuestPrediction';
 import {
@@ -19,6 +20,8 @@ import type { AgriculturalProfileItem } from '@/features/profiles/fetchAgricultu
 import { theme } from '@/theme/tokens';
 
 export interface DiagnosisResultScreenProps {
+  embedded?: boolean;
+  trialPresentation?: { motionEnabled: boolean; photoOrigin: LayoutRectangle | null };
   result: PredictionResult | null;
   localImageUri?: string;
   isAuthenticated: boolean;
@@ -28,6 +31,7 @@ export interface DiagnosisResultScreenProps {
   onLoginToSave?: () => void;
   onSaveGuest?: (guestToken: string) => Promise<SaveGuestPredictionResult>;
   onOpenHistory?: () => void;
+  onOpenCatalogCondition?: () => void;
   onBack: () => void;
 }
 
@@ -37,8 +41,14 @@ function isGuestExpired(expiresAt?: string | null): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.getTime() <= Date.now();
 }
 
+const trialResult = theme.diagnosis.trialResult;
+const revealOrder = { diagnosis: 0, symptoms: 1, confidence: 2, actions: 3 };
+const revealEnd = trialResult.photoMoveDuration + revealOrder.actions * trialResult.revealStep + trialResult.revealDuration;
+
 /** S14 diagnosis result screen with Top-K, medicine policy (raw confidence > 0.8), and Guest save flow. */
 export function DiagnosisResultScreen({
+  embedded = false,
+  trialPresentation,
   result,
   localImageUri,
   isAuthenticated,
@@ -48,6 +58,7 @@ export function DiagnosisResultScreen({
   onLoginToSave,
   onSaveGuest,
   onOpenHistory,
+  onOpenCatalogCondition,
   onBack,
 }: DiagnosisResultScreenProps) {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'expired' | 'error'>('idle');
@@ -56,10 +67,72 @@ export function DiagnosisResultScreen({
   const [pickerVisible, setPickerVisible] = useState(false);
   const [assignBusy, setAssignBusy] = useState(false);
   const [assignError, setAssignError] = useState<string>();
+  const [reveal] = useState(() => new Animated.Value(0));
+  const resultPhoto = useRef<ComponentRef<typeof View>>(null);
+  const [photoTarget, setPhotoTarget] = useState<LayoutRectangle | null>(null);
+  const { fontScale, height, width } = useWindowDimensions();
+  const animateResult = trialPresentation?.motionEnabled === true;
+  const photoOrigin = animateResult ? trialPresentation.photoOrigin : null;
+  const waitingForPhoto = Boolean(photoOrigin && !photoTarget);
+  const resultId = result?.id;
+
+  useEffect(() => {
+    if (!waitingForPhoto) return;
+    const timeout = setTimeout(() => {
+      setPhotoTarget((target) => target ?? { x: 0, y: 0, width: 0, height: 0 });
+    }, trialResult.photoMeasureTimeout);
+    return () => clearTimeout(timeout);
+  }, [waitingForPhoto]);
+
+  useEffect(() => {
+    if (!animateResult || !resultId || waitingForPhoto) return;
+    reveal.setValue(0);
+    const animation = Animated.timing(reveal, {
+      toValue: revealEnd, duration: revealEnd, easing: Easing.linear, useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [animateResult, resultId, reveal, waitingForPhoto]);
+
+  function measureResultPhoto() {
+    if (!waitingForPhoto) return;
+    resultPhoto.current?.measureInWindow((x, y, width, height) => {
+      setPhotoTarget((target) => target ?? { x, y, width, height });
+    });
+  }
+
+  function photoMotionStyle() {
+    if (waitingForPhoto) return styles.measuringPhoto;
+    if (!photoOrigin || !photoTarget || photoTarget.width <= 0) return undefined;
+    const fromCenterX = photoOrigin.x + photoOrigin.width / 2;
+    const fromCenterY = photoOrigin.y + photoOrigin.height / 2;
+    const targetCenterX = photoTarget.x + photoTarget.width / 2;
+    const targetCenterY = photoTarget.y + photoTarget.height / 2;
+    const frame = [0, trialResult.photoMoveDuration];
+    return {
+      transform: [
+        { translateX: reveal.interpolate({ inputRange: frame, outputRange: [fromCenterX - targetCenterX, 0], extrapolate: 'clamp' }) },
+        { translateY: reveal.interpolate({ inputRange: frame, outputRange: [fromCenterY - targetCenterY, 0], extrapolate: 'clamp' }) },
+        { scale: reveal.interpolate({ inputRange: frame, outputRange: [photoOrigin.width / photoTarget.width, 1], extrapolate: 'clamp' }) },
+      ],
+    };
+  }
+
+  function revealStyle(stage: number) {
+    if (!animateResult) return undefined;
+    const start = trialResult.photoMoveDuration + stage * trialResult.revealStep;
+    const inputRange = [start, start + trialResult.revealDuration];
+    return {
+      opacity: reveal.interpolate({ inputRange, outputRange: [0, 1], extrapolate: 'clamp' }),
+      transform: [{ translateY: reveal.interpolate({
+        inputRange, outputRange: [trialResult.revealDistance, 0], extrapolate: 'clamp',
+      }) }],
+    };
+  }
 
   if (!result) {
     return (
-      <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+      <SafeAreaView edges={embedded ? ['bottom'] : ['top', 'bottom']} style={styles.screen}>
         <View style={styles.body}>
           <StatePanel
             kind="empty"
@@ -76,10 +149,13 @@ export function DiagnosisResultScreen({
   const pd = resolvePlantDiseaseInfo(result.predictedPlantDisease);
   const plantName = pd.plantName;
   const diseaseName = pd.diseaseName;
+  const lowConfidenceWarning = result.confidence <= 0.8 || Boolean(result.warning);
   const allowMedicines = result.confidence > 0.8 && !result.warning && result.recommendedMedicines.length > 0;
   const guestExpired = saveStatus === 'expired' || isGuestExpired(result.guestExpiresAt);
   const currentProfileId = assignedProfileId ?? result.agriculturalProfileId ?? null;
   const shouldPromptProfileOnExit = isAuthenticated && !currentProfileId && Boolean(onAssignProfile);
+  const showTrialLogin = Boolean(trialPresentation && result.guestToken && !guestExpired && !isAuthenticated && onLoginToSave);
+  const pinTrialActions = Boolean(trialPresentation && fontScale <= 1.4 && height >= 520);
 
   function requestExit(exitAction: () => void) {
     if (shouldPromptProfileOnExit) {
@@ -129,30 +205,60 @@ export function DiagnosisResultScreen({
     else setSaveStatus('error');
   }
 
+  const resultActions = (
+    <Animated.View style={[styles.actions, revealStyle(revealOrder.actions)]}>
+      {showTrialLogin && <ActionButton label="Đăng nhập để lưu" variant="secondary" onPress={onLoginToSave} />}
+      <ActionButton label="Chẩn đoán mới" variant={trialPresentation ? 'primary' : 'secondary'}
+        onPress={() => requestExit(onNewDiagnosis)} />
+    </Animated.View>
+  );
+
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+    <SafeAreaView testID={trialPresentation ? 'trial-result-inline' : undefined}
+      edges={embedded ? ['bottom'] : ['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={() => requestExit(onBack)} style={styles.backBtn}>
-          <Text style={styles.backText}>← Quay lại</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={embedded ? 'Đóng kết quả' : 'Quay lại'}
+          onPress={() => requestExit(onBack)} style={styles.backBtn}>
+          <Text style={styles.backText}>{embedded ? 'Đóng' : '← Quay lại'}</Text>
         </Pressable>
-        <Text accessibilityRole="header" style={styles.headerTitle}>Kết quả</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>{trialPresentation ? 'Kết quả quét' : 'Kết quả'}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
-          <MediaPreview
-            status={localImageUri ? 'ready' : 'error'}
-            uri={localImageUri}
-            accessibilityLabel={`Ảnh kết quả: ${diseaseName}`}
-          />
+          <View ref={resultPhoto} collapsable={false} onLayout={measureResultPhoto}
+            style={trialPresentation && [styles.trialPhoto, {
+              width: (Math.min(width, theme.layout.compactWidth) - theme.spacing.gutter * 2) * trialResult.photoScale,
+            }]}>
+            <Animated.View style={photoMotionStyle()}>
+              <MediaPreview status={localImageUri ? 'ready' : 'error'} uri={localImageUri}
+                accessibilityLabel={`Ảnh kết quả: ${diseaseName}`} />
+            </Animated.View>
+          </View>
 
-          <ResultSummary
-            plantName={plantName}
-            conditionName={diseaseName}
-            confidence={result.confidence}
-            lowConfidenceWarning={result.confidence <= 0.8 || Boolean(result.warning)}
-            informationPending={result.informationPending}
-          />
+          {trialPresentation ? (
+            <>
+              <Animated.View style={[styles.trialSection, revealStyle(revealOrder.diagnosis)]}>
+                <Text style={styles.caption}>{plantName ? `Tình trạng dự đoán · ${plantName}` : 'Tình trạng dự đoán'}</Text>
+                <Text accessibilityRole="header" style={styles.trialTitle}>{diseaseName || 'Chưa xác định tình trạng'}</Text>
+              </Animated.View>
+              {pd.symptoms && (
+                <Animated.View style={[styles.trialSection, revealStyle(revealOrder.symptoms)]}>
+                  <Text accessibilityRole="header" style={styles.trialSectionTitle}>Dấu hiệu trên lá</Text>
+                  <Text style={styles.bodyText}>{pd.symptoms}</Text>
+                </Animated.View>
+              )}
+              <Animated.View style={revealStyle(revealOrder.confidence)}>
+                <ResultConfidence inline confidence={result.confidence} lowConfidenceWarning={lowConfidenceWarning}
+                  informationPending={result.informationPending} />
+              </Animated.View>
+            </>
+          ) : (
+            <ResultSummary plantName={plantName} conditionName={diseaseName} confidence={result.confidence}
+              lowConfidenceWarning={lowConfidenceWarning} informationPending={result.informationPending} />
+          )}
+
+          {onOpenCatalogCondition && <ActionButton label="Xem chi tiết tình trạng" variant="secondary" onPress={onOpenCatalogCondition} />}
 
           {result.predictionDetails.length > 0 && (
             <View style={styles.card}>
@@ -169,11 +275,11 @@ export function DiagnosisResultScreen({
             </View>
           )}
 
-          {(pd.description || pd.symptoms || pd.careInstructions || pd.prevention) && (
+          {(pd.description || (!trialPresentation && pd.symptoms) || pd.careInstructions || pd.prevention) && (
             <View style={styles.card}>
               <Text accessibilityRole="header" style={styles.cardTitle}>Thông tin & Hướng chăm sóc</Text>
               {pd.description && <Text style={styles.bodyText}>{pd.description}</Text>}
-              {pd.symptoms && <Text style={styles.bodyText}>{`Triệu chứng: ${pd.symptoms}`}</Text>}
+              {!trialPresentation && pd.symptoms && <Text style={styles.bodyText}>{`Triệu chứng: ${pd.symptoms}`}</Text>}
               {pd.careInstructions && <Text style={styles.bodyText}>{`Chăm sóc: ${pd.careInstructions}`}</Text>}
               {pd.prevention && <Text style={styles.bodyText}>{`Phòng ngừa: ${pd.prevention}`}</Text>}
             </View>
@@ -197,7 +303,7 @@ export function DiagnosisResultScreen({
             </View>
           )}
 
-          {result.guestToken && (
+          {result.guestToken && !showTrialLogin && (
             <View style={styles.card}>
               <Text accessibilityRole="header" style={styles.cardTitle}>Lưu kết quả lượt khách</Text>
               {guestExpired ? (
@@ -237,9 +343,11 @@ export function DiagnosisResultScreen({
             </View>
           )}
 
-          <ActionButton label="Chẩn đoán mới" variant="secondary" onPress={() => requestExit(onNewDiagnosis)} />
+          {!pinTrialActions && resultActions}
         </View>
       </ScrollView>
+
+      {pinTrialActions && <View style={styles.trialFooter}>{resultActions}</View>}
 
       {shouldPromptProfileOnExit && (
         <>
@@ -275,9 +383,16 @@ const styles = StyleSheet.create({
   },
   backBtn: { minHeight: theme.layout.touchMin, justifyContent: 'center' },
   backText: { ...theme.typography.label, color: theme.colors.text },
-  headerTitle: { ...theme.typography.subtitle, color: theme.colors.text },
+  headerTitle: { ...theme.typography.subtitle, color: theme.colors.text, flexShrink: 1 },
   scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.gutter, paddingBottom: theme.spacing.xl },
   content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.md },
+  trialTitle: { ...theme.typography.headerTitle, color: theme.colors.text },
+  trialPhoto: { alignSelf: 'center', zIndex: 1 },
+  measuringPhoto: { opacity: 0 },
+  trialSection: { gap: theme.spacing.xs },
+  trialSectionTitle: { ...theme.typography.bodyStrong, color: theme.colors.text },
+  trialFooter: { paddingHorizontal: theme.spacing.gutter, paddingVertical: theme.spacing.sm },
+  actions: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.sm },
   body: { flex: 1, padding: theme.spacing.gutter, justifyContent: 'center' },
   card: {
     backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1,

@@ -1,5 +1,5 @@
 import { fetch } from 'expo/fetch';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { useStartupSession } from '@/features/auth/StartupSession';
@@ -11,7 +11,9 @@ import { sessionToken } from '@/lib/storage/sessionToken';
 export default function ImagePreviewRoute() {
   const { session } = useStartupSession();
   const isUser = session.status === 'user';
-  const { draft, profileId, setProfileId } = useDiagnosisDraft();
+  const { draft, entry, profileId, setProfileId, approveAnalysis } = useDiagnosisDraft();
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const sourceRoute = entry === 'trial' ? '/diagnosis/trial' : '/(tabs)/diagnosis';
   const [profiles, setProfiles] = useState<AgriculturalProfileItem[]>([]);
   const [profilesLoading, setProfilesLoading] = useState(false);
 
@@ -32,6 +34,10 @@ export default function ImagePreviewRoute() {
     return () => controller.abort();
   }, [isUser]);
 
+  function returnToImageSource() {
+    router.dismissTo(sourceRoute);
+  }
+
   return (
     <ImagePreviewScreen
       image={draft}
@@ -40,9 +46,13 @@ export default function ImagePreviewRoute() {
       profilesLoading={profilesLoading}
       selectedProfileId={profileId}
       onSelectProfileId={setProfileId}
-      onReplaceImage={() => router.back()}
-      onBack={() => router.back()}
-      onAnalyze={() => {
+      onReplaceImage={() => {
+        if (from === 'trial-camera') router.replace({ pathname: '/diagnosis/trial-camera', params: { entry } });
+        else returnToImageSource();
+      }}
+      onBack={returnToImageSource}
+      onAnalyze={({ image }) => {
+        approveAnalysis(image);
         router.push('/diagnosis/analyzing');
       }}
     />

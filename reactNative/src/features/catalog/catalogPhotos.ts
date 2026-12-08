@@ -21,19 +21,24 @@ export function plantReferencePhoto(name: string, vietnameseName = ''): Referenc
 export function diseaseReferencePhoto(diseaseId: string, pairs: readonly CatalogPair[]): ReferencePhoto | undefined {
   for (const pair of pairs) {
     if (pair.diseaseId !== diseaseId || pair.isActive !== true || typeof pair.className !== 'string') continue;
-    const parts = pair.className.split('___');
-    if (parts.length !== 2) continue;
-    const crop = cropKey(parts[0]);
-    const condition = normalize(parts[1].split('(')[0]);
-    const photo = leafPhotos.find((candidate) => candidate.crop === crop && (
-      normalize(candidate.condition.split('(')[0]) === condition
-      || (candidate.healthy && ['healthy', 'khoemanh', 'lakhoemanh'].includes(condition))
-      || (condition === 'domtao' && ['tea-algal-spot', 'durian-algal-spot'].includes(candidate.key))
-      || (condition === 'nhendo' && candidate.key === 'tomato-spider-mite')
-    ));
-    if (photo) return { key: photo.key, source: photo.source, note: LEAF_PHOTO_NOTE };
+    const photo = classReferencePhoto(pair.className);
+    if (photo) return photo;
   }
   return undefined;
+}
+
+export function classReferencePhoto(className: string): ReferencePhoto | undefined {
+  const parts = className.split('___');
+  if (parts.length !== 2) return undefined;
+  const crop = cropKey(parts[0]);
+  const condition = normalize(parts[1].split('(')[0]);
+  const photo = leafPhotos.find((candidate) => candidate.crop === crop && (
+    normalize(candidate.condition.split('(')[0]) === condition
+    || (candidate.healthy && ['healthy', 'khoemanh', 'lakhoemanh'].includes(condition))
+    || (condition === 'domtao' && ['tea-algal-spot', 'durian-algal-spot'].includes(candidate.key))
+    || (condition === 'nhendo' && candidate.key === 'tomato-spider-mite')
+  ));
+  return photo ? { key: photo.key, source: photo.source, note: LEAF_PHOTO_NOTE } : undefined;
 }
 
 export function localDiseasePhoto(id: string): ReferencePhoto | undefined {

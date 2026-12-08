@@ -9,7 +9,7 @@ describe('bundled catalog photo selection', () => {
     await render(<CatalogPhoto category={category} id="photo" title="Chi tiết" reference={plantReferencePhoto('rice')} />);
     const photo = screen.getByLabelText('Ảnh Chi tiết');
     const style = StyleSheet.flatten(photo.props.style);
-    expect(photo.props.resizeMode).toBe('contain');
+    expect(photo.props.resizeMode).toBe(category === 'plants' ? 'cover' : 'contain');
     expect(style.width).toBe('100%');
     expect(typeof style.height).toBe('number');
     expect(style.height).toBeGreaterThan(0);

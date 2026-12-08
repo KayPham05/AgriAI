@@ -1,5 +1,29 @@
 {
   "medicines": [],
-  "documents": [],
-  "relations": []
+  "documents": [
+    {
+      "id": "guide-tomato-early-blight",
+      "title": "Nhận biết đốm vòng trên cà chua",
+      "content": "Quan sát các lá già trước. Vết bệnh thường sẫm màu và có thể có vòng đồng tâm. Kiểm tra thêm trên thân và quả nếu có vết tương tự.\n\nUC IPM mô tả luân canh và quản lý tàn dư cây bệnh trong hướng dẫn phòng ngừa. Trao đổi với người có chuyên môn khi triệu chứng chưa rõ.",
+      "sourceUrl": "https://ipm.ucanr.edu/agriculture/tomato/early-blight/",
+      "plantDiseaseIds": ["guide-tomato-early-blight-pair"]
+    },
+    {
+      "id": "guide-tomato-bacterial-spot",
+      "title": "Quan sát đốm vi khuẩn trên cà chua",
+      "content": "Kiểm tra lá, thân và quả vì dấu hiệu có thể xuất hiện ở nhiều bộ phận. Ghi lại cây nào có dấu hiệu và tránh thao tác trên cây khi lá còn ướt để giảm lây lan. Các vấn đề trên lá có thể nhìn giống nhau, vì vậy nên đối chiếu thêm trước khi xử lý.",
+      "sourceUrl": "https://extension.umn.edu/agriculture/specialty-crops/vegetable-farming/disease-management/bacterial-spot-of-tomato-and-pepper",
+      "plantDiseaseIds": ["guide-tomato-bacterial-spot-pair"]
+    },
+    {
+      "id": "guide-read-product-label",
+      "title": "Cách đọc nhãn thuốc bảo vệ thực vật",
+      "content": "Đối chiếu tên sản phẩm, cây trồng, mục đích sử dụng và hướng dẫn trên nhãn của sản phẩm thực tế. Đọc phần cảnh báo, trang bị bảo hộ, bảo quản và sơ cứu. Nếu nhãn thiếu hoặc khó đọc, hãy hỏi người có chuyên môn trước khi dùng.\n\nTài liệu EPA giải thích các phần trên nhãn. Với sản phẩm sử dụng tại Việt Nam, hãy đối chiếu nguồn tra cứu của cơ quan quản lý trong mục Thuốc tham khảo.",
+      "sourceUrl": "https://www.epa.gov/safepestcontrol/why-read-labels"
+    }
+  ],
+  "relations": [
+    { "id": "guide-tomato-early-blight-pair", "plantId": "tomato", "diseaseId": "tomato-early-blight" },
+    { "id": "guide-tomato-bacterial-spot-pair", "plantId": "tomato", "diseaseId": "tomato-bacterial-spot" }
+  ]
 }

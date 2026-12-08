@@ -183,6 +183,9 @@ describe('Design system components (AGRI-196)', () => {
   it('resolveReturnTarget only accepts whitelisted mobile routes (F02-T3)', () => {
     expect(resolveReturnTarget('/(tabs)/history')).toBe('/(tabs)/history');
     expect(resolveReturnTarget('/(tabs)/account')).toBe('/(tabs)/account');
+    expect(resolveReturnTarget('/catalog/plants/tomato')).toBe('/catalog/plants/tomato');
+    expect(resolveReturnTarget('/catalog/plants/../admin')).toBe('/(tabs)/home');
+    expect(resolveReturnTarget('/catalog/plants/%2fadmin')).toBe('/(tabs)/home');
     expect(resolveReturnTarget('https://evil.example')).toBe('/(tabs)/home');
     expect(resolveReturnTarget('//evil.example')).toBe('/(tabs)/home');
     expect(resolveReturnTarget('/admin/users')).toBe('/(tabs)/home');

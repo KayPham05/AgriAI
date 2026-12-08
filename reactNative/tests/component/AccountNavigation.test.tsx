@@ -1,4 +1,4 @@
-import { act,screen,userEvent,waitFor } from '@testing-library/react-native';
+import { act,fireEvent,screen,userEvent,waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { fetch } from 'expo/fetch';
@@ -10,14 +10,20 @@ import StartupRoute from '@/app/index';
 import LoginRoute from '@/app/login';
 import AccountSettingsRoute from '@/app/account-settings';
 import AccountDeletionRoute from '@/app/account-deletion';
+import CatalogLayout from '@/app/catalog/_layout';
+import PlantDetailRoute from '@/app/catalog/plants/[id]';
 import TabsLayout from '@/app/(tabs)/_layout';
 import TabAccountRoute from '@/app/(tabs)/account';
 import { Animated,Text } from 'react-native';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { useStartupSession } from '@/features/auth/StartupSession';
 import { useDiagnosisDraft } from '@/features/diagnosis/diagnosisDraft';
+import { fillCaptcha } from './captchaInput';
 
 jest.mock('expo/fetch',()=>({fetch:jest.fn()}));
+jest.mock('@/features/account/loadAccountOverview', () => ({
+ loadAccountOverview: async () => ({ scans: null, saved: null, profiles: null, unread: null }),
+}));
 jest.mock('expo-secure-store',()=>({getItemAsync:jest.fn(),deleteItemAsync:jest.fn(),setItemAsync:jest.fn()}));
 jest.mock('expo-image-picker',()=>({launchImageLibraryAsync:jest.fn()}));
 jest.mock('expo-file-system',()=>({File:jest.fn()}));
@@ -59,6 +65,46 @@ function DraftProbe(){
  </>;
 }
 
+it('keeps the startup welcome visible when the local guest check completes immediately', async () => {
+  jest.mocked(getItemAsync).mockResolvedValue(null);
+  await renderRouter(routes, { initialUrl: '/' });
+
+  expect(screen.getByRole('header', { name: 'Welcome to AgriAI' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Dùng thử quét AI' })).toBeVisible();
+});
+
+it('holds a direct catalog detail link behind login and returns to the requested record', async () => {
+  jest.useFakeTimers();
+  process.env.EXPO_PUBLIC_API_URL = 'https://api.example.test';
+  jest.mocked(getItemAsync).mockResolvedValue(null);
+  const profile = { id: 'catalog-member', fullName: 'Mai Anh', role: 'User' };
+  jest.mocked(fetch).mockResolvedValueOnce({
+    status: 200, json: async () => ({ token: 'catalog-session', user: profile }),
+  } as Awaited<ReturnType<typeof fetch>>);
+
+  try {
+    await renderRouter({
+      ...routes, 'catalog/_layout': CatalogLayout, 'catalog/plants/[id]': PlantDetailRoute,
+    }, { initialUrl: '/catalog/plants/tomato' });
+
+    expect(await screen.findByText('Đăng nhập để tra cứu')).toBeVisible();
+    expect(screen.queryByRole('header', { name: 'Cà chua' })).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Đăng nhập' }));
+    await fireEvent.changeText(await screen.findByLabelText('Email'), 'mai@example.test');
+    await fireEvent.changeText(screen.getByLabelText('Mật khẩu'), 'fixture-password');
+    await fillCaptcha();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Lưu đăng nhập' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Đăng nhập' }));
+    await act(() => { jest.advanceTimersByTime(4000); });
+
+    expect(await screen.findByRole('header', { name: 'Cà chua' })).toBeVisible();
+  } finally {
+    jest.useRealTimers();
+    delete process.env.EXPO_PUBLIC_API_URL;
+  }
+});
+
 it('the base tab Account exposes the verified member with exactly one tab bar',async()=>{
  process.env.EXPO_PUBLIC_API_URL='https://api.example.test';
  jest.mocked(getItemAsync).mockResolvedValue('session');
@@ -87,7 +133,7 @@ it('session revocation clears the new diagnosis memory while Guest login preserv
  expect(screen.getByText('No draft')).toBeVisible();
 });
 
-it('S20-T2 uses the real protected router: Back after logout cannot restore a private screen',async()=>{
+it.each([204, 503])('shows a personal farewell after local logout (server %s) and prevents returning to private screens',async(status)=>{
  process.env.EXPO_PUBLIC_API_URL='https://api.example.test';
  let stored:string|null='fixture-session';
  jest.mocked(getItemAsync).mockImplementation(async()=>stored);
@@ -95,7 +141,7 @@ it('S20-T2 uses the real protected router: Back after logout cannot restore a pr
  const profile={id:'user-a',fullName:'Mai Anh',email:'mai@example.test',role:'User',isActive:true,createdAt:'2026-01-01T00:00:00Z',updatedAt:null,emailVerifiedAt:null,avatarUrl:null};
  jest.mocked(fetch).mockResolvedValueOnce({status:200,json:async()=>profile} as Awaited<ReturnType<typeof fetch>>)
   .mockResolvedValueOnce({status:200,json:async()=>profile} as Awaited<ReturnType<typeof fetch>>)
-  .mockResolvedValueOnce({status:204} as Awaited<ReturnType<typeof fetch>>);
+  .mockResolvedValueOnce({status} as Awaited<ReturnType<typeof fetch>>);
  const consoleError=jest.spyOn(console,'error');
  try {
   await renderRouter(routes,{initialUrl:'/'});
@@ -103,14 +149,23 @@ it('S20-T2 uses the real protected router: Back after logout cannot restore a pr
   const user=userEvent.setup();
   await user.press(screen.getByRole('tab',{name:'Tài khoản'}));
   await waitFor(() => expect(screen.getByText('mai@example.test')).toBeVisible());
-  await user.press(screen.getByRole('button',{name:'Đăng xuất'}));
-  expect(await screen.findByText('Bạn đang dùng với tư cách khách')).toBeVisible();
+  jest.useFakeTimers();
+  await fireEvent.press(screen.getByRole('button',{name:'Đăng xuất'}));
+  expect(screen.getByRole('header',{name:'Tạm biệt Mai Anh'})).toBeVisible();
   expect(stored).toBeNull();
+  if (status === 503) {
+    expect(screen.getByRole('header', { name: 'Đã đăng xuất trên thiết bị. Chưa xác nhận thu hồi phiên trên máy chủ.' })).toBeVisible();
+  }
+  await act(() => { jest.advanceTimersByTime(3999); });
+  expect(screen.getByRole('header',{name:'Tạm biệt Mai Anh'})).toBeVisible();
+  await act(() => { jest.advanceTimersByTime(1); });
+  expect(screen.queryByRole('header',{name:'Tạm biệt Mai Anh'})).toBeNull();
+  expect(await screen.findByText('Bạn đang dùng với tư cách khách')).toBeVisible();
   if(router.canGoBack())await act(()=>router.back());
   expect(screen.queryByText('Chào Mai Anh')).toBeNull();
   expect(screen.queryByText('mai@example.test')).toBeNull();
   expect(consoleError).not.toHaveBeenCalled();
- } finally {consoleError.mockRestore();delete process.env.EXPO_PUBLIC_API_URL;}
+ } finally {jest.useRealTimers();consoleError.mockRestore();delete process.env.EXPO_PUBLIC_API_URL;}
 });
 
 it('S23-T1 uses the protected router: changed password opens Login and Back cannot recover the old private form',async()=>{

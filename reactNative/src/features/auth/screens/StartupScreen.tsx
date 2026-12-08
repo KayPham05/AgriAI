@@ -1,35 +1,28 @@
 import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useStartupSession } from '@/features/auth/StartupSession';
-import { StartupStatus } from '@/features/auth/screens/StartupStatus';
+import { StartupFrame, StartupStatus } from '@/features/auth/screens/StartupStatus';
 import { WelcomeScreen } from '@/features/onboarding/screens/WelcomeScreen';
-import { theme } from '@/theme/tokens';
 
 export function StartupScreen() {
-  const { session, canRetry, retry } = useStartupSession();
+  const { session, isStartupWelcomePending, canRetry, retry } = useStartupSession();
   const router = useRouter();
+  const visibleSession = isStartupWelcomePending ? { status: 'loading' } as const : session;
 
-  if (session.status === 'guest') {
-    return <WelcomeScreen availableIntents={['login', 'guest-diagnosis']} onNavigate={(intent) => {
-      if (intent === 'guest-diagnosis') router.push('/(tabs)/diagnosis');
+  if (visibleSession.status === 'guest') {
+    return <WelcomeScreen availableIntents={['login', 'guest-diagnosis', 'catalog', 'settings']} onNavigate={(intent) => {
+      if (intent === 'guest-diagnosis') router.push('/diagnosis/trial');
+      else if (intent === 'catalog') router.push({ pathname: '/login', params: { returnTo: '/(tabs)/catalog' } });
       else if (intent === 'login') router.push('/login');
+      else if (intent === 'settings') router.push('/device-settings');
     }} />;
   }
-  if (session.status === 'user') return null;
-  const kind = session.status === 'retry' ? session.reason : session.status;
+  if (visibleSession.status === 'user') return null;
+  const kind = visibleSession.status === 'retry' ? visibleSession.reason : visibleSession.status;
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <StartupStatus kind={kind} onRetry={canRetry ? retry : undefined} />
-      </ScrollView>
-    </SafeAreaView>
+    <StartupFrame>
+      <StartupStatus kind={kind} onRetry={canRetry && !isStartupWelcomePending ? retry : undefined} />
+    </StartupFrame>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.background },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', padding: theme.spacing.gutter },
-});
