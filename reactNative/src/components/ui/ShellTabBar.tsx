@@ -35,12 +35,12 @@ const tabIcons: Record<string, ImageSourcePropType> = {
 };
 
 const DOCK_HEIGHT = 68;
-const ORB_GROUP_SIZE = 70;
-const ORB_CUTOUT_SIZE = 64;
-const ORB_SIZE = 56;
-const ORB_GLOW_SIZE = 68;
-const ORB_TOP = -21;
-// Orb center in dock coordinates: ORB_TOP (-21) + 7 + ORB_SIZE/2 (28) = +14.
+const ORB_GROUP_SIZE = 50;
+const ORB_CUTOUT_SIZE = 46;
+const ORB_SIZE = 40;
+const ORB_GLOW_SIZE = 48;
+const ORB_TOP = -11;
+// Orb center in dock coordinates: ORB_TOP (-11) + ORB_GROUP_SIZE/2 (25) = +14.
 // Idle icon center in 68px dock: 34. Lift delta = 14 - 34 = -20.
 const ORB_LIFT_Y = -20;
 const DEFAULT_BAR_WIDTH = 358;
@@ -48,7 +48,7 @@ const TRANSITION_MS = 320;
 const SILKY_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 const IDLE_ICON_COLOR = '#738076';
 const IDLE_ICON_SCALE = 0.84;
-const ACTIVE_ICON_SCALE = 1.22;
+const ACTIVE_ICON_SCALE = 0.96;
 
 interface DockTabItemProps {
   label: string;
