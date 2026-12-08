@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,7 @@ ALLOWED_STATUS = {"Passed", "Failed", "Blocked", "Skipped", "Deprecated"}
 REQUIRED_RESULT_FIELDS = {"id", "status", "execution"}
 # Worst first: when one ID is reported twice, the worse status is kept.
 STATUS_ORDER = ("Failed", "Blocked", "Skipped", "Deprecated", "Passed")
+RUN_ATTEMPT = re.compile(r"[1-9][0-9]{0,9}")
 
 
 def result_entry(case: Any) -> tuple[str, str] | None:
@@ -102,10 +104,21 @@ def expected_workbooks(cases: list[dict[str, Any]], extra_ids: list[str], groups
     return expected
 
 
+def _same_run_up_to(payload: dict[str, Any], run: tuple[str, str]) -> bool:
+    """True when the payload comes from `run`'s run ID at its attempt or an earlier one."""
+    run_id, attempt = str(payload.get("run_id", "")), str(payload.get("run_attempt", ""))
+    if run_id != run[0] or not RUN_ATTEMPT.fullmatch(attempt):
+        return False
+    # Artifact text is untrusted: only a short positive ASCII number is converted, so int() never raises.
+    return int(attempt) <= int(run[1]) if RUN_ATTEMPT.fullmatch(run[1]) else attempt == run[1]
+
+
 def describe_results(root: Path, expected: dict[str, str], run: tuple[str, str] = ("", "")) -> dict[str, Any]:
     """Summarize artifacts without raising, so a failed validation still leaves a record.
 
-    With a known `(run_id, run_attempt)`, results kept from other attempts are left out.
+    With a known `(run_id, run_attempt)`, results of another run or of a later attempt are left
+    out. An earlier attempt of the same run counts, as in the gate: after a partial re-run,
+    download-artifact gives the old artifact of each job that was not re-run.
     """
     statuses: dict[str, str] = {}
     errors: list[str] = []
@@ -115,7 +128,7 @@ def describe_results(root: Path, expected: dict[str, str], run: tuple[str, str] 
         except (ValueError, RecursionError) as error:
             errors.append(str(error) if isinstance(error, ValueError) else f"invalid result artifact {path}: nested too deeply")
             continue
-        if all(run) and (str(payload.get("run_id", "")), str(payload.get("run_attempt", ""))) != run:
+        if all(run) and not _same_run_up_to(payload, run):
             errors.append(f"{path}: results from another run attempt left out")
             continue
         # Count each valid entry on its own with the Run History writer's rules.

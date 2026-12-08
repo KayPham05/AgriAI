@@ -141,10 +141,25 @@ class RegistryLayoutTests(unittest.TestCase):
             (results / "results.json").write_text(json.dumps({"run_id": "101", "run_attempt": "2", "cases": [
                 {"id": "WEB-1", "status": "Passed", "execution": "Auto"},
             ]}), encoding="utf-8")
-            subprocess.run(command, capture_output=True, text=True, env={**os.environ, "GITHUB_RUN_ID": "101", "GITHUB_RUN_ATTEMPT": "2"})
-            summary = json.loads(out.read_text(encoding="utf-8"))
-            self.assertEqual((summary["missing"], summary["failed"]), (["API-1"], []))
-            self.assertIn("results from another run attempt left out", " ".join(summary["errors"]))
+            # An earlier attempt of the same run is a job that a partial re-run kept: it counts, as in the gate.
+            # A malformed attempt (zero, or digits too long for int()) is left out without stopping the summary.
+            for (run_id, attempt), counted in (
+                (("101", "1"), True), (("101", "3"), False), (("99", "1"), False),
+                (("101", "0"), False), (("101", "1" * 5000), False), (("101", "١"), False),
+            ):
+                with self.subTest(run_id=run_id, attempt=attempt[:10]):
+                    stale.write_text(json.dumps({"run_id": run_id, "run_attempt": attempt, "cases": [
+                        {"id": "API-1", "status": "Skipped", "execution": "Auto"},
+                    ]}), encoding="utf-8")
+                    out.unlink(missing_ok=True)
+                    result = subprocess.run(command, capture_output=True, text=True, env={**os.environ, "GITHUB_RUN_ID": "101", "GITHUB_RUN_ATTEMPT": "2"})
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    summary = json.loads(out.read_text(encoding="utf-8"))
+                    self.assertEqual(
+                        (summary["missing"], summary["failed"]), ([], ["API-1"]) if counted else (["API-1"], [])
+                    )
+                    left_out = "results from another run attempt left out" in " ".join(summary["errors"])
+                    self.assertEqual(left_out, not counted)
             stale.unlink()
             (results / "results.json").write_text("{broken", encoding="utf-8")
             result = subprocess.run(command, capture_output=True, text=True)
