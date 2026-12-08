@@ -16,7 +16,7 @@ export function CatalogPhoto({ category, title, reference, thumbnail = false }: 
     : <Text style={styles.note}>Ảnh chưa có hoặc không thể tải.</Text>;
   return <View style={thumbnail ? styles.thumbnail : styles.frame}>
     <Image accessibilityLabel={`Ảnh ${title}`} accessibilityHint={reference?.note} source={source}
-      style={thumbnail ? styles.smallPhoto : styles.photo} resizeMode={thumbnail ? 'cover' : 'contain'}
+      style={thumbnail ? styles.smallPhoto : styles.photo} resizeMode={thumbnail || category === 'plants' ? 'cover' : 'contain'}
       onError={() => setReferenceFailed(true)} />
     {!thumbnail && reference?.note && <Text style={styles.note}>{reference.note}</Text>}
   </View>;

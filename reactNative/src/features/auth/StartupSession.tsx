@@ -9,6 +9,7 @@ export type GuestNotice = 'expired' | 'unsupported' | 'signed-out' | 'offline-si
 
 type StartupSession = {
   session: RestoredSession | { status: 'loading' };
+  isStartupWelcomePending: boolean;
   canRetry: boolean;
   retry: () => void;
   startAuthenticatedSession: (user: { userId: string; fullName: string }) => void;
@@ -16,16 +17,21 @@ type StartupSession = {
   signOut: () => Promise<boolean>;
   isEndingSession: boolean;
   signOutError: boolean;
+  farewell: { fullName: string; serverConfirmed: boolean } | null;
+  dismissFarewell: () => void;
   guestNotice: GuestNotice | null;
 };
 
 const StartupSessionContext = createContext<StartupSession | null>(null);
+const STARTUP_WELCOME_MIN_MS = 750;
 
 export function StartupSessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<StartupSession['session']>({ status: 'loading' });
+  const [isStartupWelcomePending, setStartupWelcomePending] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [isEndingSession, setIsEndingSession] = useState(false);
   const [signOutError, setSignOutError] = useState(false);
+  const [farewell, setFarewell] = useState<StartupSession['farewell']>(null);
   const [guestNotice, setGuestNotice] = useState<GuestNotice | null>(null);
   const current = useRef<StartupSession['session']>({ status: 'loading' });
   const generation = useRef(0);
@@ -33,6 +39,12 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
   const applySession = useCallback((next: StartupSession['session']) => {
     current.current = next;
     setSession(next);
+  }, []);
+  const dismissFarewell = useCallback(() => setFarewell(null), []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setStartupWelcomePending(false), STARTUP_WELCOME_MIN_MS);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -59,6 +71,7 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
     if (ending.current) return;
     generation.current++;
     setGuestNotice(null);
+    setFarewell(null);
     setSignOutError(false);
     applySession({ status: 'user', userId, fullName });
   }, [applySession]);
@@ -78,7 +91,8 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
   }, [applySession]);
 
   const signOut = useCallback(async () => {
-    if (current.current.status !== 'user' || ending.current) return false;
+    const account = current.current;
+    if (account.status !== 'user' || ending.current) return false;
     ending.current = true;
     generation.current++;
     setIsEndingSession(true);
@@ -88,6 +102,7 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
         apiOrigin: process.env.EXPO_PUBLIC_API_URL, allowHttp: __DEV__ });
       if (result.kind === 'error') { setSignOutError(true); return false; }
       setGuestNotice(result.serverConfirmed ? 'signed-out' : 'offline-sign-out');
+      setFarewell({ fullName: account.fullName, serverConfirmed: result.serverConfirmed });
       applySession({ status: 'guest' });
       return true;
     } finally { ending.current = false; setIsEndingSession(false); }
@@ -95,8 +110,8 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
 
   const canRetry = session.status === 'retry' || (session.status === 'loading' && attempt > 0);
   return (
-    <StartupSessionContext.Provider value={{ session, canRetry, retry, startAuthenticatedSession,
-      clearSession, signOut, isEndingSession, signOutError, guestNotice }}>
+    <StartupSessionContext.Provider value={{ session, isStartupWelcomePending, canRetry, retry, startAuthenticatedSession,
+      clearSession, signOut, isEndingSession, signOutError, guestNotice, farewell, dismissFarewell }}>
       {children}
     </StartupSessionContext.Provider>
   );

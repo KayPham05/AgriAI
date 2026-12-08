@@ -20,7 +20,9 @@ describe('web-aligned mobile introduction', () => {
     const request = jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network'));
     try {
       await render(<WelcomeScreen />);
-      await userEvent.setup().press(screen.getByRole('button', { name: 'Vùng Đắk Lắk' }));
+      const user = userEvent.setup();
+      await user.press(screen.getByRole('button', { name: 'Vùng Lâm Đồng' }));
+      await user.press(screen.getByRole('button', { name: 'Đắk Lắk' }));
       expect(screen.getByText('Đắk Lắk là vùng trồng cà phê trọng điểm của Tây Nguyên.')).toBeVisible();
       expect(screen.getByRole('link', { name: 'Nguồn: baochinhphu.vn' })).toBeVisible();
       await userEvent.setup().press(screen.getByRole('button', { name: 'Đắk Lắk' }));

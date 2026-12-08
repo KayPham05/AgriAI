@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,6 +7,9 @@ import { MediaPreview } from '@/components/ui/MediaPreview';
 import { ProfilePickerSheet } from '@/components/ui/ProfilePickerSheet';
 import { StatePanel } from '@/components/ui/StatePanel';
 import type { SelectedLeafImage } from '@/features/diagnosis/diagnosisDraft';
+import { inspectLeafPhoto } from '@/features/diagnosis/inspectLeafPhoto';
+import type { PhotoQuality } from '@/features/diagnosis/photoQuality';
+import { qualityMessages } from '@/features/diagnosis/photoQualityMessages';
 import { validateLeafImage } from '@/features/diagnosis/validateLeafImage';
 import type { AgriculturalProfileItem } from '@/features/profiles/fetchAgriculturalProfiles';
 import { theme } from '@/theme/tokens';
@@ -23,7 +26,8 @@ export interface ImagePreviewScreenProps {
   onAnalyze: (payload: { image: SelectedLeafImage; profileId: string | null }) => void;
 }
 
-/** S12 single-image 4:3 contain preview with JPEG/PNG <= 15 MiB check and optional User profile picker. */
+const framingConfirmation = 'Lá chiếm phần lớn ảnh và vùng cần kiểm tra nhìn rõ.';
+
 export function ImagePreviewScreen({
   image,
   isAuthenticated,
@@ -36,10 +40,25 @@ export function ImagePreviewScreen({
   onAnalyze,
 }: ImagePreviewScreenProps) {
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [inspection, setInspection] = useState<{ image: SelectedLeafImage; quality: PhotoQuality } | null>(null);
+  const [confirmedImage, setConfirmedImage] = useState<SelectedLeafImage | null>(null);
 
   const validation = image ? validateLeafImage(image) : null;
-  const canAnalyze = Boolean(image && validation?.valid);
+  const validFormat = validation?.valid === true;
+  const quality = inspection?.image === image ? inspection.quality : null;
+  const confirmed = image !== null && confirmedImage === image;
+  const canAnalyze = validFormat && quality === 'acceptable' && confirmed;
+  const qualityError = quality && quality !== 'acceptable' ? qualityMessages[quality] : null;
   const selectedProfile = profiles.find((p) => p.id === selectedProfileId);
+
+  useEffect(() => {
+    if (!image || !validFormat) return;
+    let current = true;
+    void inspectLeafPhoto(image).then((result) => {
+      if (current) setInspection({ image, quality: result });
+    });
+    return () => { current = false; };
+  }, [image, validFormat]);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
@@ -53,7 +72,7 @@ export function ImagePreviewScreen({
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
           <Text accessibilityRole="header" style={styles.title}>Xem trước ảnh</Text>
-          <Text style={styles.subtitle}>Kiểm tra độ sáng và lá nằm trọn trong khung (contain 4:3, không crop).</Text>
+          <Text style={styles.subtitle}>Kiểm tra xem lá có đủ sáng và vùng nghi bệnh có nhìn rõ trong ảnh không.</Text>
 
           {image ? (
             <>
@@ -65,7 +84,29 @@ export function ImagePreviewScreen({
                 replaceLabel="Đổi ảnh"
               />
               {validation?.valid ? (
-                <Text style={styles.meta}>{`${validation.formatLabel} · ${validation.sizeLabel} · Đạt chuẩn kiểm tra`}</Text>
+                <>
+                  <Text style={styles.meta}>{`${validation.formatLabel} · ${validation.sizeLabel}`}</Text>
+                  {!quality && (
+                    <StatePanel kind="loading" title="Đang kiểm tra ảnh" message="Đang kiểm tra độ sáng và độ nét." />
+                  )}
+                  {qualityError && (
+                    <StatePanel kind="error" {...qualityError} actionLabel="Chụp lại hoặc đổi ảnh" onAction={onReplaceImage} />
+                  )}
+                  {quality === 'acceptable' && (
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={framingConfirmation}
+                      accessibilityState={{ checked: confirmed }}
+                      onPress={() => setConfirmedImage(confirmed ? null : image)}
+                      style={styles.confirmation}
+                    >
+                      <View style={[styles.checkbox, confirmed && styles.checkboxChecked]}>
+                        {confirmed && <Text accessible={false} style={styles.checkmark}>✓</Text>}
+                      </View>
+                      <Text style={styles.confirmationText}>{framingConfirmation}</Text>
+                    </Pressable>
+                  )}
+                </>
               ) : validation ? (
                 <StatePanel
                   kind="error"
@@ -141,6 +182,18 @@ const styles = StyleSheet.create({
   title: { ...theme.typography.headerTitle, color: theme.colors.text },
   subtitle: { ...theme.typography.body, color: theme.colors.textMuted },
   meta: { ...theme.typography.caption, color: theme.colors.textMuted },
+  confirmation: {
+    flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control, minHeight: theme.layout.touchMin,
+    padding: theme.spacing.control, backgroundColor: theme.colors.surface, borderColor: theme.colors.border,
+    borderWidth: 1, borderRadius: theme.radius.card,
+  },
+  checkbox: {
+    width: theme.shell.iconSize, height: theme.shell.iconSize, borderWidth: 1, borderRadius: theme.spacing.xs,
+    borderColor: theme.colors.controlOutline, alignItems: 'center', justifyContent: 'center',
+  },
+  checkboxChecked: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
+  checkmark: { ...theme.typography.label, color: theme.colors.onPrimary },
+  confirmationText: { ...theme.typography.bodyStrong, color: theme.colors.text, flex: 1 },
   profileRow: {
     backgroundColor: theme.colors.surface,
     borderColor: theme.colors.border,

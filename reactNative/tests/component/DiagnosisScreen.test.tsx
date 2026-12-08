@@ -11,6 +11,15 @@ function DraftViewer() {
 }
 
 describe('S11 Diagnosis image source (AGRI-168)', () => {
+  it('opens the camera from the trial frame without the old text button', async () => {
+    const onCapture = jest.fn();
+    await render(<DiagnosisScreen trial={{ onBack: jest.fn() }} onCapture={onCapture} />);
+
+    expect(screen.queryByText('Chụp ảnh')).toBeNull();
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Mở máy ảnh' }));
+    expect(onCapture).toHaveBeenCalledTimes(1);
+  });
+
   it('S11-T1: successful camera capture hands a single URI to S12', async () => {
     const onImageSelected = jest.fn();
     const adapter: ImageSourceAdapter = {

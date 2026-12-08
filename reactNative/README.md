@@ -68,6 +68,8 @@ Dùng nhánh này làm gốc/target tích hợp mobile, hạn chế tiếp xúc 
 
 Khi có token, app gọi `GET /api/auth/me` của ASP.NET. Đặt origin thiết bị truy cập được qua `EXPO_PUBLIC_API_URL` theo `.env.example`. Release yêu cầu HTTPS. Chỉ đặt cấu hình công khai trong `EXPO_PUBLIC_*`.
 
+Đặt địa chỉ email hỗ trợ công khai của dự án trong `EXPO_PUBLIC_SUPPORT_EMAIL` để nút **Soạn phản hồi** mở bản nháp gửi tới nhóm hỗ trợ. Khi để trống, người dùng chọn nơi chia sẻ mẫu phản hồi bằng trình chia sẻ của thiết bị.
+
 ### Android qua USB: nối cả Metro và backend
 
 Nếu chạy preview AGRI-183 tại cổng 8096 và backend tại 5080, sau mỗi lần rút/cắm lại cáp hoặc khởi động lại ADB, chạy lại:

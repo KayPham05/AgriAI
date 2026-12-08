@@ -1,152 +1,300 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+
 import { ActionButton } from '@/components/ui/ActionButton';
 import { AppTabs } from '@/components/ui/AppTabs';
-import { Box } from '@/components/ui/box';
-import { Card } from '@/components/ui/card';
-import { Heading } from '@/components/ui/heading';
-import { HStack } from '@/components/ui/hstack';
-import { Pressable } from '@/components/ui/pressable';
-import { SafeAreaView } from '@/components/ui/safe-area-view';
-import { ScrollView } from '@/components/ui/scroll-view';
-import { Text } from '@/components/ui/text';
-import { VStack } from '@/components/ui/vstack';
-import type { AccountResult, AccountProfile } from '@/features/account/accountApi';
+import type { AccountProfile, AccountResult } from '@/features/account/accountApi';
+import type { AccountOverview } from '@/features/account/loadAccountOverview';
 import type { GuestNotice } from '@/features/auth/StartupSession';
 import { theme } from '@/theme/tokens';
 
-export type AccountDestination = 'edit-account'|'security'|'profiles'|'notifications'|'settings'|'help';
-const destinations: readonly {id:AccountDestination;title:string;subtitle:string;public?:boolean}[] = [
-  {id:'edit-account',title:'Thông tin cá nhân',subtitle:'Tên hiển thị và ảnh đại diện'},
-  {id:'security',title:'Bảo mật',subtitle:'Mật khẩu và xác minh hai bước'},
-  {id:'profiles',title:'Hồ sơ nông nghiệp',subtitle:'Quản lý hồ sơ đã lưu'},
-  {id:'notifications',title:'Thông báo',subtitle:'Xem thông báo của bạn'},
-  {id:'settings',title:'Cài đặt',subtitle:'Quyền camera và ảnh',public:true},
-  {id:'help',title:'Trợ giúp',subtitle:'Hướng dẫn sử dụng và chính sách',public:true},
+export type AccountDestination = 'edit-account' | 'security' | 'profiles' | 'notifications' | 'help';
+type AccountStat = 'scans' | 'saved' | 'profiles';
+
+const palette = theme.introduction;
+const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
+const chevron = require('../../../../assets/shell/chevron-right.png');
+const groups = [
+  {
+    title: 'Tài khoản & nông nghiệp',
+    items: [
+      { id: 'edit-account', title: 'Thông tin cá nhân', subtitle: 'Tên hiển thị và ảnh đại diện', icon: require('../../../../assets/shell/user-round.png') },
+      { id: 'security', title: 'Bảo mật', subtitle: 'Mật khẩu và xác minh hai bước', icon: require('../../../../assets/shell/lock-keyhole.png') },
+      { id: 'profiles', title: 'Hồ sơ nông nghiệp', subtitle: 'Quản lý hồ sơ đã lưu', icon: require('../../../../assets/shell/sprout.png') },
+    ],
+  },
+  {
+    title: 'Ứng dụng & hỗ trợ',
+    items: [
+      { id: 'notifications', title: 'Thông báo', subtitle: 'Xem thông báo của bạn' },
+      { id: 'help', title: 'Trợ giúp', subtitle: 'Hướng dẫn sử dụng và chính sách' },
+    ],
+  },
+] as const;
+const stats: readonly { id: AccountStat; title: string }[] = [
+  { id: 'scans', title: 'Lần quét AI' }, { id: 'saved', title: 'Mục đã lưu' }, { id: 'profiles', title: 'Hồ sơ vườn' },
 ];
-const notices:Record<GuestNotice,string>={
-  'account-deleted':'Tài khoản đã được xóa. Lịch sử chẩn đoán được giữ dưới dạng ẩn danh.',
-  expired:'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-  unsupported:'Tài khoản này chưa được hỗ trợ trên ứng dụng. Vui lòng dùng tài khoản người dùng.',
-  'signed-out':'Bạn đã đăng xuất.',
-  'offline-sign-out':'Đã đăng xuất trên thiết bị. Chưa xác nhận thu hồi phiên trên máy chủ.',
-  'password-changed':'Mật khẩu đã đổi. Vui lòng đăng nhập lại.',
+const notices: Record<GuestNotice, string> = {
+  'account-deleted': 'Tài khoản đã được xóa. Lịch sử chẩn đoán được giữ dưới dạng ẩn danh.',
+  expired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  unsupported: 'Tài khoản này chưa được hỗ trợ trên ứng dụng. Vui lòng dùng tài khoản người dùng.',
+  'signed-out': 'Bạn đã đăng xuất.',
+  'offline-sign-out': 'Đã đăng xuất trên thiết bị. Chưa xác nhận thu hồi phiên trên máy chủ.',
+  'password-changed': 'Mật khẩu đã đổi. Vui lòng đăng nhập lại.',
 };
-const errors={network:'Không kết nối được. Kiểm tra mạng rồi thử lại.',timeout:'Kết nối quá thời gian chờ. Bạn có thể thử lại.',
-  service:'Không thể tải tài khoản. Vui lòng thử lại.',storage:'Không thể xóa phiên trên thiết bị. Vui lòng thử lại.'};
-type Props={
-  state?:AccountResult|{kind:'loading'}; guest?:boolean; notice?:GuestNotice|null;
-  onLogin?:()=>void;onRegister?:()=>void;onHome?:()=>void;
-  onSettings?:()=>void;onHelp?:()=>void;
-  onRetry?:()=>void;onLogout?:()=>void;busy?:boolean;logoutError?:boolean;
-  onOpenDestination?:(destination:AccountDestination)=>void;
-  onDeletionStatus?:()=>void;
-  availableDestinations?:readonly AccountDestination[];
+const errors = {
+  network: 'Không kết nối được. Kiểm tra mạng rồi thử lại.',
+  timeout: 'Kết nối quá thời gian chờ. Bạn có thể thử lại.',
+  service: 'Không thể tải tài khoản. Vui lòng thử lại.',
+  storage: 'Không thể xóa phiên trên thiết bị. Vui lòng thử lại.',
 };
 
-function Avatar({profile}:{profile:AccountProfile}) {
-  const [failedUri,setFailedUri]=useState<string|null>(null);
-  const initials=profile.fullName.trim().split(/\s+/).slice(-2).map(word=>Array.from(word)[0]).join('').toUpperCase();
-  return <VStack space="xs">
-    <HStack space="md" className="items-center">
-      {profile.avatarUri&&profile.avatarUri!==failedUri
-        ?<Image source={{uri:profile.avatarUri}} accessibilityRole="image" accessibilityLabel="Ảnh đại diện của bạn"
-          style={styles.avatar} onError={()=>setFailedUri(profile.avatarUri)}/>
-        :<Box className="w-16 h-16 rounded-full bg-secondary items-center justify-center">
-          <Text size="lg" bold className="text-secondary-foreground">{initials}</Text>
-        </Box>}
-      <VStack space="xs" className="flex-1 min-w-0">
-        <Text size="lg" bold className="text-foreground">{profile.fullName}</Text>
-        <Text selectable accessibilityLabel={`Email: ${profile.email}`} size="xs" className="text-muted-foreground">{profile.email}</Text>
-      </VStack>
-    </HStack>
-    {(profile.avatarUnavailable||failedUri)&&<Text size="xs" className="text-muted-foreground">Chưa tải được ảnh đại diện.</Text>}
-  </VStack>;
+type Props = {
+  state?: AccountResult | { kind: 'loading' };
+  overview?: AccountOverview;
+  guest?: boolean;
+  notice?: GuestNotice | null;
+  onLogin?: () => void;
+  onRegister?: () => void;
+  onHome?: () => void;
+  onHelp?: () => void;
+  onRetry?: () => void;
+  onLogout?: () => void;
+  busy?: boolean;
+  logoutError?: boolean;
+  onOpenDestination?: (destination: AccountDestination) => void;
+  onOpenStat?: (stat: AccountStat) => void;
+  onDeletionStatus?: () => void;
+  availableDestinations?: readonly AccountDestination[];
+};
+
+function ProfileCard({ profile, overview, onEdit, onOpenStat }: {
+  profile: AccountProfile;
+  overview?: AccountOverview;
+  onEdit?: () => void;
+  onOpenStat?: Props['onOpenStat'];
+}) {
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const { fontScale, width } = useWindowDimensions();
+  const stack = fontScale >= 1.45 || width < 320;
+  const initials = profile.fullName.trim().split(/\s+/).slice(-2).map(word => Array.from(word)[0]).join('').toUpperCase();
+  return (
+    <View style={styles.card}>
+      <View style={styles.identity}>
+        {profile.avatarUri && profile.avatarUri !== failedUri ? (
+          <Image source={{ uri: profile.avatarUri }} accessibilityRole="image" accessibilityLabel="Ảnh đại diện của bạn"
+            style={styles.avatar} onError={() => setFailedUri(profile.avatarUri)} />
+        ) : (
+          <View style={[styles.avatar, styles.initials]}>
+            <Text style={styles.initialsText} maxFontSizeMultiplier={1.4}>{initials}</Text>
+          </View>
+        )}
+        <View style={styles.identityText}>
+          <Text style={styles.name}>{profile.fullName}</Text>
+          <Text selectable accessibilityLabel={`Email: ${profile.email}`} style={styles.caption}>{profile.email}</Text>
+        </View>
+        {onEdit && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Sửa thông tin cá nhân" onPress={onEdit}
+            style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+            <Text accessible={false} allowFontScaling={false} style={styles.editGlyph}>✎</Text>
+          </Pressable>
+        )}
+      </View>
+      {(profile.avatarUnavailable || failedUri) && <Text style={styles.caption}>Chưa tải được ảnh đại diện.</Text>}
+      <View style={[styles.stats, stack && styles.stackedStats]}>
+        {stats.map(({ id, title }) => (
+          <Pressable key={id} accessibilityRole={onOpenStat ? 'button' : undefined}
+            accessibilityLabel={`${title}: ${overview?.[id] ?? 'Chưa có số liệu'}`}
+            disabled={!onOpenStat} onPress={onOpenStat ? () => onOpenStat(id) : undefined}
+            style={({ pressed }) => [styles.stat, stack && styles.stackedStat, pressed && styles.pressed]}>
+            <Text style={[styles.statValue, id === 'saved' && styles.savedValue, id === 'profiles' && styles.profileValue]}>
+              {overview?.[id] ?? '—'}
+            </Text>
+            <Text style={styles.statLabel}>{title}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
 }
 
-export function AccountScreen({state,guest=true,notice=null,onLogin,onRegister,onHome,onRetry,onLogout,busy=false,logoutError=false,onOpenDestination,availableDestinations,onDeletionStatus,onSettings,onHelp}:Props = {}) {
-  const loaded=state?.kind==='loaded'?state.profile:null;
-  const loading=!guest&&(state?.kind==='loading'||busy);
-  const error=state?.kind==='error'?errors[state.error]:undefined;
-  const destinationAction=(destination:AccountDestination)=>{
-    if(destination==='settings'&&onSettings)return onSettings;
-    if(destination==='help'&&onHelp)return onHelp;
-    return onOpenDestination&&(!availableDestinations||availableDestinations.includes(destination))
-      ?()=>onOpenDestination(destination):undefined;
-  };
-  return <SafeAreaView edges={['top','left','right']}>
-    <StatusBar style="dark"/>
-    <Box className="px-5 pt-2 pb-2">
-      <Heading size="2xl" bold className="text-foreground min-h-12">Tài khoản</Heading>
-    </Box>
-    <ScrollView style={{flex:1}} contentContainerStyle={{flexGrow:1}} keyboardShouldPersistTaps="handled">
-      <Box className="w-full max-w-[640px] self-center px-5 pt-3 pb-28">
-      <VStack space="lg">
-        {guest?<>
-          {notice&&<Text accessibilityRole={notice==='signed-out'?'text':'alert'} accessibilityLiveRegion="polite" size="md" className="text-foreground">{notices[notice]}</Text>}
-          <Card variant="outline" size="md">
-            <VStack space="md">
-              <HStack space="md" className="items-center">
-                <Image source={require('../../../../assets/account/guest-user.png')} accessible={false} style={styles.smallIcon}/>
-                <Text size="lg" bold className="text-foreground flex-1">Bạn đang dùng với tư cách khách</Text>
-              </HStack>
-              <Text size="md" className="text-muted-foreground">Đăng nhập để quản lý thông tin và lưu các lần chẩn đoán.</Text>
-              <ActionButton label="Đăng nhập" onPress={onLogin}/>
-              {onDeletionStatus&&<ActionButton label="Kiểm tra yêu cầu xóa tài khoản" variant="ghost" onPress={onDeletionStatus}/>}
-              <ActionButton label="Đăng ký" variant="secondary" onPress={onRegister}/>
-            </VStack>
-          </Card>
-        </>:<>
-          {loading?<VStack space="md" className="items-center p-6"><ActivityIndicator color={theme.colors.primary}/>
-            <Text accessibilityLiveRegion="polite" size="md" className="text-muted-foreground">{busy?'Đang đăng xuất…':'Đang tải tài khoản…'}</Text></VStack>
-            :loaded?<Card variant="outline" size="md"><Avatar profile={loaded}/></Card>
-              :error?<Card variant="outline" size="md"><VStack space="md"><Text accessibilityRole="alert" size="md" className="text-destructive">{error}</Text>
-                <ActionButton label="Thử lại" onPress={onRetry}/></VStack></Card>:null}
-          {logoutError&&!busy&&<Text accessibilityRole="alert" size="md" className="text-destructive">{errors.storage}</Text>}
-        </>}
-        {(guest||loaded)&&!busy&&<VStack space="md">
-          <Card variant="outline" size="sm" className="p-0 overflow-hidden">
-            {destinations.filter(item=>!guest||item.public).map(item=><Pressable key={item.id}
-              accessibilityRole="button" accessibilityLabel={item.title}
-              accessibilityHint={destinationAction(item.id)?item.subtitle:'Chức năng chưa sẵn sàng.'}
-              accessibilityState={{disabled:!destinationAction(item.id)}}
-              disabled={!destinationAction(item.id)}
-              onPress={destinationAction(item.id)}
-              className="min-h-[72px] flex-row items-center px-4 py-2 gap-3 border-b border-border active:bg-muted">
-              <VStack space="xs" className="flex-1 min-w-0">
-                <Text size="md" bold className="text-foreground">{item.title}</Text>
-                <Text size="xs" className="text-muted-foreground">{item.subtitle}</Text>
-              </VStack>
-              <Image source={require('../../../../assets/account/chevron.png')} accessible={false} style={styles.smallIcon}/>
-            </Pressable>)}
-          </Card>
-          {!guest&&<ActionButton label="Đăng xuất" variant="ghost" onPress={onLogout} busy={busy}/>}
-        </VStack>}
-        {!guest&&(!loaded||busy)&&<ActionButton label="Đăng xuất" variant="ghost" onPress={onLogout} busy={busy}/>}
-      </VStack>
-      </Box>
-    </ScrollView>
-    {onHome&&<AppTabs selected="account" onHome={onHome} busy={busy}/>}
-  </SafeAreaView>;
+function AccountRowIcon({ item }: { item: (typeof groups)[number]['items'][number] }) {
+  return (
+    <View accessible={false} style={[styles.rowIcon, item.id === 'edit-account' && styles.personalIcon]}>
+      {'icon' in item ? (
+        <Image accessible={false} source={item.icon}
+          style={[styles.iconImage, item.id === 'security' ? styles.accentIcon : styles.greenIcon]} />
+      ) : item.id === 'notifications' ? (
+        <View style={styles.bell}>
+          <View style={styles.bellBody} />
+          <View style={styles.bellBase} />
+        </View>
+      ) : (
+        <Text accessible={false} allowFontScaling={false} style={styles.helpIcon}>?</Text>
+      )}
+    </View>
+  );
 }
 
-const styles=StyleSheet.create({
-  screen:{flex:1,backgroundColor:theme.colors.background},
-  header:{paddingHorizontal:theme.spacing.gutter,paddingBottom:theme.spacing.sm},
-  title:{...theme.login.header,color:theme.colors.text,minHeight:theme.layout.touchMin},
-  scroll:{flexGrow:1,paddingHorizontal:theme.spacing.gutter,paddingTop:theme.spacing.control,paddingBottom:theme.spacing.lg},
-  content:{width:'100%',maxWidth:theme.layout.contentMaxWidth,alignSelf:'center',gap:theme.spacing.lg},
-  card:{padding:theme.spacing.md,gap:theme.spacing.control,borderWidth:1,borderColor:theme.colors.border,borderRadius:theme.radius.card,backgroundColor:theme.colors.surface},
-  identity:{flexDirection:'row',alignItems:'center',gap:theme.spacing.control},identityText:{flex:1,gap:theme.spacing.xs,minWidth:0},
-  avatar:{width:theme.account.avatarSize,height:theme.account.avatarSize,borderRadius:theme.radius.pill},
-  initials:{width:theme.account.avatarSize,minHeight:theme.account.avatarSize,borderRadius:theme.radius.pill,alignItems:'center',justifyContent:'center',backgroundColor:theme.colors.secondary},
-  initialsText:{...theme.typography.subtitle,color:theme.colors.onSecondary},name:{...theme.typography.subtitle,color:theme.colors.text},
-  email:{...theme.login.caption,color:theme.colors.textMuted},caption:{...theme.login.caption,color:theme.colors.textMuted},
-  body:{...theme.typography.body,color:theme.colors.textMuted},guestTitle:{...theme.typography.subtitle,color:theme.colors.text,flex:1},
-  row:{minHeight:theme.account.rowMinHeight,flexDirection:'row',alignItems:'center',paddingVertical:theme.spacing.sm,gap:theme.spacing.control,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:theme.colors.border},
-  rowText:{flex:1,minWidth:0,gap:theme.spacing.xs},rowTitle:{...theme.typography.bodyStrong,color:theme.colors.text},
-  rowPressed:{backgroundColor:theme.colors.surfaceMuted},smallIcon:{width:theme.login.iconSize,height:theme.login.iconSize,resizeMode:'contain'},
-  loading:{gap:theme.spacing.control,alignItems:'center',padding:theme.spacing.lg},error:{...theme.typography.body,color:theme.colors.error},
-  notice:{...theme.typography.body,color:theme.colors.text},
+export function AccountScreen({
+  state, overview, guest = true, notice = null, onLogin, onRegister, onHome, onRetry, onLogout,
+  busy = false, logoutError = false, onOpenDestination, availableDestinations, onDeletionStatus, onHelp, onOpenStat,
+}: Props = {}) {
+  const loaded = state?.kind === 'loaded' ? state.profile : null;
+  const loading = !guest && (state?.kind === 'loading' || busy);
+  const error = state?.kind === 'error' ? errors[state.error] : undefined;
+  const unread = overview?.unread;
+  const unreadLabel = unread === 'some' ? 'Có mới' : unread ? `${unread} mới` : undefined;
+
+  function destinationAction(destination: AccountDestination) {
+    if (destination === 'help' && onHelp) return onHelp;
+    return onOpenDestination && (!availableDestinations || availableDestinations.includes(destination))
+      ? () => onOpenDestination(destination) : undefined;
+  }
+
+  return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.content}>
+          <Text accessibilityRole="header" style={styles.title}>Tài khoản</Text>
+          {guest ? (
+            <>
+              {notice && <Text accessibilityRole={notice === 'signed-out' ? 'text' : 'alert'}
+                accessibilityLiveRegion="polite" style={styles.notice}>{notices[notice]}</Text>}
+              <View style={styles.card}>
+                <View style={styles.identity}>
+                  <Image source={require('../../../../assets/account/guest-user.png')} accessible={false} style={styles.iconImage} />
+                  <Text style={styles.guestTitle}>Bạn đang dùng với tư cách khách</Text>
+                </View>
+                <Text style={styles.body}>Đăng nhập để xem tài khoản và quản lý thông tin cá nhân.</Text>
+                <ActionButton label="Đăng nhập" onPress={onLogin} />
+                {onDeletionStatus && <ActionButton label="Kiểm tra yêu cầu xóa tài khoản" variant="ghost" onPress={onDeletionStatus} />}
+                <ActionButton label="Đăng ký" variant="secondary" onPress={onRegister} />
+              </View>
+            </>
+          ) : (
+            <>
+              {loading ? (
+                <View style={styles.loading}>
+                  <ActivityIndicator color={theme.colors.primary} />
+                  <Text accessibilityLiveRegion="polite" style={styles.body}>{busy ? 'Đang đăng xuất…' : 'Đang tải tài khoản…'}</Text>
+                </View>
+              ) : loaded ? (
+                <ProfileCard profile={loaded} overview={overview} onEdit={destinationAction('edit-account')} onOpenStat={onOpenStat} />
+              ) : error ? (
+                <View style={styles.card}>
+                  <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
+                  <ActionButton label="Thử lại" onPress={onRetry} />
+                </View>
+              ) : null}
+              {logoutError && !busy && <Text accessibilityRole="alert" style={styles.error}>{errors.storage}</Text>}
+              {loaded && !busy && groups.map(group => (
+                <View key={group.title} style={styles.group}>
+                  <Text accessibilityRole="header" style={styles.groupTitle}>{group.title}</Text>
+                  <View style={styles.groupCard}>
+                    {group.items.map((item, index) => {
+                      const action = destinationAction(item.id);
+                      const badge = item.id === 'notifications' ? unreadLabel : undefined;
+                      return (
+                        <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.title}
+                          accessibilityHint={action ? [item.subtitle, badge].filter(Boolean).join('. ') : 'Chức năng chưa sẵn sàng.'}
+                          accessibilityState={{ disabled: !action }} disabled={!action} onPress={action}
+                          style={({ pressed }) => [styles.row, index > 0 && styles.separator, pressed && styles.pressed]}>
+                          <AccountRowIcon item={item} />
+                          <View style={styles.rowText}>
+                            <View style={styles.rowHeading}>
+                              <Text style={styles.rowTitle}>{item.title}</Text>
+                              {badge && <Text style={styles.unreadBadge}>{badge}</Text>}
+                            </View>
+                            <Text style={styles.caption}>{item.subtitle}</Text>
+                          </View>
+                          <Image source={chevron} accessible={false} style={styles.chevron} />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
+              <Pressable accessibilityRole="button" accessibilityLabel="Đăng xuất"
+                accessibilityState={{ disabled: busy || !onLogout, busy }} disabled={busy || !onLogout}
+                onPress={onLogout} style={({ pressed }) => [styles.logout, pressed && styles.pressed]}>
+                {busy && <ActivityIndicator size="small" color={theme.colors.error} />}
+                <Text style={styles.logoutLabel}>Đăng xuất</Text>
+              </Pressable>
+            </>
+          )}
+        </View>
+      </ScrollView>
+      {onHome && <AppTabs selected="account" onHome={onHome} busy={busy} />}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.canvas },
+  scroll: { flexGrow: 1, padding: theme.spacing.control, paddingBottom: theme.spacing.lg },
+  content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.control },
+  title: { ...theme.typography.headerTitle, fontFamily: serif, color: theme.colors.text },
+  card: { padding: theme.spacing.control, gap: theme.spacing.control, borderWidth: 1, borderColor: palette.border,
+    borderRadius: theme.radius.media, backgroundColor: palette.surface },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control },
+  identityText: { flex: 1, gap: theme.spacing.xs, minWidth: 0 },
+  avatar: { width: theme.catalog.relationPhotoSize, height: theme.catalog.relationPhotoSize, borderRadius: theme.radius.pill,
+    borderWidth: 1, borderColor: palette.logoSurface },
+  initials: { alignItems: 'center', justifyContent: 'center', backgroundColor: palette.primary },
+  initialsText: { ...theme.typography.subtitle, fontFamily: serif, color: theme.colors.onPrimary },
+  name: { ...theme.typography.subtitle, fontFamily: serif, color: theme.colors.text },
+  caption: { ...theme.typography.caption, color: theme.colors.textMuted },
+  body: { ...theme.typography.body, color: theme.colors.textMuted },
+  guestTitle: { ...theme.typography.subtitle, color: theme.colors.text, flex: 1 },
+  edit: { width: theme.layout.touchMin, minHeight: theme.layout.touchMin, borderRadius: theme.radius.pill,
+    borderWidth: 1, borderColor: palette.border, backgroundColor: palette.highlight, alignItems: 'center', justifyContent: 'center' },
+  editGlyph: { ...theme.typography.subtitle, color: palette.accent },
+  stats: { flexDirection: 'row', gap: theme.spacing.sm, borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border, paddingTop: theme.spacing.control },
+  stackedStats: { flexDirection: 'column' },
+  stat: { flex: 1, minHeight: theme.layout.touchMin, justifyContent: 'center', alignItems: 'center',
+    padding: theme.spacing.xs, borderRadius: theme.radius.input, backgroundColor: palette.highlight },
+  stackedStat: { flex: 0 },
+  statValue: { ...theme.typography.label, color: palette.primary },
+  savedValue: { color: palette.accent },
+  profileValue: { color: theme.catalog.documentAccent },
+  statLabel: { ...theme.typography.caption, textAlign: 'center', color: theme.colors.text },
+  group: { gap: theme.spacing.xs },
+  groupTitle: { ...theme.typography.caption, fontWeight: '600', textTransform: 'uppercase',
+    color: palette.accent, paddingHorizontal: theme.spacing.xs },
+  groupCard: { backgroundColor: palette.surface, borderColor: palette.border, borderWidth: 1,
+    borderRadius: theme.radius.media, overflow: 'hidden' },
+  row: { minHeight: theme.shell.rowMinHeight, flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: theme.spacing.control, paddingVertical: theme.spacing.sm, gap: theme.spacing.control },
+  separator: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
+  rowText: { flex: 1, minWidth: 0, gap: theme.spacing.xs },
+  rowHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.xs },
+  rowTitle: { ...theme.typography.label, color: theme.colors.text, flexShrink: 1, fontWeight: '700' },
+  rowIcon: { width: theme.spacing.xxl, height: theme.spacing.xxl, borderRadius: theme.radius.input,
+    backgroundColor: palette.secondary, justifyContent: 'center', alignItems: 'center' },
+  personalIcon: { backgroundColor: palette.logoSurface },
+  iconImage: { width: theme.spacing.gutter, height: theme.spacing.gutter, resizeMode: 'contain' },
+  accentIcon: { tintColor: palette.accent },
+  greenIcon: { tintColor: palette.primary },
+  bell: { alignItems: 'center', justifyContent: 'center' },
+  bellBody: { width: theme.spacing.control, height: theme.spacing.control, borderColor: theme.catalog.documentAccent,
+    borderWidth: 1, borderTopLeftRadius: theme.radius.input, borderTopRightRadius: theme.radius.input },
+  bellBase: { width: theme.spacing.md, borderBottomWidth: 1, borderColor: theme.catalog.documentAccent },
+  helpIcon: { ...theme.typography.caption, textAlign: 'center', width: theme.spacing.md,
+    borderRadius: theme.radius.pill, borderWidth: 1, borderColor: palette.accent, color: palette.accent },
+  unreadBadge: { ...theme.typography.caption, color: palette.primary, backgroundColor: palette.logoSurface,
+    paddingHorizontal: theme.spacing.sm, borderRadius: theme.radius.pill, overflow: 'hidden' },
+  chevron: { width: theme.spacing.md, height: theme.spacing.md, tintColor: palette.accent },
+  pressed: { opacity: theme.catalog.pressedOpacity },
+  logout: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: theme.spacing.sm,
+    minHeight: theme.layout.touchMin, padding: theme.spacing.sm, borderWidth: 1, borderRadius: theme.radius.input,
+    backgroundColor: palette.highlight, borderColor: palette.border },
+  logoutLabel: { ...theme.typography.label, color: theme.colors.error },
+  loading: { gap: theme.spacing.control, alignItems: 'center', padding: theme.spacing.lg },
+  error: { ...theme.typography.body, color: theme.colors.error },
+  notice: { ...theme.typography.body, color: theme.colors.text },
 });

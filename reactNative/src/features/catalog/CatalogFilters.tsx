@@ -2,29 +2,45 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/components/ui/ActionButton';
-import { FilterSheet } from '@/components/ui/FilterSheet';
+import { FilterSheet, type FilterOption } from '@/components/ui/FilterSheet';
 import { theme } from '@/theme/tokens';
 
-import { localCatalogList } from './localCatalog';
+import { conditionTypes, localCatalogList, plantGroups } from './localCatalog';
+import type { CatalogCategory } from './catalogApi';
+import type { CatalogFilterKind } from './useCatalogList';
 
-export function CatalogFilters({ plantId, diseaseId, onChange }: {
-  plantId: string; diseaseId: string; onChange: (kind: 'plant' | 'disease', value: string) => void;
+const filters: Record<CatalogFilterKind, { label: string; options: FilterOption[] }> = {
+  plant: { label: 'Cây trồng', options: localCatalogList('plants').items.map(item => ({ value: item.id, label: item.title })) },
+  disease: { label: 'Bệnh và tình trạng', options: localCatalogList('diseases').items.map(item => ({
+    value: item.id, label: [item.title, item.subtitle].filter(Boolean).join(' · '),
+  })) },
+  group: { label: 'Nhóm cây', options: plantGroups.map(value => ({ value, label: value })) },
+  condition: { label: 'Loại tình trạng', options: conditionTypes.map(value => ({ value, label: value })) },
+};
+
+const categoryFilters: Record<CatalogCategory, readonly CatalogFilterKind[]> = {
+  plants: ['group'], diseases: ['plant', 'condition'], medicines: ['plant', 'disease'], documents: ['plant', 'disease'],
+};
+
+export function CatalogFilters({ category, selection, onChange, onClear }: {
+  category: CatalogCategory; selection: Record<CatalogFilterKind, string>; onChange: (kind: CatalogFilterKind, value: string) => void;
+  onClear: () => void;
 }) {
-  const plants = localCatalogList('plants').items;
-  const diseases = localCatalogList('diseases').items;
-  const [open, setOpen] = useState<'plant' | 'disease' | null>(null);
-  const options = open === 'plant' ? plants : diseases;
-  const selected = open === 'plant' ? plantId : diseaseId;
+  const [open, setOpen] = useState<CatalogFilterKind | null>(null);
   return <View style={styles.filters}>
-    <ActionButton label={`Cây trồng: ${plants.find((item) => item.id === plantId)?.title ?? 'Tất cả'}`} variant="secondary" onPress={() => setOpen('plant')} />
-    <ActionButton label={`Bệnh và tình trạng: ${diseases.find((item) => item.id === diseaseId)?.title ?? 'Tất cả'}`} variant="secondary" onPress={() => setOpen('disease')} />
-    <FilterSheet visible={open !== null} selectionMode="single" title={open === 'plant' ? 'Lọc cây trồng' : 'Lọc bệnh và tình trạng'}
-      options={[{ value: '', label: 'Tất cả' }, ...options.map((item) => ({ value: item.id, label: item.title }))]}
-      selectedValues={[selected]} onCancel={() => setOpen(null)}
+    {categoryFilters[category].map(kind => {
+      const { label, options } = filters[kind];
+      const selected = options.find(option => option.value === selection[kind]);
+      return <ActionButton key={kind} label={`${label}: ${selected?.label ?? 'Tất cả'}`} variant="secondary" onPress={() => setOpen(kind)} />;
+    })}
+    {categoryFilters[category].some(kind => Boolean(selection[kind])) && <ActionButton label="Xóa bộ lọc" variant="ghost" onPress={onClear} />}
+    {open && <FilterSheet visible selectionMode="single" title={`Lọc ${filters[open].label.toLocaleLowerCase('vi')}`}
+      options={[{ value: '', label: 'Tất cả' }, ...filters[open].options]}
+      selectedValues={[selection[open]]} onCancel={() => setOpen(null)}
       onApply={(values) => {
-        if (open) onChange(open, values[0] ?? '');
+        onChange(open, values[0] ?? '');
         setOpen(null);
-      }} />
+      }} />}
   </View>;
 }
 

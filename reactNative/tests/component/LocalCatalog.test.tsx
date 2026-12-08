@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { fetch } from 'expo/fetch';
 import { router } from 'expo-router';
 
@@ -15,9 +15,9 @@ describe('bundled web catalog without a backend', () => {
 
   it('searches plants offline and opens a stable local detail route', async () => {
     await render(<CatalogList category="plants" />);
-    await fireEvent.changeText(screen.getByLabelText('Tìm theo tên'), 'ca phe');
+    await fireEvent.changeText(screen.getByLabelText('Tìm cây trồng'), 'ca phe');
     const coffee = await screen.findByRole('button', { name: /Cà phê/ });
-    expect(screen.queryByText('Cà chua')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Cà chua')).toBeNull());
     await userEvent.setup().press(coffee);
     expect(router.push).toHaveBeenCalledWith({ pathname: '/catalog/plants/[id]', params: { id: 'coffee' } });
     expect(fetch).not.toHaveBeenCalled();
@@ -36,18 +36,19 @@ describe('bundled web catalog without a backend', () => {
   it('renders disease text and a bundled photo with no HTTP image URL or relation scan', async () => {
     await render(<CatalogDetail category="diseases" id="coffee-leaf-rust" />);
     expect(await screen.findByRole('header', { name: /rỉ sắt/i })).toBeVisible();
-    expect(screen.getByRole('header', { name: 'Triệu chứng' })).toBeVisible();
     const photo = screen.getByLabelText(/Ảnh .*rỉ sắt/i);
     expect(photo.props.source).not.toHaveProperty('uri');
     expect(screen.queryByText('Nội dung đã được duyệt')).toBeNull();
-    await userEvent.setup().press(await screen.findByRole('button', { name: 'Cà phê' }));
+    const user = userEvent.setup();
+    expect(screen.getByRole('header', { name: 'Triệu chứng' })).toBeVisible();
+    await user.press(await screen.findByRole('button', { name: 'Cà phê' }));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/catalog/plants/[id]', params: { id: 'coffee' } });
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it('searches conditions offline and shows an honest no-results state', async () => {
     await render(<CatalogList category="diseases" />);
-    await fireEvent.changeText(screen.getByLabelText('Tìm theo tên'), 'khong-co-tinh-trang-nay');
+    await fireEvent.changeText(screen.getByLabelText('Tìm bệnh và tình trạng'), 'khong-co-tinh-trang-nay');
     expect(await screen.findByRole('header', { name: 'Không có kết quả phù hợp' })).toBeVisible();
     await userEvent.setup().press(screen.getByRole('button', { name: 'Xóa tìm kiếm' }));
     expect(screen.queryByRole('header', { name: 'Không có kết quả phù hợp' })).toBeNull();
@@ -60,8 +61,8 @@ describe('bundled web catalog without a backend', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it.each(['medicines', 'documents'] as const)('shows the empty bundled %s catalog and usable filters without any API', async (category) => {
-    await render(<CatalogList category={category} />);
+  it('shows usable filters for the bundled medicine catalog without any API', async () => {
+    await render(<CatalogList category="medicines" />);
     expect(await screen.findByRole('header', { name: 'Chưa có nội dung' })).toBeVisible();
     await userEvent.setup().press(screen.getByRole('button', { name: 'Cây trồng: Tất cả' }));
     await userEvent.setup().press(screen.getByRole('radio', { name: 'Cà phê' }));

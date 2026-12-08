@@ -1,6 +1,17 @@
-import { localCatalogDetail, localCatalogList, localCatalogRelations } from '@/features/catalog/localCatalog';
+import { localCatalogDetail, localCatalogList, localCatalogRelations, resolveLocalCondition } from '@/features/catalog/localCatalog';
 
 describe('local catalog content boundary', () => {
+  it('finds condition characteristics with accent-insensitive words in any order', () => {
+    const result = localCatalogList('diseases', { search: 'diep luc khi khong' });
+    expect(result.items.some(item => item.id === 'coffee-leaf-rust')).toBe(true);
+    expect(result.items.some(item => item.id === 'coffee-healthy')).toBe(false);
+  });
+
+  it('finds a number from the condition text without matching unrelated records', () => {
+    const result = localCatalogList('diseases', { search: '8' });
+    expect(result.items.some(item => item.id === 'coffee-leaf-rust')).toBe(true);
+    expect(result.items.some(item => item.id === 'coffee-healthy')).toBe(false);
+  });
   it('retains healthy content without inventing symptoms or server approval', () => {
     const result = localCatalogDetail('diseases', 'coffee-healthy');
     expect(result).toMatchObject({ kind: 'loaded', detail: {
@@ -36,9 +47,23 @@ describe('local catalog content boundary', () => {
     }
   });
 
-  it.each(['medicines', 'documents'] as const)('keeps missing %s content empty instead of inventing records', (category) => {
+  it.each(['medicines', 'documents'] as const)('does not fabricate missing %s details', (category) => {
     expect(localCatalogDetail(category, 'coffee')).toEqual({ kind: 'not-found' });
-    expect(localCatalogList(category).items).toEqual([]);
+  });
+
+  it('resolves a condition only when its crop and label match together', () => {
+    expect(resolveLocalCondition('Ca chua', 'Dom vi khuan')).toBe('tomato-bacterial-spot');
+    expect(resolveLocalCondition('Cà phê', 'Đốm vi khuẩn')).toBeUndefined();
+    expect(resolveLocalCondition('', 'Lá khỏe mạnh')).toBeUndefined();
+    expect(resolveLocalCondition('Lúa nước', 'Đốm nâu hại lúa', 'Lua___Dom_nau')).toBe('rice-brown-spot');
+    expect(resolveLocalCondition('Cà phê', 'Đốm nâu hại lúa', 'Lua___Dom_nau')).toBeUndefined();
+  });
+
+  it('bundles documented crop guidance and resolves its local condition link', () => {
+    const result = localCatalogDetail('documents', 'guide-tomato-early-blight');
+    if (result.kind !== 'loaded') throw new Error('Missing early blight guide');
+    expect(result.detail.sourceUrl).toBe('https://ipm.ucanr.edu/agriculture/tomato/early-blight/');
+    expect(localCatalogRelations(result.detail)).toEqual([expect.objectContaining({ plantId: 'tomato', diseaseId: 'tomato-early-blight' })]);
   });
 
   it('treats a UUID absent from the bundle as missing instead of using a backend fallback', () => {

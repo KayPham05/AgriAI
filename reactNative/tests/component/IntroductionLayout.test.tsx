@@ -77,8 +77,8 @@ describe('map-only introduction', () => {
     await render(<WelcomeScreen />);
     expect(timing).not.toHaveBeenCalled();
     expect(loop).not.toHaveBeenCalled();
-    expect(screen.getByRole('header', { name: 'Mỗi chiếc lá, một câu chuyện.' })).toBeVisible();
-    expect(screen.getByText('Bắt đầu với một ảnh lá rõ nét.')).toBeVisible();
+    expect(screen.getByRole('header', { name: 'Theo dõi sức khỏe lá cà chua' })).toBeVisible();
+    expect(screen.getByText('Chụp rõ lá để AI chẩn đoán.')).toBeVisible();
     expect(screen.getByTestId('welcome-map')).toBeVisible();
     await userEvent.setup().press(screen.getAllByRole('button', { name: /^Vùng / })[0]);
     expect(screen.getByRole('button', { name: 'Đóng bản đồ' })).toBeVisible();
@@ -89,7 +89,7 @@ describe('map-only introduction', () => {
     const timing = jest.spyOn(Animated, 'timing');
     await render(<WelcomeScreen />);
     expect(screen.getByTestId('welcome-map')).toBeVisible();
-    expect(screen.getByRole('header', { name: 'Mỗi chiếc lá, một câu chuyện.' })).toBeVisible();
+    expect(screen.getByRole('header', { name: 'Theo dõi sức khỏe lá cà chua' })).toBeVisible();
     expect(timing).not.toHaveBeenCalled();
   });
 
@@ -103,12 +103,12 @@ describe('map-only introduction', () => {
     expect(timing).not.toHaveBeenCalled();
   });
 
-  it('places the existing tomato photo across the screen behind the map', async () => {
+  it('uses the existing tomato photo in the welcome crop card', async () => {
     await render(<WelcomeScreen />);
-    const background = screen.getByTestId('welcome-tomato-background');
-    expect(background.props.source).toBe(require('../../assets/catalog/crops/tomato.webp'));
-    expect(background.props.resizeMode).toBe('cover');
-    expect(StyleSheet.flatten(background.props.style)).toMatchObject({ position: 'absolute', width: '100%', height: '100%' });
+    const photo = screen.getByTestId('welcome-tomato-photo');
+    expect(photo.props.source).toBe(require('../../assets/catalog/crops/tomato.webp'));
+    expect(photo.props.resizeMode).toBe('cover');
+    expect(screen.getByRole('header', { name: 'Theo dõi sức khỏe lá cà chua' })).toBeVisible();
     expect(screen.getByTestId('welcome-map')).toBeVisible();
   });
   it('fits the map within the remaining height and expands again when the window grows', async () => {
@@ -125,10 +125,51 @@ describe('map-only introduction', () => {
   it('opens a region from the map and returns to the same map on close', async () => {
     await render(<WelcomeScreen />);
     const user = userEvent.setup();
-    await user.press(screen.getByRole('button', { name: 'Vùng Đắk Lắk' }));
-    expect(screen.getByRole('header', { name: 'Đắk Lắk' })).toBeVisible();
+    await user.press(screen.getByRole('button', { name: 'Vùng Lâm Đồng' }));
+    expect(screen.getByRole('header', { name: 'Lâm Đồng' })).toBeVisible();
     await user.press(screen.getByRole('button', { name: 'Đóng bản đồ' }));
-    expect(screen.queryByRole('header', { name: 'Đắk Lắk' })).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Lâm Đồng' })).toBeNull();
     expect(screen.getByTestId('welcome-map')).toBeVisible();
+  });
+
+  it('filters featured pins, updates the sourced summary, and restores all pins', async () => {
+    await render(<WelcomeScreen />);
+    const user = userEvent.setup();
+    expect(screen.getAllByRole('button', { name: /^Vùng / })).toHaveLength(3);
+    await user.press(screen.getByRole('button', { name: 'Miền Tây' }));
+    expect(screen.getByRole('button', { name: 'Miền Tây', selected: true })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: /^Vùng / })).toHaveLength(1);
+    expect(screen.getByText('Cần Thơ và vùng Đồng bằng sông Cửu Long')).toBeVisible();
+    await user.press(screen.getByRole('button', { name: 'Tất cả' }));
+    expect(screen.getAllByRole('button', { name: /^Vùng / })).toHaveLength(3);
+  });
+
+  it('centers the chosen region and restores the full map with Reduce Motion enabled', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const timing = jest.spyOn(Animated, 'timing');
+    await render(<WelcomeScreen />);
+    const user = userEvent.setup();
+    const readCamera = () => StyleSheet.flatten(screen.getByTestId('welcome-map-artwork').props.style).transform;
+
+    await fireEvent(screen.getByTestId('welcome-map-viewport'), 'layout', {
+      nativeEvent: { layout: { width: 320, height: 320 } },
+    });
+    await user.press(screen.getByRole('button', { name: 'Đông Bắc' }));
+    expect(readCamera()).toEqual([
+      { translateX: expect.any(Number) }, { translateY: expect.any(Number) }, { scale: expect.any(Number) },
+    ]);
+    const north = readCamera() as [{ translateX: number }, { translateY: number }, { scale: number }];
+    expect(north[0].translateX).toBeGreaterThan(0);
+    expect(north[1].translateY).toBeGreaterThan(0);
+    expect(north[2].scale).toBeGreaterThan(1);
+
+    await user.press(screen.getByRole('button', { name: 'Lâm Đồng' }));
+    const south = readCamera() as typeof north;
+    expect(south[0].translateX).toBeLessThan(0);
+    expect(south[1].translateY).toBeLessThan(0);
+
+    await user.press(screen.getByRole('button', { name: 'Tất cả' }));
+    expect(readCamera()).toEqual([{ translateX: 0 }, { translateY: 0 }, { scale: 1 }]);
+    expect(timing).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,13 @@
 # AGRI-183 — Public mobile catalog
 
+2026-12-07 [Mobile follow-up delivery checks](mobile-readiness-follow-up.md#local-delivery--2026-12-07) cover the current catalog, trial scan, account, Welcome and session flows.
+
+2026-12-05 [Mobile flow follow-up](mobile-readiness-follow-up.md): Welcome access, filter improvements, diagnosis handoff, bookmarks, sourced guidance, support and the native 404 screen.
+
+2026-12-05 latest refinement: [Compact icon-only category entries](catalog-redesign.md#compact-category-correction--2026-12-05), requested after the photo preview. List/detail imagery remains unchanged; fresh scoped tests and Android/static checks passed.
+
+2026-12-05 approved visual refresh: [Catalog selection, lists and details](catalog-redesign.md). Uses the user-approved three-screen proposal and existing offline content/assets. Fresh 341 tests, static checks, both exports and bounded Android visual checks at 100%/200% passed; iOS runtime remains unrun.
+
 2026-12-05 integration follow-up: [Resolve conflicts with updated mobile base `faf2f9e`](base-conflict-resolution.md), preserving team Home/diagnosis updates and AGRI-183 gestures/support destinations.
 
 2026-12-05 local delivery: [Follow-up commit scope and fresh verification](follow-up-delivery.md). The user now authorizes commits; older no-commit statements below describe their original stages. No new push is requested.

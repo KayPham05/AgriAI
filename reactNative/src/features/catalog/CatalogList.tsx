@@ -1,20 +1,27 @@
 import { router } from 'expo-router';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { FlatList, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ui/ActionButton';
-import { AppHeader } from '@/components/ui/AppHeader';
 import { StatePanel } from '@/components/ui/StatePanel';
 import { TextField } from '@/components/ui/TextField';
 import { theme } from '@/theme/tokens';
 
-import { isPagedCatalog, type CatalogCategory, type CatalogItem } from './catalogApi';
+import type { CatalogCategory, CatalogItem } from './catalogApi';
 import { CatalogPhoto } from './CatalogPhoto';
 import { localDiseasePhoto, plantReferencePhoto, LEAF_PHOTO_NOTE } from './catalogPhotos';
 import { CatalogFilters } from './CatalogFilters';
 import { useCatalogList } from './useCatalogList';
+import { CatalogHeader } from './CatalogHeader';
+import { CatalogPager } from './CatalogPager';
+
+const photoListPageSize = 5;
+const medicineLookupUrl = 'https://sansangxuatkhau.ppd.gov.vn/hoi-dap/lam-the-nao-toi-co-the-tim-duoc-danh-muc-thuoc-bao-ve-thuc-vat-duoc-phep-su-dung-tai-viet-nam.html';
 
 const titles = { plants: 'Cây trồng', diseases: 'Bệnh và tình trạng', medicines: 'Thuốc tham khảo', documents: 'Tài liệu' };
+const searchLabels = { plants: 'Tìm cây trồng', diseases: 'Tìm bệnh và tình trạng', medicines: 'Tìm thuốc tham khảo', documents: 'Tìm tài liệu' };
+const countLabels = { plants: 'cây trồng', diseases: 'tình trạng', medicines: 'thuốc tham khảo', documents: 'tài liệu' };
 const icons = {
   plants: require('../../../assets/shell/sprout.png'), diseases: require('../../../assets/shell/bug.png'),
   medicines: require('../../../assets/shell/pill.png'), documents: require('../../../assets/shell/file-text.png'),
@@ -32,7 +39,7 @@ function CatalogItemRow({ item, category }: { item: CatalogItem; category: Catal
     </View>
     <View style={styles.copy}>
       <Text style={styles.title}>{item.title}</Text>
-      {item.subtitle ? <Text style={styles.subtitle}>{item.subtitle}</Text> : null}
+      {item.subtitle ? <Text style={[styles.subtitle, category === 'plants' && styles.scientificName]}>{item.subtitle}</Text> : null}
     </View>
     <Image accessible={false} source={require('../../../assets/shell/chevron-right.png')} style={styles.icon} />
   </Pressable>;
@@ -40,43 +47,62 @@ function CatalogItemRow({ item, category }: { item: CatalogItem; category: Catal
 
 export function CatalogList({ category }: { category: CatalogCategory }) {
   const list = useCatalogList(category);
-  const paged = isPagedCatalog(category);
-  const visible = list.items;
-  const hasQuery = Boolean(list.search.trim() || list.plantId || list.diseaseId);
-  return <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-    <View style={styles.back}><ActionButton label="Về Tra cứu" variant="ghost" onPress={() => router.replace('/(tabs)/catalog')} /></View>
-    <AppHeader title={titles[category]} />
-    <FlatList data={visible} keyExtractor={(item) => item.id} contentContainerStyle={styles.content}
+  const [sourceFailed, setSourceFailed] = useState(false);
+  const listRef = useRef<FlatList<CatalogItem>>(null);
+  const hasNumberedPages = category === 'plants' || category === 'diseases';
+  const totalPages = Math.ceil(list.items.length / photoListPageSize);
+  const page = Math.min(list.selectedPage, Math.max(1, totalPages));
+  const offset = (page - 1) * photoListPageSize;
+  const visible = hasNumberedPages ? list.items.slice(offset, offset + photoListPageSize) : list.items;
+  const selection = { plant: list.plantId, disease: list.diseaseId, group: list.plantGroup, condition: list.conditionType };
+  const hasQuery = Boolean(list.appliedSearch.trim() || Object.values(selection).some(Boolean));
+  return <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
+    <CatalogHeader title={titles[category]} backLabel="Về Tra cứu" onBack={() => router.replace('/(tabs)/catalog')} />
+    <FlatList ref={listRef} data={visible} keyExtractor={(item) => item.id} contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       renderItem={({ item }) => <CatalogItemRow item={item} category={category} />}
       ItemSeparatorComponent={() => <View style={styles.separator} />}
       ListHeaderComponent={<View style={styles.controls}>
-        {category === 'diseases' && <Text style={styles.referenceNote}>{LEAF_PHOTO_NOTE}</Text>}
-        {category === 'medicines' && <Text style={styles.note}>Thông tin chỉ để tham khảo. Hãy đọc nhãn và hướng dẫn sử dụng của sản phẩm.</Text>}
-        <TextField label="Tìm theo tên" value={list.search} onChangeText={list.changeSearch} autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
+        <TextField label={searchLabels[category]} placeholder="Nhập tên, số hoặc đặc điểm…" value={list.search} onChangeText={list.changeSearch} autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
         {list.search.length > 0 && <ActionButton label="Xóa tìm kiếm" variant="ghost" onPress={() => list.changeSearch('')} />}
-        {paged && <CatalogFilters plantId={list.plantId} diseaseId={list.diseaseId} onChange={list.changeFilter} />}
+        <CatalogFilters category={category} selection={selection} onChange={list.changeFilter} onClear={list.clearFilters} />
+        {category === 'medicines' && <>
+          <Text style={styles.note}>Thông tin chỉ để tham khảo. Hãy đọc nhãn và hướng dẫn sử dụng của sản phẩm.</Text>
+          <ActionButton label="Tra cứu nguồn chính thức" variant="secondary" onPress={() => {
+            setSourceFailed(false);
+            void Linking.openURL(medicineLookupUrl).catch(() => setSourceFailed(true));
+          }} />
+          {sourceFailed && <Text accessibilityRole="alert" style={styles.note}>Chưa mở được nguồn. Vui lòng thử lại.</Text>}
+          <ActionButton label="Cách đọc nhãn thuốc" variant="ghost" onPress={() => router.push('/catalog/documents/guide-read-product-label')} />
+        </>}
+        <Text accessibilityLiveRegion="polite" style={styles.count}>{list.items.length} {countLabels[category]}{list.hasMore ? ' đang hiển thị' : ''}</Text>
       </View>}
       ListEmptyComponent={<StatePanel kind="empty" title={hasQuery ? 'Không có kết quả phù hợp' : 'Chưa có nội dung'} message={hasQuery ? 'Thử từ khóa hoặc bộ lọc khác.' : 'Nội dung tham khảo đang được bổ sung.'} />}
       ListFooterComponent={<View style={styles.footer}>
+        {hasNumberedPages && <CatalogPager page={page} total={totalPages} onChange={next => {
+          list.changePage(next);
+          listRef.current?.scrollToOffset({ offset: 0, animated: false });
+        }} />}
         {list.hasMore && <ActionButton label="Tải thêm" variant="secondary" onPress={list.loadMore} />}
+        {category === 'diseases' && <Text style={styles.referenceNote}>{LEAF_PHOTO_NOTE}</Text>}
       </View>} />
   </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
-  back: { paddingHorizontal: theme.spacing.gutter, alignSelf: 'flex-start' },
   content: { flexGrow: 1, width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', padding: theme.spacing.gutter },
   controls: { gap: theme.spacing.control, paddingBottom: theme.spacing.lg },
   footer: { gap: theme.spacing.control, paddingVertical: theme.spacing.lg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control, minHeight: theme.shell.rowMinHeight, paddingVertical: theme.spacing.sm },
-  pressed: { opacity: 0.72 },
-  thumbnail: { width: theme.shell.rowThumbnailSize, height: theme.shell.rowThumbnailSize, borderRadius: theme.radius.input, backgroundColor: theme.colors.surfaceMuted, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, minHeight: theme.shell.rowMinHeight, paddingVertical: theme.spacing.control },
+  pressed: { opacity: theme.catalog.pressedOpacity },
+  thumbnail: { width: theme.catalog.thumbnailSize, height: theme.catalog.thumbnailSize, borderRadius: theme.radius.input, backgroundColor: theme.colors.surfaceMuted, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   photo: { width: '100%', height: '100%' },
   icon: { width: theme.shell.iconSize, height: theme.shell.iconSize },
   copy: { flex: 1, gap: theme.spacing.xs },
-  title: { ...theme.typography.bodyStrong, color: theme.colors.text },
+  title: { ...theme.typography.subtitle, color: theme.colors.text },
+  scientificName: { fontStyle: 'italic' },
+  count: { ...theme.typography.caption, color: theme.colors.textMuted, marginTop: theme.spacing.sm },
   subtitle: { ...theme.typography.caption, color: theme.colors.textMuted },
   note: { ...theme.typography.body, color: theme.colors.textMuted },
   referenceNote: { ...theme.typography.caption, color: theme.colors.textMuted },

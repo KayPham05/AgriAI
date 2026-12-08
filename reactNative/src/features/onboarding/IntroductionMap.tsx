@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { safeExternalLink } from '@/features/catalog/catalogContent';
 import { cropPhotos } from '@/features/catalog/catalogPhotoAssets';
@@ -9,34 +9,59 @@ import mapData from './introductionRegions.json';
 
 const plants = localCatalogList('plants').items;
 
-export function IntroductionMapArtwork({ selected, maxWidth, onSelect, onBrowse }: {
+export const introductionRegions = mapData.regions;
+
+export function getCropTitle(plantId: string) {
+  return plants.find((plant) => plant.id === plantId)?.title;
+}
+
+export function IntroductionMapArtwork({ selected, regionIds, maxWidth, zoomStyle, pinScale, onSelect, onBrowse }: {
   selected: string | null;
+  regionIds: readonly string[];
   maxWidth?: number;
+  zoomStyle: Animated.WithAnimatedValue<ViewStyle>;
+  pinScale: Animated.AnimatedDivision;
   onSelect: (id: string) => void;
   onBrowse: () => void;
 }) {
   const [failed, setFailed] = useState(false);
-  return <View testID="welcome-map" style={[styles.map, maxWidth !== undefined && { maxWidth: Math.min(maxWidth, theme.introduction.mapMaxWidth) }]}>
-    <View style={styles.artwork}>
-    {failed ? <Pressable accessibilityRole="button" onPress={onBrowse} style={styles.source}>
-      <Text style={styles.link}>Xem danh sách vùng trồng</Text>
-    </Pressable> : <>
-      <Image accessible source={require('../../../assets/introduction/vietnam-map.png')}
-        accessibilityLabel="Sơ đồ Việt Nam với Hoàng Sa, Trường Sa và Côn Đảo" style={styles.mapImage} resizeMode="contain" onError={() => setFailed(true)} />
-      {mapData.regions.map((item, index) => {
-        const photo = cropPhotos.find((crop) => crop.key === item.crops[0]?.plantId);
-        return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Vùng ${item.name}`}
-          accessibilityState={{ selected: selected === item.id }} onPress={() => onSelect(item.id)}
-          style={({ pressed }) => [styles.pin, { left: `${item.x}%`, top: `${item.y}%` }, pressed && styles.pressedPin]}>
-          <View style={[styles.pinDot, selected === item.id && styles.selectedPin]}>
-            {photo ? <Image accessible={false} source={photo.source} style={styles.pinPhoto} /> : <Text style={styles.pinText}>{index + 1}</Text>}
-          </View>
-          {item.crops.length > 1 && <View accessible={false} style={styles.moreCrops}><Text style={styles.moreCropsText}>+{item.crops.length - 1}</Text></View>}
-        </Pressable>;
-      })}
-    </>}
+  return (
+    <View testID="welcome-map" style={[styles.map, maxWidth !== undefined && { maxWidth: Math.min(maxWidth, theme.introduction.mapMaxWidth) }]}>
+      <Animated.View testID="welcome-map-artwork" style={[styles.artwork, !failed && zoomStyle]}>
+        {failed ? (
+          <Pressable accessibilityRole="button" onPress={onBrowse} style={[styles.source, styles.mapFallback]}>
+            <Text style={styles.link}>Xem danh sách vùng trồng</Text>
+          </Pressable>
+        ) : (
+          <>
+            <Image accessible source={require('../../../assets/introduction/vietnam-map.png')}
+              accessibilityLabel="Sơ đồ Việt Nam với Hoàng Sa, Trường Sa và Côn Đảo" style={styles.mapImage} resizeMode="contain"
+              onError={() => setFailed(true)} />
+            {introductionRegions.filter((item) => regionIds.includes(item.id)).map((item) => {
+              const photo = cropPhotos.find((crop) => crop.key === item.crops[0]?.plantId);
+              const isSelected = selected === item.id;
+              return (
+                <Animated.View key={item.id} style={[
+                  styles.pin, { left: `${item.x}%`, top: `${item.y}%`, transform: [{ scale: pinScale }] },
+                ]}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Vùng ${item.name}`}
+                    accessibilityState={{ selected: isSelected }} onPress={() => onSelect(item.id)}
+                    style={({ pressed }) => [styles.pinTarget, pressed && styles.pressedPin]}>
+                    <View style={[styles.pinBadge, isSelected && styles.selectedPin]}>
+                      {photo && <Image accessible={false} source={photo.source} style={styles.pinPhoto} />}
+                      <Text allowFontScaling={false} style={[styles.pinText, isSelected && styles.selectedPinText]}>
+                        {item.crops.length > 1 ? `+${item.crops.length - 1}` : '1'}
+                      </Text>
+                    </View>
+                  </Pressable>
+                </Animated.View>
+              );
+            })}
+          </>
+        )}
+      </Animated.View>
     </View>
-  </View>;
+  );
 }
 
 export function IntroductionMap({ selected, onSelect }: { selected: string | null; onSelect: (id: string) => void }) {
@@ -62,7 +87,7 @@ export function IntroductionMap({ selected, onSelect }: { selected: string | nul
         return <View key={`${crop.plantId}:${crop.locality}`} style={styles.crop}>
           {photo && <Image accessible={false} source={photo.source} style={styles.cropPhoto} />}
           <View style={styles.copy}>
-            <Text style={styles.cropTitle}>{plants.find((plant) => plant.id === crop.plantId)?.title ?? crop.locality}</Text>
+            <Text style={styles.cropTitle}>{getCropTitle(crop.plantId) ?? crop.locality}</Text>
             <Text style={styles.note}>{crop.locality}</Text><Text style={styles.body}>{crop.context}</Text>
             {source && <Pressable accessibilityRole="link" accessibilityLabel={`Nguồn: ${source.hostname}`} style={styles.source}
               onPress={() => { setSourceFailed(false); void Linking.openURL(source.url).catch(() => setSourceFailed(true)); }}>
@@ -83,15 +108,22 @@ const styles = StyleSheet.create({
   // Scale the map and its pins inside the same frame to preserve their alignment.
   artwork: { width: '100%', aspectRatio: theme.introduction.mapAspectRatio },
   mapImage: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
-  pin: { position: 'absolute', width: theme.layout.touchMin, height: theme.layout.touchMin,
-    transform: [{ translateX: -theme.layout.touchMin / 2 }, { translateY: -theme.layout.touchMin / 2 }], alignItems: 'center', justifyContent: 'center' },
-  pinDot: { width: theme.introduction.pinSize, height: theme.introduction.pinSize, borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors.surface, borderWidth: 2, borderColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  selectedPin: { borderColor: theme.colors.accent }, pinText: { ...theme.typography.label, color: theme.colors.primary },
+  pin: {
+    position: 'absolute', width: theme.layout.touchMin + theme.spacing.md, height: theme.layout.touchMin,
+    marginLeft: -(theme.layout.touchMin + theme.spacing.md) / 2, marginTop: -theme.layout.touchMin / 2,
+  },
+  pinTarget: { flex: 1, alignItems: 'flex-start', justifyContent: 'center' },
+  mapFallback: { flex: 1, alignItems: 'center', paddingHorizontal: theme.spacing.control },
+  pinBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, padding: theme.spacing.xs,
+    paddingRight: theme.spacing.sm, borderRadius: theme.radius.pill, backgroundColor: theme.introduction.surface,
+    borderWidth: 2, borderColor: theme.introduction.primary,
+  },
+  selectedPin: { borderColor: theme.introduction.accent },
+  pinText: { ...theme.typography.caption, color: theme.introduction.primary },
+  selectedPinText: { color: theme.introduction.accent },
   pressedPin: { opacity: 0.75 },
-  pinPhoto: { width: '100%', height: '100%' },
-  moreCrops: { position: 'absolute', right: 0, top: 0, borderRadius: theme.radius.pill, paddingHorizontal: theme.spacing.xs, backgroundColor: theme.colors.secondary },
-  moreCropsText: { ...theme.typography.caption, color: theme.colors.primary },
+  pinPhoto: { width: theme.introduction.pinSize, height: theme.introduction.pinSize, borderRadius: theme.radius.pill },
   regions: { gap: theme.spacing.sm }, regionButton: { minHeight: theme.layout.touchMin, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.control,
     borderRadius: theme.radius.input, borderWidth: 1, borderColor: theme.colors.border, justifyContent: 'center' },
   activeRegion: { borderColor: theme.colors.primary, backgroundColor: theme.colors.secondary }, regionLabel: { ...theme.typography.label, color: theme.colors.primary },

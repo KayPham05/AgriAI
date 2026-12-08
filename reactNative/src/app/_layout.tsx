@@ -8,13 +8,14 @@ import { useState } from 'react';
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
+import { SessionFarewell } from '@/features/auth/screens/SessionFarewell';
 import { DiagnosisDraftProvider } from '@/features/diagnosis/diagnosisDraft';
 import { theme } from '@/theme/tokens';
 import { RouteBackGesture } from '@/components/navigation/SwipeNavigation';
 import { standaloneTabTarget } from '@/components/navigation/gesturePolicy';
 
 function SessionStack() {
-  const { session } = useStartupSession();
+  const { session, isStartupWelcomePending } = useStartupSession();
   const signedIn = session.status === 'user';
 
   return (
@@ -31,7 +32,7 @@ function SessionStack() {
       gestureEnabled: true,
       contentStyle: { backgroundColor: theme.colors.background },
     }}>
-      <Stack.Protected guard={!signedIn} redirectTo="/(tabs)/home">
+      <Stack.Protected guard={isStartupWelcomePending || !signedIn} redirectTo="/(tabs)/home">
         <Stack.Screen name="index" />
       </Stack.Protected>
       <Stack.Protected guard={session.status === 'guest'} redirectTo={signedIn ? '/(tabs)/home' : '/'}>
@@ -78,6 +79,7 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <StartupSessionProvider>
           <SessionExperience />
+          <SessionFarewell />
         </StartupSessionProvider>
       </SafeAreaProvider>
     </GluestackUIProvider>

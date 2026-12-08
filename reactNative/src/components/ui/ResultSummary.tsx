@@ -33,9 +33,6 @@ export function ResultSummary({
   informationPending = false,
   disclaimer = DEFAULT_DISCLAIMER,
 }: ResultSummaryProps) {
-  // Compare raw confidence <= 0.80 BEFORE rounding for display.
-  const showWarning = lowConfidenceWarning ?? (confidence !== null && confidence <= DEFAULT_THRESHOLD);
-
   return (
     <View style={styles.card}>
       <View style={styles.metaRow}>
@@ -48,11 +45,25 @@ export function ResultSummary({
       </View>
       <Text accessibilityRole="header" style={styles.condition}>{conditionName}</Text>
       {timestamp && <Text style={styles.timestamp}>{timestamp}</Text>}
+      <ResultConfidence confidence={confidence} lowConfidenceWarning={lowConfidenceWarning}
+        informationPending={informationPending} disclaimer={disclaimer} />
+    </View>
+  );
+}
 
+export function ResultConfidence({
+  confidence, lowConfidenceWarning, informationPending = false, disclaimer = DEFAULT_DISCLAIMER, inline = false,
+}: Pick<ResultSummaryProps, 'confidence' | 'lowConfidenceWarning' | 'informationPending' | 'disclaimer'> & {
+  inline?: boolean;
+}) {
+  // Check the raw confidence before rounding for display.
+  const showWarning = lowConfidenceWarning ?? (confidence !== null && confidence <= DEFAULT_THRESHOLD);
+  return (
+    <View style={styles.confidenceContent}>
       {confidence !== null ? (
-        <View style={styles.confidenceBlock}>
+        <View style={[styles.confidenceBlock, inline && styles.inlineConfidence]}>
           <Text style={styles.confidenceLabel}>Độ tin cậy mô hình</Text>
-          <Text style={styles.confidenceValue}>{formatConfidencePercent(confidence)}</Text>
+          <Text style={inline ? styles.inlineValue : styles.confidenceValue}>{formatConfidencePercent(confidence)}</Text>
         </View>
       ) : (
         <Text style={styles.pending}>Thông tin độ tin cậy đang được cập nhật.</Text>
@@ -124,6 +135,11 @@ const styles = StyleSheet.create({
     padding: theme.spacing.control,
     gap: theme.spacing.xs,
   },
+  confidenceContent: { gap: theme.spacing.control },
+  inlineConfidence: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between',
+  },
+  inlineValue: { ...theme.typography.subtitle, color: theme.colors.text },
   confidenceLabel: {
     ...theme.typography.label,
     color: theme.colors.textMuted,
