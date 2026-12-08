@@ -2,7 +2,7 @@
 
 - **Owner:** nguyenquangvinh159 | **Branch:** `AGRI-203-postman-api-collection` | **Pull request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Report:** [README.md](../../reports/AGRI-203/README.md) | **Status:** In Progress
-- **Next / Blocker:** Commit/push authorized; local review-fix regressions pass. Real API/external services and GitHub Actions verification remain before merge acceptance.
+- **Next / Blocker:** Commit/push authorized; fresh mock/validator/parity checks pass. Remote CI and real AI/R2/SMTP/Google remain before full-collection acceptance.
 
 ---
 
@@ -92,3 +92,13 @@
 - **Changed:** User authorized commit/push of the ten Postman, CI and evidence files; backend files have no content diff and are excluded.
 - **Verified:** Fresh validator passed (138 requests / 92 routes, 47 bodies, 266 scripts, 45 variables), generated JSON semantic parity passed, Newman 6.2.3 localhost suite passed 29/29 with zero failures/skips, and `git diff --check` passed.
 - **Remaining:** Push the scoped commit; GitHub Actions and real API/PostgreSQL/SMTP/R2/Google acceptance are not established by these local checks.
+
+### [2026-12-09 05:30 +07:00] Fix false cleanup completion and verify repeatable core/recovery
+- **Changed:** Added per-request cleanup accounting, required create/auth IDs, full updated-field assertions and recovery mutation checks; preserved unresolved run markers and synchronized generator/JSON/environment/validator. CI now includes all mock regressions, two core iterations and an interrupted Folder 04 → Folder 11 journey with SQL checks.
+- **Verified:** Newman 6.2.3 localhost regressions **63/63**, validator **138 requests / 92 routes**, generator parity, JS syntax, YAML/shell syntax and diff checks passed. Isolated API at `752eb20b1cd24c80e7eed20a7e226b7118c93b53` + PostgreSQL 16 with AI stub passed **176 HTTP / 246 assertions** (default twice), **88 / 123** (CI folders), **36 + 12 HTTP** (setup/recovery), zero failures; all SQL baselines restored. See [report](../../reports/AGRI-203/README.md) for collection hash and evidence. Disposable processes/container data cleaned.
+- **Remaining:** GitHub Actions and real AI/R2/SMTP/Google remain unrun for these edits; documented API-bounded leftovers remain. No commit/push or backend source changes.
+
+### [2026-12-09 05:35 +07:00] Verify authorized commit scope
+- **Changed:** Prepared the 13 Postman, CI and evidence files for the requested commit/push; excluded unrelated backend paths and ignored artifacts.
+- **Verified:** Fresh Newman mock suite **63/63** (zero failures/skips), validator **138 requests / 92 routes**, generator semantic parity, diff checks and proposed-message commitlint passed. See [report](../../reports/AGRI-203/README.md); isolated API/PostgreSQL evidence remains the earlier 05:30 run.
+- **Remaining:** Commit/push and remote CI verification; real AI/R2/SMTP/Google acceptance remains unrun.

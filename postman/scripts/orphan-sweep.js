@@ -55,6 +55,16 @@ function mutate(method, route, body, accepted, next) {
       rejectSweep(method + ' failed for ' + route);
       return;
     }
+    if (body) {
+      let updated = null;
+      try { updated = res.json(); } catch (_) { /* Invalid success bodies must retain recovery state. */ }
+      const expectedId = route.split('/').slice(-2, -1)[0];
+      const fields = Object.keys(body).filter(key => key !== 'reason');
+      if (!updated || updated.id !== expectedId || fields.some(key => updated[key] !== body[key])) {
+        rejectSweep(method + ' returned an unconfirmed mutation for ' + route);
+        return;
+      }
+    }
     pm.test('Recovery ' + method + ' ' + route, function () { pm.expect(res.code).to.be.oneOf(accepted); });
     next();
   });

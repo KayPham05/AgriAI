@@ -1,6 +1,6 @@
 # AGRI-203 - Postman API Collection & CI Integration
 
-- **Status:** In Progress — review fixes pass local validator, generator parity and 29/29 Newman mock regressions (2026-12-09); real API/external services and GitHub Actions not rerun. Earlier evidence below is historical, not acceptance of this working tree.
+- **Status:** In Progress — authorized commit/push preparation reverified 63/63 mock regressions, validator and generator parity (2026-12-09 05:35 +07:00); isolated API/PostgreSQL evidence is recorded at 05:30. GitHub Actions and real AI/R2/SMTP/Google remain unverified.
 - **Branch:** `AGRI-203-postman-api-collection`
 - **Pull Request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Task Log:** [AGRI-203-postman-collection.md](../../task-logs/AGRI-203/AGRI-203-postman-collection.md)
@@ -44,3 +44,15 @@
 - **Changed:** Commit/push authorized for the ten review-fix files; backend contract remains unchanged.
 - **Verified:** Fresh pre-commit validator (138 requests / 92 routes), generator semantic parity, Newman 6.2.3 localhost regressions **29/29** (zero failures/skips), and `git diff --check` passed.
 - **Remaining:** Push and remote CI verification; real-service acceptance remains unverified for these edits.
+
+### [2026-12-09 05:30 +07:00] Verify cleanup accounting and response contracts
+
+- **Changed:** [Generator](../../../postman/Build-AgriVision-ApiCollection.ps1), generated JSON and environment now require successful per-run cleanup steps, usable create/auth IDs and every changed catalog field; failed knowledge deactivation retains its ID, and consecutive failed runs cannot overwrite pending recovery. User sweep validates mutation bodies. [CI](../../../.github/workflows/ci.yml) runs all mock suites, core twice, then [interrupted-run recovery](../../../postman/scripts/verify-recovery.cjs) with SQL baseline checks.
+- **Verified:** `NODE_PATH=<Newman 6.2.3 modules> node --test postman/tests/*.test.cjs` passed **63/63** (0 failures/skips; original code failed 22 new regression cases before fixes). Validator **138 requests / 92 routes**, generator semantic parity, JS syntax, CI YAML/shell syntax and `git diff --check` passed. Real ASP.NET Core at HEAD `752eb20b1cd24c80e7eed20a7e226b7118c93b53` + disposable PostgreSQL 16, **AI localhost stub / R2 disabled**: default two iterations **176 HTTP / 246 assertions**, exact CI folders **88 HTTP / 123 assertions**, interrupted setup **36 HTTP** + recovery **12 HTTP**, all with **0 failures** and SQL baseline `1|10|10|0|0|0|0|1`. Local ignored [acceptance artifact](../../../.cache/postman/live-752eb20/acceptance.json) records collection SHA-256 `5fdfde894e572cc5b94d2295c2fb7f6a43821ff2223da448a8267c684a8b9774`; temporary API/AI processes and PostgreSQL tmpfs containers were removed.
+- **Remaining:** Remote GitHub Actions, real GSMOCNN inference for these edits, R2 and SMTP/Google acceptance remain unrun. API-bounded leftovers described above still apply; cleanup completion certifies the planned cleanup contract, not physical deletion of every account/document/avatar. Newman/Node 24 emitted upstream `fs.F_OK`/`util.isArray` deprecation warnings. No commit/push or backend source changes.
+
+### [2026-12-09 05:35 +07:00] Prepare authorized cleanup-fix commit
+
+- **Changed:** User authorized commit/push of the 13 Postman, CI and evidence files; unrelated backend paths and ignored runtime artifacts are excluded.
+- **Verified:** Fresh Newman mock suite **63/63**, zero failures/skips; validator **138 requests / 92 routes**, generated JSON semantic parity, `git diff --check`, and proposed-message commitlint (zero problems/warnings) passed. Commitlint dependencies installed with pinned pnpm 10.34.5 and the frozen lockfile; no dependency manifest or lockfile change.
+- **Remaining:** Commit and push the scoped changes. Remote CI and real AI/R2/SMTP/Google remain unverified; the 05:30 isolated API/PostgreSQL run was not repeated for this commit-only step.

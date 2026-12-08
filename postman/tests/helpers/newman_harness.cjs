@@ -58,7 +58,7 @@ async function runMock(names, respond, variables = {}) {
       let raw = '';
       for await (const chunk of req) raw += chunk;
       const url = new URL(req.url, 'http://127.0.0.1');
-      const request = { method: req.method, path: url.pathname, query: url.searchParams, raw };
+      const request = { method: req.method, path: url.pathname, query: url.searchParams, raw, headers: req.headers };
       if (req.headers['content-type']?.includes('application/json') && raw) {
         request.body = JSON.parse(raw);
       }

@@ -59,6 +59,7 @@ $collectionVariables = @(
     @{ key = 'adminLoginLastStatus'; value = '' },
     @{ key = 'userLoginLastStatus'; value = '' },
     @{ key = 'teardownCompletedRunId'; value = '' },
+    @{ key = 'cleanupSteps'; value = '' },
     @{ key = 'lastAbortedRunId'; value = '' },
     @{ key = 'userId'; value = '' },
     @{ key = 'adminUserId'; value = '' },
@@ -540,9 +541,16 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "  return;",
             "}",
             "const completedRunId = String(pm.variables.get('teardownCompletedRunId') || '').trim();",
+            "const recoveryRunId = String(pm.variables.get('lastAbortedRunId') || '').trim();",
+            "if (prevRunId && completedRunId !== prevRunId && recoveryRunId && recoveryRunId !== prevRunId) {",
+            "  if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null);",
+            "  pm.test('Previous recovery marker must be resolved before another run', function () { pm.expect.fail('Recover lastAbortedRunId first; current fixture state is retained for the next recovery.'); });",
+            "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+            "  return;",
+            "}",
             "const lingering = ['plantId', 'diseaseId', 'medicineId', 'knowledgeDocumentId', 'agriculturalProfileId', 'predictionId', 'guestSavedPredictionId', 'targetUserId']",
             "  .filter(k => String(pm.variables.get(k) || '').trim());",
-            "if (prevRunId && completedRunId !== prevRunId && lingering.length > 0) {",
+            "if (prevRunId && completedRunId !== prevRunId) {",
             "  setVar('lastAbortedRunId', prevRunId);",
             "  console.warn('Previous run ' + prevRunId + ' stopped before teardown with lingering IDs (' + lingering.join(', ') + '). Run folder [11 - Orphan Fixture Sweep (Admin Recovery)] to clean up any leftover fixtures.');",
             "}",
@@ -562,6 +570,7 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "setVar('knowledgeDocTitle', 'Postman Tomato Guide ' + runId);",
             "setVar('knowledgeDocUpdatedTitle', 'Postman Tomato Guide Updated ' + runId);",
             "const resetKeys = [",
+            "  'cleanupSteps', 'teardownCompletedRunId',",
             "  'auth_token', 'userId', 'userSessionRunId', 'userLoginLastStatus',",
             "  'admin_auth_token', 'adminUserId', 'adminSessionRunId', 'adminLoginLastStatus',",
             "  'targetUserId', 'targetUserRunId', 'targetUserDeactivatedRunId', 'warningSentRunId',",
@@ -1119,6 +1128,34 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     $lines.Add("  else { pm.collectionVariables.set(key, ''); }")
     $lines.Add("}")
     $lines.Add("function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }")
+    $updatedResources = @{
+        '/api/plants/{id:guid}' = 'plant'
+        '/api/diseases/{id:guid}' = 'disease'
+        '/api/admin/medicines/{id:guid}' = 'medicine'
+        '/api/admin/knowledge-documents/{id:guid}' = 'knowledge'
+    }
+    if ($updatedResources.ContainsKey($route) -and ($method -eq 'PUT' -or $variant -eq 'verify-updated')) {
+        $lines.Add("const updatedResource = '$($updatedResources[$route])';")
+        foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'scripts/updated-resource.js'))) { $lines.Add($line) }
+    }
+    # Missing IDs are contract failures, not successful creates with optional state capture.
+    $createdRoutes = @('/api/plants', '/api/diseases', '/api/admin/medicines', '/api/admin/knowledge-documents', '/api/agricultural-profiles', '/api/admin/plant-diseases')
+    $sessionRoutes = @('/api/auth/register', '/api/auth/login', '/api/auth/two-factor/login')
+    if ($method -eq 'POST' -and ($route -in $createdRoutes -or $route -in $sessionRoutes)) {
+        $idExpression = if ($route -in $sessionRoutes) { 'responseBody && responseBody.user && responseBody.user.id' } else { 'responseBody && responseBody.id' }
+        $successCode = if ($route -in $sessionRoutes -or $route -eq '/api/admin/plant-diseases') { 200 } else { 201 }
+        $lines.Add("if (pm.response.code === $successCode) {")
+        $lines.Add("  const responseBody = safeJson();")
+        $lines.Add("  const responseId = $idExpression;")
+        $lines.Add("  const validId = typeof responseId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(responseId) && responseId !== '00000000-0000-0000-0000-000000000000';")
+        $lines.Add("  pm.test('Success response contains a usable resource/user ID', function () { pm.expect(validId).to.eql(true); });")
+        $lines.Add("  if (!validId) {")
+        $lines.Add("    if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null);")
+        $lines.Add("    return;")
+        $lines.Add("  }")
+        $lines.Add("}")
+    }
     if ($variant -in @('standalone', 'standalone-relogin') -or $route -in @(
         '/api/auth/two-factor/setup', '/api/auth/two-factor/setup/resend', '/api/auth/two-factor/setup/verify',
         '/api/users/change-password/code', '/api/users/change-password/code/resend', '/api/users/change-password',
@@ -1158,7 +1195,8 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.expect(json && json.isActive).to.eql(false);")
         $lines.Add("  pm.expect(json && json.isPublic).to.eql(false);")
         $lines.Add("});")
-        $lines.Add("if (pm.response.code === 200) { clearVar('knowledgeDocumentId'); }")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("if (pm.response.code === 200 && json && json.id === pm.variables.get('knowledgeDocumentId') && json.isActive === false && json.isPublic === false) { clearVar('knowledgeDocumentId'); }")
         return @($lines)
     }
     if ($variant -eq 'verify-deleted-admin') {
@@ -1172,9 +1210,6 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         elseif ($route -eq '/api/plants/{id:guid}') {
             $lines.Add("if (pm.response.code === 404) {")
             $lines.Add("  clearVar('plantId'); clearVar('catalogItemId'); clearVar('plantDiseaseId');")
-            $lines.Add("  const lingering = ['plantId', 'diseaseId', 'medicineId', 'knowledgeDocumentId', 'agriculturalProfileId', 'predictionId', 'guestSavedPredictionId', 'targetUserId']")
-            $lines.Add("    .filter(k => String(pm.variables.get(k) || '').trim());")
-            $lines.Add("  if (lingering.length === 0) { saveVar('teardownCompletedRunId', pm.variables.get('fixtureRunId')); }")
             $lines.Add("}")
             $lines.Add("if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
         }
@@ -1187,10 +1222,10 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     if ($variant -in @('verify-deleted', 'verify-deleted-guest-saved')) {
         $lines.Add("pm.test('Deleted resource is no longer readable (404)', function () { pm.expect(pm.response.code).to.eql(404); });")
         if ($route -eq '/api/predictions/{id:guid}' -and $variant -eq 'verify-deleted-guest-saved') {
-            $lines.Add("if (pm.response.code === 404) { saveVar('guestSavedPredictionCleanupDoneRunId', pm.variables.get('fixtureRunId')); clearVar('guestSavedPredictionId'); }")
+            $lines.Add("if (pm.response.code === 404) { saveVar('guestSavedPredictionCleanupDoneRunId', pm.variables.get('fixtureRunId')); clearVar('guestSavedPredictionId'); clearVar('guestSavedPredictionImageId'); clearVar('guestSavedAdminImageId'); }")
         }
         elseif ($route -eq '/api/predictions/{id:guid}') {
-            $lines.Add("if (pm.response.code === 404) { saveVar('predictionCleanupDoneRunId', pm.variables.get('fixtureRunId')); clearVar('predictionId'); }")
+            $lines.Add("if (pm.response.code === 404) { saveVar('predictionCleanupDoneRunId', pm.variables.get('fixtureRunId')); clearVar('predictionId'); clearVar('predictionImageId'); clearVar('adminImageId'); }")
         }
         elseif ($route -eq '/api/agricultural-profiles/{id:guid}') {
             $lines.Add("if (pm.response.code === 404) { saveVar('profileCleanupDoneRunId', pm.variables.get('fixtureRunId')); clearVar('agriculturalProfileId'); }")
@@ -1792,6 +1827,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     }
     elseif ($route -eq '/api/users/notifications' -and $method -eq 'DELETE') {
         $lines.Add("pm.test('Request returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
+        $lines.Add("if (pm.response.code === 204) { clearVar('notificationId'); clearVar('notificationRunId'); }")
         $lines.Add("if (String(pm.variables.get('enable_r2_tests') || '').trim().toLowerCase() !== 'true') {")
         $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('DELETE /api/agricultural-profiles/{{agriculturalProfileId}}'); }")
         $lines.Add("}")
@@ -2116,8 +2152,43 @@ foreach ($spec in $orderedSpecs) {
         $folders[$folder] = [System.Collections.Generic.List[object]]::new()
     }
     $item = New-RequestItem -method $spec.method -route $spec.route -cases $manifestLookup[$key] -customName ([string]$spec.name) -variant ([string]$spec.variant) -nextOn200 ([string]$spec.nextOn200) -resumeTarget ([string]$spec.resumeTarget)
+    # Track every teardown assertion, including cleanup in the optional media folder.
+    $isCleanup = $folder.StartsWith('10 -') -or
+        ($folder.StartsWith('09 -') -and ($spec.method -eq 'DELETE' -or $spec.variant -in @('verify-deleted', 'verify-deleted-guest-saved'))) -or
+        ($spec.method -eq 'DELETE' -and $spec.route -eq '/api/users/notifications')
+    if ($isCleanup) {
+        $ledger = @("const cleanupStep = $(Format-JsonString $item.name);") + [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'scripts/cleanup-ledger.js'))
+        $pre = $item.event | Where-Object { $_.listen -eq 'prerequest' }
+        $pre.script.exec = @($ledger) + @($pre.script.exec)
+        $test = $item.event | Where-Object { $_.listen -eq 'test' }
+        $test.script.exec = @($ledger) + @($test.script.exec | ForEach-Object { $_.Replace('pm.test(', 'cleanupTest(') }) + @('recordCleanupStep();')
+    }
     $folders[$folder].Add($item)
 }
+
+# A final 404 cannot certify omitted/skipped/failed cleanup. Require every planned step.
+$coreCleanup = @($folders['10 - Cleanup & Teardown'] | ForEach-Object { $_.name }) + @('DELETE /api/users/notifications')
+$mediaCleanup = @($folders['09 - Media & Saved Predictions (Requires Real R2)'] | Where-Object {
+    ($_.event | Where-Object { $_.listen -eq 'test' }).script.exec -contains 'recordCleanupStep();'
+} | ForEach-Object { $_.name })
+$finalTest = $folders['10 - Cleanup & Teardown'][-1].event | Where-Object { $_.listen -eq 'test' }
+$finalTest.script.exec += @(
+    "const requiredSteps = $($coreCleanup | ConvertTo-Json -Compress);",
+    "const mediaWasUsed = String(pm.variables.get('enable_r2_tests') || '').toLowerCase() === 'true' || ['predictionRunId', 'guestSavedPredictionRunId', 'avatarKey'].some(k => pm.variables.get(k));",
+    "if (mediaWasUsed) requiredSteps.push(...$($mediaCleanup | ConvertTo-Json -Compress));",
+    "const run = String(pm.variables.get('fixtureRunId') || '');",
+    "const missingSteps = requiredSteps.filter(name => cleanupSteps[name] !== run);",
+    "const lingering = ['plantId', 'diseaseId', 'medicineId', 'knowledgeDocumentId', 'agriculturalProfileId', 'predictionId', 'guestSavedPredictionId', 'targetUserId', 'adminImageId', 'guestSavedAdminImageId', 'predictionImageId', 'guestSavedPredictionImageId', 'notificationId', 'auth_token'].filter(k => String(pm.variables.get(k) || '').trim());",
+    "const cleanupComplete = Boolean(run && cleanupStepPassed && missingSteps.length === 0 && lingering.length === 0);",
+    "pm.test('Every required cleanup step passed and no tracked resource remains', function () { pm.expect(cleanupComplete).to.eql(true); });",
+    "if (cleanupComplete) {",
+    "  saveVar('teardownCompletedRunId', run);",
+    "  if (pm.variables.get('lastAbortedRunId') === run) clearVar('lastAbortedRunId');",
+    "} else {",
+    "  if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', run);",
+    "  console.warn('Incomplete cleanup: pending steps=' + missingSteps.join(', ') + '; remaining=' + lingering.join(', '));",
+    "}"
+)
 
 $missingFromSpecs = @($manifestLookup.Keys | Where-Object { -not $coveredKeys.Contains($_) })
 if ($missingFromSpecs.Count -gt 0) {
@@ -2128,6 +2199,9 @@ $items = foreach ($folder in $folders.Keys) {
     $folderItem = [ordered]@{
         name = $folder
         item = @($folders[$folder])
+    }
+    if ($folder.StartsWith('10 -')) {
+        $folderItem.description = 'Run after the core journey, retaining the same environment. cleanupSteps records successful assertions per request and fixtureRunId; skipped, failed or unsent steps cannot certify completion. The final assertion requires all core cleanup steps and, when media was used, all Folder 09 cleanup steps. A failed cleanup retains lastAbortedRunId for Folder 11; a rerun never overwrites an older pending recovery with another unfinished run. Missing/malformed IDs stop the flow and retain the run for recovery. Knowledge documents/users are deactivated rather than physically deleted; avatar objects and the owner-only leftovers documented in the report are outside the recovery API contract.'
     }
     if ($folder.StartsWith('11 -')) {
         $folderItem.description = 'Recovery is opt-in: select only this folder and set lastAbortedRunId to the exact failed fixture run. All six stages must finish before the marker is cleared. Only exact generated names/emails from that run are eligible; custom-mailbox standalone accounts are not swept. Pagination is collected before mutation; invalid/changing pages or the 50-page safety limit fail and retain the marker. The final request stops the runner before Folder 12, even when skipped.'

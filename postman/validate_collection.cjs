@@ -486,8 +486,10 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   assert.equal(run1.envStore.get('targetUserRunId'), '', 'Admin login init must clear stale targetUserRunId');
   assert.equal(run1.envStore.get('predictionCleanupDoneRunId'), '', 'Admin login init must clear stale cleanup flags');
 
-  // Consecutive run generates distinct email & fixture names (repeatability on same DB)
-  const run2 = runScript(adminLogin, 'prerequest', { initialVars: Object.fromEntries(run1.envStore) });
+  // A completed run generates distinct fixture names on rerun; unfinished recovery is retained.
+  const run2 = runScript(adminLogin, 'prerequest', { initialVars: {
+    ...Object.fromEntries(run1.envStore), teardownCompletedRunId: run1.envStore.get('fixtureRunId'),
+  } });
   assert.notEqual(run2.envStore.get('fixtureRunId'), run1.envStore.get('fixtureRunId'), 'Consecutive runs must produce distinct fixtureRunId');
   assert.notEqual(run2.envStore.get('login_email'), run1.envStore.get('login_email'), 'Consecutive runs must produce distinct login_email');
   assert.notEqual(run2.envStore.get('plantFixtureName'), run1.envStore.get('plantFixtureName'));
@@ -716,8 +718,10 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
       /AssertionError/,
       `${softAdminName} must fail if resource is still active`,
     );
-    const afterPerm = runScript(permAdmin, 'test', { initialVars: { fixtureRunId: 'run-P', [idVar]: UUID_1 }, statusCode: 404 });
+    const afterPerm = runScript(permAdmin, 'test', { initialVars: { fixtureRunId: 'run-P', [idVar]: UUID_1 }, statusCode: 404, collectTestFailures: true });
     assert.equal(afterPerm.envStore.get(idVar), '', `${permAdminName} must clear ${idVar} on 404`);
+    assert.equal(afterPerm.testFailures.length, idVar === 'plantId' ? 1 : 0,
+      'The final plant 404 must additionally reject an incomplete cleanup ledger');
     assert.throws(
       () => runScript(permAdmin, 'test', { initialVars: { [idVar]: UUID_1 }, statusCode: 200, body: { id: UUID_1, isActive: false } }),
       /AssertionError/,
@@ -1046,6 +1050,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   const partialTeardown = runScript(permPlantVerify, 'test', {
     initialVars: { fixtureRunId: 'run-partial', plantId: UUID_1, medicineId: UUID_2, targetUserId: '' },
     statusCode: 404,
+    collectTestFailures: true,
   });
   assert.equal(partialTeardown.envStore.get('teardownCompletedRunId') || '', '', 'Partial teardown must NOT set teardownCompletedRunId');
   assert.equal(partialTeardown.wasNextRequestSet(), true, 'End of Folder 10 must stop default Run Collection via setNextRequest(null)');
@@ -1053,7 +1058,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   const nextAfterPartial = runScript(adminLogin, 'prerequest', { initialVars: Object.fromEntries(partialTeardown.envStore) });
   assert.equal(nextAfterPartial.envStore.get('lastAbortedRunId'), 'run-partial', 'Next run must record lastAbortedRunId after partial teardown');
 
-  // Complete teardown (targetUser deactivated + role reverted -> targetUserId cleared, all other IDs cleared) sets teardownCompletedRunId!
+  // A few successful cleanup steps and empty IDs cannot certify the omitted steps.
   const putStatus = findOne((e) => e.item.name === 'PUT /api/admin/users/{{targetUserId}}/status', 'PUT status');
   const afterDeact = runScript(putStatus, 'test', { initialVars: { fixtureRunId: 'run-clean', targetUserId: UUID_2, targetUserRunId: 'run-clean' }, statusCode: 200, body: { id: UUID_2, isActive: false } });
   const afterRevert = runScript(revertRole, 'test', { initialVars: Object.fromEntries(afterDeact.envStore), statusCode: 200, body: { id: UUID_2, role: 'User' } });
@@ -1061,8 +1066,10 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   const fullTeardown = runScript(permPlantVerify, 'test', {
     initialVars: { ...Object.fromEntries(afterRevert.envStore), plantId: UUID_1 },
     statusCode: 404,
+    collectTestFailures: true,
   });
-  assert.equal(fullTeardown.envStore.get('teardownCompletedRunId'), 'run-clean', 'Complete teardown must set teardownCompletedRunId');
+  assert.notEqual(fullTeardown.envStore.get('teardownCompletedRunId'), 'run-clean', 'Omitted cleanup steps must prevent completion');
+  assert.equal(fullTeardown.testFailures.length, 1);
 
   // Default Run Collection (enable_r2_tests=false) jumps past Folder 09 straight to Folder 10; enable_r2_tests=true enters Folder 09!
   const dismissNotifs = findOne((e) => e.item.name === 'DELETE /api/users/notifications', 'DELETE notifications');
@@ -1408,7 +1415,8 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
       if (req.url.endsWith('/status')) {
         assert.equal(callOrder.length, 1, 'PUT /status must execute before PUT /role');
       }
-      cb(null, { code: 200 });
+      cb(null, { code: 200, json: () => ({ id: UUID_2, isActive: false,
+        role: req.url.endsWith('/role') ? 'User' : 'Admin' }) });
     },
   });
   assert.equal(callOrder.length, 2);
