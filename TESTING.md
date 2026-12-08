@@ -238,6 +238,18 @@ Report tại `docs/reports/<JIRA-KEY>/` có README làm mục lục, ma trận, 
 
 Tasklog tại `docs/task-logs/<JIRA-KEY>/` giữ ngắn: thay đổi chính, kiểm chứng thực tế, việc còn lại và link report. **Không tạo README trong tasklog.** Không tự tạo Jira key/owner/kết quả. Artifact/log thô ở thư mục ignored; report tracked phải đủ tóm tắt để review khi cache local không còn.
 
+### 13.1. Báo lỗi: Jira → `Bug List` → PR `bug` → retest
+
+1. **Jira là nguồn chính.** Mỗi bug là một issue loại Bug trong project `AGRI`, gồm Summary, bước tái hiện, Expected/Actual, môi trường và SHA, Severity, Priority, Testcase ID và link evidence. Chỉ ghi key `AGRI-XXX` vào Sheet hoặc PR sau khi issue đã có trên Jira. Link dạng `https://phamtan.atlassian.net/browse/AGRI-XXX`.
+2. **Cột `Bug ID` trên dòng testcase (nhập tay).** Cột này là cột đầu tiên ngoài vùng sync ghi: **`N`** trên tab chi tiết API, **`L`** trên tab chi tiết Screen; header `Bug ID` ở dòng 13. Một bug: `=HYPERLINK("https://phamtan.atlassian.net/browse/AGRI-123";"AGRI-123")` (hai workbook dùng locale `vi_VN`, nên phân cách đối số là `;`). Nhiều bug: ghi các key cách nhau dấu phẩy. Sync không ghi cột này. Tab mới nhân bản từ tab mẫu không mang theo giá trị `Bug ID`, chỉ giữ header.
+3. **Tab `Bug List` trên mỗi workbook (nhập tay).** Workbook API chứa bug API; workbook Screen chứa bug UI và Manual E2E. Bug ảnh hưởng cả hai có mặt ở cả hai, cùng key Jira. Sync không bao giờ ghi tab này.
+   - Dòng 1 là tiêu đề, dòng 2–3 là ô tổng hợp, dòng 5 là header, dữ liệu từ dòng 6.
+   - 11 cột `A:K`: `Bug ID` · `Title` · `Testcase IDs` · `Severity` · `Priority` · `Status` · `Found (date, run/SHA)` · `Fix PR` · `Retest (run, result)` · `Evidence` · `Notes`.
+   - `Status` ghi đúng tên trạng thái trên Jira, không tự đặt tên khác.
+   - Tổng hợp bằng `COUNTIFS` ở dòng 2–3 của chính tab này, ví dụ `=COUNTA($A$6:$A)` cho tổng số bug và `=COUNTIFS($F$6:$F;"<tên trạng thái>")` cho từng trạng thái. Không đặt công thức ở tab `Report`/`Report bug`, vì các tab đó do sync quản lý.
+4. **PR sửa bug.** Khai báo `Bug fix` trong template PR, gắn label `bug`, ghi key Jira, root cause, cách sửa, ID test hồi quy và evidence trước/sau. Check `bug-fix-pr` kiểm các mục này.
+5. **Retest.** Test hồi quy fail trước khi sửa và pass sau khi sửa. Ghi run và kết quả vào cột `Retest` của `Bug List`, điền `Fix PR`, rồi cập nhật trạng thái trên Jira. Tab `Run History` của mỗi workbook có một dòng cho mỗi lượt `Testcase workflow` đã chạy xong, gồm PR, push `main` và lượt chạy tay trên bất kỳ nhánh nào (chỉ lượt kết thúc `success`, `failure` hoặc `timed_out`; lượt bị huỷ, đang chờ duyệt hay kết thúc khác bị bỏ qua; cột `Source` ghi nhánh và sự kiện), sau khi bật biến repo `AGRIVISION_WRITE_RUN_HISTORY` (xem [README của tool](tools/testcase-workflow/README.md#run-history)).
+
 ## 14. Bảo trì quy chuẩn
 
 Cập nhật tài liệu này khi thay contract, phân loại/thư mục test, runner, CI gate hoặc khi regression cho thấy thiếu quy tắc. Giữ kết quả theo ngày trong report, không đưa số lượng test/coverage tức thời thành quy định cố định. Thay đổi policy/gate phải được review riêng; chỉ sửa tài liệu không tự thay CI.
@@ -245,3 +257,4 @@ Cập nhật tài liệu này khi thay contract, phân loại/thư mục test, r
 | Ngày | Task | Thay đổi |
 |---|---|---|
 | 2026-10-23 | AGRI-130 | Tạo quy chuẩn root: phân loại, thiết kế/assertion, isolation, manifest, stability, AI/UI, CI và nghiệm thu. |
+| 2026-12-08 | AGRI-145 | Thêm §13.1: luồng báo lỗi Jira → `Bug List` → PR `bug` → retest, cột `Bug ID` và `Run History`. |

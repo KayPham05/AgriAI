@@ -10,6 +10,7 @@ from pathlib import Path
 from tcworkflow.registry.state import artifact_execution, import_results
 from tcworkflow.runners.executors import run_all, run_case, run_group
 from tcworkflow.runners.http_checks import check_guest_prediction, check_health
+from tcworkflow.sheets.run_history import RunEvent, run_history
 from tcworkflow.sheets.sync import sync
 
 
@@ -39,6 +40,9 @@ def main() -> None:
     prediction_parser.add_argument("--file", required=True)
     import_parser = subparsers.add_parser("import-results")
     import_parser.add_argument("root")
+    history_parser = subparsers.add_parser("run-history", help="Append Run History rows from downloaded run artifacts")
+    history_parser.add_argument("artifacts", type=Path)
+    history_parser.add_argument("--write", action="store_true", help="Append to Sheets; default prints the rows")
     args = parser.parse_args()
     emits_results = args.command in {"run", "run-all", "run-case", "check-health", "check-guest-prediction"}
     try:
@@ -59,6 +63,9 @@ def main() -> None:
             elif args.command == "check-health":
                 if not check_health(args.url):
                     raise SystemExit(1)
+            elif args.command == "run-history":
+                for line in run_history(args.artifacts, RunEvent.from_env(), write=args.write):
+                    print(line)
             elif args.command == "import-results":
                 import_results(Path(args.root))
             elif args.command == "check-guest-prediction":

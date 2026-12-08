@@ -70,12 +70,12 @@ class SheetsClientRetryTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "expected 2 ranges"):
                 client.batch_tab_values("sheet", tabs, formulas=True)
 
-    def test_raw_viewpoint_writes_keep_number_like_text(self):
+    def test_raw_writes_keep_number_like_text(self):
         client = SheetsClient(access_token="test")
         with patch.object(client, "request", return_value={}) as request:
-            client.update("sheet", "VP", "B3", [["001"]], raw=True)
-            client.append("sheet", "VP", ["001"], raw=True)
-            client.batch_update("sheet", [("VP", "B3", [["001"]])], raw=True)
+            client.update("sheet", "Detail", "B3", [["001"]], raw=True)
+            client.append("sheet", "Detail", ["001"], raw=True)
+            client.batch_update("sheet", [("Detail", "B3", [["001"]])], raw=True)
         update, append, batch = request.call_args_list
         self.assertIn("valueInputOption=RAW", update.args[1])
         self.assertIn("valueInputOption=RAW", append.args[1])
@@ -275,6 +275,20 @@ class SheetsClientRetryTests(unittest.TestCase):
         )
         self.assertFalse(retried["created"])
         self.assertEqual(retried["sheetId"], 1)
+
+    def test_template_duplicate_clears_the_manual_bug_id_column(self):
+        # API tabs keep Bug ID in N (14 columns), Screen tabs in L (12 columns).
+        for column_count in (14, 12):
+            client = SheetsClient(access_token="test")
+            template = {"sheetId": 11, "title": "Template", "gridProperties": {"rowCount": 60, "columnCount": column_count}}
+            with (
+                patch.object(client, "sheet_metadata", return_value=[template]),
+                patch.object(client, "request", return_value={"replies": [{}]}) as request,
+            ):
+                client.ensure_sheet("sid", "NEW-TAB", "Template", clear_from_row=15)
+            clear = request.call_args.args[2]["requests"][1]["updateCells"]["range"]
+            with self.subTest(column_count=column_count):
+                self.assertEqual((clear["startColumnIndex"], clear["endColumnIndex"]), (0, column_count))
 
     def test_batch_requests_handles_empty_and_retries_http_errors_with_backoff(self):
         client = SheetsClient(access_token="test")

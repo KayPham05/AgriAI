@@ -16,11 +16,11 @@ python tools/testcase-workflow/workflow.py check-health --url http://localhost:5
 python tools/testcase-workflow/workflow.py check-guest-prediction --url http://localhost:5080/api/predictions --file frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg
 ```
 
-The workflow uses stable IDs and preserves summary, template, and legacy tabs. Local state is stored in `.cache/testcase-workflow/state.json`, resolved from `config/runtime.json` against the repository root, and ignored by Git. State writers and locks create missing parent directories. Google Sheets writing is isolated behind explicit per-kind mappings: API -> `Report bug`, Screen -> `Report`, Viewpoint -> `Overview`.
+The workflow uses stable IDs and preserves summary, template, and legacy tabs. Local state is stored in `.cache/testcase-workflow/state.json`, resolved from `config/runtime.json` against the repository root, and ignored by Git. State writers and locks create missing parent directories. Sync publishes API to `Report bug` and Screen to `Report`. The former Viewpoint workbook is historical.
 
 ## Source layout and local checks
 
-For testcase CRUD (`api`, `viewpoint`, `screen`), strict file allowlists, anti-sprawl gates, and verification rules, follow [testcase_workflow_rules.md](../../.agents/rules/testcase_workflow_rules.md).
+For API and Screen testcase CRUD, strict file allowlists, anti-sprawl gates, and verification rules, follow [testcase_workflow_rules.md](../../.agents/rules/testcase_workflow_rules.md).
 
 ```text
 tools/testcase-workflow/
@@ -30,9 +30,9 @@ tools/testcase-workflow/
 ├── tcworkflow/
 │   ├── registry/                # loader.py, state.py, results.py; stdlib only
 │   ├── runners/                 # executors.py, reports.py, http_checks.py
-│   └── sheets/                  # client.py, formulas.py, rows.py, summary.py, sync.py
+│   └── sheets/                  # client.py, formulas.py, rows.py, summary.py, sync.py, run_history.py
 ├── config/
-│   ├── cases/                   # API catalogues by domain, screen.json, viewpoint.json
+│   ├── cases/                   # API catalogues by domain and screen.json
 │   ├── runtime.json
 │   ├── sheets.json
 │   ├── test-groups.json
@@ -48,10 +48,9 @@ across files. Each catalogue must contain a `cases` list of objects with non-emp
 string IDs and a supported kind. Invalid entries report their source file and
 one-based case position. Empty registries and directories without case JSON are
 rejected; invalid catalogues return a concise validation CLI error (exit 2).
-The default registry contains 86 API, 42 screen and 1 viewpoint
-cases. Sync retains its established API/viewpoint/screen JSON output ordering.
+The default registry contains 86 API and 42 Screen cases. Sync lists API before Screen in JSON output.
 Git history reads support both the old `config/cases.json` and split catalogues,
-including staged and untracked local registry changes.
+including staged and untracked local registry changes. Dry-run reports retired Viewpoint IDs from older state or Git history as deprecated. Publishing cleans those IDs out of the active snapshot.
 
 Runners and Sheets are independent sibling packages. `run_all()` runs every
 configured group and live case and returns success; the CLI then syncs and
@@ -93,6 +92,26 @@ For `run api`, each result's `run_id` and `trx` evidence point to `trx/<run_id>/
 
 PR and `main` runs try to reuse the API TRX uploaded by `CI`. The handoff verifies the tested checkout SHA, trigger, CI run and attempt, and TRX checksum before mapping results to testcase IDs. The evidence records the original CI run and preserves the raw TRX. The backend job looks for the artifact after the live contract job. If CI evidence is unavailable at that point, or the run is manual, it runs the API suite itself.
 
-With `--expected-cases`, `validate_results.py` requires an exact set of passed runner-backed IDs and any explicit `--expected-id` values. When invoked with only individual `--expected-id` values, it checks that those IDs are present and passed.
+With `--expected-cases`, `validate_results.py` requires an exact set of passed runner-backed IDs and any explicit `--expected-id` values. When invoked with only individual `--expected-id` values, it checks that those IDs are present and passed. `--summary-out <file>` writes a JSON summary even when validation fails; if the file cannot be written, the validator only warns and keeps its exit code, and Run History then reads `Unknown: no result summary`. The summary holds the run ID and attempt from `GITHUB_RUN_ID`/`GITHUB_RUN_ATTEMPT`, the expected IDs, missing and failed IDs, and errors. With `--expected-cases`, each expected ID carries its workbook (`RUN-<group>` takes its cases' workbook); without it, the workbook is left empty. Results from another run or a later attempt, and entries without a valid ID and status, are left out of that summary; results from an earlier attempt of the same run count, as in the gate, because after a partial re-run they belong to jobs that were not re-run; `exact_ids` records whether `--expected-cases` was used. `test-result-summary` and `sheets-sync` download only the four `testcase-*-results` artifacts, so a failed summary upload never blocks them. Exit codes do not change, except that result JSON nested too deeply now exits 2 like other invalid artifacts instead of a traceback.
+
+### Bug ID and Bug List
+
+Bugs live in Jira; the workbooks only reference them. The full flow (Jira → `Bug List` → `bug` PR → retest) is in [TESTING.md](../../TESTING.md) §13.1.
+
+- `Bug ID` is typed by hand in the first column after each workbook's `detail_mapping`: `N` on API detail tabs and `L` on Screen detail tabs, with the header in row 13. Sync never writes it. A tab duplicated from the template starts with the column empty, because the duplicate clears the template's data rows across its columns (up to `Z`). `tests/test_sheets_rows.py` and `tests/test_sheets_client.py` cover both.
+- `Bug List` is a reserved tab on each workbook, filled by hand: title in row 1, `COUNTIFS` totals in rows 2–3, header in row 5 and data from row 6, in 11 columns `A:K`: `Bug ID` · `Title` · `Testcase IDs` · `Severity` · `Priority` · `Status` · `Found (date, run/SHA)` · `Fix PR` · `Retest (run, result)` · `Evidence` · `Notes`. `Status` uses the Jira status names as they are, and links use `https://phamtan.atlassian.net/browse/AGRI-XXX`.
+
+### Run History
+
+`.github/workflows/testcase-run-history.yml` runs on `workflow_run` after each completed **Testcase workflow** run (pull request, push to `main`, or a manual run on any branch), with the default branch's code and the `testcase-sheets` environment. It downloads only artifacts named `testcase-backend-results`, `testcase-live-contract-results`, `testcase-frontend-results`, `testcase-playwright-results` or `testcase-result-summary`, as `<name>/<artifact id>.zip` files of at most 50 MiB (across every page of the artifact list; since re-runs can keep one per attempt, it skips artifacts created before this attempt started and takes the oldest five per name by creation time, since artifact IDs do not follow it, so a later re-run of the writer for an old attempt still finds that attempt's artifacts; for a job that this attempt kept from an earlier attempt it takes only the newest artifact created while that job ran), and never extracts them. A download that still fails after three retries stops the job before any row is written, so re-running the writer can record the full row. A re-run of the writer for an old attempt can also download a newer attempt's artifacts, which it then skips; a failed download among them still stops the job, and the writer can be re-run again. `workflow.py run-history <dir>` reads at most ten `results.json` members of each zip (at most 2 MB each) and builds one row per workbook: backend and live-contract count for API, frontend and Playwright for Screen.
+
+- Event fields come from `AGRIVISION_RUN_RUN_ID`, `_RUN_ATTEMPT`, `_HEAD_SHA`, `_CONCLUSION`, `_EVENT`, `_HEAD_BRANCH`, `_PR_NUMBER` and `_STARTED_AT`. `AGRIVISION_RUN_JOBS_FILE` and `AGRIVISION_RUN_ARTIFACTS_FILE` name the tab-separated lists of this attempt's jobs and the run's artifacts that the workflow reads from the GitHub API; without them no earlier result counts. Without `--write` the command only prints the rows. `--write` also needs `AGRIVISION_WRITE_SHEETS=true` and credentials. The workflow passes `--write` only when the repository variable `AGRIVISION_WRITE_RUN_HISTORY` is `true`.
+- Each workbook needs a `Run History` tab created by hand with this header in row 1: `Time (UTC) | Source | SHA | Run ID | Attempt | Conclusion | Passed | Failed | Blocked | Failed IDs | Missing IDs | Notes`. The writer fails if the tab or header is missing and never creates them.
+- A `(Run ID, Attempt)` key is written once per workbook; a new attempt adds a row. Rows use RAW input, so artifact text never becomes a formula. Only runs that conclude `success`, `failure` or `timed_out` get a row; for any other conclusion (`cancelled`, `action_required` while a fork pull request waits for approval, `skipped`, `stale`, `startup_failure`, `neutral`) the workflow downloads nothing and the writer only prints why it skipped. An approved run keeps its run ID and attempt, so an early row would block the real one.
+- Results with another run ID or attempt are not counted and are named in `Notes`, together with missing, oversized or malformed artifacts and skipped invalid entries. The exception is a partial re-run (for example **Re-run failed jobs**): GitHub keeps the jobs it does not repeat, lists them under the new attempt with their old start and end times, and the testcase gate counts their old artifacts. The writer then counts the artifact such a job uploaded while it ran (created between its start and end time) and notes `counted from attempt N (job not re-run)`. Without a matching result summary, `Missing IDs` reads `Unknown: no result summary`; the writer never infers missing IDs or `Passed`.
+- With a matching summary, the writer uses its expected IDs and their workbooks: `Missing IDs` are expected IDs without a result in the artifacts the writer read, and an expected ID that did not pass is listed in `Failed IDs`, like in the validator. A result for an ID that the summary assigns to the other workbook is counted there and named in `Notes`. A summary whose `expected` names a workbook other than `api`, `screen` or `""` (unknown to the validator) is not used. An expected ID with workbook `""` and no result is listed in both rows as `unknown workbook: <ID>`, so neither row looks complete. When `exact_ids` is true (the validator ran with `--expected-cases`), results for IDs outside `expected` are not counted, like in the validator, and are named in `Notes`; when it is false (no `--expected-cases`), they are still counted.
+- The writer and the result summary read entries the same way: an entry counts only if `validate_results.py` would accept it on its own (string `id`, `status` and non-empty `execution`, trimmed, allowed status), IDs that cannot be encoded as UTF-8 are skipped, and an ID reported twice keeps the worse status. If the summary file cannot be written, the validator prints a warning and keeps its exit code.
+- Every text cell goes through `redact_sensitive()` (Bearer tokens, JWTs, passwords in connection strings, token keys quoted as in JSON and the other shared patterns) before the final cut; `Notes` holds at most 400 characters, other text cells at most 5,000. The patterns scan in linear time, so the whole text is redacted even when an artifact string is long.
+- Two writers that re-run the same key at the same moment can both append; the next read reports `WARNING: N rows share this key` in the job summary.
 
 The browser registry uses `E2E-*` IDs. The live report uses `LIVE-*` IDs and the same Playwright outcome schema. CI still imports the browser report and checks the real health and guest prediction adapters.

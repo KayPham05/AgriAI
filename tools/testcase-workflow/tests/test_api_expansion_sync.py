@@ -84,11 +84,10 @@ class ApiSheetSyncTests(ApiSheetAssertions, unittest.TestCase):
                         saves.assert_not_called()
 
                     self.assertEqual(Counter(sid for sid, kind, _ in gets if kind == "metadata"),
-                                     dict.fromkeys((harness.api_sid, harness.vp_sid, harness.screen_sid), 1))
-                    self.assertFalse([kind for _, kind, _ in gets if any(r in kind for r in ("!A13:M14", "!A13:K14", "!A1:G2"))])
-                    self.assertNotIn((harness.vp_sid, "locale"), {(sid, kind) for sid, kind, _ in gets})
+                                     dict.fromkeys((harness.api_sid, harness.screen_sid), 1))
+                    self.assertFalse([kind for _, kind, _ in gets if any(r in kind for r in ("!A13:M14", "!A13:K14"))])
                     self.assertEqual(sum(sid == harness.api_sid and kind == "values:batchGet" for sid, kind, _ in gets), 1)
-                    self.assertLessEqual(len(gets), 14, gets)
+                    self.assertLessEqual(len(gets), 11, gets)
                     rows = self._verify_contract_sheet(harness, ci_by_id)
                     self.assertEqual(api_book["Report bug"][4][1], old_tab)
                     self.assertEqual(rows["API-QA-01"][3], "Reviewed manually")

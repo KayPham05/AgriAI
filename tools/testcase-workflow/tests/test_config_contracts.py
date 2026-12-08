@@ -9,10 +9,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tcworkflow.registry.loader import load_cases, normalize_tab_name
+from tcworkflow.sheets.run_history import ARTIFACT_JOB, ARTIFACT_WORKBOOK, RECORDED_CONCLUSIONS, SUMMARY_ARTIFACT
 from tests.helpers import REPO_ROOT as ROOT, WORKFLOW_DIR
 from tests.helpers.csharp_selector import _validate_dotnet_selector_in_source
 
-REQUIRED_CASE_FILES = {"api.json", "screen.json", "viewpoint.json"}
+REQUIRED_CASE_FILES = {"api.json", "screen.json"}
 ALLOWED_CASE_FILES = REQUIRED_CASE_FILES | {
     "api_catalog_content.json", "api_health.json", "api_identity.json", "api_prediction.json",
 }
@@ -27,7 +28,6 @@ BANNED_NAME_ALL_RE = re.compile(
 BANNED_NAME_CASES_TESTS_RE = re.compile(r"(?i)(_split(?:$|[_.-])|_batch(?:$|[_.-]))")
 TAB_PATTERNS = {
     ("api", None): re.compile(r"^API-[A-Z0-9-]+-\d{2} (?:GET|POST|PUT|PATCH|DELETE) /\S+$"),
-    ("viewpoint", None): re.compile(r"^VP-[A-Z0-9-]+-\d{2} .+$"),
     ("screen", "vitest"): re.compile(r"^WEB-[A-Z0-9-]+-\d{2} .+$"),
     ("screen", "playwright"): re.compile(r"^WEB-E2E-[A-Z0-9-]+$"),
 }
@@ -122,6 +122,7 @@ class ConfigContractTests(unittest.TestCase):
     def test_case_metadata_sources_exist(self):
         cases = load_cases()
         for case in cases:
+            self.assertFalse({"viewpoint", "viewpoint_refs"} & case.keys(), f"Retired metadata: {case['id']}")
             source = case.get("source_test")
             if source:
                 self.assertTrue((ROOT / source).is_file(), f"missing source_test for {case['id']}: {source}")
@@ -226,6 +227,68 @@ class ConfigContractTests(unittest.TestCase):
         self.assertIn("success() && github.ref == 'refs/heads/main' &&", sheets)
         self.assertRegex(sheets, r"- name: Verify current main revision\n\s+run:")
 
+    def test_run_history_writer_uses_workflow_run_with_least_privilege(self):
+        workflow = (ROOT / ".github/workflows/testcase-run-history.yml").read_text(encoding="utf-8")
+        tested = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")
+        self.assertTrue(tested.startswith("name: Testcase workflow\n"))
+        self.assertIn('on:\n  workflow_run:\n    workflows: ["Testcase workflow"]\n    types: [completed]\n', workflow)
+        self.assertIn("\npermissions:\n  actions: read\n  contents: read\n\njobs:\n", workflow)
+        for forbidden in ("pull_request_target", "concurrency", "write-all", ": write", "ref:"):
+            self.assertNotIn(forbidden, workflow)
+        self.assertIn("vars.AGRIVISION_WRITE_RUN_HISTORY == 'true'", workflow)
+        # Runs the writer skips download nothing and never decode the key, so they cannot fail first.
+        recorded = re.findall(r"contains\(fromJSON\('(\[[^']*\])'\), github\.event\.workflow_run\.conclusion\)", workflow)
+        self.assertEqual(len(recorded), 2, "RECORDED and WRITE_ENABLED must both use the writer's list")
+        self.assertEqual([sorted(json.loads(item)) for item in recorded], [sorted(RECORDED_CONCLUSIONS)] * 2)
+        self.assertIn("WRITE_ENABLED: ${{ vars.AGRIVISION_WRITE_RUN_HISTORY == 'true' && contains(", workflow)
+        self.assertRegex(workflow, r"- name: Download result artifacts of the finished run\n\s+if: \$\{\{ env\.RECORDED == 'true' \}\}\n")
+        self.assertNotIn("!= 'cancelled'", workflow)
+        self.assertIn("RUN_ID: ${{ github.event.workflow_run.id }}", workflow)
+        self.assertNotIn("download-artifact", workflow, "Download zips without extracting them")
+        for name in [*ARTIFACT_WORKBOOK, SUMMARY_ARTIFACT]:
+            self.assertRegex(workflow, rf"[ (\[]{re.escape(name)}[ )\]\n]")
+            self.assertRegex(tested, rf"(?m)^\s+name: {re.escape(name)}$")
+        script = workflow.split("- name: Append Run History rows", 1)[1].split("run: |", 1)[1].split("- name:", 1)[0]
+        self.assertIn("workflow.py run-history", script)
+        self.assertNotIn("${{", script, "Pass event fields through env, never inline them into the script")
+        download = workflow.split("- name: Download result artifacts", 1)[1].split("- name:", 1)[0]
+        self.assertIn("gh api --paginate", download, "Read every page of artifacts")
+        self.assertIn("--retry 3 --retry-all-errors", download)
+        # A re-run of the writer for an old attempt must still reach that attempt's artifacts.
+        self.assertIn("ATTEMPT_STARTED_AT: ${{ github.event.workflow_run.run_started_at }}", download)
+        self.assertIn("(.created_at // \"\") < $ENV.ATTEMPT_STARTED_AT", download)
+        # Oldest first by creation time, then ID: artifact IDs do not follow creation time.
+        self.assertIn("sort -t $'\\t' -k4,4 -k2,2n \"$RUNNER_TEMP/artifacts.tsv\"", download)
+        self.assertRegex(download, r'::error::[^\n]*exit 1; \}', "A failed download must stop before any row is written")
+        # Jobs a partial re-run kept: the shell map, the writer and the tested workflow name the same jobs.
+        self.assertEqual(set(ARTIFACT_JOB), {*ARTIFACT_WORKBOOK, SUMMARY_ARTIFACT})
+        for name, job in ARTIFACT_JOB.items():
+            self.assertIn(f"[{name}]={job}", download)
+            self.assertRegex(tested, rf"(?m)^  {re.escape(job)}:$")
+        self.assertIn('"repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100"', download)
+        self.assertIn("RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}", download)
+        for variable, path in (("JOBS", "run-jobs.tsv"), ("ARTIFACTS", "artifacts.tsv")):
+            self.assertIn(f"AGRIVISION_RUN_{variable}_FILE: ${{{{ runner.temp }}}}/{path}", workflow)
+            self.assertIn(f'> "$RUNNER_TEMP/{path}"', download)
+        self.assertIn("--summary-out .cache/result-summary/result-summary.json", tested)
+        downloads = re.findall(r"uses: actions/download-artifact@v4\n\s+with:\n(?:\s+#[^\n]*\n)*\s+pattern: ([^\n]+)\n", tested)
+        self.assertEqual(downloads, ["testcase-*-results", "testcase-*-results"], "The optional summary must not block the gate or publish")
+        self.assertEqual(tested.count("uses: actions/download-artifact@v4"), 2)
+        self.assertRegex(tested, r"- name: Validate result artifacts\n(\s+#[^\n]*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}\n")
+        self.assertRegex(
+            tested, r"- name: Upload result summary for Run History\n(\s+#[^\n]*\n)*\s+continue-on-error: true\n",
+            "A failed Run History upload must not block testcase-gate",
+        )
+        self.assertRegex(tested, r"if: \$\{\{ always\(\) \}\}\n\s+uses: actions/upload-artifact@v4\n\s+with:\n\s+name: testcase-result-summary")
+
+    def test_service_account_secret_only_reaches_testcase_sheets_jobs(self):
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            jobs = re.split(r"(?m)^  (?=[\w-]+:\n)", path.read_text(encoding="utf-8").split("\njobs:\n", 1)[-1])
+            for job in jobs:
+                if "secrets.GCP_SA_KEY_BASE64" in job:
+                    with self.subTest(workflow=path.name, job=job.split(":", 1)[0]):
+                        self.assertRegex(job, r"(?m)^    environment: testcase-sheets$")
+
     def test_ci_only_cancels_older_testcase_runs_for_the_same_pr(self):
         workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")
         self.assertIn("group: testcase-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}", workflow)
@@ -243,7 +306,7 @@ class ConfigContractTests(unittest.TestCase):
         cases = load_cases()
         naming_rules = json.loads((ROOT / "tools" / "testcase-workflow" / "config" / "naming-rules.json").read_text(encoding="utf-8"))
         reserved_tabs = {normalize_tab_name(name).casefold() for name in naming_rules["reserved_tabs"]}
-        self.assertTrue({"manual e2e", "_agrivision sync state"} <= reserved_tabs)
+        self.assertTrue({"manual e2e", "_agrivision sync state", "bug list", "run history"} <= reserved_tabs)
         self.assertEqual(naming_rules.get("screen_e2e"), "WEB-E2E-<AREA>")
         placeholders = {"System under test is available", "Configured fixture/input", "Execute configured testcase"}
 
@@ -393,7 +456,6 @@ class ConfigContractTests(unittest.TestCase):
                 "config/state.lock": "",
                 "config/cases/api.json": '{"cases": [{"id": "API-1", "kind": "api"}]}',
                 "config/cases/screen.json": '{"cases": [{"id": "WEB-1", "kind": "screen"}]}',
-                "config/cases/viewpoint.json": '{"cases": []}',
                 "tcworkflow/sheets/batching.py": "# technical module name is allowed\n",
                 "tests/helpers/__init__.py": "",
             }.items():
@@ -403,6 +465,7 @@ class ConfigContractTests(unittest.TestCase):
             self.test_strict_allowlists_and_single_kind_shards()
 
             violations = [
+                ("config/cases/viewpoint.json", '{"cases": []}', "Unlisted case JSON"),
                 ("config/cases/api_misc.json", '{"cases": []}', "Unlisted case JSON"),
                 ("config/extra.json", "{}", "Unexpected entries in config/"),
                 ("tests/helpers/new_baseline.json", "{}", "Disallowed helper JSON"),

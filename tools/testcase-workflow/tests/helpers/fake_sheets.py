@@ -162,10 +162,23 @@ class InMemorySheetsClient:
             for entry in (body or {}).get("data", []):
                 self._apply_range(sid, entry["range"], entry["values"])
             return {"totalUpdatedRanges": len((body or {}).get("data", []))}
+        if method == "POST" and ":append?" in url:
+            return self._append(sid, url, (body or {}).get("values", []))
         if method == "POST" and url.endswith(":clear"):
             self._clear_range(sid, unquote(url.split("/values/", 1)[1].removesuffix(":clear")))
         return {}
 
+
+    def _append(self, sid: str, url: str, rows: list[list[Any]]) -> dict[str, Any]:
+        """Insert rows after the last non-empty row, like values.append with INSERT_ROWS."""
+        tab, *_ = parse_a1(unquote(url.split("/values/", 1)[1].split(":append?", 1)[0]))
+        grid = self.books[sid][tab]
+        end = max((i + 1 for i, row in enumerate(grid) if any(str(cell).strip() for cell in row)), default=0)
+        self._record_if_manual_touched(sid, tab, end + 1, end + max(len(rows), 1), f"append({tab})")
+        grid[end:end] = deepcopy(rows)
+        mode = parse_qs(urlsplit(url).query).get("valueInputOption", [""])[0]
+        self.__dict__.setdefault("append_log", []).append((sid, tab, deepcopy(rows), mode))
+        return {"updates": {"updatedRows": len(rows)}}
 
     def make_client(self) -> SheetsClient:
         client = SheetsClient(access_token="test")

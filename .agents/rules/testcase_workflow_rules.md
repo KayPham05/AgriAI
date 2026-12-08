@@ -1,6 +1,6 @@
 # Testcase Workflow Rules (`tools/testcase-workflow/`)
 
-Operational rules for coding and managing testcases across `api`, `viewpoint`, and `screen` in `tools/testcase-workflow/`.
+Operational rules for coding and managing `api` and `screen` testcases in `tools/testcase-workflow/`.
 Read alongside [directory_structure.md](directory_structure.md) (§5 layout, dependency direction, line budgets),
 [project_rules.md](project_rules.md) (Git/Jira/task logs), and [TESTING.md](../../TESTING.md) (§6 `api_manifest.json`, §9 auto/manual E2E).
 
@@ -9,7 +9,7 @@ Read alongside [directory_structure.md](directory_structure.md) (§5 layout, dep
 ## 1. Scope & Non-Duplication
 
 - Layout, dependency direction, and line-size budgets are authoritative in `directory_structure.md` §5 — do not restate or weaken them here.
-- This file governs **strict file allowlists & anti-sprawl gates**, **sheet-type CRUD (`api`, `viewpoint`, `screen`)**, **`tcworkflow/` & `tests/` hygiene**, and **mandatory verification**.
+- This file governs **strict file allowlists & anti-sprawl gates**, **API and Screen testcase CRUD**, **`tcworkflow/` & `tests/` hygiene**, and **mandatory verification**.
 
 ---
 
@@ -22,7 +22,7 @@ Read alongside [directory_structure.md](directory_structure.md) (§5 layout, dep
 | `tools/` (top level) | Approved tool directories (`tools/<tool-name>/` per `directory_structure.md` §5.1) | Loose standalone scripts, ad-hoc helpers, unapproved sibling dirs |
 | `tools/testcase-workflow/` (root) | Thin CLIs (`workflow.py`, `validate_results.py`, `verify_publish_revision.py`), `README.md`, `requirements.txt` | Root `test_*.py`, one-off scripts, reports, caches, credentials |
 | `config/` | **Exact allowlist:** `runtime.json`, `sheets.json`, `test-groups.json`, `naming-rules.json`, `cases/` | Any other tracked file, runtime state/locks (`state.json`, `state.lock`, `sheets-sync.lock`), temp/backup JSONs, secrets |
-| `config/cases/` | **Required roots:** `api.json`, `screen.json`, `viewpoint.json`. **Allowed shards** (`REQUIRED <= actual <= ALLOWED`, enforced by `test_config_contracts.py`): `api_health.json`, `api_identity.json`, `api_prediction.json`, `api_catalog_content.json`. Each file holds a single `kind`. | Any unlisted `*.json`, task/PR/wave/ticket JSONs, backup/draft JSONs, duplicate IDs, Manual E2E cases |
+| `config/cases/` | **Required roots:** `api.json`, `screen.json`. **Allowed shards** (`REQUIRED <= actual <= ALLOWED`, enforced by `test_config_contracts.py`): `api_health.json`, `api_identity.json`, `api_prediction.json`, `api_catalog_content.json`. Each file holds a single `kind`. | Any unlisted `*.json`, task/PR/wave/ticket JSONs, backup/draft JSONs, duplicate IDs, retired Viewpoint cases and references, Manual E2E cases |
 | `tcworkflow/{registry,runners,sheets}/` | Cohesive runtime modules (`snake_case.py`) + `__init__.py` | Test code, CLI arg parsing, one-off migration scripts |
 | `tests/` | Subsystem-named `test_*.py` + `__init__.py` | Per-PR/per-wave `test_*_sync.py`, `<80`-line standalone regression files when owning suite `<450L` |
 | `tests/helpers/` | Shared Python test infrastructure (`>=2` callers or `>60L` reusable engine/parser) | Single-caller `make_<test>()` dumps and JSON files at any depth |
@@ -41,10 +41,10 @@ Name every new file by **permanent domain or subsystem concern**.
 1. **Routine testcase Add / Edit / Delete = 0 new files** in `tools/testcase-workflow/`. Update the owning allowlisted domain JSON in `config/cases/`, `config/test-groups.json` (when runner-grouped), the owning external test/manifest/doc, and existing contract/unit tests in place.
 2. **Use structural assertions.** Routine registry changes are verified through group membership, selector validity, metadata checks, distinct IDs, and `overlap = 0`. Keep the publication tests in `tests/test_api_expansion_sync.py` independent of live registry counts so routine CRUD can leave their fixtures alone.
 3. **Domain shard rules (`config/cases/*.json`):**
-   - **Single `kind` per file** (`api*.json`, `screen*.json`, `viewpoint*.json`).
+   - **Single `kind` per file** (`api*.json`, `screen*.json`).
    - **Tab placement:** Keep each new tab in one domain shard. Place new API cases in the canonical domain shard (`api_identity.json` for auth/admin/user-profile/change-password, `api_catalog_content.json` for catalog/knowledge/medicines/profiles, `api_prediction.json` for prediction/history/image/guest-save, `api_health.json` for health). This also applies to new cases on tabs that already have cases in `api.json`.
    - **Alphabetical load order:** `load_cases()` reads `sorted(config/cases/*.json)`. Moving an existing case across JSON shards while keeping `id` and `tab` identical does **not** trigger `[Moved]` on existing Sheets rows, but changes fresh-sheet tab/row insertion order and which case supplies `summary_name` / detail headers.
-   - **Deleting the last case in a file:** Deleting the last case of a **secondary domain shard** (`api_*.json`, future `screen_*.json`, `viewpoint_*.json`) MUST delete that empty file (allowed because `REQUIRED <= actual <= ALLOWED`; also prune it from `ALLOWED_CASE_FILES` if retiring the domain). Deleting the last case of a canonical kind root (`viewpoint.json`) may retain `{"cases": []}` so the root file stays discoverable.
+   - **Deleting the last case in a file:** Delete a secondary domain shard when its last case is removed. Prune its entry in `ALLOWED_CASE_FILES` when retiring the domain. Keep the canonical roots `api.json` and `screen.json`.
    - **Planned `screen.json` split (only when nearing 1,000L):** Keep `screen.json` unsplit until the next batch of screen cases approaches the `directory_structure.md` §5.2 hard limit; when splitting, split strictly by domain (`screen_vitest.json` + `screen_e2e_<area>.json`) and update `ALLOWED_CASE_FILES` — **and `REQUIRED_CASE_FILES` if removing the root `screen.json`** — with user approval. Never create `screen_follow_up.json` or PR-named shards.
 4. **Runtime, cache, lock, and credential hygiene:**
    - All runtime state and locks live in ignored `.cache/testcase-workflow/` (`state.json`, `state.lock`, `sheets-sync.lock`) and `$AGRIVISION_RESULT_DIR`.
@@ -52,19 +52,21 @@ Name every new file by **permanent domain or subsystem concern**.
 
 ---
 
-## 3. Sheet-Type CRUD Playbooks (`api`, `viewpoint`, `screen`)
+## 3. Sheet-Type CRUD Playbooks (`api`, `screen`)
 
-### Common Invariants (All 3 Sheet Types)
+### Common Invariants
 
 - **Stable IDs:** Never rename an existing `id` casually. Sheets sync has no rename identity — renaming executes as **DELETE old ID + ADD new ID** (archives/orphans the old row, resets status to `Not run`, breaks groups/docs/history).
 - **Protected & formatted tabs:**
-  - Never target any tab matching `config/naming-rules.json["reserved_tabs"]` (`Report`, `Report bug`, `Overview`, `Template`, `Template Mẫu`, `Manual E2E`, `_AgriVision Sync State`) after `normalize_tab_name` + case-folding.
+  - Never target any tab matching `config/naming-rules.json["reserved_tabs"]` (`Report`, `Report bug`, `Overview`, `Template`, `Template Mẫu`, `Manual E2E`, `_AgriVision Sync State`, `Bug List`, `Run History`) after `normalize_tab_name` + case-folding.
+  - `Bug List` is filled by hand from Jira; sync never writes it. `Run History` is append-only: `sync.py` never writes it. Only `workflow.py run-history` (`tcworkflow/sheets/run_history.py`, run by `.github/workflows/testcase-run-history.yml`) may append rows, once per `(Run ID, Attempt)` with RAW input; it never creates the tab or header and fails if either is missing.
   - `tcworkflow/sheets/sync.py` blocks reserved tabs at runtime across **all three sources** — active registry (`cases`), `previous_cases` (`snapshot["cases"]` / local `state["cases"]` / git), and `pending_cases` (`snapshot["pending"]`) — **before the first Sheets write** (preventing both destination writes and archive writes to protected tabs like `Manual E2E`).
-  - Keep tab names `<= 100` chars (`normalize_tab_name` truncates with a SHA1 suffix above 100) and match the enforced `(kind, runner)` tab pattern (`API-*`, `VP-*`, `WEB-*` / `WEB-E2E-*`).
+  - Keep tab names `<= 100` chars (`normalize_tab_name` truncates with a SHA1 suffix above 100) and match the enforced `(kind, runner)` tab pattern (`API-*`, `WEB-*` / `WEB-E2E-*`).
   - Every case sharing a `tab` **MUST** have the exact same `summary_name` (the first loaded case wins).
 - **Read-only infrastructure configs:** Do not modify `config/sheets.json`, `config/runtime.json`, or `config/naming-rules.json` for routine testcase CRUD.
-- **Non-destructive Sheets sync:** Sync never calls `deleteSheet` or `deleteDimension` (legacy and Manual E2E tabs/rows are preserved). Live writes require explicit authorization, `AGRIVISION_WRITE_SHEETS=true`, and `--sheets`; never run local `sync --sheets` concurrently with CI `sheets-sync` on `main`.
-- **Cross-workbook WAL:** Hidden tab `_AgriVision Sync State` lives **only in the `api` spreadsheet** and tracks all 3 kinds (`api`, `viewpoint`, `screen`).
+- **Non-destructive Sheets sync:** Sync never calls `deleteSheet` or `deleteDimension` (legacy and Manual E2E tabs/rows are preserved). Live writes require explicit authorization, `AGRIVISION_WRITE_SHEETS=true`, and `--sheets` (`run-history --write` for `Run History`); never run local `sync --sheets` concurrently with CI `sheets-sync` on `main`.
+- **Cross-workbook WAL:** Hidden tab `_AgriVision Sync State` in the API spreadsheet tracks API and Screen.
+- **Retired Viewpoint:** Read legacy Viewpoint entries from Git or sync state only to report retirement. A successful publish removes those entries from the active snapshot and marks them `Deprecated` in local result state. The former workbook stays outside the sync target list.
 
 ---
 
@@ -95,34 +97,7 @@ Name every new file by **permanent domain or subsystem concern**.
 
 ---
 
-### 3.2. `viewpoint` (`config/cases/viewpoint.json` → Viewpoint Spreadsheet, summary `Overview`)
-
-**Ownership & runner split:**
-- Lives in `config/cases/viewpoint.json` (split by domain `viewpoint_<domain>.json` only with allowlist approval if nearing size budget).
-- **No `runner`** (omit `runner`), `execution: "N/A"`. **NEVER** add viewpoint IDs to `config/test-groups.json`; `validate_results.py --expected-cases` skips non-runner cases, and `workflow.py run-case <VP-ID>` raises `RuntimeError`.
-
-**ADD:**
-1. Verify `source_test` exists (e.g., `docs/notes/agri_test_viewpoints.md`).
-2. Add the case to `config/cases/viewpoint.json`: unique `VP-*` `id`, `kind: "viewpoint"`, `tab` (`VP-<AREA>-<NN> <AreaName>`), `summary_name`, `name`, `expected`, `status`, `execution: "N/A"`, `source_test`, `requirement`.
-   - **Silent-default hazard:** Explicitly set `system`, `major`, `middle`, `minor`, and `confirmation` for any non-Prediction viewpoint (`rows.py` otherwise silently defaults `system` → `"AgriVision AI"`, `major` → `"Prediction"`, `middle` → `"Upload ảnh"`, `minor`/`confirmation` → `expected`).
-   - **Col-`G` regex hazard:** `viewpoint_table` matches `id` in col `G` (`ghi chú`) via word-boundary regex (`_matches_case_id`); never include another viewpoint's ID token in col `G` notes.
-3. Verify the case with `tests/test_config_contracts.py`.
-4. **Sheets behavior:** Duplicates `Template` if new tab, writes `A:G` with `raw=True`, appends row to `Overview` (`summary_mode: "list"`) with `#gid` link and aggregated status.
-
-**EDIT:**
-- *Fields (same `id` & `tab`):* Edit in place. Sheets uses strict cell-level `raw=True` updates only where sheet values match the prior snapshot; `id`, `no`, formulas, manual edits, and populated `Overview` col `C` (`Screen`) are never overwritten.
-- *Tab move (same `id`):* Destination row is written and old detail row's ID is prefixed with `[Moved] `, **but `Overview` does NOT remove the old tab's row** — record manual `Overview` cleanup if moving a viewpoint tab.
-
-**DELETE:**
-1. Remove the case from `config/cases/viewpoint.json` (keep `{"cases": []}` if it was the last case in canonical `viewpoint.json`). Check `api`/`screen` `viewpoint` cross-references.
-2. Verify the remaining cases with `tests/test_config_contracts.py`.
-3. **CRITICAL Sheets behavior:** `tcworkflow/sheets/sync.py` **explicitly skips** archiving deleted `viewpoint_table` detail rows (the deleted detail row remains untouched on Sheets, while `_AgriVision Sync State` and local `state.json` drop/deprecate it). On `Overview` (`summary.py:393-426`):
-   - If the tab **still has other active viewpoint cases**, `Overview` recalculates that tab's `status` and `remarks` from the remaining active cases.
-   - If the tab has **no remaining active cases**, the stale `Overview` row is **not** removed — document required manual `Overview` + detail-row cleanup in the task log/handoff.
-
----
-
-### 3.3. `screen` (`config/cases/screen.json` → Screen Spreadsheet, summary `Report`)
+### 3.2. `screen` (`config/cases/screen.json` → Screen Spreadsheet, summary `Report`)
 
 **Ownership, tab formats & strict `overlap = 0` with Manual E2E:**
 - **`runner: "vitest"`** (`WEB-*`, grouped in `groups.screen`): tab format `WEB-<AREA>-<NN> <ScreenName>`.
@@ -174,12 +149,12 @@ Name every new file by **permanent domain or subsystem concern**.
 |---|---|---|
 | Root layout, Python caps, `config/cases/*.json <= 1,000L`, stdlib registry, `runners ↛ sheets` | **Python `workflow-smoke`** (`test_config_contracts.py`, `test_registry_loader.py`) | Also keep `sheets ↛ runners` and `tcworkflow ↛ CLI/tests` |
 | **Strict Allowlist** for `config/` and case shards, no JSON under `tests/helpers/`, banned PR/wave filenames across `{config/cases,tcworkflow,tests}/`, single-`kind` per file | **Python `workflow-smoke`** (`test_config_contracts.py`) | Update `ALLOWED_CASE_FILES` (and `REQUIRED_CASE_FILES` if replacing a root) only with explicit user approval |
-| Reserved tabs (incl. `Manual E2E` & `_AgriVision Sync State`, normalized/case-insensitive) | **Runtime `sync.py`** (active registry, `snapshot["cases"]`/state, `snapshot["pending"]`) **+ Python `workflow-smoke`** | Keep `WEB-DIAG-01 Diagnosis` template tab intact |
-| `(kind, runner)` tab naming patterns (`API-*`, `VP-*`, `WEB-*`, `WEB-E2E-*`) | **Python `workflow-smoke`** (`test_config_contracts.py`) | Keep `naming-rules.json` aligned when introducing a new tab format |
+| Reserved tabs (incl. `Manual E2E`, `_AgriVision Sync State`, `Bug List` & `Run History`, normalized/case-insensitive) | **Runtime `sync.py`** (active registry, `snapshot["cases"]`/state, `snapshot["pending"]`) **+ Python `workflow-smoke`** | Keep `WEB-DIAG-01 Diagnosis` template tab intact |
+| `(kind, runner)` tab naming patterns (`API-*`, `WEB-*`, `WEB-E2E-*`) | **Python `workflow-smoke`** (`test_config_contracts.py`) | Keep `naming-rules.json` aligned when introducing a new tab format |
 | `groups.api == dotnet`, unique C# selectors and static `[InlineData]` counts, Playwright registry/group/specification/source bijection, `overlap = 0`, Vitest group parity and source path coverage | **Python `workflow-smoke`** (`test_config_contracts.py`) | Verify result counts at runtime for theories backed by dynamic data |
 | `api_manifest.json` ↔ `[Trait("ApiCase")]` parity & runtime controller routes | **`.NET ApiTests`** (`ApiManifestMappingTests` no-Docker; `ApiManifestTests` **requires Docker**) | Never delete a route entry in `api_manifest.json` while the controller endpoint exists |
 | API strings and consistent `summary_name` per workbook tab | **Python `workflow-smoke`** (`test_config_contracts.py`) | Use `"None"` for missing parameters in new cases |
-| `viewpoint` detail fields and empty-tab `Overview` cleanup | **Manual / review** | Set explicit `viewpoint` columns and document manual cleanup when a tab loses its last case |
+| Retirement of legacy Viewpoint entries from Git, the published snapshot and the pending journal | **Python `workflow-smoke`** (`test_registry_loader.py`, `test_sheets_sync.py`) | Treat the former workbook as historical evidence |
 
 ---
 
