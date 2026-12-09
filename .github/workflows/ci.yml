@@ -153,17 +153,21 @@ jobs:
             -c "SELECT (SELECT count(*) FROM plants), (SELECT count(*) FROM diseases), (SELECT count(*) FROM plant_diseases), (SELECT count(*) FROM medicines), (SELECT count(*) FROM agricultural_profiles), (SELECT count(*) FROM predictions), (SELECT count(*) FROM knowledge_documents WHERE is_active OR is_public), (SELECT count(*) FROM users WHERE is_active);" \
             | tee .cache/postman/db-post-teardown.txt
           test "$(cat .cache/postman/db-post-teardown.txt)" = "1|10|10|0|0|0|0|1"
-          # Real API/PostgreSQL crash recovery; no R2 or interactive OTP/OAuth coverage is implied.
+          active_sessions=$(docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A -c "SELECT count(*) FROM user_sessions WHERE revoked_at IS NULL AND expires_at > now();")
+          test "$active_sessions" = "0"
+          # Real API/PostgreSQL recovery with a profile and DB-seeded image-free prediction; not R2 acceptance.
           NODE_PATH="$(npm root --global)" \
             POSTMAN_BASE_URL=http://127.0.0.1:5080 \
             POSTMAN_ADMIN_EMAIL="$CI_ADMIN_EMAIL" POSTMAN_ADMIN_PASSWORD="$CI_ADMIN_PASSWORD" \
-            POSTMAN_USER_PASSWORD="$CI_USER_PASSWORD" \
+            POSTMAN_USER_PASSWORD="$CI_USER_PASSWORD" POSTMAN_RECOVERY_SEED_DB=true \
             node postman/scripts/verify-recovery.cjs | tee .cache/postman/recovery.txt
           docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
             psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A \
             -c "SELECT (SELECT count(*) FROM plants), (SELECT count(*) FROM diseases), (SELECT count(*) FROM plant_diseases), (SELECT count(*) FROM medicines), (SELECT count(*) FROM agricultural_profiles), (SELECT count(*) FROM predictions), (SELECT count(*) FROM knowledge_documents WHERE is_active OR is_public), (SELECT count(*) FROM users WHERE is_active);" \
             | tee .cache/postman/db-post-recovery.txt
           test "$(cat .cache/postman/db-post-recovery.txt)" = "1|10|10|0|0|0|0|1"
+          active_sessions=$(docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A -c "SELECT count(*) FROM user_sessions WHERE revoked_at IS NULL AND expires_at > now();")
+          test "$active_sessions" = "0"
           tomato='frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg'
           outside='frontend/src/assets/banner-leaves/rice-leaf-cutout.png'
           curl --fail --silent --show-error --max-time 60 \

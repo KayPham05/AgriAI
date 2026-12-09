@@ -333,6 +333,10 @@ function makePmMock({ initialVars = {}, statusCode = 200, body = null, collectTe
       sentRequests.push(req);
       if (typeof sendRequestHandler === 'function') {
         sendRequestHandler(req, cb);
+      } else if (req.url.endsWith('/api/auth/logout')) {
+        cb(null, { code: 204 });
+      } else if (req.url.endsWith('/api/auth/me')) {
+        cb(null, { code: 401 });
       }
     },
     response: {
@@ -375,6 +379,10 @@ function runScript(entry, listen, mockOpts) {
   const code = getScript(entry, listen);
   assert.ok(code !== null, `Missing ${listen} script on "${entry.item.name}"`);
   const mock = makePmMock(mockOpts);
+  mock.pm.request = structuredClone(entry.item.request);
+  if (mock.pm.request.body?.mode === 'raw') {
+    mock.pm.request.body.update = raw => { mock.pm.request.body.raw = raw; };
+  }
   try {
     new Function('pm', code)(mock.pm);
   } catch (e) {
@@ -394,6 +402,18 @@ const UUID_2 = '22222222-2222-2222-2222-222222222222';
 const UUID_3 = '33333333-3333-3333-3333-333333333333';
 const UUID_4 = '44444444-4444-4444-4444-444444444444';
 const UUID_9 = '99999999-9999-9999-9999-999999999999';
+
+// Literal request contracts from LinkPlantDiseaseRequest / PlantDiseaseAvailabilityRequest /
+// AssignMedicineUseRequest. Parsing a template alone cannot catch a renamed property.
+for (const entry of flatItems) {
+  const route = entry.normalizedPath;
+  let keys;
+  if (entry.method === 'POST' && route === '/api/admin/plant-diseases') keys = ['diseaseId', 'plantId'];
+  if (entry.method === 'PUT' && route === '/api/admin/plant-diseases/{param}/availability') keys = ['isActive'];
+  if (entry.method === 'PUT' && route === '/api/admin/medicines/{param}/uses/{param}') keys = ['labelDirections'];
+  if (keys) assert.deepEqual(Object.keys(JSON.parse(entry.item.request.body.raw)).sort(), keys,
+    `${entry.item.name}: request properties must match backend DTO`);
+}
 
 // A 200 status cannot hide an invalid list body (including JSON null and scalars).
 for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /api/predictions']) {
@@ -424,9 +444,9 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
       { id: UUID_1, userEmail: 'postman_recover-me@example.com', status: 'Available' },
       { id: UUID_2, userEmail: 'standalone_another-run@example.com', status: 'Available' },
     ], pageNumber: 1, pageSize: 100, totalCount: 2 },
-    sendRequestHandler: (req, cb) => cb(null, { code: 204 }),
+    sendRequestHandler: (req, cb) => cb(null, { code: req.method === 'DELETE' ? 204 : 404 }),
   });
-  assert.deepEqual(imageResult.sentRequests.map(req => req.url), [`http://localhost:5080/api/admin/images/${UUID_1}`]);
+  assert.deepEqual(imageResult.sentRequests.map(req => req.url), [`http://localhost:5080/api/admin/images/${UUID_1}`, `http://localhost:5080/api/admin/images/${UUID_1}/content`]);
   for (const brokenStage of [null, ...stages]) {
     let vars = { ...initialVars };
     for (const entry of stages) {
@@ -466,6 +486,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   const run1 = runScript(adminLogin, 'prerequest', {
     initialVars: {
       fixtureRunId: 'old-run',
+      teardownCompletedRunId: 'old-run',
       auth_token: 'old-user-tok',
       userId: UUID_9,
       userSessionRunId: 'old-run',
@@ -1005,7 +1026,10 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   const adminLogin = findOne((e) => e.item.name === 'POST /api/auth/login (Admin)', 'POST /api/auth/login (Admin)');
   const abortedNext = runScript(adminLogin, 'prerequest', {
     initialVars: { fixtureRunId: 'run-aborted-1', teardownCompletedRunId: '', plantId: UUID_1 },
+    collectTestFailures: true,
   });
+  assert.equal(abortedNext.wasSkipped(), true);
+  assert.equal(abortedNext.envStore.get('plantId'), UUID_1, 'Interrupted run retains IDs for owner recovery');
   assert.equal(abortedNext.envStore.get('lastAbortedRunId'), 'run-aborted-1', 'Admin login must record lastAbortedRunId when previous run stopped before teardown');
   assert.ok(idx('POST /api/auth/login (Admin - Orphan Sweep)') < idx('POST /api/auth/two-factor/login (Admin - Orphan Sweep)'));
   assert.ok(idx('POST /api/auth/two-factor/login (Admin - Orphan Sweep)') < idx('GET /api/admin/medicines (Sweep Orphan Medicines)'));
@@ -1042,8 +1066,8 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   assert.equal(admin2fa400.getNextRequest(), null);
   assert.equal(admin2fa400.envStore.get('adminTwoFactorLoginChallengeId'), '', 'Admin 2FA failure must clear bad challengeId');
   assert.equal(admin2fa400.envStore.get('verificationCode'), '', 'Admin 2FA failure must clear bad OTP');
-  const nextAfter400 = runScript(adminLogin, 'prerequest', { initialVars: Object.fromEntries(admin2fa400.envStore) });
-  assert.equal(nextAfter400.wasSkipped(), false, 'Next run after Admin 2FA 400 must start fresh login, not skip');
+  const nextAfter400 = runScript(adminLogin, 'prerequest', { initialVars: Object.fromEntries(admin2fa400.envStore), collectTestFailures: true });
+  assert.equal(nextAfter400.wasSkipped(), true, 'An incomplete run must be recovered before resetting state');
 
   // Partial teardown failure (e.g., medicineId still set) must NOT mark teardownCompletedRunId, so next run records lastAbortedRunId!
   const permPlantVerify = findOne((e) => e.item.name === 'GET /api/plants/{{plantId}} (Verify Permanently Deleted as Admin)', 'Verify plant deleted');
@@ -1055,7 +1079,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   assert.equal(partialTeardown.envStore.get('teardownCompletedRunId') || '', '', 'Partial teardown must NOT set teardownCompletedRunId');
   assert.equal(partialTeardown.wasNextRequestSet(), true, 'End of Folder 10 must stop default Run Collection via setNextRequest(null)');
   assert.equal(partialTeardown.getNextRequest(), null);
-  const nextAfterPartial = runScript(adminLogin, 'prerequest', { initialVars: Object.fromEntries(partialTeardown.envStore) });
+  const nextAfterPartial = runScript(adminLogin, 'prerequest', { initialVars: Object.fromEntries(partialTeardown.envStore), collectTestFailures: true });
   assert.equal(nextAfterPartial.envStore.get('lastAbortedRunId'), 'run-partial', 'Next run must record lastAbortedRunId after partial teardown');
 
   // A few successful cleanup steps and empty IDs cannot certify the omitted steps.
@@ -1103,6 +1127,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   const standaloneResume = runScript(standaloneReg, 'prerequest', {
     initialVars: {
       fixtureRunId: 'run-S1',
+      standaloneRunId: 'run-S1',
       targetUserRunId: 'run-S1',
       userTwoFactorLoginChallengeId: UUID_3,
       verificationCode: '48291037',
@@ -1116,7 +1141,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   // New regression coverage: every interactive OTP boundary must stop safely and resume at the blocked step.
   const configuredEmail = 'configured-standalone@example.com';
   const standaloneConfigured = runScript(standaloneReg, 'prerequest', {
-    initialVars: { fixtureRunId: 'run-S2', login_email: configuredEmail },
+    initialVars: { fixtureRunId: '', login_email: configuredEmail },
   });
   assert.equal(
     standaloneConfigured.envStore.get('login_email'),
@@ -1152,6 +1177,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
 
   const setupResume = runScript(standaloneReg, 'prerequest', {
     initialVars: {
+      standaloneRunId: 'run-S2',
       fixtureRunId: 'run-S2', targetUserRunId: 'run-S2',
       targetUserId: UUID_1,
       userTwoFactorSetupChallengeId: UUID_2, verificationCode: '48291037',
@@ -1210,6 +1236,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
 
   const changeResume = runScript(standaloneReg, 'prerequest', {
     initialVars: {
+      standaloneRunId: 'run-S2',
       fixtureRunId: 'run-S2', targetUserRunId: 'run-S2',
       targetUserId: UUID_1,
       passwordChangeChallengeId: UUID_3, verificationCode: '48291037',
@@ -1322,7 +1349,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
       } else if (req.method === 'DELETE') {
         medDeleted.push(req.url);
         cb(null, { code: 204 });
-      }
+      } else cb(null, { code: 404 });
     },
   });
   assert.deepStrictEqual(medPages, [2], 'Sweep medicines must fetch page 2 when totalCount > pageSize');
@@ -1353,7 +1380,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
         const index = pagedMedicines.findIndex((item) => item.id === id);
         if (index >= 0) pagedMedicines.splice(index, 1);
         cb(null, { code: 204 });
-      }
+      } else cb(null, { code: 404 });
     },
   });
   assert.equal(pagedMedicines.length, 0, 'Medicine sweep must collect pages before deleting so no Skip/Take item remains');
@@ -1371,7 +1398,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
     ],
     sendRequestHandler: (req, cb) => {
       if (req.method === 'DELETE') plantDeletes.push(req.url);
-      cb(null, { code: 204 });
+      cb(null, { code: req.method === 'DELETE' ? 204 : 404 });
     },
   });
   assert.equal(plantDeletes.length, 2, 'Plant sweep must only delete fixtures from lastAbortedRunId');
@@ -1402,21 +1429,27 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   );
 
   const callOrder = [];
+  let recoveredActive = true;
+  let recoveredRole = 'Admin';
   const userSweepOk = runScript(sweepUsers, 'test', {
-    initialVars: { base_url: 'http://localhost:5080', admin_auth_token: 'adm-tok', adminUserId: UUID_1, lastAbortedRunId: 'run-old' },
+    initialVars: { base_url: 'http://localhost:5080', admin_auth_token: 'adm-tok', adminUserId: UUID_1, lastAbortedRunId: 'run-old', login_password: 'Synthetic!123' },
     statusCode: 200,
     body: {
       items: [{ id: UUID_2, email: 'postman_run-old@example.com', isActive: true, role: 'Admin' }],
       pageNumber: 1, pageSize: 100, totalCount: 1,
     },
     sendRequestHandler: (req, cb) => {
-      callOrder.push(`${req.method} ${req.url}`);
-      // Ensure role demotion is NOT sent before status deactivation completes!
-      if (req.url.endsWith('/status')) {
-        assert.equal(callOrder.length, 1, 'PUT /status must execute before PUT /role');
+      if (req.url.endsWith('/auth/login')) return cb(null, { code: 200, json: () => ({ token: 'owner', user: { id: UUID_2 } }) });
+      if (req.url.endsWith('/agricultural-profiles')) return cb(null, { code: 200, json: () => [] });
+      if (req.url.includes('/predictions?')) return cb(null, { code: 200, json: () => ({ items: [], pageNumber: 1, pageSize: 100, totalCount: 0 }) });
+      if (req.url.endsWith('/auth/logout')) return cb(null, { code: 204 });
+      if (req.url.endsWith('/auth/me')) return cb(null, { code: 401 });
+      if (req.method === 'PUT') {
+        callOrder.push(`${req.method} ${req.url}`);
+        if (req.url.endsWith('/status')) recoveredActive = false;
+        else { assert.equal(recoveredActive, false, 'Owner is deactivated before role change'); recoveredRole = 'User'; }
       }
-      cb(null, { code: 200, json: () => ({ id: UUID_2, isActive: false,
-        role: req.url.endsWith('/role') ? 'User' : 'Admin' }) });
+      cb(null, { code: 200, json: () => ({ id: UUID_2, isActive: recoveredActive, role: recoveredRole }) });
     },
   });
   assert.equal(callOrder.length, 2);

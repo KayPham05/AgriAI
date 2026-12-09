@@ -2,7 +2,7 @@
 
 - **Owner:** nguyenquangvinh159 | **Branch:** `AGRI-203-postman-api-collection` | **Pull request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Report:** [README.md](../../reports/AGRI-203/README.md) | **Status:** In Progress
-- **Next / Blocker:** Commit/push authorized; fresh mock/validator/parity checks pass. Remote CI and real AI/R2/SMTP/Google remain before full-collection acceptance.
+- **Next / Blocker:** Six review findings fixed locally; 97 mock tests and isolated API/PostgreSQL core/recovery pass. Current remote CI and real AI/R2/SMTP/Google remain unverified; no new commit/push in this fix turn.
 
 ---
 
@@ -102,3 +102,8 @@
 - **Changed:** Prepared the 13 Postman, CI and evidence files for the requested commit/push; excluded unrelated backend paths and ignored artifacts.
 - **Verified:** Fresh Newman mock suite **63/63** (zero failures/skips), validator **138 requests / 92 routes**, generator semantic parity, diff checks and proposed-message commitlint passed. See [report](../../reports/AGRI-203/README.md); isolated API/PostgreSQL evidence remains the earlier 05:30 run.
 - **Remaining:** Commit/push and remote CI verification; real AI/R2/SMTP/Google acceptance remains unrun.
+
+### [2026-12-09 17:43 +07:00] Fix six lifecycle review findings with failure/retry evidence
+- **Changed:** Added owner-aware verified recovery, core/standalone isolation, OTP retry and Google stop, safe JSON serialization, exact relationship/state assertions, Admin session retirement, and CI profile/history/session checks. Corrected the historical prediction-ownership claim: Admin deletion is supported.
+- **Verified:** Fresh Newman **97/97**, validator **141 requests / 92 routes**, generator parity, JS/YAML/shell/diff checks pass. Real API at `4e2d51b` + disposable PostgreSQL: **190 HTTP / 274 assertions** (two core runs), **95 / 137** (CI folders), **49 + 30 HTTP** (interrupted setup/recovery), zero failures and restored baseline including zero active sessions. [Report](../../reports/AGRI-203/README.md) records exact hash, scope and local evidence; disposable resources removed.
+- **Remaining:** AI was stubbed, R2 disabled and history DB-seeded. Remote CI, real AI/R2/SMTP/Google unrun. Owner-access failures require manual recovery; account/document/avatar/standalone cleanup limits are documented. No backend source changes or new commit/push.

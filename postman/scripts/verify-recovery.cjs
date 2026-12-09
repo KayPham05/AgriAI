@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const newman = require('newman');
 
-async function verifyRecovery({ baseUrl, adminEmail, adminPassword, userPassword }) {
+async function verifyRecovery({ baseUrl, adminEmail, adminPassword, userPassword, seedPrediction }) {
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(baseUrl).hostname),
     'Recovery acceptance requires a loopback disposable API');
   assert.ok(adminEmail && adminPassword && userPassword, 'Synthetic test credentials are required');
@@ -26,11 +26,23 @@ async function verifyRecovery({ baseUrl, adminEmail, adminPassword, userPassword
     assert.ok(summary.run.executions.length > 0, `${phase} must execute HTTP requests`);
   };
 
-  // Deliberately stop at Folder 04, before profile/prediction creation and normal teardown.
-  const setup = await run(collection.item.filter(f => /^0[1-4] -/.test(f.name)).map(f => f.name), environment);
+  // Stop after owner profile creation, before cleanup.
+  const setup = await run(collection.item.filter(f => /^0[1-6] -/.test(f.name)).map(f => f.name), environment);
+  assertSuccess(setup, 'Interrupted setup');
   const runId = setup.environment.get('fixtureRunId');
   assert.ok(runId, 'Interrupted setup must retain its generated fixture run');
   setup.environment.set('lastAbortedRunId', runId);
+  assert.ok(setup.environment.get('agriculturalProfileId'), 'Setup must include an owner profile');
+  if (seedPrediction) {
+    await seedPrediction(setup.environment.get('targetUserId'), setup.environment.get('agriculturalProfileId'));
+    const history = await fetch(baseUrl + '/api/predictions?pageNumber=1&pageSize=100', {
+      headers: { Authorization: 'Bearer ' + setup.environment.get('auth_token') },
+    });
+    assert.equal(history.status, 200);
+    const body = await history.json();
+    assert.equal(body.totalCount, 1, 'Seeded history must be visible before recovery');
+    assert.equal(body.items.length, 1);
+  }
   const recovery = await run(['11 - Orphan Fixture Sweep (Admin Recovery)'], setup.environment.toJSON());
   assertSuccess(setup, 'Interrupted setup');
   for (const key of ['targetUserId', 'plantId', 'diseaseId', 'medicineId', 'knowledgeDocumentId']) {
@@ -38,17 +50,20 @@ async function verifyRecovery({ baseUrl, adminEmail, adminPassword, userPassword
   }
   assertSuccess(recovery, 'Recovery');
   assert.equal(recovery.environment.get('lastAbortedRunId'), '', 'All recovery stages must complete');
+  assert.equal(recovery.environment.get('admin_auth_token'), '', 'Recovery must revoke its Admin session');
   for (const stage of ['medicines', 'knowledge-docs', 'images', 'diseases', 'plants', 'users']) {
     assert.equal(recovery.environment.get(`orphanSweepDone_${stage}`), runId, `Missing recovery stage ${stage}`);
   }
-  const result = { setupRequests: setup.run.executions.length, recoveryRequests: recovery.run.executions.length, failures: 0 };
+  const result = { setupRequests: setup.run.executions.length, recoveryRequests: recovery.run.executions.length,
+    historyFixture: seedPrediction ? 'database-seeded image-free prediction' : 'not exercised', failures: 0 };
   console.log('Real API recovery acceptance: ' + JSON.stringify(result));
   return result;
 }
 
 if (require.main === module) {
   verifyRecovery({ baseUrl: process.env.POSTMAN_BASE_URL, adminEmail: process.env.POSTMAN_ADMIN_EMAIL,
-    adminPassword: process.env.POSTMAN_ADMIN_PASSWORD, userPassword: process.env.POSTMAN_USER_PASSWORD })
+    adminPassword: process.env.POSTMAN_ADMIN_PASSWORD, userPassword: process.env.POSTMAN_USER_PASSWORD,
+    seedPrediction: process.env.POSTMAN_RECOVERY_SEED_DB === 'true' ? require('./recovery-fixture.cjs').seedComposePrediction : undefined })
     .catch(error => { console.error(error.message); process.exitCode = 1; });
 }
 

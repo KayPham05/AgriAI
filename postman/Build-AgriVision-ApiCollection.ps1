@@ -49,6 +49,10 @@ $collectionVariables = @(
     @{ key = 'new_password'; value = '' },
     @{ key = 'reset_password'; value = '' },
     @{ key = 'standaloneCurrentPassword'; value = '' },
+    @{ key = 'standaloneRunId'; value = '' },
+    @{ key = 'recoveryOwnerCleaned'; value = '' },
+    @{ key = 'recoveryOwnerToken'; value = '' },
+    @{ key = 'recoveryOwnerId'; value = '' },
     @{ key = 'admin_email'; value = 'admin@agrivision.ai' },
     @{ key = 'admin_password'; value = '' },
     @{ key = 'auth_token'; value = '' },
@@ -269,8 +273,8 @@ function Get-QueryParams([string]$method, [string]$route, [string]$variant = '')
     )) {
         $q += @{ key = 'pageNumber'; value = '1'; disabled = $false }
         $q += @{ key = 'pageSize'; value = '20'; disabled = $false }
-        $q += @{ key = 'plantId'; value = '{{plantId}}'; disabled = $true }
-        $q += @{ key = 'diseaseId'; value = '{{diseaseId}}'; disabled = $true }
+        $q += @{ key = 'plantId'; value = '{{plantId}}'; disabled = ($route -notmatch 'plant-diseases$') }
+        $q += @{ key = 'diseaseId'; value = '{{diseaseId}}'; disabled = ($route -notmatch 'plant-diseases$') }
         $q += @{ key = 'search'; value = ''; disabled = $true }
     }
     elseif ($method -eq 'GET' -and $route -eq '/api/predictions') {
@@ -432,7 +436,7 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
         return [ordered]@{ plantId = '{{plantId}}'; diseaseId = '{{diseaseId}}' }
     }
     if ($route -eq '/api/admin/plant-diseases/{id:guid}/availability') {
-        return [ordered]@{ isActive = $true }
+        return [ordered]@{ isActive = ($variant -eq 'restore-link') }
     }
     if ($route -eq '/api/agricultural-profiles' -and $method -eq 'POST') {
         return [ordered]@{ name = '{{profileFixtureName}}'; description = 'Initial profile for run {{fixtureRunId}}' }
@@ -462,7 +466,7 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
         return [ordered]@{ isApproved = $true; isPublic = $true; isActive = $true }
     }
     if ($route -eq '/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}') {
-        return [ordered]@{ labelDirections = 'Follow label dosage and safety interval'; isApproved = $true }
+        return [ordered]@{ labelDirections = 'Follow label dosage and safety interval' }
     }
     if ($route -eq '/api/admin/medicines' -and $method -eq 'POST') {
         return [ordered]@{
@@ -520,6 +524,7 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
     #    - Detects uncompleted previous runs (aborted or partial teardown) and records lastAbortedRunId before resetting fixture IDs.
     if ($method -eq 'POST' -and $route -eq '/api/auth/login' -and $variant -eq 'admin') {
         return @($setVarFn + @(
+            "if (pm.variables.get('standaloneRunId')) { pm.execution.setNextRequest(null); pm.test('Core requires its own environment', function () { pm.expect.fail('Do not use a standalone mailbox environment for core or orphan recovery.'); }); pm.execution.skipRequest(); return; }",
             'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
             'const otpRe = /^[0-9]{8}$/;',
             "const pendingAdminCh = String(pm.variables.get('adminTwoFactorLoginChallengeId') || '').trim();",
@@ -551,8 +556,10 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "const lingering = ['plantId', 'diseaseId', 'medicineId', 'knowledgeDocumentId', 'agriculturalProfileId', 'predictionId', 'guestSavedPredictionId', 'targetUserId']",
             "  .filter(k => String(pm.variables.get(k) || '').trim());",
             "if (prevRunId && completedRunId !== prevRunId) {",
-            "  setVar('lastAbortedRunId', prevRunId);",
-            "  console.warn('Previous run ' + prevRunId + ' stopped before teardown with lingering IDs (' + lingering.join(', ') + '). Run folder [11 - Orphan Fixture Sweep (Admin Recovery)] to clean up any leftover fixtures.');",
+            "  if (!recoveryRunId) setVar('lastAbortedRunId', prevRunId);",
+            "  pm.execution.setNextRequest(null);",
+            "  pm.test('Recover the unfinished run before resetting state', function () { pm.expect.fail('Run Folder 11 with this environment first. Owner credentials and IDs are retained.'); });",
+            "  pm.execution.skipRequest(); return;",
             "}",
             "const runId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);",
             "setVar('fixtureRunId', runId);",
@@ -616,6 +623,12 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         return @($setVarFn + @(
             "const resumeTarget = String(pm.variables.get('standaloneResumeTarget') || '').trim();",
             "const prevRunId = String(pm.variables.get('fixtureRunId') || '').trim();",
+            "const standaloneRunId = String(pm.variables.get('standaloneRunId') || '');",
+            "if (prevRunId && standaloneRunId !== prevRunId) {",
+            "  pm.execution.setNextRequest(null);",
+            "  pm.test('Standalone requires a separate environment', function () { pm.expect.fail('Import a fresh environment for Folder 12; core state must not be overwritten.'); });",
+            "  pm.execution.skipRequest(); return;",
+            "}",
             "const sameFixture = prevRunId && String(pm.variables.get('targetUserRunId') || '').trim() === prevRunId;",
             "const resumeTargets = ['POST /api/auth/two-factor/setup/verify', 'POST /api/users/change-password', 'POST /api/auth/reset-password/verify', 'POST /api/auth/reset-password', 'POST /api/auth/two-factor/login (User - Complete 2FA Login)', 'POST /api/auth/two-factor/login (User - After Password Change)', 'POST /api/auth/two-factor/login (User - After Password Reset)'];",
             "if (sameFixture && resumeTargets.includes(resumeTarget)) {",
@@ -625,7 +638,9 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "  return;",
             "}",
             "const runId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);",
+            "if (prevRunId) { pm.execution.setNextRequest(null); pm.test('Do not register the standalone mailbox twice', function () { pm.expect.fail('Resume the pending request or use a fresh standalone environment.'); }); pm.execution.skipRequest(); return; }",
             "setVar('fixtureRunId', runId);",
+            "setVar('standaloneRunId', runId);",
             "if (!String(pm.variables.get('login_email') || '').trim()) { setVar('login_email', 'standalone_' + runId + '@example.com'); }",
             "setVar('standaloneCurrentPassword', String(pm.variables.get('login_password') || ''));",
             "const resetKeys = [",
@@ -1128,6 +1143,19 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     $lines.Add("  else { pm.collectionVariables.set(key, ''); }")
     $lines.Add("}")
     $lines.Add("function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }")
+    $relationshipAction = ''
+    if ($route -in @('/api/plant-diseases', '/api/admin/plant-diseases')) {
+        $relationshipAction = if ($method -eq 'POST') { 'create' } else { 'list' }
+    } elseif ($route -eq '/api/admin/plant-diseases/{id:guid}/availability') {
+        $relationshipAction = 'availability'
+    } elseif ($route -eq '/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}') {
+        $relationshipAction = if ($method -eq 'DELETE') { 'remove-use' } else { 'assign-use' }
+    }
+    if ($relationshipAction) {
+        $active = if ($variant -eq 'verify-disabled-link' -or ($relationshipAction -eq 'availability' -and $variant -ne 'restore-link')) { 'false' } else { 'true' }
+        $lines.Add("const relationshipAction = '$relationshipAction'; const relationshipActive = $active;")
+        foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'scripts/relationship.js'))) { $lines.Add($line) }
+    }
     $updatedResources = @{
         '/api/plants/{id:guid}' = 'plant'
         '/api/diseases/{id:guid}' = 'disease'
@@ -1167,6 +1195,9 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     # Share the recovery algorithm across all resource types to keep failure accounting consistent.
     if ($variant.StartsWith('sweep-')) {
         $lines.Add("const sweepKind = '$variant';")
+        foreach ($file in @('admin-session.js', 'recovery-owner.js')) {
+            foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot "scripts/$file"))) { $lines.Add($line) }
+        }
         foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'scripts/orphan-sweep.js'))) {
             $lines.Add($line)
         }
@@ -1344,8 +1375,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
         $lines.Add("  }")
         $lines.Add("} else {")
-        $lines.Add("  clearVar('userTwoFactorLoginChallengeId');")
-        $lines.Add("  clearVar('standaloneResumeTarget');")
+        # A wrong OTP does not consume a live backend challenge; retain the resume target.
         $lines.Add("  clearVar('verificationCode');")
         $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
         $lines.Add("}")
@@ -1412,6 +1442,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("pm.test('Logout returns 204', function () { pm.expect(pm.response.code).to.eql(204); });")
         if ($variant -eq 'standalone') {
             $lines.Add("if (pm.response.code === 204) { clearVar('auth_token'); clearVar('userSessionRunId'); clearVar('standaloneCurrentPassword'); }")
+            $lines.Add("pm.execution.setNextRequest(null);")
         } else {
             $lines.Add("if (pm.response.code === 204) { clearVar('auth_token'); clearVar('userSessionRunId'); }")
         }
@@ -1802,11 +1833,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("});")
     }
     elseif ($route -eq '/api/admin/plant-diseases/{id:guid}/availability' -and $method -eq 'PUT') {
-        $lines.Add("pm.test('Plant-disease availability returns 200 with isActive === true', function () {")
-        $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
-        $lines.Add("  const json = safeJson();")
-        $lines.Add("  pm.expect(json && json.isActive).to.eql(true);")
-        $lines.Add("});")
+        # Exact identity and changed availability are asserted by relationship.js.
     }
     elseif ($route -eq '/api/admin/medicines/{id:guid}/publication' -and $method -eq 'PUT') {
         $lines.Add("pm.test('Medicine publication returns 200 with isPublic === true and isActive === true', function () {")
@@ -1934,6 +1961,18 @@ function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [str
     $events = [System.Collections.Generic.List[object]]::new()
 
     $preScript = Get-PreRequestScript $method $route $variant $authMode
+    if ($request.body -and $request.body.mode -eq 'raw') {
+        $preScript = @($preScript) + [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'scripts/json-body.js'))
+    }
+    if ($route -eq '/api/auth/login' -and $variant -in @('admin', 'admin-sweep')) {
+        $sessionScript = [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'scripts/admin-session.js'))
+        $canRetire = if ($variant -eq 'admin-sweep') { 'true' } else { "!pm.variables.get('fixtureRunId') || pm.variables.get('teardownCompletedRunId') === pm.variables.get('fixtureRunId')" }
+        $preScript = @($sessionScript) + @('function initializeRequest() {') + @($preScript) + @(
+            '}',
+            "if ($canRetire) retireAdminSession(initializeRequest, function (message) { pm.execution.setNextRequest(null); pm.test('Previous Admin session revoked', function () { pm.expect.fail(message); }); pm.execution.skipRequest(); });",
+            'else initializeRequest();'
+        )
+    }
     if ($null -ne $preScript) {
         $events.Add([ordered]@{
             listen = 'prerequest'
@@ -2008,6 +2047,9 @@ $orderedSpecs = @(
     @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET';  route='/api/admin/plant-diseases' },
     @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET';  route='/api/plant-diseases' },
     @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='PUT';  route='/api/admin/plant-diseases/{id:guid}/availability' },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET'; route='/api/admin/plant-diseases'; name='GET /api/admin/plant-diseases (Verify Disabled Link)'; variant='verify-disabled-link'; helper=$true },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='PUT'; route='/api/admin/plant-diseases/{id:guid}/availability'; name='PUT /api/admin/plant-diseases/{{plantDiseaseId}}/availability (Restore Link)'; variant='restore-link'; helper=$true },
+    @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET'; route='/api/admin/plant-diseases'; name='GET /api/admin/plant-diseases (Verify Restored Link)'; helper=$true },
     @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='POST'; route='/api/admin/medicines' },
     @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET';  route='/api/admin/medicines' },
     @{ folder='04 - Admin Catalog Links, Medicines & Knowledge'; method='GET';  route='/api/admin/medicines/{id:guid}' },
@@ -2161,7 +2203,8 @@ foreach ($spec in $orderedSpecs) {
         $pre = $item.event | Where-Object { $_.listen -eq 'prerequest' }
         $pre.script.exec = @($ledger) + @($pre.script.exec)
         $test = $item.event | Where-Object { $_.listen -eq 'test' }
-        $test.script.exec = @($ledger) + @($test.script.exec | ForEach-Object { $_.Replace('pm.test(', 'cleanupTest(') }) + @('recordCleanupStep();')
+        $test.script.exec = @($ledger) + @($test.script.exec | ForEach-Object { $_.Replace('pm.test(', 'cleanupTest(') })
+        if ($spec.route -ne '/api/admin/medicines/{id:guid}/uses/{plantDiseaseId:guid}') { $test.script.exec += @('recordCleanupStep();') }
     }
     $folders[$folder].Add($item)
 }
@@ -2172,6 +2215,7 @@ $mediaCleanup = @($folders['09 - Media & Saved Predictions (Requires Real R2)'] 
     ($_.event | Where-Object { $_.listen -eq 'test' }).script.exec -contains 'recordCleanupStep();'
 } | ForEach-Object { $_.name })
 $finalTest = $folders['10 - Cleanup & Teardown'][-1].event | Where-Object { $_.listen -eq 'test' }
+$finalTest.script.exec += [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'scripts/admin-session.js'))
 $finalTest.script.exec += @(
     "const requiredSteps = $($coreCleanup | ConvertTo-Json -Compress);",
     "const mediaWasUsed = String(pm.variables.get('enable_r2_tests') || '').toLowerCase() === 'true' || ['predictionRunId', 'guestSavedPredictionRunId', 'avatarKey'].some(k => pm.variables.get(k));",
@@ -2182,8 +2226,7 @@ $finalTest.script.exec += @(
     "const cleanupComplete = Boolean(run && cleanupStepPassed && missingSteps.length === 0 && lingering.length === 0);",
     "pm.test('Every required cleanup step passed and no tracked resource remains', function () { pm.expect(cleanupComplete).to.eql(true); });",
     "if (cleanupComplete) {",
-    "  saveVar('teardownCompletedRunId', run);",
-    "  if (pm.variables.get('lastAbortedRunId') === run) clearVar('lastAbortedRunId');",
+    "  retireAdminSession(function () { saveVar('teardownCompletedRunId', run); if (pm.variables.get('lastAbortedRunId') === run) clearVar('lastAbortedRunId'); }, function (message) { saveVar('lastAbortedRunId', run); pm.test('Admin session revoked', function () { pm.expect.fail(message); }); });",
     "} else {",
     "  if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', run);",
     "  console.warn('Incomplete cleanup: pending steps=' + missingSteps.join(', ') + '; remaining=' + lingering.join(', '));",
@@ -2201,13 +2244,13 @@ $items = foreach ($folder in $folders.Keys) {
         item = @($folders[$folder])
     }
     if ($folder.StartsWith('10 -')) {
-        $folderItem.description = 'Run after the core journey, retaining the same environment. cleanupSteps records successful assertions per request and fixtureRunId; skipped, failed or unsent steps cannot certify completion. The final assertion requires all core cleanup steps and, when media was used, all Folder 09 cleanup steps. A failed cleanup retains lastAbortedRunId for Folder 11; a rerun never overwrites an older pending recovery with another unfinished run. Missing/malformed IDs stop the flow and retain the run for recovery. Knowledge documents/users are deactivated rather than physically deleted; avatar objects and the owner-only leftovers documented in the report are outside the recovery API contract.'
+        $folderItem.description = 'Run after the core journey, retaining the same environment. cleanupSteps records successful assertions per request and fixtureRunId; skipped, failed or unsent steps cannot certify completion. The final assertion requires all core cleanup steps and, when media was used, all Folder 09 cleanup steps. Admin logout is verified before marking completion. A failed cleanup retains lastAbortedRunId for Folder 11; rerunning core stops until recovery completes. Missing/malformed IDs retain the run for recovery. Knowledge documents/users are deactivated rather than physically deleted; avatar objects require separate cleanup. Recovery needs owner access for profile deletion and history discovery; never discard the failed environment.'
     }
     if ($folder.StartsWith('11 -')) {
-        $folderItem.description = 'Recovery is opt-in: select only this folder and set lastAbortedRunId to the exact failed fixture run. All six stages must finish before the marker is cleared. Only exact generated names/emails from that run are eligible; custom-mailbox standalone accounts are not swept. Pagination is collected before mutation; invalid/changing pages or the 50-page safety limit fail and retain the marker. The final request stops the runner before Folder 12, even when skipped.'
+        $folderItem.description = 'Recovery is opt-in: select only this folder and retain the failed core environment (lastAbortedRunId, login_password and owner session). Every deletion/update is read back. Before disabling each exact generated fixture user, verify its owner identity, delete and re-read all fixture profiles, discover all owner history pages and delete predictions using Admin authorization, then verify both lists empty. Missing owner access/2FA or inactive users without prior cleanup proof fail closed and keep the marker; do not reactivate accounts automatically. All six stages and Admin token revocation must complete before clearing the marker. User/document rows are deactivated, not physically deleted; avatar objects are outside this recovery contract. Custom-mailbox standalone accounts are not swept. The final request stops before Folder 12.'
     }
     if ($folder.StartsWith('12 -')) {
-        $folderItem.description = 'Use a dedicated NEW test mailbox in login_email and set login_password, new_password and reset_password locally. Select only this folder. It pauses with an intentional failed guard at each missing OTP. Read the email, set verificationCode, then rerun this folder with the SAME environment (Postman: retain variable values; Newman: --export-environment to a private ignored file, then use that file with -e). Registration is skipped on resume; the fixture, challenge and current password are retained. Resend requests are manual only: wait at least 30 seconds, send the matching resend request, then enter the latest code and rerun. Setup/login/change codes are cleared after use; reset verification retains its code for reset. On HTTP failure the runner stops: correct the error and rerun the failed request or obtain a fresh challenge if expired. Google is independent and last; run it manually with its own credential. Custom mailbox accounts are NOT eligible for prefix recovery: deactivate the exact account separately after testing; do not clear fixture state or reuse its email to start another registration.'
+        $folderItem.description = 'Import a fresh environment exclusively for Folder 12; do not share it with core/recovery. Use a dedicated NEW test mailbox in login_email and set login_password, new_password and reset_password locally. Select only this folder. It pauses with an intentional failed guard at each missing OTP. Read the email, set verificationCode, then rerun this folder with the SAME environment (Postman: retain variable values; Newman: --export-environment to a private ignored file, then use that file with -e). Registration is skipped on resume; a wrong login OTP retains the challenge and resume target. Resend requests are manual only: wait at least 30 seconds (forgot-password: 60 seconds), send the matching resend request, then enter the latest code and rerun. Setup/login/change codes are cleared after use; reset verification retains its code for reset. Logout stops the runner before Google: send Google manually with its own real test ID token. Standalone accounts are retained and are NOT certified cleaned by core recovery: deactivate the exact account separately after testing; do not clear fixture state or reuse its email to start another registration.'
     }
     $folderItem
 }

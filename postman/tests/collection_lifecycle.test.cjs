@@ -42,6 +42,7 @@ const cleanupVars = {
 function cleanupServer({ failLogout = false, activeDocument = false } = {}) {
   const deleted = new Set();
   return request => {
+    if (request.path === '/api/auth/me') return { status: 401 };
     if (request.path === '/api/auth/logout') return { status: failLogout ? 500 : 204 };
     if (request.path.endsWith('/status')) return { status: 200, body: { id: USER, isActive: false } };
     if (request.path.endsWith('/role')) return { status: 200, body: { id: USER, role: request.body.role, isActive: false } };
@@ -61,7 +62,7 @@ function cleanupServer({ failLogout = false, activeDocument = false } = {}) {
         return request.headers.authorization
           ? { status: 200, body: { id, isActive: false } } : { status: 404 };
       }
-      return { status: 200, body: { id, isActive: activeDocument && id === DOCUMENT,
+      return { status: 200, body: { id, uses: [], isActive: activeDocument && id === DOCUMENT,
         isPublic: activeDocument && id === DOCUMENT } };
     }
   };
@@ -73,7 +74,7 @@ for (const scenario of ['success', 'logout fails', 'document stays active', 'med
       'DELETE /api/users/notifications', ...folderRequests('10 -'),
     ], cleanupServer({ failLogout: scenario === 'logout fails', activeDocument: scenario === 'document stays active' }),
     { ...cleanupVars, ...(scenario === 'media ID remains' ? { adminImageId: LINK } : {}) });
-    assert.equal(requests.at(-1).path, `/api/plants/${PLANT}`, 'Must reach final verification');
+    assert.ok(requests.some(r => r.path === `/api/plants/${PLANT}`), 'Must reach final verification');
     if (scenario === 'success') {
       assert.equal(summary.run.failures.length, 0, failureText(summary));
       assert.equal(environment.get('teardownCompletedRunId'), RUN);

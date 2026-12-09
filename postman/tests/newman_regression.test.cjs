@@ -52,6 +52,12 @@ function medicineServer(count, failDelete = false) {
     return [id, { id, productName: `Postman Medicine ${RUN}` }];
   }));
   const respond = request => {
+    if (request.path === '/api/auth/logout') return { status: 204 };
+    if (request.path === '/api/auth/me') return { status: 401 };
+    if (request.method === 'GET' && request.path.startsWith('/api/admin/medicines/')) {
+      const item = remaining.get(request.path.split('/').at(-1));
+      return { status: item ? 200 : 404, body: item };
+    }
     if (request.method === 'GET' && request.path === '/api/admin/medicines') {
       const number = Number(request.query.get('pageNumber'));
       const size = Number(request.query.get('pageSize'));
@@ -105,7 +111,8 @@ test('full folder 11 clears marker only after all six stages succeed', async () 
   for (const stage of ['medicines', 'knowledge-docs', 'images', 'diseases', 'plants', 'users']) {
     assert.equal(environment.get(`orphanSweepDone_${stage}`), RUN);
   }
-  assert.equal(requests.at(-1).path, '/api/admin/users');
+  assert.equal(requests.at(-1).path, '/api/auth/me');
+  assert.equal(environment.get('admin_auth_token'), '');
   assert.equal(environment.get('lastAbortedRunId'), '');
 });
 
@@ -114,7 +121,7 @@ test('failed medicine delete retains lastAbortedRunId after final user sweep', a
   const { summary, requests, environment } = await runMock(folderRequests('11 -'), fullRecovery(mock.respond),
     { lastAbortedRunId: RUN });
   assert.equal(requests.filter(r => r.method === 'DELETE').length, 1);
-  assert.equal(requests.at(-1).path, '/api/admin/users', 'Must exercise the final sweep');
+  assert.ok(requests.some(r => r.path === '/api/admin/users'), 'Must exercise the final sweep');
   assert.equal(mock.remaining.size, 1);
   assert.equal(environment.get('lastAbortedRunId'), RUN);
   assert.notEqual(environment.get('orphanSweepDone_medicines'), RUN);
@@ -143,7 +150,7 @@ test('folder 12 missing setup OTP halts before login, keeps mailbox, and never i
       return { status: 200, body: { challengeId: CHALLENGE } };
     }
     return { status: 500 };
-  }, { login_email: mailbox, verificationCode: '' });
+  }, { fixtureRunId: '', login_email: mailbox, verificationCode: '' });
   assert.deepEqual(trace(requests), ['POST /api/auth/register', 'POST /api/auth/two-factor/setup']);
   assert.equal(requests[0].body.email, mailbox);
   assert.equal(environment.get('login_email'), mailbox);
@@ -210,13 +217,14 @@ test('standalone resumes across exported environments through setup, login, chan
     ] },
   ];
   let snapshot = {
+    fixtureRunId: '',
     login_email: mailbox, login_password: originalPassword,
     new_password: changedPassword, reset_password: '',
   };
   const allRequests = [];
   let fixtureRunId;
   // OAuth is an independent scenario after logout, outside this credential-resume journey.
-  const names = folderRequests('12 -').filter(name => name !== 'POST /api/auth/google');
+  const names = folderRequests('12 -');
   for (const [index, step] of steps.entries()) {
     let received = 0;
     const { summary, requests, environment } = await runMock(names, request => {

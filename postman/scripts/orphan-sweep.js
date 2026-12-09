@@ -16,9 +16,15 @@ function rejectSweep(message) {
 
 function completeStage() {
   saveVar(doneKey, runId);
-  if (stage === 'users' && pm.variables.get('orphanSweepFailed') !== 'true' &&
-      recoveryStages.every(key => pm.variables.get('orphanSweepDone_' + key) === runId)) {
-    clearVar('lastAbortedRunId');
+  if (stage === 'users') {
+    retireAdminSession(function () {
+      if (pm.variables.get('orphanSweepFailed') !== 'true' &&
+          recoveryStages.every(key => pm.variables.get('orphanSweepDone_' + key) === runId)) {
+        clearVar('lastAbortedRunId');
+        // Recovery completion allows a fresh core run without discarding unfinished ownership.
+        if (pm.variables.get('fixtureRunId') === runId) saveVar('teardownCompletedRunId', runId);
+      }
+    }, rejectSweep);
   }
 }
 
@@ -39,7 +45,7 @@ function belongsToRun(item) {
     case 'medicines': return fixtureName(item.productName, 'Postman Medicine ', 'Postman Medicine Updated ');
     case 'knowledge-docs': return fixtureName(item.title, 'Postman Tomato Guide ', 'Postman Tomato Guide Updated ') && (item.isActive || item.isPublic);
     case 'images': return fixtureEmail(item.userEmail) && item.status === 'Available';
-    case 'users': return fixtureEmail(item.email) && String(item.id).toLowerCase() !== selfId && (item.isActive || item.role === 'Admin');
+    case 'users': return fixtureEmail(item.email) && String(item.id).toLowerCase() !== selfId;
     default: return false;
   }
 }
@@ -66,7 +72,23 @@ function mutate(method, route, body, accepted, next) {
       }
     }
     pm.test('Recovery ' + method + ' ' + route, function () { pm.expect(res.code).to.be.oneOf(accepted); });
-    next();
+    const readRoutes = {
+      plants: '/api/plants/', diseases: '/api/diseases/', medicines: '/api/admin/medicines/',
+      'knowledge-docs': '/api/admin/knowledge-documents/', images: '/api/admin/images/', users: '/api/admin/users/',
+    };
+    const id = body ? route.split('/').slice(-2, -1)[0] : route.split('/').pop();
+    pm.sendRequest({ url: base + readRoutes[stage] + id + (stage === 'images' ? '/content' : ''), method: 'GET',
+      header: { Authorization: 'Bearer ' + token } }, function (error, response) {
+      let verified = !error && response && response.code === 404 && !body && stage !== 'knowledge-docs';
+      if (!error && response && response.code === 200) {
+        let value;
+        try { value = response.json(); } catch (_) { /* Invalid reads cannot prove cleanup. */ }
+        if (body) verified = value?.id === id && Object.keys(body).filter(key => key !== 'reason').every(key => value[key] === body[key]);
+        else if (stage === 'knowledge-docs') verified = value?.id === id && value.isActive === false && value.isPublic === false;
+      }
+      if (!verified) { rejectSweep('mutation not verified by GET: ' + route); return; }
+      next();
+    });
   });
 }
 
@@ -80,8 +102,15 @@ function cleanSnapshot(items) {
       const route = '/api/admin/users/' + item.id;
       const demote = () => item.role === 'Admin'
         ? mutate('PUT', route + '/role', { role: 'User' }, [200], next) : next();
-      if (item.isActive) mutate('PUT', route + '/status', { isActive: false, reason: 'Orphan fixture sweep' }, [200], demote);
-      else demote();
+      cleanOwner(item, function () {
+        const completed = () => {
+          if (pm.variables.get('targetUserId') === item.id) { clearVar('auth_token'); clearVar('userSessionRunId'); }
+          if (pm.variables.get('recoveryOwnerId') === item.id) { clearVar('recoveryOwnerToken'); clearVar('recoveryOwnerId'); }
+          demote();
+        };
+        if (item.isActive) mutate('PUT', route + '/status', { isActive: false, reason: 'Orphan fixture sweep' }, [200], completed);
+        else completed();
+      });
       return;
     }
     const routes = {
