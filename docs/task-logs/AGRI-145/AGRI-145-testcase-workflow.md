@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Owner:** kats205 | **Branch:** `AGRI-145-bug-reporting` | **Pull request:** [PR #95](https://github.com/KayPham05/AgriAI/pull/95) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
+- **Owner:** kats205 | **Branch:** `AGRI-145-b8-report-log` | **Pull request:** pending (trước đó [PR #95](https://github.com/KayPham05/AgriAI/pull/95), đã merge `aab6c7d`) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — B2, B4, bản sửa Kestrel, B6 và B5 nằm trên #95. Codex review toàn PR đã xong (11 vòng); bản sửa Run History khi chạy lại một phần đã push; CI và Testcase workflow đạt trên head `ffc58c0`; bản sửa 2 finding review đã push; CI và Testcase workflow đạt trên head `2c856ea`. Tiếp theo: 1 approval, rồi B8 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) khi được cho phép. Jira chưa xác minh.
+- **Next / Blocker** — B3 xong (AGRI-205). B8 chưa hoàn tất: header `Bug ID`, `Bug List`, `Run History` đã tạo trên hai workbook chính và đọc lại khớp; còn D18, kiểm sau `sheets-sync`, bật `AGRIVISION_WRITE_RUN_HISTORY` (cần người dùng cho phép) và dòng `Run History` thật theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) B8.
 
 ## Log
 
@@ -594,6 +594,12 @@
 - **Changed** — Chỉ tài liệu: ghi kết quả CI trên `2c856ea`, làm mới dòng trạng thái. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Verified** — CI `48042817229` đạt 7/7 job, Testcase `48042817253` đạt 7 job (`sheets-sync` skipped), Bug fix PR `48042817295` đạt, cùng attempt 1 trên `2c856ea`; merge chỉ còn chờ `REVIEW_REQUIRED`. Unrun: actionlint, `workflow_run` thật, ghi Sheets thật.
 - **Remaining** — 1 approval cho #95 (chưa request reviewer); B8 cần cho phép riêng.
+
+### [2026-12-09 15:01 +07:00] B3 xong; B8 tạo `Bug ID`, `Bug List`, `Run History` (chưa hoàn tất)
+
+- **Changed** — Chỉ tài liệu. B3: Jira bug mẫu AGRI-205 (Bug, Severity Major, Priority Medium, leader đã duyệt); workflow Bug có 5 trạng thái `To Do`, `Blocked`, `In Progress`, `Review / Test` (mở), `Done` (đóng). B8 trên `main` `aab6c7d`, người dùng cho phép ghi: header `Bug ID`, tab `Bug List` và `Run History` trên workbook API (ghi 2026-12-08/09) và Screen (ghi 2026-12-09 14:40). Không ghi lên `Report`/`Report bug`. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — Đọc lại chỉ GET 14:40–14:41: API 26/26, Screen 16/16 vùng giá trị và công thức; ô đếm bằng 0; merge 20/20 và 10/10; định dạng 23.826 và 25.167 ô, kích thước hàng/cột 2.043 và 2.033 khớp. Script B8 test 28/28. Bằng chứng ngoài repo tại `E:\AgriAI-evidence\AGRI-145\` (máy local của owner), SHA-256 khớp bản gốc. Unrun: D18, kiểm sau `sheets-sync`, dòng `Run History` thật.
+- **Remaining** — D18 trên lượt Testcase workflow kế tiếp; verify sau `sheets-sync` trên `main`; bật `AGRIVISION_WRITE_RUN_HISTORY` khi được cho phép; xác nhận dòng `Run History` thật; B10 với AGRI-205.
 
 ## Còn lại
 
