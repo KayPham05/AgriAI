@@ -156,15 +156,15 @@ describe('private history image', () => {
   });
 
   it('fetches thumbnails only when they approach the viewport', async () => {
-    const visible: Array<() => void> = [];
+    const visible: Array<(isIntersecting: boolean) => void> = [];
     vi.stubGlobal(
       'IntersectionObserver',
       class {
         constructor(private readonly callback: ObserverCallback) {}
         observe(target: Element) {
-          visible.push(() =>
+          visible.push((isIntersecting) =>
             this.callback(
-              [{ isIntersecting: true, target } as IntersectionObserverEntry],
+              [{ isIntersecting, target } as IntersectionObserverEntry],
               this as unknown as IntersectionObserver,
             ),
           );
@@ -187,7 +187,12 @@ describe('private history image', () => {
     });
     expect(request).not.toHaveBeenCalled();
     await act(async () => {
-      for (const reveal of visible.slice(0, 3)) reveal();
+      for (const reveal of visible) reveal(false);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(request).not.toHaveBeenCalled();
+    await act(async () => {
+      for (const reveal of visible.slice(0, 3)) reveal(true);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(request).toHaveBeenCalledTimes(3);
@@ -197,7 +202,7 @@ describe('private history image', () => {
     vi.useFakeTimers();
     const request = vi
       .fn()
-      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '1' } }))
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '3' } }))
       .mockResolvedValue({
         ok: true,
         blob: async () => new Blob(['image'], { type: 'image/png' }),
@@ -210,7 +215,11 @@ describe('private history image', () => {
     expect(request).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Ảnh không còn khả dụng')).not.toBeInTheDocument();
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(2999);
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
     });
     expect(request).toHaveBeenCalledTimes(2);
     expect(screen.getByAltText('Khỏe mạnh')).toHaveAttribute('src', 'blob:leaf-preview');

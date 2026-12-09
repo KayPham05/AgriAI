@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { PrivateImage } from '@/components/common/PrivateImage';
@@ -15,6 +16,14 @@ interface ReportModalProps {
   result: DiagnosisResult | null;
 }
 export function ReportModal({ isOpen, onClose, result }: ReportModalProps) {
+  // Printing before the leaf photo settles would put a placeholder on paper.
+  // Keyed by report id, so a different report is never printable on its first render.
+  const [settledId, setSettledId] = useState<string | null>(null);
+  const reportId = result?.id ?? null;
+  const onImageSettledChange = useCallback(
+    (settled: boolean) => setSettledId(settled ? reportId : null),
+    [reportId],
+  );
   if (!result) return null;
   return (
     <Dialog
@@ -50,6 +59,9 @@ export function ReportModal({ isOpen, onClose, result }: ReportModalProps) {
             ))}
           </dl>
           <PrivateImage
+            key={result.id}
+            onSettledChange={onImageSettledChange}
+            loading="eager"
             unoptimized
             width={640}
             height={480}
@@ -94,7 +106,11 @@ export function ReportModal({ isOpen, onClose, result }: ReportModalProps) {
               : 'Kết quả hỗ trợ tham khảo; hãy kết hợp quan sát thực địa và tư vấn chuyên gia khi bệnh lan rộng.'}
           </p>
         </div>
-        <Button className="print:hidden" onClick={() => window.print()}>
+        <Button
+          className="print:hidden"
+          disabled={settledId !== result.id}
+          onClick={() => window.print()}
+        >
           In / lưu PDF
         </Button>
       </DialogContent>
