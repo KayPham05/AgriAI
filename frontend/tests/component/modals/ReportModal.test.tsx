@@ -41,6 +41,12 @@ function ui(isOpen: boolean, report: DiagnosisResult = result) {
 
 const printButton = () => screen.getByRole('button', { name: 'In / lưu PDF' });
 const okResponse = { ok: true, blob: async () => new Blob(['image'], { type: 'image/png' }) };
+// A request that never answers but, like real fetch, rejects once its signal aborts, so an
+// unmounted image always gives its queue slot back and later tests start with a free queue.
+const pendingUntilAborted = (_url: string, init?: RequestInit) =>
+  new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')));
+  });
 
 describe('report modal printing', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -78,7 +84,7 @@ describe('report modal printing', () => {
     await waitFor(() => expect(printButton()).toBeEnabled());
 
     view.rerender(ui(false));
-    request.mockReturnValueOnce(new Promise(() => {}));
+    request.mockImplementationOnce(pendingUntilAborted);
     view.rerender(ui(true));
     expect(printButton()).toBeDisabled();
     await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
@@ -92,7 +98,7 @@ describe('report modal printing', () => {
     fireEvent.load(await screen.findByAltText('Ảnh lá gốc'));
     await waitFor(() => expect(printButton()).toBeEnabled());
 
-    request.mockReturnValueOnce(new Promise(() => {}));
+    request.mockImplementationOnce(pendingUntilAborted);
     view.rerender(
       ui(true, {
         ...result,

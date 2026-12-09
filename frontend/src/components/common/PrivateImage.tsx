@@ -19,36 +19,71 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const VIEWPORT_MARGIN = '200px';
 
 let activeFetches = 0;
-const waitingFetches: Array<() => void> = [];
+type WaitingFetch = { account: string; grant: () => void };
+const waitingFetches: WaitingFetch[] = [];
+// The API counts image quota per user, so a 429 pauses only that account's images until
+// Retry-After has passed; other accounts keep using free slots. A timer (not a timestamp)
+// keeps this correct under fake test clocks.
+const pausedAccounts = new Map<string, { timer: ReturnType<typeof setTimeout>; until: number }>();
 
 function abortError() {
   return new DOMException('Aborted', 'AbortError');
 }
 
-function acquireFetchSlot(signal: AbortSignal): Promise<void> {
+function grantWaitingSlots() {
+  for (let index = 0; index < waitingFetches.length && activeFetches < MAX_CONCURRENT_FETCHES; ) {
+    const waiting = waitingFetches[index];
+    if (pausedAccounts.has(waiting.account)) {
+      index += 1;
+    } else {
+      waitingFetches.splice(index, 1);
+      waiting.grant();
+    }
+  }
+}
+
+function pauseAccount(account: string, ms: number) {
+  // Monotonic clock: a wall-clock change must not shorten or extend a server-requested wait.
+  const until = performance.now() + ms;
+  const current = pausedAccounts.get(account);
+  if (current && until <= current.until) return;
+  if (current) clearTimeout(current.timer);
+  const timer = setTimeout(() => {
+    pausedAccounts.delete(account);
+    grantWaitingSlots();
+  }, ms);
+  pausedAccounts.set(account, { timer, until });
+}
+
+function acquireFetchSlot(signal: AbortSignal, account: string): Promise<void> {
   if (signal.aborted) return Promise.reject(abortError());
-  if (activeFetches < MAX_CONCURRENT_FETCHES) {
+  // grantWaitingSlots runs on every release and pause expiry, so a free slot means no
+  // unpaused request is waiting ahead of this one.
+  if (activeFetches < MAX_CONCURRENT_FETCHES && !pausedAccounts.has(account)) {
     activeFetches += 1;
     return Promise.resolve();
   }
   return new Promise((resolve, reject) => {
-    const grant = () => {
-      signal.removeEventListener('abort', onAbort);
-      activeFetches += 1;
-      resolve();
+    const waiting: WaitingFetch = {
+      account,
+      grant: () => {
+        signal.removeEventListener('abort', onAbort);
+        activeFetches += 1;
+        resolve();
+      },
     };
     const onAbort = () => {
-      waitingFetches.splice(waitingFetches.indexOf(grant), 1);
+      waitingFetches.splice(waitingFetches.indexOf(waiting), 1);
       reject(abortError());
     };
-    waitingFetches.push(grant);
+    waitingFetches.push(waiting);
     signal.addEventListener('abort', onAbort, { once: true });
   });
 }
 
 function releaseFetchSlot() {
   activeFetches -= 1;
-  waitingFetches.shift()?.();
+  grantWaitingSlots();
 }
 
 function retryDelayMs(response: Response) {
@@ -57,28 +92,25 @@ function retryDelayMs(response: Response) {
   return Math.min(seconds * 1000, MAX_RETRY_MS);
 }
 
-function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) return reject(abortError());
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(abortError());
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-  });
-}
-
-async function fetchImageBlob(url: string, token: string, signal: AbortSignal): Promise<Blob> {
+async function fetchImageBlob(
+  url: string,
+  token: string,
+  account: string,
+  signal: AbortSignal,
+): Promise<Blob> {
   for (let attempt = 0; ; attempt += 1) {
-    await acquireFetchSlot(signal);
+    await acquireFetchSlot(signal, account);
     if (signal.aborted) {
       // Cancelled while the slot was being handed over: give it back before any request starts.
       releaseFetchSlot();
       throw abortError();
+    }
+    if (pausedAccounts.has(account)) {
+      // Another image of this account hit 429 while this slot was being handed over: give the
+      // slot back and queue again without spending a retry.
+      releaseFetchSlot();
+      attempt -= 1;
+      continue;
     }
     const request = new AbortController();
     const cancel = () => request.abort();
@@ -92,6 +124,8 @@ async function fetchImageBlob(url: string, token: string, signal: AbortSignal): 
         signal: request.signal,
       });
       if (response.ok) return await response.blob();
+      // Pause this account before the slot is released, so none of its images slips through.
+      if (response.status === 429) pauseAccount(account, retryDelayMs(response));
     } catch (error) {
       // Unmount/src change keeps its AbortError; a timeout or network failure is just unavailable.
       if (signal.aborted) throw error;
@@ -104,7 +138,7 @@ async function fetchImageBlob(url: string, token: string, signal: AbortSignal): 
     if (response.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) {
       throw new Error('Image unavailable');
     }
-    await wait(retryDelayMs(response), signal);
+    // Retry by queueing again: the account pause holds this attempt until Retry-After has passed.
   }
 }
 
@@ -116,7 +150,9 @@ export function PrivateImage({
   onError,
   ...props
 }: ImageProps & { onSettledChange?: (settled: boolean) => void }) {
-  const token = use(AuthContext)?.session?.token;
+  const session = use(AuthContext)?.session;
+  const token = session?.token;
+  const account = session?.user.id ?? token;
   const path =
     typeof src === 'string' && (protectedPath.test(src) || avatarPath.test(src)) ? src : null;
   const [loaded, setLoaded] = useState<{ path: string; token: string; url: string } | null>(null);
@@ -146,14 +182,20 @@ export function PrivateImage({
   }, [lazy, path, token, nearViewport]);
 
   useEffect(() => {
-    if (!path || !token || !ready) return;
+    if (!path || !token || !account || !ready) return;
     const imagePath = path;
     const authToken = token;
+    const authAccount = account;
     const controller = new AbortController();
     let objectUrl: string | undefined;
     async function loadImage() {
       try {
-        const blob = await fetchImageBlob(`${apiBase}${imagePath}`, authToken, controller.signal);
+        const blob = await fetchImageBlob(
+          `${apiBase}${imagePath}`,
+          authToken,
+          authAccount,
+          controller.signal,
+        );
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(blob);
         setLoaded({ path: imagePath, token: authToken, url: objectUrl });
@@ -168,7 +210,7 @@ export function PrivateImage({
       // Drop this run's result (blob or error) so a returning src never shows a stale state.
       setLoaded(null);
     };
-  }, [path, token, ready]);
+  }, [path, token, account, ready]);
 
   const loadedForPath = loaded?.path === path && loaded.token === token;
   const imageSrc = path ? (loadedForPath ? loaded.url : '') : src;
