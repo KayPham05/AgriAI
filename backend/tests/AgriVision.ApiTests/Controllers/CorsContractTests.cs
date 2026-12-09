@@ -28,4 +28,20 @@ public class CorsContractTests(AgriVisionFactory factory) : IClassFixture<AgriVi
         using var deniedResponse = await client.SendAsync(denied);
         deniedResponse.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
     }
+
+    [Fact]
+    public async Task Cors_ExposesRetryAfterToConfiguredOrigin()
+    {
+        using var app = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Cors:AllowedOrigins", "https://app.example.test"));
+        using var client = app.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/health");
+        request.Headers.Add("Origin", "https://app.example.test");
+        using var response = await client.SendAsync(request);
+
+        response.Headers.GetValues("Access-Control-Expose-Headers")
+            .SelectMany(value => value.Split(',', StringSplitOptions.TrimEntries))
+            .Should().Contain("Retry-After");
+    }
 }

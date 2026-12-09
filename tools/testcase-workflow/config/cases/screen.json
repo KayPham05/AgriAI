@@ -45,6 +45,72 @@
       "sub_category": "Diagnosis"
     },
     {
+      "id": "WEB-HIST-01",
+      "kind": "screen",
+      "tab": "WEB-HIST-01 History",
+      "requirement": [
+        "FR-07"
+      ],
+      "source_test": "frontend/tests/component/views/PrivateHistoryImage.test.tsx",
+      "name": "Giới hạn số ảnh lịch sử tải đồng thời dưới ngưỡng 8 của máy chủ",
+      "precondition": "Đã đăng nhập; trang /history có 30 mẫu, mỗi mẫu có ảnh riêng tư; API ảnh được stub trả chậm",
+      "test_description": "Xác minh trang /history không gửi quá 7 request GET ảnh cùng lúc (StorageTrafficLimits.cs PermitLimit = 8) và vẫn tải đủ 30 ảnh.",
+      "steps": "1. Mở /history với 30 mẫu có ảnh.\n2. Giữ các request ảnh đang chờ phản hồi và đếm số request chạy đồng thời.\n3. Lần lượt hoàn tất các request cho tới khi đủ 30 ảnh hiển thị.",
+      "expected": "At most 7 private image requests are in flight at once and all 30 thumbnails eventually render.",
+      "status": "Not run",
+      "execution": "Auto",
+      "runner": "vitest",
+      "selector": "caps concurrent private image fetches below the server limit",
+      "summary_name": "Lịch sử chẩn đoán (Component)",
+      "type": "Function",
+      "main_category": "Lịch sử",
+      "sub_category": "Tải ảnh riêng tư"
+    },
+    {
+      "id": "WEB-HIST-02",
+      "kind": "screen",
+      "tab": "WEB-HIST-01 History",
+      "requirement": [
+        "FR-07"
+      ],
+      "source_test": "frontend/tests/component/views/PrivateHistoryImage.test.tsx",
+      "name": "Chỉ tải ảnh lịch sử khi thumbnail sắp vào vùng nhìn thấy",
+      "precondition": "Đã đăng nhập; trang /history có 30 mẫu, mỗi mẫu có ảnh riêng tư; IntersectionObserver được stub để chưa mẫu nào hiển thị",
+      "test_description": "Xác minh khi chưa có thumbnail nào vào viewport thì không có request GET ảnh nào, và chỉ các thumbnail vừa hiển thị mới bị tải.",
+      "steps": "1. Mở /history với 30 mẫu khi chưa thumbnail nào giao với viewport.\n2. Kiểm tra chưa có request ảnh nào.\n3. Cho 3 thumbnail đầu vào viewport và kiểm tra chỉ có 3 request ảnh.",
+      "expected": "No image request is sent before a thumbnail nears the viewport; revealing 3 thumbnails sends exactly 3 requests.",
+      "status": "Not run",
+      "execution": "Auto",
+      "runner": "vitest",
+      "selector": "fetches thumbnails only when they approach the viewport",
+      "summary_name": "Lịch sử chẩn đoán (Component)",
+      "type": "Function",
+      "main_category": "Lịch sử",
+      "sub_category": "Tải ảnh riêng tư"
+    },
+    {
+      "id": "WEB-HIST-03",
+      "kind": "screen",
+      "tab": "WEB-HIST-01 History",
+      "requirement": [
+        "FR-07"
+      ],
+      "source_test": "frontend/tests/component/views/PrivateHistoryImage.test.tsx",
+      "name": "Tự thử lại ảnh lịch sử sau Retry-After khi máy chủ trả 429",
+      "precondition": "Đã đăng nhập; trang /history có 1 mẫu có ảnh; API ảnh trả 429 kèm Retry-After: 3 ở lần đầu rồi trả 200",
+      "test_description": "Xác minh khi GET ảnh trả 429, UI không báo ảnh không còn khả dụng mà chờ Retry-After rồi gọi lại và hiển thị ảnh.",
+      "steps": "1. Mở /history với 1 mẫu và để API ảnh trả 429 kèm Retry-After: 3.\n2. Kiểm tra chưa hiện \"Ảnh không còn khả dụng\".\n3. Sau 2,999 giây kiểm tra chưa gọi lại; tới giây thứ 3 kiểm tra request được gọi lại, ảnh hiển thị.",
+      "expected": "A 429 image response is retried after Retry-After and the thumbnail renders instead of the unavailable message.",
+      "status": "Not run",
+      "execution": "Auto",
+      "runner": "vitest",
+      "selector": "retries a 429 image response after Retry-After instead of giving up",
+      "summary_name": "Lịch sử chẩn đoán (Component)",
+      "type": "Validate",
+      "main_category": "Lịch sử",
+      "sub_category": "Tải ảnh riêng tư"
+    },
+    {
       "id": "E2E-ADM-01",
       "kind": "screen",
       "tab": "WEB-E2E-ADMIN",

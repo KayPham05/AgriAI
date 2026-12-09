@@ -113,7 +113,8 @@
         "vitest",
         "run",
         "tests/integration/diagnosis/GuestDiagnosis.test.tsx",
-        "tests/integration/diagnosis/LandingPrediction.test.tsx"
+        "tests/integration/diagnosis/LandingPrediction.test.tsx",
+        "tests/component/views/PrivateHistoryImage.test.tsx"
       ],
       "timeout_seconds": 600,
       "artifact_globs": [
@@ -121,7 +122,10 @@
       ],
       "case_ids": [
         "WEB-PRED-01",
-        "WEB-PRED-02"
+        "WEB-PRED-02",
+        "WEB-HIST-01",
+        "WEB-HIST-02",
+        "WEB-HIST-03"
       ],
       "prerequisites": [
         "write_access",
