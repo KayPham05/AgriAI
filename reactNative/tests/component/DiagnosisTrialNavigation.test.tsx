@@ -1,5 +1,5 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { launchImageLibraryAsync, requestMediaLibraryPermissionsAsync } from 'expo-image-picker';
 import { AccessibilityInfo, Animated, Pressable, Text } from 'react-native';
@@ -33,13 +33,26 @@ jest.mock('@/features/diagnosis/submitPrediction', () => ({
 jest.mock('@/features/diagnosis/screens/TrialCameraScreen', () => {
   const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    TrialCameraScreen: ({ onCaptured, analysisPanel }: {
-      onCaptured: (image: SelectedLeafImage) => void; analysisPanel?: ReactNode;
-    }) => <>{analysisPanel ?? (
-        <Pressable accessibilityRole="button" onPress={() => onCaptured({
-          uri: 'file:///camera-leaf.jpg', fileName: 'camera-leaf.jpg', mimeType: 'image/jpeg',
-        })}><Text>Phân tích</Text></Pressable>
-    )}</>,
+    TrialCameraScreen: ({ onBack, onCaptured, onGallerySelected, analysisPanel }: {
+      onBack: () => void;
+      onCaptured: (image: SelectedLeafImage) => void;
+      onGallerySelected?: (image: SelectedLeafImage) => void;
+      analysisPanel?: ReactNode;
+    }) => (
+      <>
+        <Pressable accessibilityRole="button" onPress={onBack}><Text>Quay lại</Text></Pressable>
+        {analysisPanel ?? (
+          <>
+            <Pressable accessibilityRole="button" onPress={() => onCaptured({
+              uri: 'file:///camera-leaf.jpg', fileName: 'camera-leaf.jpg', mimeType: 'image/jpeg',
+            })}><Text>Phân tích</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => (onGallerySelected ?? onCaptured)({
+              uri: 'file:///trial-leaf.jpg', fileName: 'trial-leaf.jpg', mimeType: 'image/jpeg',
+            })}><Text>Chọn thư viện</Text></Pressable>
+          </>
+        )}
+      </>
+    ),
   };
 });
 
@@ -61,38 +74,36 @@ beforeEach(() => {
   });
 });
 
-it('opens the in-app scanner from the trial frame and returns to the trial', async () => {
+it('opens the in-app scanner directly from the landing page trial action and returns on back', async () => {
   await renderRouter({
     _layout: Layout,
+    index: StartupRoute,
     'diagnosis/trial': TrialRoute,
-    'diagnosis/trial-camera': () => <Text>Camera quét lá</Text>,
-  }, { initialUrl: '/diagnosis/trial' });
+  }, { initialUrl: '/' });
 
-  await userEvent.setup().press(screen.getByRole('button', { name: 'Mở máy ảnh' }));
-  expect(await screen.findByText('Camera quét lá')).toBeVisible();
-  await act(() => router.back());
-  expect(await screen.findByRole('header', { name: 'Dùng thử quét AI' })).toBeVisible();
+  const user = userEvent.setup();
+  await user.press(screen.getByRole('button', { name: 'Dùng thử quét AI' }));
+  expect(await screen.findByRole('button', { name: 'Phân tích' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Mở máy ảnh' })).toBeNull();
+
+  await user.press(screen.getByRole('button', { name: 'Quay lại' }));
+  expect(await screen.findByRole('button', { name: 'Dùng thử quét AI' })).toBeVisible();
 });
 
-it('opens the same scanner from the standard diagnosis without switching to trial mode', async () => {
-  function ScannerRoute() {
-    const { entry } = useLocalSearchParams<{ entry?: string }>();
-    return <Text>{entry === 'standard' ? 'Camera chẩn đoán' : 'Camera dùng thử'}</Text>;
-  }
+it('opens the in-app scanner directly on the standard diagnosis tab without an intermediate picker page', async () => {
   await renderRouter({
     _layout: Layout,
     '(tabs)/diagnosis': StandardDiagnosisRoute,
-    'diagnosis/trial-camera': ScannerRoute,
+    '(tabs)/home': () => <Text>Trang chủ</Text>,
   }, { initialUrl: '/diagnosis' });
 
-  await userEvent.setup().press(screen.getByRole('button', { name: 'Chụp ảnh' }));
-  expect(await screen.findByText('Camera chẩn đoán')).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Phân tích' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Chụp ảnh' })).toBeNull();
+  await userEvent.setup().press(screen.getByRole('button', { name: 'Quay lại' }));
+  expect(await screen.findByText('Trang chủ')).toBeVisible();
 });
 
-it.each([
-  ['trial', 'Dùng thử quét AI'],
-  ['standard', 'Chẩn đoán'],
-] as const)('returns to %s when a deep-linked scan replaces the only history entry with preview', async (entry, heading) => {
+it.each(['trial', 'standard'] as const)('returns to %s scanner when a deep-linked scan replaces the only history entry with preview', async (entry) => {
   function DirectCameraRoute() {
     const { setDraft } = useDiagnosisDraft();
     return (
@@ -118,64 +129,56 @@ it.each([
   expect(await screen.findByRole('header', { name: 'Xem trước ảnh' })).toBeVisible();
   expect(router.canGoBack()).toBe(false);
   await user.press(screen.getByRole('button', { name: 'Quay lại' }));
-  expect(await screen.findByRole('header', { name: heading })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Phân tích' })).toBeVisible();
 });
 
-it('keeps trial selection and a repeat scan outside the main diagnosis tab', async () => {
+it('keeps trial repeat scan outside the main diagnosis tab and returns to landing on back', async () => {
   await renderRouter({
     _layout: Layout,
     index: StartupRoute,
     '(tabs)/diagnosis': StandardDiagnosisRoute,
     'diagnosis/trial': TrialRoute,
-    'diagnosis/preview': PreviewRoute,
     'diagnosis/result': ResultRoute,
   }, { initialUrl: '/' });
 
   const user = userEvent.setup();
   await user.press(screen.getByRole('button', { name: 'Dùng thử quét AI' }));
-  expect(await screen.findByRole('header', { name: 'Dùng thử quét AI' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Phân tích' })).toBeVisible();
   await user.press(screen.getByRole('button', { name: 'Chọn thư viện' }));
-  expect(await screen.findByRole('header', { name: 'Xem trước ảnh' })).toBeVisible();
-  expect(screen.getByLabelText('Ảnh lá đã chọn: trial-leaf.jpg')).toBeVisible();
+  expect(await screen.findByText('Ảnh đã sẵn sàng')).toBeVisible();
 
   await act(() => router.push('/diagnosis/result'));
   await user.press(await screen.findByRole('button', { name: 'Chẩn đoán mới' }));
-  expect(await screen.findByRole('header', { name: 'Dùng thử quét AI' })).toBeVisible();
-  expect(screen.queryByRole('header', { name: 'Chẩn đoán' })).toBeNull();
+  expect(await screen.findByRole('button', { name: 'Phân tích' })).toBeVisible();
 
   await user.press(screen.getByRole('button', { name: 'Quay lại' }));
   expect(await screen.findByRole('button', { name: 'Dùng thử quét AI' })).toBeVisible();
 });
 
-it('returns an unapproved trial image to preview without submitting it', async () => {
+it('keeps a failed quality trial library image in the scanner without submitting it', async () => {
   jest.mocked(inspectLeafPhoto).mockResolvedValue('dark');
   await renderRouter({
     _layout: Layout,
     'diagnosis/trial': TrialRoute,
-    'diagnosis/preview': PreviewRoute,
     'diagnosis/analyzing': AnalyzingRoute,
   }, { initialUrl: '/diagnosis/trial' });
 
   await userEvent.setup().press(screen.getByRole('button', { name: 'Chọn thư viện' }));
   expect(await screen.findByText('Ảnh quá tối')).toBeVisible();
-
-  await act(() => router.push('/diagnosis/analyzing'));
-  expect(await screen.findByRole('header', { name: 'Xem trước ảnh' })).toBeVisible();
   expect(submitPrediction).not.toHaveBeenCalled();
 });
 
-it('submits the original trial image only after quality and framing approval', async () => {
+it('submits the original trial library image only after quality and framing confirmation', async () => {
   await renderRouter({
     _layout: Layout,
     'diagnosis/trial': TrialRoute,
-    'diagnosis/preview': PreviewRoute,
-    'diagnosis/analyzing': AnalyzingRoute,
   }, { initialUrl: '/diagnosis/trial' });
 
   const user = userEvent.setup();
   await user.press(screen.getByRole('button', { name: 'Chọn thư viện' }));
-  await user.press(await screen.findByRole('checkbox', { name: /Lá chiếm phần lớn ảnh/ }));
-  await user.press(screen.getByRole('button', { name: 'Phân tích ảnh' }));
+  expect(await screen.findByText('Ảnh đã sẵn sàng')).toBeVisible();
+  expect(submitPrediction).not.toHaveBeenCalled();
+  await user.press(screen.getByRole('button', { name: 'Xác nhận và phân tích' }));
   expect(submitPrediction).toHaveBeenCalledTimes(1);
   expect(submitPrediction).toHaveBeenCalledWith(expect.objectContaining({ uri: 'file:///trial-leaf.jpg' }));
 });

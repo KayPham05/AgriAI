@@ -37,14 +37,15 @@ function buildProps(activeIndex = 0, useExpoRouter58 = false) {
 }
 
 describe('ShellTabBar', () => {
-  it('renders five icon-only tabs with accessible names and navigates on press', async () => {
+  it('renders five labeled tabs with accessible names and navigates on press', async () => {
     const { props, navigate, emit } = buildProps(0);
     await render(<ShellTabBar {...props} />);
 
     expect(screen.getByRole('tab', { name: 'Trang chủ', selected: true })).toBeVisible();
+    expect(screen.getByText('Trang chủ')).toBeVisible();
     for (const label of ['Tra cứu', 'Chẩn đoán', 'Lịch sử', 'Tài khoản']) {
       expect(screen.getByRole('tab', { name: label, selected: false })).toBeVisible();
-      expect(screen.queryByText(label)).toBeNull();
+      expect(screen.getByText(label)).toBeVisible();
     }
 
     const user = userEvent.setup();

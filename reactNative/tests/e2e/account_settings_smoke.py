@@ -336,7 +336,7 @@ try:
     tap('Tài khoản')
     wait(email)
     tap('Đăng xuất')
-    wait('Bạn đang dùng với tư cách khách')
+    wait('Dùng thử quét AI')
     command('shell', 'input', 'keyevent', '4')
     assert not any(node.get('text') in [email, 'Chào QA 67890'] for node in tree())
     capture('logout-back')

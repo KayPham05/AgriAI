@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,12 +9,14 @@ import { theme } from '@/theme/tokens';
 
 import type { CatalogCategory } from './catalogApi';
 import { readableCatalogText, safeExternalLink } from './catalogContent';
+import { fetchCatalogDetail, type CatalogDetailData } from './catalogDetailApi';
 import { CatalogRelations } from './CatalogRelations';
 import { CatalogPhoto } from './CatalogPhoto';
 import { localDiseasePhoto, plantReferencePhoto } from './catalogPhotos';
 import { localCatalogDetail } from './localCatalog';
 import { CatalogHeader } from './CatalogHeader';
 import { CatalogBookmarkButton } from './CatalogBookmarkButton';
+import { liveCatalogOrigin } from './useCatalogList';
 
 const titles = { plants: 'Chi tiết cây', diseases: 'Chi tiết tình trạng', medicines: 'Thuốc tham khảo', documents: 'Tài liệu' };
 
@@ -32,9 +34,40 @@ function SourceLink({ value }: { value: string }) {
 }
 
 export function CatalogDetail({ category, id }: { category: CatalogCategory; id: string }) {
-  const result = localCatalogDetail(category, id);
+  const origin = liveCatalogOrigin();
+  const isLive = origin !== null;
+  const [reloadKey, setReloadKey] = useState(0);
+  const requestKey = `${category}:${id}:${reloadKey}`;
+  const [remote, setRemote] = useState<{ key: string; status: 'loaded' | 'not-found' | 'error'; detail: CatalogDetailData | null }>({
+    key: '',
+    status: 'loaded',
+    detail: null,
+  });
+
+  useEffect(() => {
+    if (!origin) return;
+    const controller = new AbortController();
+    void fetchCatalogDetail({
+      category,
+      id,
+      apiOrigin: origin,
+      allowHttp: typeof __DEV__ !== 'undefined' && __DEV__,
+      request: fetch,
+      signal: controller.signal,
+    }).then((result) => {
+      if (controller.signal.aborted || result.kind === 'cancelled') return;
+      if (result.kind === 'loaded') setRemote({ key: requestKey, status: 'loaded', detail: result.detail });
+      else if (result.kind === 'not-found') setRemote({ key: requestKey, status: 'not-found', detail: null });
+      else setRemote({ key: requestKey, status: 'error', detail: null });
+    });
+    return () => controller.abort();
+  }, [origin, category, id, requestKey]);
+
+  const retry = useCallback(() => setReloadKey(value => value + 1), []);
+  const localResult = isLive ? null : localCatalogDetail(category, id);
   const backToList = () => router.replace(`/catalog/${category}`);
-  const detail = result?.kind === 'loaded' ? result.detail : null;
+  const remoteStatus = remote.key === requestKey ? remote.status : 'loading';
+  const detail = isLive ? (remote.key === requestKey ? remote.detail : null) : (localResult?.kind === 'loaded' ? localResult.detail : null);
   const reference = detail && (category === 'plants' ? plantReferencePhoto(detail.photoName ?? '', detail.title) : localDiseasePhoto(id));
   const scientificName = category === 'plants' ? detail?.sections.find(section => section.title === 'Tên khoa học')?.content : null;
   const plantGroup = category === 'plants' ? detail?.sections.find(section => section.title === 'Nhóm cây')?.content : null;
@@ -44,7 +77,15 @@ export function CatalogDetail({ category, id }: { category: CatalogCategory; id:
   return <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.screen}>
     <CatalogHeader title={titles[category]} backLabel="Quay lại" onBack={() => router.canGoBack() ? router.back() : backToList()} />
     <ScrollView contentContainerStyle={styles.content}>
-      {!detail && <StatePanel kind="empty" title="Nội dung không khả dụng" message="Nội dung không tồn tại hoặc không còn công khai." actionLabel="Về danh sách" onAction={backToList} />}
+      {isLive && remoteStatus === 'loading' && (
+        <StatePanel kind="loading" title="Đang tải chi tiết" message="Đang đồng bộ dữ liệu từ máy chủ." />
+      )}
+      {isLive && remoteStatus === 'error' && (
+        <StatePanel kind="error" title="Chưa tải được chi tiết" message="Không thể kết nối máy chủ. Vui lòng thử lại." actionLabel="Thử lại" onAction={retry} />
+      )}
+      {!detail && (!isLive || remoteStatus === 'not-found') && (
+        <StatePanel kind="empty" title="Nội dung không khả dụng" message="Nội dung không tồn tại hoặc không còn công khai." actionLabel="Về danh sách" onAction={backToList} />
+      )}
       {detail && <>
         {(category === 'plants' || category === 'diseases') && <CatalogPhoto key={id} category={category} id={id} title={detail.title} imageUrl={detail.imageUrl} reference={reference ?? undefined} local={detail.local} />}
         <View style={styles.identity}>

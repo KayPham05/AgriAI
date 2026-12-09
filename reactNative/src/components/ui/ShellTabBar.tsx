@@ -5,9 +5,9 @@ import {
   Image,
   Pressable,
   StyleSheet,
+  Text,
   View,
   type ImageSourcePropType,
-  type LayoutChangeEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -34,23 +34,31 @@ const tabIcons: Record<string, ImageSourcePropType> = {
   account: require('../../../assets/shell/tab-account.png'),
 };
 
-const DOCK_HEIGHT = 68;
-const ORB_GROUP_SIZE = 50;
-const ORB_CUTOUT_SIZE = 46;
-const ORB_SIZE = 40;
-const ORB_GLOW_SIZE = 48;
-const ORB_TOP = -11;
-// Orb center in dock coordinates: ORB_TOP (-11) + ORB_GROUP_SIZE/2 (25) = +14.
-// Idle icon center in 68px dock: 34. Lift delta = 14 - 34 = -20.
-const ORB_LIFT_Y = -20;
-const DEFAULT_BAR_WIDTH = 358;
-const TRANSITION_MS = 320;
-const SILKY_EASING = Easing.bezier(0.22, 1, 0.36, 1);
-const IDLE_ICON_COLOR = '#738076';
-const IDLE_ICON_SCALE = 0.84;
-const ACTIVE_ICON_SCALE = 0.96;
+// Matches Figma "Tomato Glass" navigation bar (node 78:852, 390x82).
+const TAB_HEIGHT = 74;
+const BAR_TOP_OFFSET = 4;
+const BAR_MIN_BOTTOM = 4;
+const ACTIVE_BADGE_SIZE = 46;
+const IDLE_BADGE_SIZE = 18;
+const ICON_SIZE = 22;
+const IDLE_ICON_TOP = 9;
+const ACTIVE_ICON_TOP = -4;
+const ICON_LIFT_Y = ACTIVE_ICON_TOP - IDLE_ICON_TOP; // -13
+// Center the 46px badge at the idle icon center (top 9 + 11 = 20 => top -3); lifting -13 moves top to -16.
+const BADGE_BASE_TOP = IDLE_ICON_TOP + ICON_SIZE / 2 - ACTIVE_BADGE_SIZE / 2;
+const IDLE_BADGE_SCALE = IDLE_BADGE_SIZE / ACTIVE_BADGE_SIZE;
+const LABEL_TOP = 42;
+const TRANSITION_MS = 280;
+const TRANSITION_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 
-interface DockTabItemProps {
+const NAV_COLORS = {
+  barBg: '#eeece8',
+  activeBadge: '#ff7d5c',
+  badgeShadow: '#2b1c1a',
+  ink: '#262629',
+} as const;
+
+interface NavTabItemProps {
   label: string;
   focused: boolean;
   icon?: ImageSourcePropType;
@@ -58,46 +66,22 @@ interface DockTabItemProps {
   onLongPress: () => void;
 }
 
-function DockTabItem({ label, focused, icon, onPress, onLongPress }: DockTabItemProps) {
-  const [liftY] = useState(() => new Animated.Value(focused ? ORB_LIFT_Y : 0));
-  const [iconScale] = useState(() => new Animated.Value(focused ? ACTIVE_ICON_SCALE : IDLE_ICON_SCALE));
+function NavTabItem({ label, focused, icon, onPress, onLongPress }: NavTabItemProps) {
+  const [progress] = useState(() => new Animated.Value(focused ? 1 : 0));
+  const [pressScale] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
-    Animated.timing(liftY, {
-      toValue: focused ? ORB_LIFT_Y : 0,
+    Animated.timing(progress, {
+      toValue: focused ? 1 : 0,
       duration: TRANSITION_MS,
-      easing: SILKY_EASING,
+      easing: TRANSITION_EASING,
       useNativeDriver: true,
     }).start();
-
-    if (focused) {
-      Animated.sequence([
-        Animated.timing(iconScale, {
-          toValue: 0.62,
-          duration: 90,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.spring(iconScale, {
-          toValue: ACTIVE_ICON_SCALE,
-          tension: 260,
-          friction: 9,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.timing(iconScale, {
-        toValue: IDLE_ICON_SCALE,
-        duration: 220,
-        easing: SILKY_EASING,
-        useNativeDriver: true,
-      }).start();
-    }
-  }, [focused, liftY, iconScale]);
+  }, [focused, progress]);
 
   function handlePressIn() {
-    Animated.timing(iconScale, {
-      toValue: 0.76,
+    Animated.timing(pressScale, {
+      toValue: 0.92,
       duration: 90,
       easing: Easing.out(Easing.quad),
       useNativeDriver: true,
@@ -105,13 +89,22 @@ function DockTabItem({ label, focused, icon, onPress, onLongPress }: DockTabItem
   }
 
   function handlePressOut() {
-    Animated.spring(iconScale, {
-      toValue: focused ? ACTIVE_ICON_SCALE : IDLE_ICON_SCALE,
-      tension: 220,
+    Animated.spring(pressScale, {
+      toValue: 1,
+      tension: 240,
       friction: 10,
       useNativeDriver: true,
     }).start();
   }
+
+  const liftY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, ICON_LIFT_Y],
+  });
+  const badgeScale = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [IDLE_BADGE_SCALE, 1],
+  });
 
   return (
     <Pressable
@@ -122,89 +115,51 @@ function DockTabItem({ label, focused, icon, onPress, onLongPress }: DockTabItem
       onLongPress={onLongPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
+      style={styles.tab}
     >
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.activeBadge,
+          {
+            opacity: progress,
+            transform: [{ translateY: liftY }, { scale: Animated.multiply(badgeScale, pressScale) }],
+          },
+        ]}
+      />
       <Animated.View
         style={[
           styles.iconSlot,
-          { transform: [{ translateY: liftY }, { scale: iconScale }] },
+          { transform: [{ translateY: liftY }, { scale: pressScale }] },
         ]}
       >
         {icon && (
           <Image
             source={icon}
             accessible={false}
-            style={[
-              styles.icon,
-              { tintColor: focused ? theme.colors.onPrimary : IDLE_ICON_COLOR },
-            ]}
+            style={styles.icon}
           />
         )}
       </Animated.View>
+      <Text
+        numberOfLines={1}
+        style={[styles.label, focused ? styles.labelActive : styles.labelIdle]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
-/** Icon-only floating dock with a silky easeOutQuint morphing active orb and zoom-pop icons. */
+/** Bottom tab bar implementing the Tomato Glass Figma navigation (node 78:852). */
 export function ShellTabBar({ state, descriptors, navigation, emitter, navigateToTab }: ShellTabBarProps) {
   const insets = useSafeAreaInsets();
-  const paddingBottom = Math.max(insets.bottom, theme.spacing.md);
+  const paddingBottom = Math.max(insets.bottom, BAR_MIN_BOTTOM);
   const emitTabEvent = navigation?.emit ?? emitter?.emit;
-  const routeCount = Math.max(1, state.routes.length);
-  const [barWidth, setBarWidth] = useState(DEFAULT_BAR_WIDTH);
-  const slotWidth = barWidth / routeCount;
-  const targetOrbX = state.index * slotWidth + (slotWidth - ORB_GROUP_SIZE) / 2;
-  const [orbX] = useState(() => new Animated.Value(targetOrbX));
-  const [orbScale] = useState(() => new Animated.Value(1));
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(orbX, {
-        toValue: targetOrbX,
-        duration: TRANSITION_MS,
-        easing: SILKY_EASING,
-        useNativeDriver: true,
-      }),
-      Animated.sequence([
-        Animated.timing(orbScale, {
-          toValue: 0.68,
-          duration: 130,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.spring(orbScale, {
-          toValue: 1,
-          tension: 220,
-          friction: 9,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start();
-  }, [orbX, orbScale, targetOrbX]);
-
-  function handleBarLayout(event: LayoutChangeEvent) {
-    const nextWidth = event.nativeEvent.layout.width;
-    if (nextWidth > 0 && Math.abs(nextWidth - barWidth) > 0.5) {
-      setBarWidth(nextWidth);
-    }
-  }
 
   return (
-    <View style={[styles.container, { paddingBottom }]} pointerEvents="box-none">
-      <View
-        accessibilityRole="tablist"
-        onLayout={handleBarLayout}
-        style={styles.bar}
-      >
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.orbGroup, { transform: [{ translateX: orbX }, { scale: orbScale }] }]}
-        >
-          <View style={styles.orbGlow} />
-          <View style={styles.orbCutout} />
-          <View style={styles.orb} />
-        </Animated.View>
-
+    <View style={[styles.container, { paddingBottom }]}>
+      <View accessibilityRole="tablist" style={styles.bar}>
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const label = typeof options.title === 'string' ? options.title : route.name;
@@ -223,7 +178,7 @@ export function ShellTabBar({ state, descriptors, navigation, emitter, navigateT
           }
 
           return (
-            <DockTabItem
+            <NavTabItem
               key={route.key}
               label={label}
               focused={focused}
@@ -240,75 +195,63 @@ export function ShellTabBar({ state, descriptors, navigation, emitter, navigateT
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: theme.colors.background,
-    paddingTop: 22,
-    paddingHorizontal: theme.spacing.md,
+    backgroundColor: NAV_COLORS.barBg,
+    paddingTop: BAR_TOP_OFFSET,
+    overflow: 'visible',
   },
   bar: {
     flexDirection: 'row',
-    alignItems: 'center',
-    height: DOCK_HEIGHT,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 28,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    shadowColor: theme.colors.text,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 6,
-  },
-  orbGroup: {
-    position: 'absolute',
-    left: 0,
-    top: ORB_TOP,
-    width: ORB_GROUP_SIZE,
-    height: ORB_GROUP_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  orbGlow: {
-    position: 'absolute',
-    width: ORB_GLOW_SIZE,
-    height: ORB_GLOW_SIZE,
-    borderRadius: ORB_GLOW_SIZE / 2,
-    backgroundColor: theme.colors.accent,
-    opacity: 0.24,
-  },
-  orbCutout: {
-    position: 'absolute',
-    width: ORB_CUTOUT_SIZE,
-    height: ORB_CUTOUT_SIZE,
-    borderRadius: ORB_CUTOUT_SIZE / 2,
-    backgroundColor: theme.colors.background,
-  },
-  orb: {
-    width: ORB_SIZE,
-    height: ORB_SIZE,
-    borderRadius: ORB_SIZE / 2,
-    backgroundColor: theme.colors.primary,
-    shadowColor: theme.colors.primaryPressed,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
-    shadowRadius: 12,
-    elevation: 6,
+    alignItems: 'flex-start',
+    height: TAB_HEIGHT,
+    overflow: 'visible',
   },
   tab: {
     flex: 1,
     minWidth: theme.layout.touchMin,
-    height: DOCK_HEIGHT,
+    height: TAB_HEIGHT,
     alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'visible',
   },
-  tabPressed: { opacity: 0.84 },
+  activeBadge: {
+    position: 'absolute',
+    top: BADGE_BASE_TOP,
+    width: ACTIVE_BADGE_SIZE,
+    height: ACTIVE_BADGE_SIZE,
+    borderRadius: ACTIVE_BADGE_SIZE / 2,
+    backgroundColor: NAV_COLORS.activeBadge,
+    shadowColor: NAV_COLORS.badgeShadow,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 4,
+  },
   iconSlot: {
-    width: 24,
-    height: 24,
+    position: 'absolute',
+    top: IDLE_ICON_TOP,
+    width: ICON_SIZE,
+    height: ICON_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },
   icon: {
-    width: 22,
-    height: 22,
+    width: ICON_SIZE,
+    height: ICON_SIZE,
+    tintColor: NAV_COLORS.ink,
+  },
+  label: {
+    position: 'absolute',
+    top: LABEL_TOP,
+    left: 0,
+    right: 0,
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+    color: NAV_COLORS.ink,
+  },
+  labelActive: {
+    fontWeight: '700',
+  },
+  labelIdle: {
+    fontWeight: '500',
   },
 });

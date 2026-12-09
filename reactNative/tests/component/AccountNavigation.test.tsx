@@ -160,7 +160,9 @@ it.each([204, 503])('shows a personal farewell after local logout (server %s) an
   expect(screen.getByRole('header',{name:'Tạm biệt Mai Anh'})).toBeVisible();
   await act(() => { jest.advanceTimersByTime(1); });
   expect(screen.queryByRole('header',{name:'Tạm biệt Mai Anh'})).toBeNull();
-  expect(await screen.findByText('Bạn đang dùng với tư cách khách')).toBeVisible();
+  expect(await screen.findByRole('button',{name:'Dùng thử quét AI'})).toBeVisible();
+  expect(screen.getByRole('button',{name:'Đăng nhập'})).toBeVisible();
+  expect(screen.queryByText('Bạn đang dùng với tư cách khách')).toBeNull();
   if(router.canGoBack())await act(()=>router.back());
   expect(screen.queryByText('Chào Mai Anh')).toBeNull();
   expect(screen.queryByText('mai@example.test')).toBeNull();

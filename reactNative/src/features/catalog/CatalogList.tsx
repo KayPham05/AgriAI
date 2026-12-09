@@ -73,11 +73,17 @@ export function CatalogList({ category }: { category: CatalogCategory }) {
             void Linking.openURL(medicineLookupUrl).catch(() => setSourceFailed(true));
           }} />
           {sourceFailed && <Text accessibilityRole="alert" style={styles.note}>Chưa mở được nguồn. Vui lòng thử lại.</Text>}
-          <ActionButton label="Cách đọc nhãn thuốc" variant="ghost" onPress={() => router.push('/catalog/documents/guide-read-product-label')} />
+          {!list.isLive && <ActionButton label="Cách đọc nhãn thuốc" variant="ghost" onPress={() => router.push('/catalog/documents/guide-read-product-label')} />}
         </>}
-        <Text accessibilityLiveRegion="polite" style={styles.count}>{list.items.length} {countLabels[category]}{list.hasMore ? ' đang hiển thị' : ''}</Text>
+        {!list.loading && !list.error && (
+          <Text accessibilityLiveRegion="polite" style={styles.count}>{list.items.length} {countLabels[category]}{list.hasMore ? ' đang hiển thị' : ''}</Text>
+        )}
       </View>}
-      ListEmptyComponent={<StatePanel kind="empty" title={hasQuery ? 'Không có kết quả phù hợp' : 'Chưa có nội dung'} message={hasQuery ? 'Thử từ khóa hoặc bộ lọc khác.' : 'Nội dung tham khảo đang được bổ sung.'} />}
+      ListEmptyComponent={
+        list.loading ? <StatePanel kind="loading" title="Đang tải danh mục" message="Đang đồng bộ dữ liệu từ máy chủ." />
+          : list.error ? <StatePanel kind="error" title="Chưa tải được danh mục" message="Không thể kết nối máy chủ. Vui lòng thử lại." actionLabel="Thử lại" onAction={list.retry} />
+            : <StatePanel kind="empty" title={hasQuery ? 'Không có kết quả phù hợp' : 'Chưa có nội dung'} message={hasQuery ? 'Thử từ khóa hoặc bộ lọc khác.' : 'Nội dung tham khảo đang được bổ sung.'} />
+      }
       ListFooterComponent={<View style={styles.footer}>
         {hasNumberedPages && <CatalogPager page={page} total={totalPages} onChange={next => {
           list.changePage(next);

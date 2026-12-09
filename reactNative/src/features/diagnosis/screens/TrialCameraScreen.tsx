@@ -67,11 +67,12 @@ function ScanGuide({ size, running }: { size: number; running: boolean }) {
   );
 }
 
-export function TrialCameraScreen({ onBack, onCaptured, onGallerySelected, analysisPanel }: {
+export function TrialCameraScreen({ onBack, onCaptured, onGallerySelected, analysisPanel, embedded = false }: {
   onBack: () => void;
   onCaptured: (image: SelectedLeafImage) => void;
   onGallerySelected?: (image: SelectedLeafImage) => void;
   analysisPanel?: ReactNode;
+  embedded?: boolean;
 }) {
   const [permission, requestPermission, refreshPermission] = useCameraPermissions();
   const [foreground, setForeground] = useState(() => AppState.currentState === 'active');
@@ -180,7 +181,7 @@ export function TrialCameraScreen({ onBack, onCaptured, onGallerySelected, analy
   );
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView edges={embedded ? ['top'] : ['top', 'bottom', 'left', 'right']} style={styles.screen}>
       <StatusBar style="dark" />
       <View style={[styles.container, styles.header]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack}

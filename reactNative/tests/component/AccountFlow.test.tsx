@@ -77,7 +77,7 @@ it('S20-T2: confirmed logout removes private content, secret and navigation hist
  expect(deleteItemAsync).toHaveBeenCalledTimes(1);
  expect(screen.queryByText('mai@example.test')).toBeNull();
  expect(screen.queryByText('Mai Anh')).toBeNull();
- expect(mockRouter.replace).toHaveBeenLastCalledWith('/account');
+ expect(mockRouter.replace).toHaveBeenLastCalledWith('/');
 });
 
 it('offline logout clears locally but explicitly leaves server revocation unconfirmed',async()=>{

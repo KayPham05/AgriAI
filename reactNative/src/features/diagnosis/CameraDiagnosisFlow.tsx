@@ -46,7 +46,11 @@ function waitForPhotoSweep(remainingMs: number, signal: AbortSignal) {
   });
 }
 
-export function CameraDiagnosisFlow({ entry, onBack }: { entry: DiagnosisEntry; onBack: () => void }) {
+export function CameraDiagnosisFlow({ entry, onBack, embedded = false }: {
+  entry: DiagnosisEntry;
+  onBack: () => void;
+  embedded?: boolean;
+}) {
   const { session } = useStartupSession();
   const { setDraft, setLastResult, clearDraft } = useDiagnosisDraft();
   const [step, setStep] = useState<ScanStep | null>(null);
@@ -164,6 +168,7 @@ export function CameraDiagnosisFlow({ entry, onBack }: { entry: DiagnosisEntry; 
   return (
     <>
       <TrialCameraScreen
+        embedded={embedded}
         onBack={step ? resetScan : onBack}
         onCaptured={(image) => { void inspect(image, 'camera'); }}
         onGallerySelected={(image) => { void inspect(image, 'library'); }}

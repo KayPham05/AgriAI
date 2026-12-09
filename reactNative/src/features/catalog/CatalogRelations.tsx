@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '@/theme/tokens';
 
-import type { CatalogDetailData, CatalogPair } from './catalogDetailApi';
+import { fetchCatalogRelations, type CatalogDetailData, type CatalogPair } from './catalogDetailApi';
 import { localCatalogRelations } from './localCatalog';
 import { CatalogPhoto } from './CatalogPhoto';
 import { localDiseasePhoto, plantReferencePhoto } from './catalogPhotos';
 import { CatalogPager } from './CatalogPager';
+import { liveCatalogOrigin } from './useCatalogList';
 
 const relatedPageSize = 4;
 
@@ -33,8 +34,37 @@ function PairLinks({ pair, detail }: { pair: CatalogPair; detail: CatalogDetailD
 }
 
 export function CatalogRelations({ detail }: { detail: CatalogDetailData }) {
+  const origin = liveCatalogOrigin();
+  const isLive = origin !== null && detail.local !== true;
   const [page, setPage] = useState(1);
-  const pairs = localCatalogRelations(detail);
+  const [livePairs, setLivePairs] = useState<CatalogPair[]>([]);
+
+  useEffect(() => {
+    if (!isLive || !origin) return;
+    const controller = new AbortController();
+    void fetchCatalogRelations({
+      apiOrigin: origin,
+      allowHttp: typeof __DEV__ !== 'undefined' && __DEV__,
+      request: fetch,
+      plantId: detail.category === 'plants' ? detail.id : undefined,
+      diseaseId: detail.category === 'diseases' ? detail.id : undefined,
+      signal: controller.signal,
+    }).then((result) => {
+      if (controller.signal.aborted || result.kind !== 'loaded') return;
+      if (detail.category === 'documents') {
+        const wanted = new Set(detail.pairIds);
+        setLivePairs(result.pairs.filter((pair) => wanted.has(pair.id)));
+      } else if (detail.category === 'medicines') {
+        const wanted = new Set(detail.uses.map((use) => use.plantDiseaseId));
+        setLivePairs(result.pairs.filter((pair) => wanted.has(pair.id)));
+      } else {
+        setLivePairs(result.pairs);
+      }
+    });
+    return () => controller.abort();
+  }, [isLive, origin, detail]);
+
+  const pairs = isLive ? livePairs : localCatalogRelations(detail);
   const paginate = detail.category === 'plants' || detail.category === 'diseases';
   const total = Math.ceil(pairs.length / relatedPageSize);
   const offset = (page - 1) * relatedPageSize;

@@ -13,3 +13,18 @@
 - **Changed:** Updated `reactNative/src/features/catalog/screens/CatalogScreen.tsx` to use `theme.colors` and app-standard typography (removed `serif`/`Georgia` and `theme.introduction` palette); included `reactNative/src/components/ui/ShellTabBar.tsx` dock orb sizing adjustment.
 - **Verified:** `reactNative/pnpm.ps1 run typecheck` (0 errors), `lint` (0 warnings), `test tests/component/ShellScreens.test.tsx` (7/7 passed).
 - **Remaining:** Push branch `AGRI-192-mobile-notification-popover` to `origin`; verify CI on PR.
+
+### [2026-12-09 09:03 +07:00] Redirect mobile logout directly to landing page
+- **Changed:** Updated `reactNative/src/features/account/AccountFeature.tsx` (`logout` now calls `router.replace('/')` instead of `router.replace('/account')`) and updated logout expectations in `AccountFlow.test.tsx`, `AccountNavigation.test.tsx`, and `account_settings_smoke.py`.
+- **Verified:** `reactNative/pnpm.ps1 run typecheck` (0 errors), `lint` (0 warnings), `exec jest tests/component/AccountFlow.test.tsx tests/component/AccountNavigation.test.tsx` (2/2 suites, 21/21 passed). E2E smoke test not run locally.
+- **Remaining:** Commit/push when requested; verify CI on PR.
+
+### [2026-12-09 09:26 +07:00] Enter AI scanner directly without intermediate image-pick/capture page
+- **Changed:** Updated `reactNative/src/features/diagnosis/DiagnosisEntry.tsx` to render `CameraDiagnosisFlow` directly on both `/(tabs)/diagnosis` and `/diagnosis/trial` (guarded by `useIsFocused()`), added `embedded` safe-area handling to `CameraDiagnosisFlow.tsx` / `TrialCameraScreen.tsx`, updated fallback back route in `trial-camera.tsx`, and updated `DiagnosisTrialNavigation.test.tsx`.
+- **Verified:** `reactNative/pnpm.ps1 run typecheck` (0 errors), `lint` (0 warnings), `jest` on `DiagnosisTrialNavigation.test.tsx` (11/11), `TrialCameraScreen.test.tsx`, `DiagnosisScreen.test.tsx`, `ShellScreens.test.tsx` (27/27 passed).
+- **Remaining:** Commit/push when requested; verify CI on PR.
+
+### [2026-12-09 10:31 +07:00] Implement Tomato Glass Figma bottom navigation bar (node 78:852)
+- **Changed:** Updated `reactNative/src/components/ui/ShellTabBar.tsx` to match Figma node `78:852` (full-width `#eeece8` bar, `#ff7d5c` protruding `46×46` active circle with shadow, `#262629` icons and `12px` labels, lift/scale transition) and updated `reactNative/tests/component/ShellTabBar.test.tsx`.
+- **Verified:** `reactNative/pnpm.ps1 run typecheck` (0 errors), `lint` (0 warnings), `exec jest tests/component/ShellTabBar.test.tsx` (2/2 passed).
+- **Remaining:** Commit/push when requested; verify CI on PR.

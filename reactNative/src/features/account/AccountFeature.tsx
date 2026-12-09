@@ -41,7 +41,7 @@ function MemberAccount({userId,embedded}:{userId:string;embedded:boolean}) {
     return ()=>activeRequest.current?.abort();
   },[userId,clearSession,router]);
   useFocusEffect(refresh);
-  const logout=async()=>{if(await signOut())router.replace('/account');};
+  const logout=async()=>{if(await signOut())router.replace('/');};
   return <AccountScreen guest={false} state={state} overview={overview} notice={null} onRetry={()=>{refresh();}}
     onLogout={()=>void logout()} busy={isEndingSession} logoutError={signOutError}
     onHome={embedded?undefined:()=>router.replace('/(tabs)/home')} onLogin={()=>{}} onRegister={()=>{}}

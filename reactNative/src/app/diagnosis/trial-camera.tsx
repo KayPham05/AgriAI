@@ -10,7 +10,7 @@ export default function TrialCameraRoute() {
 
   return (
     <CameraDiagnosisFlow entry={entry}
-      onBack={() => router.canGoBack() ? router.back() : router.replace(entry === 'trial' ? '/diagnosis/trial' : '/(tabs)/diagnosis')}
+      onBack={() => router.canGoBack() ? router.back() : router.replace(entry === 'trial' ? '/' : '/(tabs)/home')}
     />
   );
 }

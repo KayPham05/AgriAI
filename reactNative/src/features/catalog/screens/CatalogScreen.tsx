@@ -1,11 +1,12 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { theme } from '@/theme/tokens';
-import type { CatalogCategory } from '../catalogApi';
+import { fetchCatalogList, matchCatalogName, type CatalogCategory, type CatalogItem } from '../catalogApi';
 import { catalogSize, localCatalogList } from '../localCatalog';
 import { plantReferencePhoto } from '../catalogPhotos';
+import { liveCatalogOrigin } from '../useCatalogList';
 
 export type { CatalogCategory } from '../catalogApi';
 
@@ -40,15 +41,51 @@ type CatalogScreenProps = {
 export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, savedCount }: CatalogScreenProps) {
   const { width, fontScale } = useWindowDimensions();
   const stack = width < 320 || fontScale >= 1.45;
+  const origin = liveCatalogOrigin();
+  const isLive = origin !== null;
+  const [liveData, setLiveData] = useState<{ plants: CatalogItem[]; diseases: CatalogItem[]; hasMedicines: boolean } | null>(null);
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search.trim());
-  const groups = useMemo(() => query ? searchCategories.map(({ id, title }) => ({
-    id, title, items: localCatalogList(id, { search: query }).items,
-  })).filter(group => group.items.length) : [], [query]);
-  const plantCount = catalogSize('plants');
-  const medicineCount = catalogSize('medicines');
+
+  useEffect(() => {
+    if (!origin) return;
+    const controller = new AbortController();
+    const allowHttp = typeof __DEV__ !== 'undefined' && __DEV__;
+    void Promise.all([
+      fetchCatalogList({ category: 'plants', apiOrigin: origin, allowHttp, request: fetch, signal: controller.signal }),
+      fetchCatalogList({ category: 'diseases', apiOrigin: origin, allowHttp, request: fetch, signal: controller.signal }),
+      fetchCatalogList({ category: 'medicines', apiOrigin: origin, allowHttp, request: fetch, pageNumber: 1, signal: controller.signal }),
+    ]).then(([plantsRes, diseasesRes, medicinesRes]) => {
+      if (controller.signal.aborted) return;
+      setLiveData({
+        plants: plantsRes.kind === 'loaded' ? plantsRes.items : [],
+        diseases: diseasesRes.kind === 'loaded' ? diseasesRes.items : [],
+        hasMedicines: medicinesRes.kind === 'loaded' && medicinesRes.items.length > 0,
+      });
+    });
+    return () => controller.abort();
+  }, [origin]);
+
+  const groups = useMemo(() => {
+    if (!query) return [];
+    if (isLive && liveData) {
+      return [
+        { id: 'plants' as const, title: 'Cây trồng', items: liveData.plants.filter(item => matchCatalogName(item, query)) },
+        { id: 'diseases' as const, title: 'Bệnh và tình trạng', items: liveData.diseases.filter(item => matchCatalogName(item, query)) },
+      ].filter(group => group.items.length);
+    }
+    return searchCategories.map(({ id, title }) => ({
+      id, title, items: localCatalogList(id, { search: query }).items,
+    })).filter(group => group.items.length);
+  }, [query, isLive, liveData]);
+
+  const featuredCrops = isLive && liveData
+    ? liveData.plants.slice(0, 3).map(item => ({ id: item.id, label: item.title }))
+    : featured;
+  const plantCount = isLive && liveData ? liveData.plants.length : catalogSize('plants');
+  const medicineCount = isLive && liveData ? (liveData.hasMedicines ? 1 : 0) : catalogSize('medicines');
   const medicineSubtitle = medicineCount === 0 ? 'Đang bổ sung dữ liệu hoạt chất' : 'Thông tin tham khảo và nguồn';
-  const otherCrops = plantCount - featured.length;
+  const otherCrops = Math.max(0, plantCount - featuredCrops.length);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
@@ -119,7 +156,7 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
                   <Image accessible={false} source={chevron} style={styles.chevron} />
                 </Pressable>
                 <View style={styles.chips}>
-                  {featured.map((crop, index) => (
+                  {featuredCrops.map((crop, index) => (
                     <Pressable key={crop.id} accessibilityRole="button" accessibilityLabel={crop.label}
                       onPress={() => onOpenItem('plants', crop.id)}
                       style={({ pressed }) => [styles.chipTarget, pressed && styles.pressed]}>
