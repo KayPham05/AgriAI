@@ -1,6 +1,6 @@
 # AGRI-145 — Testcase workflow
 
-- **Trạng thái** — Chưa hoàn tất yêu cầu bug reporting. B1 đã merge ([#103](https://github.com/KayPham05/AgriAI/pull/103), `607b2e7`). B7 đã merge ([#104](https://github.com/KayPham05/AgriAI/pull/104), `a984648`). B2, B4, B5, B6 và bản sửa test Kestrel đã merge qua [PR #95](https://github.com/KayPham05/AgriAI/pull/95) (`aab6c7d`). B3 xong (Jira bug mẫu AGRI-205). B8 **chưa hoàn tất**: header `Bug ID`, tab `Bug List` và `Run History` đã tạo trên hai workbook chính và đọc lại khớp; còn D18, kiểm sau `sheets-sync`, bật `AGRIVISION_WRITE_RUN_HISTORY` và dòng `Run History` từ lượt chạy thật. [Đặc tả](bug_reporting_spec.md) · [Kế hoạch B0–B11](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Trạng thái** — Chưa hoàn tất yêu cầu bug reporting. B1 đã merge ([#103](https://github.com/KayPham05/AgriAI/pull/103), `607b2e7`). B7 đã merge ([#104](https://github.com/KayPham05/AgriAI/pull/104), `a984648`). B2, B4, B5, B6 và bản sửa test Kestrel đã merge qua [PR #95](https://github.com/KayPham05/AgriAI/pull/95) (`aab6c7d`). B3 xong (Jira bug mẫu AGRI-205). B8 **hoàn tất** (2026-12-09): hai workbook chính có header `Bug ID`, tab `Bug List` và `Run History`; `AGRIVISION_WRITE_RUN_HISTORY=true`; mỗi workbook có dòng `Run History` từ lượt chạy thật `48263920418`. Còn: dòng `Run History` mang định dạng header (chỉ hiển thị), B9, B10 (AGRI-205), B11. [Đặc tả](bug_reporting_spec.md) · [Kế hoạch B0–B11](../../plans/AGRI-145-bug-reporting-plan.md).
 - **Nghiệm thu Sheets** — Lượt publish gần nhất: [CI run 47820138661](https://github.com/KayPham05/AgriAI/actions/runs/47820138661), SHA `0dfcff1`. Lần đọc chỉ đọc ngày 2026-12-07 ([đặc tả](bug_reporting_spec.md) §2.4) cho `Report bug` **86/86** `Passed` trên **19** tab chi tiết. Mốc cũ: publish `529e61f`, **52/52** ID trên 15 tab ([job](https://github.com/KayPham05/AgriAI/actions/runs/46661445237/job/142694670141)).
 - **Đích Screen** — Giữ workbook đuôi `b0DSCIQ` và tab `Report`. [Hướng dẫn vận hành](../../notes/production_test_automation_guide.md).
 - **Bằng chứng** — [Ma trận endpoint, status và từng biến thể](api_contract_acceptance.md) · [Kế hoạch đợt PR #90](../../plans/AGRI-145-api-contract-acceptance-plan.md) · [Kế hoạch tách 44→52 ID](../../plans/AGRI-145-api-testcase-split-plan.md) · [Kế hoạch mở rộng 52→86 ID](../../plans/AGRI-145-api-coverage-follow-up-plan.md) · [API runs trước đó](api_expansion_review.md#local-acceptance).
@@ -671,3 +671,22 @@ Lượt đầu Vitest có ba timeout và nhóm API đạt 293/294. Lượt API k
 
   Lần ghi API dừng ở bước đọc lại ô con merge `N14` (Sheets xoá định dạng riêng của ô con), dữ liệu vẫn đủ; bản đọc lại sau đó chỉ so ô góc và merge. Script B8 (dry-run mặc định, `--preflight`, `--write`, `--verify`) test 28/28. Script và bằng chứng lưu ngoài repo tại `E:\AgriAI-evidence\AGRI-145\` trên máy owner (`b8_main`, `b8_main_manifest.sha256`, `b8_run_032212285769`), SHA-256 khớp bản gốc. Unrun: D18 (đối chiếu dòng writer in trong job summary), kiểm `Bug List`/`Run History`/`Bug ID` không đổi sau `sheets-sync` kế tiếp, dòng `Run History` từ lượt chạy thật.
 - **Remaining** — B8 chưa đạt điều kiện Hoàn tất: D18, verify sau `sheets-sync`, bật `AGRIVISION_WRITE_RUN_HISTORY` (cần người dùng cho phép), ít nhất một dòng `Run History` thật mỗi workbook. Sau đó B10 với AGRI-205.
+
+### [2026-12-09 15:57 +07:00] B8 hoàn tất: dòng `Run History` thật trên hai workbook
+
+- **Changed** — Chỉ tài liệu. [PR #106](https://github.com/KayPham05/AgriAI/pull/106) đã merge (`8b43edf`). Người dùng bật `AGRIVISION_WRITE_RUN_HISTORY=true` lúc 2026-12-09 15:29 +07:00; writer ghi dòng `Run History` thật đầu tiên trên cả hai workbook. Không ghi lên `Report`/`Report bug`, không thêm dòng vào `Bug List`.
+- **Verified** —
+  - D18 khớp hai lần khi biến ghi còn tắt, mỗi lượt 2 dòng khớp run_id, attempt, conclusion, SHA, 87 + 44 = 131 ca:
+    - PR: [Testcase 48257984122](https://github.com/KayPham05/AgriAI/actions/runs/48257984122) (`658d67d`) → [run history 48258672637](https://github.com/KayPham05/AgriAI/actions/runs/48258672637).
+    - Push `main`: [Testcase 48259255023](https://github.com/KayPham05/AgriAI/actions/runs/48259255023) (`8b43edf`) → [run history 48259945658](https://github.com/KayPham05/AgriAI/actions/runs/48259945658).
+  - Sau `sheets-sync` của `48259255023` (128 ca `unchanged`), đọc lại GET: sau sync, hàng 1 `Bug List` đổi 21 → 44/51 px, mọi giá trị, công thức và `Bug ID` khớp; nguyên nhân chưa xác định, không do code sync. Người dùng chấp nhận mức lệch này; mốc chiều cao hàng 1 từ đây là 44/51 px.
+  - Lượt ghi thật: [Testcase 48263920418](https://github.com/KayPham05/AgriAI/actions/runs/48263920418) (`workflow_dispatch`, `main`, attempt 1, `success`, `8b43edf`) → [run history 48264958898](https://github.com/KayPham05/AgriAI/actions/runs/48264958898) báo `appended` cho hai workbook. Đọc lại GET 15:53:
+
+    | Workbook | Dòng `Run History` | Passed / Failed / Blocked | `Bug List` | Hàng 1 `Bug List` |
+    |---|---|---|---|---|
+    | API | 1, khớp run_id, attempt, conclusion, SHA | 87 / 0 / 0 | 0 dòng bug | 44 px |
+    | Screen | 1, khớp run_id, attempt, conclusion, SHA | 44 / 0 / 0 | 0 dòng bug | 51 px |
+
+    Không có dòng mô phỏng. Bỏ hàng 1 `Bug List` và vùng dữ liệu `Run History`, phần còn lại khớp: giá trị và công thức 26/26 và 16/16 (gồm `Bug ID`), ô đếm 9/9 bằng 0, định dạng 11.838 và 13.179 ô, merge 20 và 10.
+  - Bằng chứng ngoài repo tại `E:\AgriAI-evidence\AGRI-145\` trên máy owner (`d18_pr106`, `verify_after_sync_8b43edf`, `m4_48263920418`).
+- **Remaining** — Dòng `Run History` ghi bằng `append` với `insertDataOption=INSERT_ROWS` ([client.py](../../../tools/testcase-workflow/tcworkflow/sheets/client.py)) mang định dạng của header (đậm, nền, căn giữa); chỉ ảnh hưởng hiển thị, cần sửa riêng. B9, B10 (AGRI-205), B11.
