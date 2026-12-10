@@ -31,6 +31,15 @@ dotnet test backend/tests/AgriVision.UnitTests/AgriVision.UnitTests.csproj --no-
 dotnet test backend/tests/AgriVision.IntegrationTests/AgriVision.IntegrationTests.csproj --no-restore --filter 'Category!=RealCheckpoint&Category!=RealR2'
 ~~~
 
+Run a single backend Unit, Integration, or API test:
+
+~~~powershell
+dotnet test backend/tests/AgriVision.UnitTests/AgriVision.UnitTests.csproj --no-restore --filter "FullyQualifiedName~<ClassOrMethodName>"
+dotnet test backend/tests/AgriVision.IntegrationTests/AgriVision.IntegrationTests.csproj --no-restore --filter "Category!=RealCheckpoint&Category!=RealR2&FullyQualifiedName~<ClassOrMethodName>"
+dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-restore --filter "FullyQualifiedName~<ClassOrMethodName>"
+dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-restore --filter "ApiCase=<key>"
+~~~
+
 Or run all three ordinary suites with TRX output:
 
 ~~~powershell
