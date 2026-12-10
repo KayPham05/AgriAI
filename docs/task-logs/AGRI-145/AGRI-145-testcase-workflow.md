@@ -1,6 +1,6 @@
 # AGRI-145 — Task log
 
-- **Owner:** kats205 | **Branch:** `AGRI-145-b11-close-log` | **Pull request:** pending (trước đó [PR #106](https://github.com/KayPham05/AgriAI/pull/106), đã merge `8b43edf`) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
+- **Owner:** kats205 | **Branch:** `AGRI-145-spec-2-5-correction` | **Pull request:** pending (trước đó [PR #106](https://github.com/KayPham05/AgriAI/pull/106), đã merge `8b43edf`) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
 - **Next / Blocker** — B3 và B8 xong: hai workbook chính có `Bug ID`, `Bug List`, `Run History` và dòng `Run History` thật từ lượt `48263920418`. B9 khảo sát xong (chỉ bước 1) và B10 hoàn tất với AGRI-206. Tiếp theo: sửa định dạng dòng `Run History` (`INSERT_ROWS` mang định dạng header), quyết định #65, B11 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
 
@@ -622,6 +622,12 @@
   - **2: đạt cho Screen, không đạt cho API.** API không có bug thật nên `Bug List` API giữ 0 dòng (D6). `Run History` API có lượt PR #108 `conclusion=failure` nhưng `Failed`=0 (87 `Passed`), do lỗi nằm ở Screen. D7 còn mở.
   - **Chưa chạy:** `dotnet test`, Vitest, Playwright, live HTTP, actionlint, CI cho nhánh này (không đổi code). Chưa đối chiếu từng `run_id` của `Run History` với GitHub.
 - **Remaining** — Quyết định #65 (ghi bù hoặc chờ merge). D7. Sửa [đặc tả](../../reports/AGRI-145/bug_reporting_spec.md) §2.5. Sửa định dạng dòng `Run History` (`INSERT_ROWS`). Bug bản in lệch (`.report-dialog`). Commit, PR và reviewer chưa làm.
+
+### [2026-12-10 12:24 +07:00] Sửa đặc tả §2.5: `d7627b0` và `0dbc876` không lọt `main`
+
+- **Changed** — [bug_reporting_spec.md](bug_reporting_spec.md) §2.5: chuyển hai mục khỏi "Ghi bù" sang "Không ghi bù", dẫn SHA và PR làm bằng chứng (`c3a5543` thêm và `d7627b0` sửa cùng PR #64; `aecf93f` thêm và `0dbc876` sửa cùng PR #90), bỏ dòng "xác minh lại triệu chứng" của hai mục này. Không đổi tiêu chí §4.1 #5 và các mục khác. Các bảng §2.5 và #86, #87, #89 trong "Ghi bù" giữ nguyên.
+- **Verified** — `git merge-base --is-ancestor`: `c3a5543` không phải tổ tiên của `b3b5d31`, `aecf93f` không phải tổ tiên của `8180d8f`; `git grep _preserve_api_trx 8180d8f` không có kết quả; `gh pr view` xác nhận hai cặp commit cùng nằm trong #64 và #90; `DiagnosePage.tsx` ở `b3b5d31` dùng `PrivateImage`. `git diff --check` sạch. Chưa chạy test (chỉ tài liệu).
+- **Remaining** — Đã xử lý trong cùng ngày: #86, #87, #89 chuyển sang "Không ghi bù" (base `AGRI-199-initial-mobile-app` chưa vào `main`); #65 ghi bù thành AGRI-209 (Jira To Do, `Bug List` Screen `A7:K7`, ghi 2026-12-10 12:36 +07:00, chưa tái hiện trên trình duyệt thật); D7 không phải bug (dòng Failed duy nhất là run `48276809209` của PR #108, đúng thực tế); AGRI-207 ([PR #111](https://github.com/KayPham05/AgriAI/pull/111)) và AGRI-208 ([PR #112](https://github.com/KayPham05/AgriAI/pull/112)) đã merge, Jira Done. Còn: ca Screen cho AGRI-209 trong PR sửa lỗi, retest AGRI-208 trên `Run History`.
 
 ## Còn lại
 

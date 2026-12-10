@@ -71,11 +71,10 @@
 - Một phần các commit `fix` là phát hiện khi review trước lúc merge, không phải bug đã lọt lên `main`. Phân loại theo tiêu chí đã chốt (chỉ ghi bù bug đã lọt lên `main`):
   - **Ghi bù:**
     - Lỗi 429: quan sát trên `89c40dd`, đã nằm trong `main`.
-    - Lỗi ảnh preview khi đã đăng nhập (`d7627b0`): `AnalysisResultCard.tsx` đã có trên `main` trước khi merge #64 và dùng `next/image`, không gửi token.
-    - Lỗi TRX (`0dbc876`): công cụ đã lên `main` qua #64, bản sửa nằm ở #90.
-    - Các PR sửa lỗi #65, #86, #87, #89.
-    - Riêng ảnh preview và TRX: xác minh lại triệu chứng trên revision cũ khi ghi bù.
-  - **Không ghi bù:** `e0fbf50` (#100) và `d804649` (#98). Cả hai được phát hiện khi review chính PR đưa tính năng đó vào, trước khi merge.
+    - PR sửa lỗi #65 (AGRI-209): lỗi có trên `main` từ PR #60, bản sửa chưa merge.
+  - **Không ghi bù:** #86, #87, #89 (base `AGRI-199-initial-mobile-app` chưa vào `main`, `reactNative/` không có trên `origin/main`), `e0fbf50` (#100) và `d804649` (#98): hai commit này được phát hiện khi review chính PR đưa tính năng đó vào, trước khi merge.
+    - Lỗi ảnh preview khi đã đăng nhập (`d7627b0`, #64): `c3a5543` thêm `next/image` cho ảnh preview trong `AnalysisResultCard.tsx` và `d7627b0` sửa sang `PrivateImage`, cùng nằm trong PR #64. `main` trước #64 (`b3b5d31`) hiển thị ảnh đã lưu bằng `PrivateImage` và `c3a5543` không phải tổ tiên của `b3b5d31`, nên lỗi không lọt lên `main`.
+    - Lỗi TRX (`0dbc876`, #90): `_preserve_api_trx` do `aecf93f` thêm và `0dbc876` sửa, cùng nằm trong PR #90. Hàm chưa từng có trên `main` (`8180d8f`, trước #90), nên lỗi không lọt lên `main`.
   - `API-PRED-GUEST-01` (503): triage trước. Nếu là lỗi môi trường thì chỉ ghi chú, không tạo Bug.
 - Chưa kiểm được Jira từ môi trường này. Cột "Jira" ghi "Không rõ" khi repo không có key Bug riêng.
 
