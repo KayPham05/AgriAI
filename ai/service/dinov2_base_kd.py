@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 
 import torch
-from PIL import Image, ImageOps
+from PIL import Image
 from torch import Tensor
 from torchvision import transforms
 
@@ -36,7 +36,11 @@ class AspectPadResize:
     def __call__(self, image: Image.Image) -> Image.Image:
         if image.size == (self.size, self.size):
             return image
-        resized = ImageOps.contain(image, (self.size, self.size), Image.Resampling.BILINEAR)
+        width, height = image.size
+        scale = min(self.size / width, self.size / height)
+        new_width = max(1, min(self.size, round(width * scale)))
+        new_height = max(1, min(self.size, round(height * scale)))
+        resized = image.resize((new_width, new_height), Image.Resampling.BILINEAR)
         canvas = Image.new("RGB", (self.size, self.size), self.fill)
         canvas.paste(resized, ((self.size - resized.width) // 2, (self.size - resized.height) // 2))
         return canvas

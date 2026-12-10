@@ -32,6 +32,12 @@ def _make_jpeg_bytes(size: tuple[int, int] = (32, 32)) -> bytes:
     return buffer.getvalue()
 
 
+def _make_png_bytes(size: tuple[int, int]) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", size, color=(20, 180, 40)).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
 class _StubModel(torch.nn.Module):
     def __init__(self, plant_logits: list[float], disease_logits: list[float]):
         super().__init__()
@@ -61,6 +67,17 @@ class AspectPadResizeTests(unittest.TestCase):
         result = resize(image)
         self.assertEqual(result.size, (IMAGE_SIZE, IMAGE_SIZE))
         self.assertEqual(result.getpixel((0, 0)), (5, 6, 7))
+
+    def test_clamps_extreme_landscape_and_portrait_aspect_ratios_to_at_least_1px(self):
+        resize = AspectPadResize(size=IMAGE_SIZE)
+        mid = (IMAGE_SIZE - 1) // 2
+        for dimensions in ((799, 1), (1, 799)):
+            with self.subTest(dimensions=dimensions):
+                image = Image.new("RGB", dimensions, color=(10, 200, 30))
+                result = resize(image)
+                self.assertEqual(result.size, (IMAGE_SIZE, IMAGE_SIZE))
+                self.assertEqual(result.getpixel((0, 0)), (124, 116, 104))
+                self.assertEqual(result.getpixel((mid, mid)), (10, 200, 30))
 
 
 class Dinov2BaseKdNetworkTests(unittest.TestCase):
@@ -198,6 +215,43 @@ class Dinov2BaseKdPredictorTests(unittest.TestCase):
         self.assertEqual(probabilities.shape, (len(CLASS_NAMES),))
         self.assertAlmostEqual(probabilities.sum().item(), 1.0, places=6)
         self.assertEqual(probabilities.argmax().item(), OUTSIDE_INDEX)
+
+    def test_extreme_aspect_ratio_pngs_succeed_on_both_http_endpoints(self):
+        payload = b"valid-dinov2-fixture"
+        checksum = {CHECKPOINT_FILENAME: hashlib.sha256(payload).hexdigest()}
+        state = {
+            "backbone": BACKBONE_NAME,
+            "size": IMAGE_SIZE,
+            "mean": [0.485, 0.456, 0.406],
+            "std": [0.229, 0.224, 0.225],
+            "model_state": {},
+        }
+        stub = _StubModel(
+            plant_logits=[3.0, -3.0],
+            disease_logits=[4.0, 1.0, 0.0, *([-1.0] * 7), -2.0],
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            artifact_dir = Path(directory)
+            (artifact_dir / CHECKPOINT_FILENAME).write_bytes(payload)
+            with (
+                patch.dict(ARTIFACT_SHA256, checksum),
+                patch("ai.service.dinov2_base_kd.torch.load", return_value=state),
+                patch("ai.service.dinov2_base_kd.Dinov2BaseKdNet", return_value=stub),
+                patch.object(stub, "load_state_dict"),
+            ):
+                predictor = Dinov2BaseKdPredictor(artifact_dir=artifact_dir)
+
+            with TestClient(create_app(lambda **_kwargs: predictor)) as client:
+                for dimensions in ((799, 1), (1, 799)):
+                    png_bytes = _make_png_bytes(dimensions)
+                    for route, field in (("/predict", "file"), ("/v1/predictions", "image")):
+                        with self.subTest(dimensions=dimensions, route=route):
+                            response = client.post(
+                                route,
+                                files={field: ("extreme.png", png_bytes, "image/png")},
+                            )
+                            self.assertEqual(response.status_code, 200, response.text)
 
 
 class ModelSelectionAppTests(unittest.TestCase):
