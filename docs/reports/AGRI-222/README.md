@@ -1,6 +1,6 @@
 # AGRI-222 — DINOv2-Base KD Default Inference Model
 
-- **Status:** Complete locally (PR #118 review P2/P3 fixes applied and verified; ready to push)
+- **Status:** PR #118 open (`AGRI-222-model-version`); CI passed on `5c42f9a` (`48550491625`, `48550491463`, `48552222496`); review follow-up (60-image independent JPEG smoke suite with per-class pass thresholds + `AGRIVISION_SMOKE_DIR` + `timm==1.0.32` sync) verified locally
 - **Branch:** `AGRI-222-model-version` (from `main` @ `c913bb1`)
 - **Default Model:** `dinov2-base-kd` (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`)
 - **Rollback Model:** `gsmocnn-v8` (`AGRIVISION_MODEL_VERSION=gsmocnn-v8`)
@@ -22,7 +22,7 @@
 | Check | Result |
 |---|---|
 | `unittest ai.tests.unit.inference.test_dinov2_base_kd ai.tests.integration.test_inference_service` | 25/25 PASS (`1.930s`) |
-| `unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint` | 4/4 PASS (`15.969s`, 10/10 tomato classes + 2/2 non-tomato `422 UNSUPPORTED_SPECIES`) |
+| `unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint` | 4/4 PASS (`25.863s`, 60 independent JPEG fixtures in `fixtures/dinov2_base_kd_demo/`: 10 tomato classes × 5 images = 41/50, every class >= 3/5; 10/10 Solanaceae/field hard negatives rejected `422 UNSUPPORTED_SPECIES` >= 8/10; env `AGRIVISION_SMOKE_DIR`) |
 | `docker compose build ai-service` + `docker compose up -d --wait` | 4/4 containers `healthy` (`postgres`, `ai-service`, `backend`, `frontend`) |
 | Live Docker `/v1/predictions` (`ca_chua_chay_la_som.jpg`) | `200`, `modelVersion: "dinov2-base-kd"`, `Ca_chua / Chay_la_som` (`97.59%`, `3115.91 ms`) |
 | Live Docker `/predict` (`rice-leaf-cutout.png`) | `422 UNSUPPORTED_SPECIES` |

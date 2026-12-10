@@ -1,9 +1,9 @@
 # AGRI-222 - Switch Default AI Inference Model to DINOv2-Base KD
 
-- **Status:** Complete locally (PR #118 review P2/P3 fixes applied and verified; ready to push)
+- **Status:** PR #118 open; CI passed on `5c42f9a`; review follow-up (60-image independent JPEG smoke suite + per-class pass thresholds + `timm==1.0.32` sync) verified locally
 - **Branch:** `AGRI-222-model-version`
 - **Report:** [docs/reports/AGRI-222/README.md](../../reports/AGRI-222/README.md)
-- **Updated:** 2026-12-10 19:24 +07:00
+- **Updated:** 2026-12-10 20:35 +07:00
 
 ### [2026-12-10 17:15 +07:00] Integrate `dinov2-base-kd` default model with `gsmocnn-v8` rollback
 
@@ -55,3 +55,26 @@
   - Real `dinov2_base_kd.pth` check with `799×1` and `1×799` PNGs on both `/predict` and `/v1/predictions` -> all 4 returned `422 UNSUPPORTED_SPECIES` (no `500 INFERENCE_FAILED`).
 - **Remaining:**
   - Commit and push these review fixes to `origin/AGRI-222-model-version` when explicitly requested by the user.
+
+### [2026-12-10 20:19 +07:00] Address PR #118 second review (independent fixtures, neutral env var, `timm` pin)
+
+- **Changed:**
+  - Added 14 independent unseen smoke fixtures under `ai/tests/checkpoint/fixtures/dinov2_base_kd_demo/` (10 tomato classes from `01_handcraw_98` + 4 Solanaceae/field hard negatives: `hardneg_khoai_tay.jpg`, `hardneg_lu_lu.jpg`, `hardneg_ngai_cuu.jpg`, `hardneg_la_ot.jpg`), keeping `fixtures/gsmocnn_v8_demo/` dedicated to `test_real_checkpoint.py` (`gsmocnn-v8` rollback).
+  - Updated `ai/tests/checkpoint/test_dinov2_base_kd_checkpoint.py` to use neutral env var `AGRIVISION_SMOKE_DIR` and the 14-image `dinov2_base_kd_demo` set.
+  - Pinned `timm==1.0.32` in `ai/requirements.txt` to match `ai/requirements_ci.txt`.
+  - Updated status blocks in `docs/reports/AGRI-222/README.md` and this task log (PR #118 CI passed on `5c42f9a`: runs `48550491625`, `48550491463`, `48552222496`).
+- **Verified:**
+  - `python -m unittest ai.tests.unit.inference.test_dinov2_base_kd ai.tests.integration.test_inference_service -v` -> 27/27 PASS (`1.416s`).
+  - `python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v` -> 4/4 PASS (`15.013s`, 10/10 unseen tomato classes + 4/4 hard negatives rejected with `422 UNSUPPORTED_SPECIES`).
+- **Remaining:**
+  - Commit and push these review updates to `origin/AGRI-222-model-version` when explicitly requested by the user.
+
+### [2026-12-10 20:35 +07:00] Expand DINOv2 smoke fixtures to 60 unseen JPEGs with per-class pass thresholds
+
+- **Changed:**
+  - Replaced the 14-image demo with 60 compressed unseen JPEG fixtures (2.23 MB total, max 480px, quality 85) under `ai/tests/checkpoint/fixtures/dinov2_base_kd_demo/`: 5 images × 10 tomato classes (50 images from `01_handcraw_98`, threshold >= 3/5 per class) + 10 hard-negative non-tomato images (potato, Solanum nigrum, mugwort, garland chrysanthemum, chili, coffee, grape, PlantDoc, threshold >= 8/10 rejected with `422 UNSUPPORTED_SPECIES`).
+  - Updated `ai/tests/checkpoint/test_dinov2_base_kd_checkpoint.py` to enforce per-class pass thresholds (`MIN_PASS_PER_TOMATO_CLASS = 3`, `MIN_PASS_HARD_NEGATIVES = 8`) via `AGRIVISION_SMOKE_DIR`.
+- **Verified:**
+  - `python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v` -> 4/4 PASS (`25.863s`): 41/50 tomato (all 10 classes 3/5–5/5) and 10/10 hard negatives rejected with `422 UNSUPPORTED_SPECIES` on both `/predict` and `/v1/predictions`.
+- **Remaining:**
+  - Commit and push these review updates to `origin/AGRI-222-model-version` when explicitly requested by the user.
