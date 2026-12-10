@@ -24,7 +24,20 @@ python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v
 python -m unittest ai.tests.checkpoint.test_real_checkpoint -v
 ```
 
-- **DINOv2-Base KD (default):** `test_dinov2_base_kd_checkpoint` uses `ai/models/checkpoints/dino_base_kd/` by default (`AGRIVISION_DINOV2_BASE_KD_DIR` override) and 60 unseen JPEG fixtures in `ai/tests/checkpoint/fixtures/dinov2_base_kd_demo/` (`AGRIVISION_SMOKE_DIR` override): 5 images per tomato class (pass threshold ≥ 3/5), 10 hard-negative non-tomato images (pass threshold ≥ 8/10 rejected with `422`), Top-3 reference checks on 12 canonical fixtures, and extreme aspect ratio (`799×1`, `1×799`) checks.
+- **DINOv2-Base KD (default):** `test_dinov2_base_kd_checkpoint` uses `ai/models/checkpoints/dino_base_kd/` by default (`AGRIVISION_DINOV2_BASE_KD_DIR` override) and 60 unseen JPEG fixtures in `ai/tests/checkpoint/fixtures/dinov2_base_kd_demo/` (`AGRIVISION_SMOKE_DIR` override): 5 images per tomato class (pass threshold ≥ 3/5), 10 hard-negative non-tomato images (pass threshold ≥ 8/10 rejected with `422`), Top-3 reference checks on 12 canonical fixtures, and extreme aspect ratio (`799×1`, `1×799`) checks. Only the 2 PlantDoc (CC BY 4.0) images and `ATTRIBUTION.md` are tracked in Git; before running locally, download the checkpoint and the 58 private field fixtures (requiring an `HF_TOKEN` with read access to private dataset `FOEHT/agrivision-dinov2-smoke-fixtures`), otherwise the test fails with `Expected >= 5 fixtures`:
+
+```powershell
+# PowerShell (using Git Bash)
+& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_dinov2_base_kd.sh
+$env:HF_TOKEN = "<your-read-token>"
+& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_dinov2_smoke_fixtures.sh
+```
+
+```bash
+# Git Bash / Linux / macOS
+bash .github/scripts/download_dinov2_base_kd.sh
+HF_TOKEN="<your-read-token>" bash .github/scripts/download_dinov2_smoke_fixtures.sh
+```
 - **GSMOCNN v8 (rollback):** `test_real_checkpoint` uses `ai/models/checkpoints/gsmocnn-v8/` (`AGRIVISION_GSMOCNN_V8_DIR` override) and `ai/tests/checkpoint/fixtures/gsmocnn_v8_demo/` (`AGRIVISION_GSMOCNN_V8_SMOKE_DIR` override) with pinned SHA-256 verification.
 `python -m unittest discover -s ai/tests -t .` includes every automated group,
 including both checkpoint tests, and therefore needs both artifact sets.
