@@ -1,9 +1,9 @@
 # AGRI-222 - Switch Default AI Inference Model to DINOv2-Base KD
 
-- **Status:** Complete locally (pinned HuggingFace download script, CI workflows, code, tests, Docker smoke, and setup guide verified; pending user commit/PR)
+- **Status:** Complete locally (CI `python-tests` fix applied; ready for PR into `main`)
 - **Branch:** `AGRI-222-model-version`
 - **Report:** [docs/reports/AGRI-222/README.md](../../reports/AGRI-222/README.md)
-- **Updated:** 2026-12-10 17:23 +07:00
+- **Updated:** 2026-12-10 18:02 +07:00
 
 ### [2026-12-10 17:15 +07:00] Integrate `dinov2-base-kd` default model with `gsmocnn-v8` rollback
 
@@ -31,3 +31,13 @@
   - Verified HuggingFace API metadata (`FOEHT/dinov2_base_kd` @ `11a3a387dabad379d7d336c68ac846ec7a0f3252`, `dinov2_base_kd.pth` LFS SHA-256 `255c75d9e26e932580259f45903e03abf3703f59fd6019fbc9445239b7b7e5b4`), script syntax, URL reachability, and fresh unit/integration tests.
 - **Remaining:**
   - Un-ignore `AGRI-222` files under `ai/` and commit/push when explicitly requested by the user.
+
+### [2026-12-10 18:02 +07:00] Add `timm` to `ai/requirements_ci.txt` to fix CI `python-tests`
+
+- **Changed:**
+  - Added `timm==1.0.32` to `ai/requirements_ci.txt` so CI `python-tests` (GitHub Actions run `48529150062` / SHA `3d6b95a`) can import `ai/networks/dinov2_base_kd.py`.
+- **Verified:**
+  - Verified full `ai/tests/unit` discovery locally (85/85 PASS) and `commitlint` (0 problems).
+  - Prior GitHub Actions run `48529150062` on `3d6b95a` already passed `commitlint`, `secret-scan`, `compose-smoke`, `backend-tests`, and `frontend`.
+- **Remaining:**
+  - Re-open/create PR with title `AGRI-222 ...` and confirm all 7 CI checks (`ci-gate`) pass on GitHub Actions.
