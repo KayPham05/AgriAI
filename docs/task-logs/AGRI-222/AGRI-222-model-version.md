@@ -1,9 +1,9 @@
 # AGRI-222 - Switch Default AI Inference Model to DINOv2-Base KD
 
-- **Status:** PR #118 open; CI passed on `5c42f9a`; review follow-up (60-image independent JPEG smoke suite + per-class pass thresholds + `timm==1.0.32` sync) verified locally
+- **Status:** PR #119 open; all review items from `kats205` addressed and verified locally
 - **Branch:** `AGRI-222-model-version`
 - **Report:** [docs/reports/AGRI-222/README.md](../../reports/AGRI-222/README.md)
-- **Updated:** 2026-12-10 20:35 +07:00
+- **Updated:** 2026-12-10 21:28 +07:00
 
 ### [2026-12-10 17:15 +07:00] Integrate `dinov2-base-kd` default model with `gsmocnn-v8` rollback
 
@@ -78,3 +78,14 @@
   - `python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v` -> 4/4 PASS (`25.863s`): 41/50 tomato (all 10 classes 3/5–5/5) and 10/10 hard negatives rejected with `422 UNSUPPORTED_SPECIES` on both `/predict` and `/v1/predictions`.
 - **Remaining:**
   - Commit and push these review updates to `origin/AGRI-222-model-version` when explicitly requested by the user.
+
+### [2026-12-10 21:28 +07:00] Address PR #119 parity review against PR #98
+
+- **Changed:**
+  - Added `test_canonical_fixtures_match_top_three_reference_probabilities` (12 canonical fixtures with Top-3 reference probabilities) and `test_extreme_aspect_ratio_pngs_are_rejected_without_500` (`799×1`, `1×799` PNGs against real checkpoint on `/predict` and `/v1/predictions`) to `ai/tests/checkpoint/test_dinov2_base_kd_checkpoint.py`.
+  - Updated `.github/workflows/ci.yml` (`compose-smoke`) to call `/v1/predictions` and assert `modelVersion == "dinov2-base-kd"`.
+  - Synced remaining stale GSMOCNN references across `AGENTS.md`, `.agents/commands/docker.md`, `ai/tests/README.md`, `.agents/references/qa-project-context.md`, `docs/tech_stack.md`, `docs/development_roadmap.md`, `docs/notes/database_details.md`, `docs/notes/remaining_work.md`, `frontend/src/features/diagnosis/diagnosisScope.ts`, and `frontend/tests/browser/e2e/live_diagnosis.py`.
+- **Verified:**
+  - `python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v` -> 6/6 PASS (`29.866s`).
+- **Remaining:**
+  - Commit and push these review fixes to `origin/AGRI-222-model-version` when explicitly requested by the user, and update PR #119 description with the full sections (including "Cần reviewer quyết định").

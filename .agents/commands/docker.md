@@ -86,9 +86,9 @@ dependency check returns 503 while API/DB may remain healthy.
 ## Real AI smoke with a separate test database
 
 The CI override adds a separate migration job and retains real AI from base
-Compose. Provide the GSMOCNN v8 checkpoints under `ai/models/checkpoints/gsmocnn-v8/`
-as described above; GitHub CI downloads them with `.github/scripts/download_gsmocnn_v8.sh`
-and verifies SHA-256 first.
+Compose. Provide the DINOv2-Base KD checkpoint under `ai/models/checkpoints/dino_base_kd/`
+as described above; GitHub CI downloads it with `.github/scripts/download_dinov2_base_kd.sh`
+and verifies SHA-256 first (for `gsmocnn-v8` rollback, use `.github/scripts/download_gsmocnn_v8.sh`).
 Host ports must be free: a separate project name does not isolate host ports.
 
 ~~~powershell

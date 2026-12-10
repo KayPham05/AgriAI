@@ -46,7 +46,7 @@ Bảng trên là lịch sử tại ngày 17/10/2026. Các migration sau đó n�
 | `__EFMigrationsHistory` | Hệ thống / EF Core | 5 | Lưu 5 mốc migration đã chạy. |
 | `plants` | Danh mục nông nghiệp | **1** | Từ 2026-12-06 chỉ còn `Ca_chua` (17/10: 10 cây dataset v1.4). |
 | `diseases` | Danh mục nông nghiệp | **10** | 10 tình trạng của cà chua, gồm `Khoe_manh` và `Dom_vi_khuan` (17/10: 44). |
-| `plant_diseases` | Danh mục nông nghiệp / AI | **10** | 10 cặp cà chua (class index 0 đến 9) khớp nhãn GSMOCNN v8 (17/10: 59 cặp v1.4 khớp ConvNeXt-Tiny). |
+| `plant_diseases` | Danh mục nông nghiệp / AI | **10** | 10 cặp cà chua (class index 0 đến 9) khớp nhãn DINOv2-Base KD / GSMOCNN v8 (17/10: 59 cặp v1.4 khớp ConvNeXt-Tiny). |
 | `users` | Người dùng & Xác thực | 0 | Chưa có tài khoản production (được tạo qua API/seed dev). |
 | `user_sessions` | Người dùng & Xác thực | 0 | Phiên làm việc/đăng nhập của người dùng. |
 | `user_identities` | Người dùng & Xác thực | 0 | Liên kết đăng nhập bên thứ 3 (Google, Apple...). |
@@ -102,7 +102,7 @@ Bảng trên là lịch sử tại ngày 17/10/2026. Các migration sau đó n�
   - Check `ck_diseases_condition_type`: `condition_type IN ('Unknown', 'Healthy', 'NutrientDeficiency', 'Disease')`
 
 #### 3. Bảng `plant_diseases` (Cây - Bệnh & Class Mapping Model)
-*Ánh xạ giữa loài cây và bệnh cụ thể, đồng thời là cầu nối tới các lớp cà chua `0–9` của GSMOCNN v8 (trước `TomatoOnlyCatalog`: 59 lớp ConvNeXt-Tiny v1.4).*
+*Ánh xạ giữa loài cây và bệnh cụ thể, đồng thời là cầu nối tới các lớp cà chua `0–9` của DINOv2-Base KD / GSMOCNN v8 (trước `TomatoOnlyCatalog`: 59 lớp ConvNeXt-Tiny v1.4).*
 - **Các cột:**
   - `id` (`uuid`, PK, NOT NULL)
   - `plant_id` (`uuid`, FK -> `plants.id`, RESTRICT, NOT NULL)

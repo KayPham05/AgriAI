@@ -106,7 +106,7 @@ khi sửa nội dung và chính sách thu hồi phiên.
   [kết quả và evidence](../reports/AGRI-127/fixed_test_evaluation.md). Đây là đánh giá hai classifier,
   chưa nghiệm thu metric toàn pipeline 59 cặp hoặc khả năng từ chối ảnh ngoài phạm vi.
   Đánh giá này thuộc thí nghiệm ConvNeXt; từ AGRI-200 catalog dataset trong DB chỉ còn 10 cặp cà chua
-  của GSMOCNN v8.
+  của DINOv2-Base KD / GSMOCNN v8.
 - [x] Phân tích/sửa báo nhầm Khoe_manh → Dom_than_la: loss weighting đã sửa,
   loader/evaluator áp hiệu chỉnh chỉ cho checkpoint SHA đã xác minh. Test cố định:
   428 → 0; F1 lớp 0,030435 → 0,857143; disease Macro-F1 0,970392.

@@ -11,7 +11,7 @@ All AI tests live here. Runtime modules remain in `ai/data`, `ai/networks`,
 | `unit/training/` | Metrics, evaluation helpers and training schedule | Synthetic fixtures only |
 | `unit/tasks/agri_21/` | Dataset audit/build/split/relabel scripts | Temporary fixtures only |
 | `integration/` | FastAPI validation/contracts/errors with fake model | Python API dependencies |
-| `checkpoint/` | Real GSMOCNN v8 checkpoints, notebook/HTTP parity and catalog | Pinned ensemble and repo demo fixtures |
+| `checkpoint/` | Real DINOv2-Base KD (default) & GSMOCNN v8 (rollback) checkpoints, HTTP parity and catalog | Pinned checkpoints and repo demo fixtures |
 | `manual/` | Explicit GPU environment diagnostic; not an automated suite | Compatible CUDA GPU |
 
 From repository root with existing Python dependencies and `PYTHONPATH` set to the
@@ -20,20 +20,14 @@ repository root:
 ```powershell
 python -m unittest discover -s ai/tests/unit -t . -p "test_*.py"
 python -m unittest discover -s ai/tests/integration -t . -p "test_*.py"
+python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v
 python -m unittest ai.tests.checkpoint.test_real_checkpoint -v
 ```
 
-The checkpoint command uses `ai/models/checkpoints/gsmocnn-v8/` by default.
-Set `AGRIVISION_GSMOCNN_V8_DIR` to use another local directory for the same pinned
-revision. The demo images live in `ai/tests/checkpoint/fixtures/gsmocnn_v8_demo/`:
-one `ca_chua_<condition>.jpg` per tomato class (indices 0–9, including
-`ca_chua_khoe_manh.jpg`) plus the out-of-scope `la_lua.jpg` and `la_xoai.jpg`. Set
-`AGRIVISION_GSMOCNN_V8_SMOKE_DIR` only to use another directory with the same files.
-The test requires those fixtures plus `ensemble.json` and both checkpoints with their
-pinned SHA-256. It performs local smoke and parity checks with one image per class;
-it is not an accuracy evaluation.
+- **DINOv2-Base KD (default):** `test_dinov2_base_kd_checkpoint` uses `ai/models/checkpoints/dino_base_kd/` by default (`AGRIVISION_DINOV2_BASE_KD_DIR` override) and 60 unseen JPEG fixtures in `ai/tests/checkpoint/fixtures/dinov2_base_kd_demo/` (`AGRIVISION_SMOKE_DIR` override): 5 images per tomato class (pass threshold ≥ 3/5), 10 hard-negative non-tomato images (pass threshold ≥ 8/10 rejected with `422`), Top-3 reference checks on 12 canonical fixtures, and extreme aspect ratio (`799×1`, `1×799`) checks.
+- **GSMOCNN v8 (rollback):** `test_real_checkpoint` uses `ai/models/checkpoints/gsmocnn-v8/` (`AGRIVISION_GSMOCNN_V8_DIR` override) and `ai/tests/checkpoint/fixtures/gsmocnn_v8_demo/` (`AGRIVISION_GSMOCNN_V8_SMOKE_DIR` override) with pinned SHA-256 verification.
 `python -m unittest discover -s ai/tests -t .` includes every automated group,
-including checkpoint tests, and therefore needs those artifacts.
+including both checkpoint tests, and therefore needs both artifact sets.
 
 Run the hardware diagnostic explicitly with `python -m ai.tests.manual.check_gpu`.
 CPU CI does not run this GPU diagnostic. Its status messages are not an automated

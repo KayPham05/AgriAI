@@ -1,6 +1,6 @@
 # AGRI-222 — DINOv2-Base KD Default Inference Model
 
-- **Status:** PR #118 open (`AGRI-222-model-version`); CI passed on `5c42f9a` (`48550491625`, `48550491463`, `48552222496`); review follow-up (60-image independent JPEG smoke suite with per-class pass thresholds + `AGRIVISION_SMOKE_DIR` + `timm==1.0.32` sync) verified locally
+- **Status:** PR #119 open (`AGRI-222-model-version`); review items addressed (60-image independent fixtures + Top-3 reference + real-checkpoint `799×1`/`1×799` test + CI `compose-smoke` `modelVersion` assertion + full repo docs sync)
 - **Branch:** `AGRI-222-model-version` (from `main` @ `c913bb1`)
 - **Default Model:** `dinov2-base-kd` (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`)
 - **Rollback Model:** `gsmocnn-v8` (`AGRIVISION_MODEL_VERSION=gsmocnn-v8`)
@@ -22,10 +22,21 @@
 | Check | Result |
 |---|---|
 | `unittest ai.tests.unit.inference.test_dinov2_base_kd ai.tests.integration.test_inference_service` | 25/25 PASS (`1.930s`) |
-| `unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint` | 4/4 PASS (`25.863s`, 60 independent JPEG fixtures in `fixtures/dinov2_base_kd_demo/`: 10 tomato classes × 5 images = 41/50, every class >= 3/5; 10/10 Solanaceae/field hard negatives rejected `422 UNSUPPORTED_SPECIES` >= 8/10; env `AGRIVISION_SMOKE_DIR`) |
+| `unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint` | 6/6 PASS (`29.866s`, 60 independent JPEG fixtures in `fixtures/dinov2_base_kd_demo/`: 41/50 tomato across 10 classes all >= 3/5; 10/10 hard negatives `422` >= 8/10; Top-3 reference probabilities on 12 canonical fixtures; real-checkpoint `799×1`/`1×799` PNGs `422`; env `AGRIVISION_SMOKE_DIR`) |
 | `docker compose build ai-service` + `docker compose up -d --wait` | 4/4 containers `healthy` (`postgres`, `ai-service`, `backend`, `frontend`) |
 | Live Docker `/v1/predictions` (`ca_chua_chay_la_som.jpg`) | `200`, `modelVersion: "dinov2-base-kd"`, `Ca_chua / Chay_la_som` (`97.59%`, `3115.91 ms`) |
 | Live Docker `/predict` (`rice-leaf-cutout.png`) | `422 UNSUPPORTED_SPECIES` |
+
+## Fixture Sources, License & Threshold Rationale
+
+- **Sources & license (`ai/tests/checkpoint/fixtures/dinov2_base_kd_demo/`, 60 JPEGs):**
+  - 50 tomato images (`Ca_chua___*`, 5/class): sampled from the team's internal field-crawled blind set (`01_handcraw_98`, academic/internal testing only; no commercial license verified).
+  - 8 field hard negatives (`01_hard_potato.jpg` .. `08_la_nho_vn.jpg`): sampled from internal field test sets (`03_tomato2_60`, `02_argivision_test_vn`).
+  - 2 PlantDoc hard negatives (`09_plantdoc_hn1.jpg`, `10_plantdoc_hn2.jpg`): from PlantDoc (Singh et al., 2020, **CC BY 4.0**).
+- **Why `41/50 (82%)` differs from `v10_test_acc = 0.99257` & why `>= 3/5`:**
+  - `v10_test_acc = 0.99257` is measured on the in-distribution `V10 Test` split (`5,656` lab + field images).
+  - The 50 fixture images are strictly out-of-distribution blind field photos (where full 437-image blind benchmark `all_test` measures `82.76%` tomato disease accuracy after the plant gate, with visual overlap among `Septoria` / `Bacterial Spot` / `Target Spot`).
+  - `>= 3/5` per class acts as a coarse regression gate against preprocessing/loading regressions, complemented by `REFERENCE_TOP_THREE` (exact Top-3 indices + probabilities within `1e-3` on 12 canonical fixtures).
 
 ## Source & Documentation Paths
 
