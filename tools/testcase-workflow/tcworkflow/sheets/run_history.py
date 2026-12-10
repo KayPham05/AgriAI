@@ -333,11 +333,12 @@ def build_rows(artifacts: Path, event: RunEvent, kept: ArtifactKeys = frozenset(
     return rows
 
 
-def _key_count(values: list[list[Any]], key: tuple[str, str]) -> int:
-    return sum(
-        1 for row in values[1:]
+def _key_rows(values: list[list[Any]], key: tuple[str, str]) -> list[int]:
+    """1-based sheet row numbers (below the header) holding the (run ID, attempt) key."""
+    return [
+        number for number, row in enumerate(values[1:], start=2)
         if len(row) > ATTEMPT_COLUMN and (str(row[RUN_ID_COLUMN]).strip(), str(row[ATTEMPT_COLUMN]).strip()) == key
-    )
+    ]
 
 
 def write_rows(client: Any, sheets: Mapping[str, Mapping[str, Any]], rows: Mapping[str, list[Any]]) -> list[str]:
@@ -352,14 +353,19 @@ def write_rows(client: Any, sheets: Mapping[str, Mapping[str, Any]], rows: Mappi
             raise RuntimeError(f"{workbook} {RUN_HISTORY_TAB!r} header must be: {' | '.join(HEADER)}")
         key = (str(row[RUN_ID_COLUMN]), str(row[ATTEMPT_COLUMN]))
         label = f"{workbook}: run {key[0]} attempt {key[1]}"
-        if existing := _key_count(values, key):
+        if existing := len(_key_rows(values, key)):
             warning = f"; WARNING: {existing} rows share this key" if existing > 1 else ""
             report.append(f"{label} already recorded; skipped{warning}")
             continue
         client.append(sid, RUN_HISTORY_TAB, row, raw=True)
-        count = _key_count(client.values(sid, RUN_HISTORY_TAB, "A:L"), key)
+        values = client.values(sid, RUN_HISTORY_TAB, "A:L")
+        found = _key_rows(values, key)
+        count = len(found)
         if count == 0:
             raise RuntimeError(f"{label} was not found after append")
+        # INSERT_ROWS copies the format of the row above, so the first row would look like the header.
+        sheet_id = next(item["sheetId"] for item in client.sheet_metadata(sid) if item.get("title") == RUN_HISTORY_TAB)
+        client.batch_requests(sid, [client.clear_format_request(sheet_id, found[-1], len(HEADER))])
         report.append(f"{label} appended" + (f"; WARNING: {count} rows share this key" if count > 1 else ""))
     return report
 

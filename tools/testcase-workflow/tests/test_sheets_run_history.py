@@ -26,6 +26,10 @@ class HistoryBooks(InMemorySheetsClient):
             book["id"]: [{"sheetId": index, "title": tab} for index, tab in enumerate(tabs)]
             for book in SHEETS.values()
         }
+        self.row_formats = {(book["id"], tab, 1): "header" for book in SHEETS.values() for tab in tabs}
+
+    def row_format(self, workbook, row_number):
+        return self.row_formats.get((SHEETS[workbook]["id"], RUN_HISTORY_TAB, row_number))
 
     def rows(self, workbook):
         return self.books[SHEETS[workbook]["id"]][RUN_HISTORY_TAB][1:]
@@ -103,6 +107,18 @@ class RunHistoryTests(unittest.TestCase):
         ]])
         self.assertEqual(self.books.rows("screen")[0][6:12], [2, 0, 0, "", "", ""])
         self.assertEqual({entry[3] for entry in self.books.append_log}, {"RAW"})
+
+    def test_appended_rows_do_not_keep_the_header_format(self):
+        # INSERT_ROWS copies the format of the row above, so the first row looked like the header.
+        passing_run(self.root)
+        self.write()
+        for workbook in ("api", "screen"):
+            self.assertIsNone(self.books.row_format(workbook, 2))
+        passing_run(self.root, run_id="102")
+        self.write(event(run_id="102"))
+        self.assertEqual([row[3] for row in self.books.rows("api")], ["101", "102"])
+        self.assertEqual([self.books.row_format("api", 2), self.books.row_format("api", 3)], [None, None])
+        self.assertEqual(self.books.row_format("api", 1), "header")
 
     def test_failed_run_lists_failed_and_missing_ids_per_workbook(self):
         write_artifact(self.root, "testcase-backend-results", [("API-1", "Failed"), ("RUN-api", "Failed")])
