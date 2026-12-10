@@ -2,7 +2,7 @@
 
 - **Owner:** nguyenquangvinh159 | **Branch:** `AGRI-203-postman-api-collection` | **Pull request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Report:** [README.md](../../reports/AGRI-203/README.md) | **Status:** In Progress
-- **Next / Blocker:** Commit and push the scoped Postman/CI changes; remote CI and real API/PostgreSQL on the resulting HEAD remain unverified.
+- **Next / Blocker:** Remote CI and real API/PostgreSQL on pushed HEAD remain unverified; unrelated backend edits remain outside this change.
 
 ---
 
@@ -122,3 +122,8 @@
 - **Changed:** Regenerated the committed collection from the generator; Folder 10 now requires the target user/run pair and verifies the status response identity before recording deactivation. The regression suite now covers the complete catalog-failure transition through Folder 11 and a core rerun on the same exported environment, plus zero dependent requests after a wrong relationship response.
 - **Verified:** The four original probes fail on the archived `HEAD` collection and pass on the working tree; the focused six-case lifecycle set passes **6/6**. The three runtime Newman mock suites pass **102/102**. Generator parity, `node postman/validate_collection.cjs`, and `git diff --check` pass. The validator contract test remains locally blocked by sandbox `spawnSync EPERM`, so the aggregate command exits 1 only for that environment limitation.
 - **Remaining:** Real API/PostgreSQL, R2, SMTP/OTP, Google OAuth and GitHub Actions remain unrun for this working tree; no CI SHA is available. No stage, commit, or push.
+
+### [2026-12-10 07:29 +07:00] Commit and push scoped verification changes
+- **Changed:** Committed the scoped Postman/CI changes as `6ac88342d768c3d77658e3a2f73825ef03f27739` and pushed `AGRI-203-postman-api-collection` to `origin`.
+- **Verified:** Push advanced `d4bdd42` to `6ac8834`; local HEAD and upstream match. Newman mock `102/102`, generator parity, validator, and `git diff --check` remain passed.
+- **Remaining:** GitHub Actions and real API/PostgreSQL remain unrun; unrelated backend edits remain outside the commit.

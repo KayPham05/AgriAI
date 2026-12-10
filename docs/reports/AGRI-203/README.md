@@ -1,6 +1,6 @@
 # AGRI-203 - Postman API Collection & CI Integration
 
-- **Status:** In Progress — Postman lifecycle fixes and scoped review rules are prepared for PR #102; working tree is based on HEAD `d4bdd42097ed4a448b3da9d85f89a10afa5f9862`. Generator parity, validator, 102/102 lifecycle/Newman mock regressions, and diff-check pass; one validator child-process test is blocked by the local sandbox, while GitHub Actions and real API/PostgreSQL verification remain unrun.
+- **Status:** In Progress — Postman lifecycle fixes and scoped review rules are pushed for PR #102 at HEAD `6ac88342d768c3d77658e3a2f73825ef03f27739`. Generator parity, validator, 102/102 lifecycle/Newman mock regressions, and diff-check pass; one validator child-process test is blocked by the local sandbox, while GitHub Actions and real API/PostgreSQL verification remain unrun.
 - **Branch:** `AGRI-203-postman-api-collection`
 - **Pull Request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Task Log:** [AGRI-203-postman-collection.md](../../task-logs/AGRI-203/AGRI-203-postman-collection.md)
@@ -74,3 +74,9 @@
 - **Changed:** Folder 10 now records exact user/run owner-cleanup proof before deactivation and resets that proof on a fresh run; Folder 11 can consume the proof for an inactive owner. Relationship creation saves `plantDiseaseId` only after exact pair/active-state/usable-ID validation and halts dependent PUTs on mismatch. Admin login retirement now requires collection session provenance; a failed initial Admin login clears only its provisional run marker so a password retry can start cleanly. Added four localhost Newman regression probes. The collection business data and unrelated backend work were left unchanged.
 - **Verified:** Generator parity and `node postman/validate_collection.cjs` passed; Newman `6.2.3` passed **101/101** localhost/mock tests, including the four new probes; `git diff --check` passed. Mock evidence is local only; real API/PostgreSQL and GitHub Actions were not run for this working tree. GitHub Actions evidence SHA: none (unrun).
 - **Remaining:** Reviewers should inspect the failure/retry assertions and the exact-run proof semantics; R2, SMTP/OTP, Google OAuth, real API/PostgreSQL and remote CI remain unverified. No stage, commit, or push.
+
+### [2026-12-10 07:29 +07:00] Commit and push scoped verification changes
+
+- **Changed:** Committed the scoped Postman rules, lifecycle fixes, generated collection, regression probes, CI diff gate, and evidence updates as `6ac88342d768c3d77658e3a2f73825ef03f27739`; pushed `AGRI-203-postman-api-collection` to `origin`.
+- **Verified:** Push output advanced `d4bdd42` to `6ac8834`; local HEAD and upstream both resolve to `6ac88342d768c3d77658e3a2f73825ef03f27739`. Existing local evidence remains: Newman mock `102/102`, generator parity, validator, and `git diff --check` pass.
+- **Remaining:** GitHub Actions SHA and real API/PostgreSQL evidence remain unrun; the two unrelated backend files remain intentionally uncommitted.
