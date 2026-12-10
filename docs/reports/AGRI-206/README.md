@@ -1,9 +1,9 @@
 ﻿# AGRI-206 — Lỗi 429 và ảnh thumbnail sai ở /history
 
-- **Owner:** kats205 | **Branch:** `AGRI-206-history-image-429` | **Pull request:** [PR #108](https://github.com/KayPham05/AgriAI/pull/108)
+- **Owner:** kats205 | **Branch:** `AGRI-206-history-image-429` (đã merge) | **Pull request:** [PR #108](https://github.com/KayPham05/AgriAI/pull/108), merge `d59d68c`
 - **Jira:** [AGRI-206](https://phamtan.atlassian.net/browse/AGRI-206) (Bug, High, Severity Major) | **Task log:** [AGRI-206-history-image-429.md](../../task-logs/AGRI-206/AGRI-206-history-image-429.md)
-- **Status:** In Progress. Commit 1 `bb53b56`: test hồi quy, Testcase `48276809209` và CI `48276809588` fail có chủ đích. Commit 2 `f904dcc`: sửa `PrivateImage.tsx`, `ReportModal.tsx`, CORS `Retry-After`; CI `48330053841` và Testcase `48330052779` success. Commit 3: khi gặp 429 tạm dừng ảnh của đúng tài khoản đó tới hết `Retry-After` (giữ tối đa 6 lượt tải đồng thời), sửa test, chờ CI.
-- **Next / Blocker:** CI của commit 3, reviewer frontend duyệt, retest trên `main`.
+- **Status:** Done. Fail trước sửa: Testcase `48276809209`, CI `48276809588` (`bb53b56`). Retest trên `main` `d59d68c`: CI `48352632390`, Testcase `48352632451` success; `Run History` Screen 47/0/0. Repro Docker sau sửa: 0/100 thẻ lỗi do 429 (trước 40/100), tối đa 6 request ảnh đồng thời.
+- **Next / Blocker:** Dòng `Bug List` (Screen) chờ duyệt ghi. Bản in báo cáo bị lệch khỏi trang (có từ trước, không thuộc PR #108) đề xuất tách bug riêng.
 
 ## Tái hiện (`main` `bd6dab0`, stack Docker cô lập)
 
