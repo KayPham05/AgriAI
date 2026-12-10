@@ -63,24 +63,6 @@ class BrowserReportTests(unittest.TestCase):
             skipped, = [case for case in cases if case["status"] == "Skipped"]
             self.assertEqual(skipped["id"], "LIVE-ADMIN-NAVIGATION-SEARCH")
 
-    def test_browser_runner_emits_parser_compatible_executed_test(self):
-        support = SimpleNamespace(
-            BrowserTestCase=type("Browser", (), {}), DEFAULT_BASE_URL="http://localhost",
-            ensure_next_server=lambda *a, **kw: nullcontext(),
-        )
-        with patch.dict(sys.modules, {"e2e.support": support}):
-            from e2e import run_suite
-            test = unittest.FunctionTestCase(lambda: None)
-            suite = unittest.TestSuite([test])
-            with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()):
-                path = Path(tmp) / "browser.json"
-                with patch.object(sys, "argv", ["ui", "--json-report", str(path)]), patch.object(
-                    run_suite, "collect_tests", return_value=(suite, {test.id(): "CASE-1"})
-                ):
-                    self.assertEqual(run_suite.main(), 0)
-                _, cases = read_playwright_report(path)
-                self.assertEqual(cases, [{"id": "CASE-1", "test": test.id(), "status": "Passed"}])
-
     def test_cleanup_deletes_only_returned_ids_even_after_assertion_failure(self):
         own = "6d1b3e70-6077-40a3-81ab-2b9009535182"
         for path, target in (("/api/plants", "/api/admin/catalog/plants"),

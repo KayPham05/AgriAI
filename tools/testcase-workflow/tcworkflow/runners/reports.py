@@ -91,7 +91,7 @@ def parse_playwright_group(
             id=case_id,
             status=status,
             actual=actual,
-            command=run.command if live else f"python tests/browser/e2e/run_suite.py --case {case_id}",
+            command=run.command if live else f"pnpm exec playwright test --grep @{case_id}",
             evidence=f"run_id={run.run_id}; selector={test_name}",
             evidence_kind="per_case",
             exit_code=0 if status == "Passed" else 1,
