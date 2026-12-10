@@ -1,7 +1,8 @@
 # AGRI-203 - Postman API Collection & CI Integration
 
-- **Status:** In Progress — Postman lifecycle fixes and scoped review rules are pushed for PR #102 at HEAD `6ac88342d768c3d77658e3a2f73825ef03f27739`. Generator parity, validator, 102/102 lifecycle/Newman mock regressions, and diff-check pass; one validator child-process test is blocked by the local sandbox, while GitHub Actions and real API/PostgreSQL verification remain unrun.
+- **Status:** In Progress — working tree contains uncommitted fixes for the PR #102 lifecycle findings on HEAD `976e8dd0badf094c13a9a4a585c3e7c559468260`. Generator parity, validator, 114/114 Newman mock regressions, and diff-check pass; real API/PostgreSQL and GitHub Actions verification remain unrun.
 - **Branch:** `AGRI-203-postman-api-collection`
+- **Review HEAD:** `976e8dd0badf094c13a9a4a585c3e7c559468260` (working tree changes are not committed)
 - **Pull Request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Task Log:** [AGRI-203-postman-collection.md](../../task-logs/AGRI-203/AGRI-203-postman-collection.md)
 

@@ -82,6 +82,7 @@ $collectionVariables = @(
     @{ key = 'plantDiseaseId'; value = '' },
     @{ key = 'agriculturalProfileId'; value = '' },
     @{ key = 'agriculturalProfileRunId'; value = '' },
+    @{ key = 'ownerResourceCreationUncertainRunId'; value = '' },
     @{ key = 'profileCleanupDoneRunId'; value = '' },
     @{ key = 'profileFixtureName'; value = '' },
     @{ key = 'profileUpdatedName'; value = '' },
@@ -582,7 +583,7 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "  'admin_auth_token', 'adminUserId', 'adminSessionRunId', 'adminLoginLastStatus',",
             "  'targetUserId', 'targetUserRunId', 'targetUserDeactivatedRunId', 'warningSentRunId',",
             "  'plantId', 'diseaseId', 'plantDiseaseId', 'catalogItemId',",
-            "  'agriculturalProfileId', 'agriculturalProfileRunId', 'profileCleanupDoneRunId',",
+            "  'agriculturalProfileId', 'agriculturalProfileRunId', 'ownerResourceCreationUncertainRunId', 'profileCleanupDoneRunId',",
             "  'predictionId', 'predictionImageId', 'adminImageId', 'predictionRunId', 'predictionCleanupDoneRunId',",
             "  'guestSavedPredictionId', 'guestSavedPredictionImageId', 'guestSavedAdminImageId', 'guestSavedPredictionRunId', 'guestSavedPredictionCleanupDoneRunId',",
             "  'recoveryOwnerCleaned',",
@@ -1077,8 +1078,7 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
     if ($method -eq 'PUT' -and $route -eq '/api/admin/users/{id:guid}/status') {
         $guards.Add("const _ownerProofRun = String(pm.variables.get('fixtureRunId') || '').trim(); const _ownerProofId = String(pm.variables.get('targetUserId') || '').trim(); const _ownerProofUserRun = String(pm.variables.get('targetUserRunId') || '').trim();")
         $guards.Add("const _ownerProofRequirements = [['agriculturalProfileRunId', 'profileCleanupDoneRunId'], ['predictionRunId', 'predictionCleanupDoneRunId']];")
-        $guards.Add("if (!_ownerProofRun || !_ownerProofId || _ownerProofUserRun !== _ownerProofRun || _ownerProofRequirements.some(([createdKey, cleanedKey]) => { const created = String(pm.variables.get(createdKey) || '').trim(); return created === _ownerProofRun && String(pm.variables.get(cleanedKey) || '').trim() !== _ownerProofRun; })) { abortRequest('owner cleanup proof is incomplete or belongs to another run; do not deactivate the fixture user before verified profile/history cleanup.'); }")
-        $guards.Add("let _ownerProofs = {}; try { const raw = pm.variables.get('recoveryOwnerCleaned'); const parsed = raw ? JSON.parse(raw) : {}; if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) _ownerProofs = parsed; } catch (_) { _ownerProofs = {}; } _ownerProofs[_ownerProofId] = _ownerProofRun; const _proofScope = pm.environment && pm.environment.name ? pm.environment : pm.collectionVariables; _proofScope.set('recoveryOwnerCleaned', JSON.stringify(_ownerProofs));")
+        $guards.Add("if (!_ownerProofRun || !_ownerProofId || _ownerProofUserRun !== _ownerProofRun || _ownerProofRequirements.some(([createdKey, cleanedKey]) => { const created = String(pm.variables.get(createdKey) || '').trim(); return created === _ownerProofRun && String(pm.variables.get(cleanedKey) || '').trim() !== _ownerProofRun; }) || String(pm.variables.get('ownerResourceCreationUncertainRunId') || '').trim() === _ownerProofRun) { abortRequest('owner cleanup proof is incomplete or a profile/history creation result is uncertain; verify owner data in Folder 11 before deactivation.'); }")
     }
 
     # 12. Folder 10 standalone security/OTP/password guards:
@@ -1150,6 +1150,9 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     $lines.Add("  else { pm.collectionVariables.set(key, ''); }")
     $lines.Add("}")
     $lines.Add("function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }")
+    $lines.Add("function isUsableGuid(value) { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) && value !== '00000000-0000-0000-0000-000000000000'; }")
+    $lines.Add("function haltSequence() { if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null); }")
+    $lines.Add("function markRunAborted(shouldHalt = true) { if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', pm.variables.get('fixtureRunId')); if (shouldHalt) haltSequence(); }")
     $relationshipAction = ''
     if ($route -in @('/api/plant-diseases', '/api/admin/plant-diseases')) {
         $relationshipAction = if ($method -eq 'POST') { 'create' } else { 'list' }
@@ -1182,11 +1185,13 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("if (pm.response.code === $successCode) {")
         $lines.Add("  const responseBody = safeJson();")
         $lines.Add("  const responseId = $idExpression;")
-        $lines.Add("  const validId = typeof responseId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(responseId) && responseId !== '00000000-0000-0000-0000-000000000000';")
+        $lines.Add("  const validId = isUsableGuid(responseId);")
         $lines.Add("  pm.test('Success response contains a usable resource/user ID', function () { pm.expect(validId).to.eql(true); });")
         $lines.Add("  if (!validId) {")
-        $lines.Add("    if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', pm.variables.get('fixtureRunId'));")
-        $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null);")
+        if ($route -eq '/api/agricultural-profiles') {
+            $lines.Add("    saveVar('ownerResourceCreationUncertainRunId', pm.variables.get('fixtureRunId'));")
+        }
+        $lines.Add("    markRunAborted();")
         $lines.Add("    return;")
         $lines.Add("  }")
         $lines.Add("}")
@@ -1294,15 +1299,18 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("const json = safeJson();")
         $lines.Add("if (pm.response.code === 200) {")
         $lines.Add("  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);")
+        $lines.Add("  const user = json && json.user;")
+        $lines.Add("  const userIdentityVerified = Boolean(user && isUsableGuid(user.id) && user.email === pm.variables.get('login_email') && user.role === 'User');")
         $lines.Add("  pm.test('Register returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });")
-        $lines.Add("  if (hasToken) {")
+        $lines.Add("  pm.test('Register returns the requested fixture user identity', function () { pm.expect(userIdentityVerified).to.eql(true); });")
+        $lines.Add("  if (hasToken && userIdentityVerified) {")
         $lines.Add("    saveVar('auth_token', json.token);")
         $lines.Add("    saveVar('userSessionRunId', pm.variables.get('fixtureRunId'));")
-        $lines.Add("    if (json.user && json.user.id) {")
-        $lines.Add("      saveVar('userId', json.user.id);")
-        $lines.Add("      saveVar('targetUserId', json.user.id);")
-        $lines.Add("      saveVar('targetUserRunId', pm.variables.get('fixtureRunId'));")
-        $lines.Add("    }")
+        $lines.Add("    saveVar('userId', user.id);")
+        $lines.Add("    saveVar('targetUserId', user.id);")
+        $lines.Add("    saveVar('targetUserRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("  } else {")
+        $lines.Add("    markRunAborted(false);")
         $lines.Add("  }")
         $lines.Add("}")
     }
@@ -1323,11 +1331,13 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         }
         $lines.Add("  }")
         $lines.Add("} else if (pm.response.code === 202) {")
-        $lines.Add("  const hasChallenge = Boolean(json && typeof json.challengeId === 'string' && json.challengeId.trim().length > 0);")
+        $lines.Add("  const hasChallenge = Boolean(json && isUsableGuid(json.challengeId));")
         $lines.Add("  pm.test('Admin 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });")
         $lines.Add("  if (hasChallenge) {")
         $lines.Add("    saveVar('adminTwoFactorLoginChallengeId', json.challengeId);")
         $lines.Add("    clearVar('verificationCode');")
+        $lines.Add("  } else {")
+        $lines.Add("    haltSequence();")
         $lines.Add("  }")
         if ($variant -eq 'admin') {
             $lines.Add("} else if (pm.response.code < 200 || pm.response.code >= 300) {")
@@ -1357,6 +1367,11 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
         $lines.Add("  }")
         $lines.Add("} else {")
+        if ($variant -eq 'admin') {
+            $lines.Add("  const provisionalRun = String(pm.variables.get('fixtureRunId') || '').trim();")
+            $lines.Add("  clearVar('fixtureRunId');")
+            $lines.Add("  if (String(pm.variables.get('lastAbortedRunId') || '').trim() === provisionalRun) clearVar('lastAbortedRunId');")
+        }
         $lines.Add("  clearVar('adminTwoFactorLoginChallengeId');")
         $lines.Add("  clearVar('verificationCode');")
         $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
@@ -1401,7 +1416,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);")
         $lines.Add("  pm.test('Google login returns non-empty token (without overwriting fixture session)', function () { pm.expect(hasToken).to.eql(true); });")
         $lines.Add("} else if (pm.response.code === 202) {")
-        $lines.Add("  const hasChallenge = Boolean(json && typeof json.challengeId === 'string' && json.challengeId.trim().length > 0);")
+        $lines.Add("  const hasChallenge = Boolean(json && isUsableGuid(json.challengeId));")
         $lines.Add("  pm.test('Google login 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });")
         $lines.Add("}")
     }
@@ -1430,7 +1445,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("    }")
         $lines.Add("  }")
         $lines.Add("} else if (pm.response.code === 202) {")
-        $lines.Add("  const hasChallenge = Boolean(json && typeof json.challengeId === 'string' && json.challengeId.trim().length > 0);")
+        $lines.Add("  const hasChallenge = Boolean(json && isUsableGuid(json.challengeId));")
         $lines.Add("  pm.test('Login 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });")
         $lines.Add("  if (hasChallenge) {")
         $lines.Add("    saveVar('userTwoFactorLoginChallengeId', json.challengeId);")
@@ -1441,6 +1456,8 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
             }
         }
         $lines.Add("    clearVar('verificationCode');")
+        $lines.Add("  } else {")
+        $lines.Add("    haltSequence();")
         $lines.Add("  }")
         $lines.Add("}")
     }
@@ -1464,27 +1481,35 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     elseif ($route -in @('/api/auth/two-factor/setup', '/api/auth/two-factor/setup/resend')) {
         $lines.Add("pm.test('User 2FA setup challenge returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && json.challengeId) saveVar('userTwoFactorSetupChallengeId', json.challengeId);")
+        $lines.Add("const challengeVerified = Boolean(json && isUsableGuid(json.challengeId));")
+        $lines.Add("pm.test('User 2FA setup response contains a usable challengeId', function () { pm.expect(challengeVerified).to.eql(true); });")
+        $lines.Add("if (pm.response.code === 200 && challengeVerified) saveVar('userTwoFactorSetupChallengeId', json.challengeId);")
         if ($route -eq '/api/auth/two-factor/setup') {
-            $lines.Add("if (pm.response.code === 200 && json && json.challengeId) { saveVar('standaloneResumeTarget', 'POST /api/auth/two-factor/setup/verify'); if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/auth/two-factor/setup/verify'); } }")
+            $lines.Add("if (pm.response.code === 200 && challengeVerified) { saveVar('standaloneResumeTarget', 'POST /api/auth/two-factor/setup/verify'); if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/auth/two-factor/setup/verify'); } } else if (pm.response.code === 200) { haltSequence(); }")
         }
     }
     elseif ($route -eq '/api/auth/two-factor/login/resend' -and $variant -eq 'admin') {
         $lines.Add("pm.test('Admin 2FA login resend returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && json.challengeId) saveVar('adminTwoFactorLoginChallengeId', json.challengeId);")
+        $lines.Add("const challengeVerified = Boolean(json && isUsableGuid(json.challengeId));")
+        $lines.Add("pm.test('Admin 2FA resend returns a usable challengeId', function () { pm.expect(challengeVerified).to.eql(true); });")
+        $lines.Add("if (pm.response.code === 200 && challengeVerified) saveVar('adminTwoFactorLoginChallengeId', json.challengeId); else if (pm.response.code === 200) haltSequence();")
     }
     elseif ($route -eq '/api/auth/two-factor/login/resend') {
         $lines.Add("pm.test('User 2FA login resend returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && json.challengeId) saveVar('userTwoFactorLoginChallengeId', json.challengeId);")
+        $lines.Add("const challengeVerified = Boolean(json && isUsableGuid(json.challengeId));")
+        $lines.Add("pm.test('User 2FA resend returns a usable challengeId', function () { pm.expect(challengeVerified).to.eql(true); });")
+        $lines.Add("if (pm.response.code === 200 && challengeVerified) saveVar('userTwoFactorLoginChallengeId', json.challengeId); else if (pm.response.code === 200) haltSequence();")
     }
     elseif ($route -in @('/api/users/change-password/code', '/api/users/change-password/code/resend')) {
         $lines.Add("pm.test('Password change code returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && json.challengeId) saveVar('passwordChangeChallengeId', json.challengeId);")
+        $lines.Add("const challengeVerified = Boolean(json && isUsableGuid(json.challengeId));")
+        $lines.Add("pm.test('Password change response contains a usable challengeId', function () { pm.expect(challengeVerified).to.eql(true); });")
+        $lines.Add("if (pm.response.code === 200 && challengeVerified) saveVar('passwordChangeChallengeId', json.challengeId);")
         if ($route -eq '/api/users/change-password/code') {
-            $lines.Add("if (pm.response.code === 200 && json && json.challengeId) { saveVar('standaloneResumeTarget', 'POST /api/users/change-password'); if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/users/change-password'); } }")
+            $lines.Add("if (pm.response.code === 200 && challengeVerified) { saveVar('standaloneResumeTarget', 'POST /api/users/change-password'); if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/users/change-password'); } } else if (pm.response.code === 200) { haltSequence(); }")
         }
     }
     elseif ($route -eq '/api/users/change-password') {
@@ -1534,7 +1559,13 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.expect(json && json.isActive).to.eql(false);")
         $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && json.id === pm.variables.get('targetUserId') && json.isActive === false) { saveVar('targetUserDeactivatedRunId', pm.variables.get('fixtureRunId')); }")
+        $lines.Add("if (pm.response.code === 200 && json && json.id === pm.variables.get('targetUserId') && json.isActive === false) {")
+        $lines.Add("  const run = String(pm.variables.get('fixtureRunId') || '').trim();")
+        $lines.Add("  saveVar('targetUserDeactivatedRunId', run);")
+        $lines.Add("  let ownerProofs = {}; try { const raw = pm.variables.get('recoveryOwnerCleaned'); const parsed = raw ? JSON.parse(raw) : {}; if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ownerProofs = parsed; } catch (_) { ownerProofs = {}; }")
+        $lines.Add("  ownerProofs[String(pm.variables.get('targetUserId') || '').trim()] = run;")
+        $lines.Add("  saveVar('recoveryOwnerCleaned', JSON.stringify(ownerProofs));")
+        $lines.Add("}")
     }
     elseif ($route -eq '/api/users/profile' -and $method -eq 'PUT') {
         $lines.Add("pm.test('Update profile returns 200 with updated fullName', function () {")
@@ -1592,10 +1623,13 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.expect(json && json.name).to.eql(pm.variables.get('plantFixtureName'));")
         $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 201 && json && json.id) {")
+        $lines.Add("const identityVerified = Boolean(json && json.name === pm.variables.get('plantFixtureName'));")
+        $lines.Add("if (pm.response.code === 201 && identityVerified && isUsableGuid(json && json.id)) {")
         $lines.Add("  saveVar('plantId', json.id);")
         $lines.Add("  saveVar('catalogKind', 'plants');")
         $lines.Add("  saveVar('catalogItemId', json.id);")
+        $lines.Add("} else {")
+        $lines.Add("  markRunAborted();")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/plants/{id:guid}' -and $method -eq 'GET' -and $variant -eq 'verify-updated') {
@@ -1631,7 +1665,8 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.expect(json && json.name).to.eql(pm.variables.get('diseaseFixtureName'));")
         $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 201 && json && json.id) { saveVar('diseaseId', json.id); }")
+        $lines.Add("const identityVerified = Boolean(json && json.name === pm.variables.get('diseaseFixtureName'));")
+        $lines.Add("if (pm.response.code === 201 && identityVerified && isUsableGuid(json && json.id)) { saveVar('diseaseId', json.id); } else { markRunAborted(); }")
     }
     elseif ($route -eq '/api/diseases/{id:guid}' -and $method -eq 'GET' -and $variant -eq 'verify-updated') {
         $lines.Add("pm.test('Disease reflects updated values', function () {")
@@ -1680,9 +1715,14 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.expect(json && json.name).to.eql(pm.variables.get('profileFixtureName'));")
         $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 201 && json && json.id) {")
+        $lines.Add("const profileIdValid = Boolean(json && typeof json.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(json.id) && json.id !== '00000000-0000-0000-0000-000000000000');")
+        $lines.Add("if (pm.response.code === 201 && profileIdValid && json.name === pm.variables.get('profileFixtureName')) {")
         $lines.Add("  saveVar('agriculturalProfileId', json.id);")
         $lines.Add("  saveVar('agriculturalProfileRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("} else {")
+        $lines.Add("  saveVar('ownerResourceCreationUncertainRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("  if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null);")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/agricultural-profiles/{id:guid}' -and $method -eq 'GET' -and $variant -eq 'verify-updated') {
@@ -1726,7 +1766,9 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.expect(Boolean(json && json.id && Array.isArray(json.images) && json.images.length > 0 && json.images[0].id)).to.eql(true);")
         $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 201 && json) {")
+        $lines.Add("const predictionIdValid = Boolean(json && typeof json.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(json.id) && json.id !== '00000000-0000-0000-0000-000000000000');")
+        $lines.Add("const predictionImageValid = Boolean(json && Array.isArray(json.images) && json.images.length > 0 && json.images[0] && typeof json.images[0].id === 'string' && json.images[0].id.trim().length > 0);")
+        $lines.Add("if (pm.response.code === 201 && predictionIdValid && predictionImageValid) {")
         $lines.Add("  saveVar('guestSavedPredictionId', json.id);")
         $lines.Add("  saveVar('guestSavedPredictionRunId', pm.variables.get('fixtureRunId'));")
         $lines.Add("  if (Array.isArray(json.images) && json.images.length > 0) {")
@@ -1742,13 +1784,19 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.expect(Boolean(json && json.id && Array.isArray(json.images) && json.images.length > 0 && json.images[0].id)).to.eql(true);")
         $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 201 && json) {")
+        $lines.Add("const predictionIdValid = Boolean(json && typeof json.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(json.id) && json.id !== '00000000-0000-0000-0000-000000000000');")
+        $lines.Add("const predictionImageValid = Boolean(json && Array.isArray(json.images) && json.images.length > 0 && json.images[0] && typeof json.images[0].id === 'string' && json.images[0].id.trim().length > 0);")
+        $lines.Add("if (pm.response.code === 201 && predictionIdValid && predictionImageValid) {")
         $lines.Add("  saveVar('predictionId', json.id);")
         $lines.Add("  saveVar('predictionRunId', pm.variables.get('fixtureRunId'));")
         $lines.Add("  if (Array.isArray(json.images) && json.images.length > 0) {")
         $lines.Add("    saveVar('predictionImageId', json.images[0].id);")
         $lines.Add("    saveVar('adminImageId', json.images[0].id);")
         $lines.Add("  }")
+        $lines.Add("} else {")
+        $lines.Add("  saveVar('ownerResourceCreationUncertainRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("  if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', pm.variables.get('fixtureRunId'));")
+        $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null);")
         $lines.Add("}")
     }
     elseif ($route -eq '/api/predictions' -and $method -eq 'GET') {
@@ -1778,7 +1826,8 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.expect(json && json.productName).to.eql(pm.variables.get('medicineFixtureName'));")
         $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 201 && json && json.id) { saveVar('medicineId', json.id); }")
+        $lines.Add("const identityVerified = Boolean(json && json.productName === pm.variables.get('medicineFixtureName'));")
+        $lines.Add("if (pm.response.code === 201 && identityVerified && isUsableGuid(json && json.id)) { saveVar('medicineId', json.id); } else { markRunAborted(); }")
     }
     elseif ($route -eq '/api/admin/medicines/{id:guid}' -and $method -eq 'GET' -and $variant -eq 'verify-updated') {
         $lines.Add("pm.test('Medicine read confirms updated values persisted', function () {")
@@ -1806,7 +1855,8 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  pm.expect(json && json.title).to.eql(pm.variables.get('knowledgeDocTitle'));")
         $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 201 && json && json.id) { saveVar('knowledgeDocumentId', json.id); }")
+        $lines.Add("const identityVerified = Boolean(json && json.title === pm.variables.get('knowledgeDocTitle'));")
+        $lines.Add("if (pm.response.code === 201 && identityVerified && isUsableGuid(json && json.id)) { saveVar('knowledgeDocumentId', json.id); } else { markRunAborted(); }")
     }
     elseif ($route -eq '/api/admin/knowledge-documents/{id:guid}' -and $method -eq 'GET' -and $variant -eq 'verify-updated') {
         $lines.Add("pm.test('Knowledge document read confirms updated title persisted', function () {")

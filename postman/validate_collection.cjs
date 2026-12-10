@@ -1067,7 +1067,9 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   assert.equal(admin2fa400.envStore.get('adminTwoFactorLoginChallengeId'), '', 'Admin 2FA failure must clear bad challengeId');
   assert.equal(admin2fa400.envStore.get('verificationCode'), '', 'Admin 2FA failure must clear bad OTP');
   const nextAfter400 = runScript(adminLogin, 'prerequest', { initialVars: Object.fromEntries(admin2fa400.envStore), collectTestFailures: true });
-  assert.equal(nextAfter400.wasSkipped(), true, 'An incomplete run must be recovered before resetting state');
+  assert.equal(nextAfter400.wasSkipped(), false, 'A failed Admin OTP before fixture creation must allow a fresh login challenge');
+  assert.notEqual(nextAfter400.envStore.get('fixtureRunId'), 'run-A400', 'Failed Admin OTP must discard the provisional run');
+  assert.equal(nextAfter400.envStore.get('lastAbortedRunId') || '', '', 'Failed Admin OTP must not create a recovery marker');
 
   // Partial teardown failure (e.g., medicineId still set) must NOT mark teardownCompletedRunId, so next run records lastAbortedRunId!
   const permPlantVerify = findOne((e) => e.item.name === 'GET /api/plants/{{plantId}} (Verify Permanently Deleted as Admin)', 'Verify plant deleted');

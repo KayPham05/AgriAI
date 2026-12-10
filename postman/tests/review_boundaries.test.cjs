@@ -336,3 +336,95 @@ test('failed initial Admin login clears only its provisional run marker for retr
   assert.equal(second.requests[0].body.password, 'Changed!Pass123');
   assert.equal(second.environment.get('admin_auth_token'), 'retried-admin');
 });
+
+test('uncertain profile creation blocks owner deactivation and records recovery state', async () => {
+  const created = await runMock(['POST /api/agricultural-profiles'], () => ({ status: 500 }), {
+    fixtureRunId: RUN, targetUserId: USER, targetUserRunId: RUN,
+    profileFixtureName: `Vuon Ca Chua ${RUN}`, agriculturalProfileId: '',
+    agriculturalProfileRunId: '', profileCleanupDoneRunId: '',
+    recoveryOwnerCleaned: '', lastAbortedRunId: '',
+  });
+  failed(created.summary);
+  assert.equal(created.environment.get('ownerResourceCreationUncertainRunId'), RUN);
+  assert.equal(created.environment.get('lastAbortedRunId'), RUN);
+
+  const status = await runMock(['PUT /api/admin/users/{{targetUserId}}/status'], () => ({
+    status: 200, body: { id: USER, isActive: false },
+  }), snapshot(created.environment));
+  failed(status.summary);
+  assert.equal(status.requests.length, 0);
+  assert.equal(status.environment.get('recoveryOwnerCleaned') || '', '');
+});
+
+test('recovery does not trust owner proof while profile creation remains uncertain', async () => {
+  const recovery = recoveryServer();
+  recovery.state.active = false;
+  const result = await runMock(folderRequests('11 -'), recovery.respond, {
+    lastAbortedRunId: RUN,
+    ownerResourceCreationUncertainRunId: RUN,
+    recoveryOwnerCleaned: JSON.stringify({ [USER]: RUN }),
+  });
+  failed(result.summary);
+  assert.equal(result.environment.get('lastAbortedRunId'), RUN);
+  assert.equal(recovery.state.profile, true);
+});
+
+test('active-owner recovery verifies and clears an uncertain profile before deactivation', async () => {
+  const recovery = recoveryServer();
+  const result = await runMock(folderRequests('11 -'), recovery.respond, {
+    lastAbortedRunId: RUN, ownerResourceCreationUncertainRunId: RUN,
+  });
+  assert.equal(result.summary.run.failures.length, 0, failureText(result.summary));
+  assert.equal(result.environment.get('lastAbortedRunId'), '');
+  assert.equal(result.environment.get('ownerResourceCreationUncertainRunId'), '');
+  assert.equal(recovery.state.profile, false);
+  assert.equal(recovery.state.deactivatedWithData, false);
+});
+
+test('failed Admin OTP retry starts a fresh challenge instead of entering recovery', async () => {
+  const first = await runMock(['POST /api/auth/login (Admin)'], () => ({
+    status: 202, body: { challengeId: CHALLENGE },
+  }), {
+    fixtureRunId: '', adminSessionRunId: '', admin_auth_token: '', adminUserId: '',
+    adminTwoFactorLoginChallengeId: '', verificationCode: '', lastAbortedRunId: '',
+    teardownCompletedRunId: '', targetUserId: '', targetUserRunId: '',
+  });
+  assert.equal(first.summary.run.failures.length, 0, failureText(first.summary));
+  const firstRun = first.environment.get('fixtureRunId');
+  assert.ok(firstRun);
+  assert.equal(first.environment.get('adminTwoFactorLoginChallengeId'), CHALLENGE);
+
+  const second = await runMock(['POST /api/auth/two-factor/login (Admin)'], request => {
+    assert.equal(request.body.challengeId, CHALLENGE);
+    return { status: 400 };
+  }, { ...snapshot(first.environment), verificationCode: '12345678' });
+  failed(second.summary);
+  assert.equal(second.environment.get('fixtureRunId') || '', '');
+  assert.equal(second.environment.get('lastAbortedRunId') || '', '');
+  assert.equal(second.environment.get('adminTwoFactorLoginChallengeId') || '', '');
+
+  const third = await runMock(['POST /api/auth/login (Admin)'], request => {
+    assert.equal(request.path, '/api/auth/login');
+    return { status: 202, body: { challengeId: '55555555-5555-4555-8555-555555555555' } };
+  }, snapshot(second.environment));
+  assert.equal(third.summary.run.failures.length, 0, failureText(third.summary));
+  assert.deepEqual(third.requests.map(request => request.path), ['/api/auth/login']);
+  assert.notEqual(third.environment.get('fixtureRunId'), firstRun);
+});
+
+test('invalid setup challenge is not persisted and cannot advance to verification', async () => {
+  const setup = 'POST /api/auth/two-factor/setup';
+  const verify = 'POST /api/auth/two-factor/setup/verify';
+  const result = await runMock([setup, verify], request => {
+    if (request.path === '/api/auth/two-factor/setup') {
+      return { status: 200, body: { challengeId: 'not-a-guid' } };
+    }
+    return { status: 204 };
+  }, { userTwoFactorSetupChallengeId: '', standaloneResumeTarget: '', verificationCode: '12345678' });
+  failed(result.summary);
+  assert.deepEqual(result.requests.map(request => `${request.method} ${request.path}`), [
+    'POST /api/auth/two-factor/setup',
+  ]);
+  assert.equal(result.environment.get('userTwoFactorSetupChallengeId') || '', '');
+  assert.equal(result.environment.get('standaloneResumeTarget') || '', '');
+});

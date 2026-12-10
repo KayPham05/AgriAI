@@ -133,8 +133,36 @@ for (const [name, status, body, vars, idVar] of creates) {
       assertFailed(summary, name);
       assert.equal(environment.get(idVar) || '', '');
       assert.equal(environment.get('lastAbortedRunId'), RUN);
+      if (name === 'POST /api/agricultural-profiles') {
+        assert.equal(environment.get('ownerResourceCreationUncertainRunId'), RUN);
+      }
     });
   }
+}
+
+const semanticCreateGuards = [
+  ['POST /api/plants', 'PUT /api/plants/{{plantId}}', 'plantId', 'plantFixtureName', { name: 'Wrong plant' }],
+  ['POST /api/diseases', 'PUT /api/diseases/{{diseaseId}}', 'diseaseId', 'diseaseFixtureName', { name: 'Wrong disease' }],
+  ['POST /api/admin/medicines', 'PUT /api/admin/medicines/{{medicineId}}', 'medicineId', 'medicineFixtureName', { productName: 'Wrong medicine' }],
+  ['POST /api/admin/knowledge-documents', 'PUT /api/admin/knowledge-documents/{{knowledgeDocumentId}}', 'knowledgeDocumentId', 'knowledgeDocTitle', { title: 'Wrong guide' }],
+];
+
+for (const [createName, dependentName, idVar, expectedVar, identity] of semanticCreateGuards) {
+  test(`${createName}: wrong semantic identity does not persist the ID or run the dependent write`, async () => {
+    const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const { summary, requests, environment } = await runMock([createName, dependentName], request => {
+      if (request.method === 'POST') {
+        return { status: 201, body: { id, ...identity } };
+      }
+      return { status: 200, body: { id } };
+    }, { [expectedVar]: `Expected ${expectedVar}`, plantDiseaseId: LINK });
+    assertFailed(summary, createName);
+    assert.deepEqual(requests.map(request => `${request.method} ${request.path}`), [
+      `POST ${createName.match(/\/api\/.*$/)[0].replace(/ \/.*/, '')}`,
+    ]);
+    assert.equal(environment.get(idVar) || '', '');
+    assert.equal(environment.get('lastAbortedRunId'), RUN);
+  });
 }
 
 const updateContracts = [
@@ -177,6 +205,32 @@ test('registration with token but missing user ID cannot establish a fixture ses
   const name = 'POST /api/auth/register';
   const { summary, environment } = await runMock([name], () => ({ status: 200, body: { token: 'token', user: { role: 'User' } } }),
     { auth_token: '', userSessionRunId: '', targetUserId: '' });
+  assertFailed(summary, name);
+  assert.equal(environment.get('auth_token') || '', '');
+  assert.equal(environment.get('targetUserId') || '', '');
+  assert.equal(environment.get('lastAbortedRunId'), RUN);
+});
+
+test('registration only persists a fixture session after verifying the returned user identity', async () => {
+  const name = 'POST /api/auth/register';
+  const { summary, requests, environment } = await runMock([name, 'GET /api/auth/me'], () => ({
+    status: 200,
+    body: { token: 'foreign-token', user: { id: USER, email: 'wrong@example.com', role: 'User' } },
+  }), { login_email: 'fixture@example.com', auth_token: '', userSessionRunId: '', targetUserId: '' });
+  assertFailed(summary, name);
+  assert.equal(requests.length, 1);
+  assert.equal(environment.get('auth_token') || '', '');
+  assert.equal(environment.get('userId') || '', '');
+  assert.equal(environment.get('targetUserId') || '', '');
+  assert.equal(environment.get('lastAbortedRunId'), RUN);
+});
+
+test('registration without a token retains the recovery marker and does not persist user identity', async () => {
+  const name = 'POST /api/auth/register';
+  const { summary, environment } = await runMock([name], () => ({
+    status: 200,
+    body: { user: { id: USER, email: 'fixture@example.com', role: 'User' } },
+  }), { login_email: 'fixture@example.com', auth_token: '', userSessionRunId: '', targetUserId: '' });
   assertFailed(summary, name);
   assert.equal(environment.get('auth_token') || '', '');
   assert.equal(environment.get('targetUserId') || '', '');

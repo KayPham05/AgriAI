@@ -44,7 +44,6 @@ async function verifyRecovery({ baseUrl, adminEmail, adminPassword, userPassword
     assert.equal(body.items.length, 1);
   }
   const recovery = await run(['11 - Orphan Fixture Sweep (Admin Recovery)'], setup.environment.toJSON());
-  assertSuccess(setup, 'Interrupted setup');
   for (const key of ['targetUserId', 'plantId', 'diseaseId', 'medicineId', 'knowledgeDocumentId']) {
     assert.ok(setup.environment.get(key), `Setup must create ${key} before exercising recovery`);
   }

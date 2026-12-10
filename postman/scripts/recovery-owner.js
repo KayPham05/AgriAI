@@ -3,9 +3,10 @@ function cleanOwner(item, done) {
   let proofs;
   try { proofs = JSON.parse(pm.variables.get('recoveryOwnerCleaned') || '{}'); }
   catch (_) { proofs = {}; }
+  const uncertainRun = String(pm.variables.get('ownerResourceCreationUncertainRunId') || '').trim();
   if (!item.isActive) {
-    if (proofs[item.id] === runId) done();
-    else rejectSweep('inactive owner cannot be inspected; restore access explicitly before retrying ' + item.id);
+    if (proofs[item.id] === runId && uncertainRun !== runId) done();
+    else rejectSweep('inactive owner cannot be trusted while profile/history creation is uncertain; restore access explicitly before retrying ' + item.id);
     return;
   }
   function asOwner(ownerToken) {
@@ -66,6 +67,7 @@ function cleanOwner(item, done) {
                   }
                   proofs[item.id] = runId;
                   saveVar('recoveryOwnerCleaned', JSON.stringify(proofs));
+                  if (String(pm.variables.get('ownerResourceCreationUncertainRunId') || '').trim() === runId) clearVar('ownerResourceCreationUncertainRunId');
                   done();
                 });
               });
