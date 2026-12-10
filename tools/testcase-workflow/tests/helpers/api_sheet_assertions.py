@@ -1,4 +1,4 @@
-"""Shared assertions for the API registry promotion fixtures."""
+"""Shared assertions for API workbook publication tests."""
 
 from collections import Counter
 import json
@@ -9,23 +9,20 @@ from unittest.mock import patch
 from tcworkflow.registry import state as registry_state
 from tcworkflow.registry.results import validate_results
 
-from tests.helpers.fixtures import ApiExpansionHarness
+from tests.helpers.fixtures import ApiSheetsHarness
 from tests.helpers.manual_fixtures import find_report_total_row
 
 
 class ApiSheetAssertions:
-    def _init_workspace(self, tmp_root: Path, harness: ApiExpansionHarness,
-                        expected_count: int = 59) -> tuple[Path, dict[str, Any]]:
-        artifact_dir, validated = self._write_ci_artifact(tmp_root, harness, expected_count)
+    def _init_workspace(self, tmp_root: Path, harness: ApiSheetsHarness) -> tuple[Path, dict[str, Any]]:
+        artifact_dir, validated = self._write_ci_artifact(tmp_root, harness)
         tmp_state = tmp_root / "state.json"
         with patch.object(registry_state, "STATE", tmp_state):
             registry_state.import_results(artifact_dir)
         return tmp_state, validated
 
-    def _write_ci_artifact(self, tmp_root: Path, harness: ApiExpansionHarness,
-                           expected_count: int) -> tuple[Path, dict[str, Any]]:
+    def _write_ci_artifact(self, tmp_root: Path, harness: ApiSheetsHarness) -> tuple[Path, dict[str, Any]]:
         ci_cases = harness.build_ci_cases()
-        self.assertEqual(len(ci_cases), expected_count)
         artifact_dir = tmp_root / "artifacts"
         artifact_dir.mkdir()
         (artifact_dir / "results.json").write_text(json.dumps({"cases": ci_cases}), encoding="utf-8")
@@ -65,8 +62,9 @@ class ApiSheetAssertions:
             totals.update(counts)
         return counts_by_tab, totals
 
-    def _verify_contract_sheet(self, harness, expected_summary, registry, ci_by_id,
-                               suffixes_by_name):
+    def _verify_contract_sheet(self, harness, ci_by_id):
+        api_cases = {case["id"]: case for case in harness.all_cases if case["kind"] == "api"}
+        expected_summary = {case["tab"]: case["summary_name"] for case in api_cases.values()}
         api_book = harness.books[harness.api_sid]
         tabs = {meta["title"]: meta["sheetId"] for meta in harness.metadata[harness.api_sid]
                 if meta["title"].startswith("API-")}
@@ -80,19 +78,18 @@ class ApiSheetAssertions:
 
         all_rows = {}
         for num, overview_row in enumerate(entries, start=5):
-            tab, name = overview_row[1:3]
+            tab = overview_row[1]
             self.assertEqual(harness.hyperlinks[("Report bug", num, 1)], f"#gid={tabs[tab]}")
             self.assertEqual(overview_row[3:5], [f"='{tab}'!C11", f"='{tab}'!C5"])
             active = [row for row in api_book[tab][15:] if row and row[0]]
-            self.assertCountEqual([row[0] for row in active], [f"API-{suffix}" for suffix in suffixes_by_name[name]])
+            self.assertCountEqual([row[0] for row in active], [cid for cid, case in api_cases.items() if case["tab"] == tab])
             for row in active:
                 cid = row[0]
                 self.assertNotIn(cid, all_rows)
-                case = registry[cid]
+                case = api_cases[cid]
                 self.assertEqual(row[7:13], [case["expected_status"], case["expected_body"],
                                              case["expected_database"], "Passed", "Auto", ci_by_id[cid]["evidence"]], cid)
                 all_rows[cid] = row
 
-        self.assertEqual(set(all_rows), {cid for cid, case in registry.items() if case["kind"] == "api"})
-        self.assertEqual(len(all_rows), sum(map(len, suffixes_by_name.values())))
+        self.assertEqual(set(all_rows), api_cases.keys())
         return all_rows

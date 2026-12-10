@@ -31,10 +31,6 @@ SCREEN_HEADERS = [
      "Steps", "Expected Result", "Testing result", "", "Remarks"],
     ["", "", "", "", "", "", "", "", "Chrome", "Excution"],
 ]
-VP_HEADERS = [
-    ["No.", "Tên bộ phận/ Tên hệ thống chức năng", "Đối tượng test", "", "", "Mục xác nhận", "Ghi chú"],
-    ["", "", "Mục lớn", "Mục trung", "Mục nhỏ"],
-]
 _DEFAULT_IF_FORMULA_RE = re.compile(r'^=IF\(\$?A(\d+)=""([;,])""\2"([^"]*)"\)$')
 
 

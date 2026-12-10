@@ -7,9 +7,6 @@
       "requirement": [
         "NFR-03"
       ],
-      "viewpoint": [
-        "VP-API-03"
-      ],
       "source_test": "backend/src/AgriVision.API/Controllers/HealthController.cs",
       "test_selector": "GET /api/health",
       "name": "Verify GET /api/health reports 200 Healthy when PostgreSQL is reachable",
@@ -33,9 +30,6 @@
       "tab": "API-PRED-01 POST /api/predictions",
       "requirement": [
         "FR-04"
-      ],
-      "viewpoint": [
-        "VP-API-01"
       ],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/GuestPredictionsControllerTests.cs",
       "test_selector": "POST /api/predictions with missing File, 0-byte leaf.jpg, or leaf.txt",
@@ -64,10 +58,6 @@
         "FR-05",
         "FR-06"
       ],
-      "viewpoint": [
-        "VP-API-02",
-        "VP-E2E-01"
-      ],
       "source_test": "backend/src/AgriVision.API/Controllers/PredictionsController.cs",
       "test_selector": "POST /api/predictions without Authorization",
       "name": "Guest POST /api/predictions returns 200 prediction and guestToken without user persistence",
@@ -91,9 +81,6 @@
       "tab": "API-PRED-01 POST /api/predictions",
       "requirement": [
         "FR-04"
-      ],
-      "viewpoint": [
-        "VP-API-01"
       ],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/PredictionsControllerTests.cs",
       "test_selector": "POST /api/predictions with leaf.txt",
@@ -122,7 +109,6 @@
         "FR-05",
         "FR-06"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/PredictionsControllerTests.cs",
       "test_selector": "POST /api/predictions with authenticated Bearer token",
       "name": "Authenticated POST /api/predictions creates and persists prediction with image and snapshot",
@@ -150,7 +136,6 @@
         "FR-05",
         "NFR-03"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/PredictionsControllerTests.cs",
       "test_selector": "POST /api/predictions when AI service is unavailable",
       "name": "Guest POST /api/predictions returns 503 when AI service is unavailable",
@@ -177,7 +162,6 @@
       "requirement": [
         "NFR-01"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/SecurityAuthorizationTests.cs",
       "test_selector": "POST /api/auth/login with wrong password or unknown account",
       "name": "Reject wrong password and unknown account with the same public error",
@@ -205,7 +189,6 @@
       "requirement": [
         "NFR-01"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/SecurityAuthorizationTests.cs",
       "test_selector": "GET /api/auth/me -> POST /api/auth/logout -> GET /api/auth/me",
       "name": "Revoke active session on logout and reject subsequent GET /api/auth/me with the same token",
@@ -232,7 +215,6 @@
       "requirement": [
         "NFR-01"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/AdminContractTests.cs",
       "test_selector": "GET /api/admin/users\nGET /api/admin/users/{id}\nGET /api/admin/users/audit-logs\nGET /api/admin/audit-logs\nPUT /api/admin/users/{id}/status\nPUT /api/admin/users/{id}/role",
       "name": "Reject guest (401) across six admin user and audit routes",
@@ -259,7 +241,6 @@
       "requirement": [
         "NFR-01"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/AdminContractTests.cs",
       "test_selector": "GET /api/admin/users\nGET /api/admin/users/{id}\nGET /api/admin/users/audit-logs\nGET /api/admin/audit-logs\nPUT /api/admin/users/{id}/status\nPUT /api/admin/users/{id}/role",
       "name": "Reject ordinary user (403) across six admin user and audit routes",
@@ -286,7 +267,6 @@
       "requirement": [
         "NFR-01"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/AdminContractTests.cs",
       "test_selector": "PUT /api/admin/users/{selfId}/status, PUT /api/admin/users/{selfId}/role, GET /api/admin/users/{selfId}",
       "name": "Prevent admin from deactivating or demoting their own account",
@@ -315,7 +295,6 @@
         "FR-06",
         "NFR-01"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/GuestPredictionSaveTests.cs",
       "test_selector": "POST /api/predictions/guest/save roundtrip and idempotency",
       "name": "Require login, persist original guest snapshot without re-running AI, and keep repeat saves idempotent",
@@ -342,7 +321,6 @@
       "requirement": [
         "FR-06"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/GuestPredictionSaveTests.cs",
       "test_selector": "POST /api/predictions/guest/save with empty or short token",
       "name": "Reject empty and short guest tokens with 400",
@@ -370,7 +348,6 @@
       "requirement": [
         "FR-06"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/GuestPredictionSaveTests.cs",
       "test_selector": "POST /api/predictions/guest/save with a well-formed unknown token",
       "name": "Reject an unknown well-formed guest token with 404",
@@ -398,7 +375,6 @@
         "FR-06",
         "NFR-01"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/HistoryPersistenceTests.cs",
       "test_selector": "GET /api/predictions?pageNumber=1..2&pageSize=2 and foreign GET /api/predictions/{id}",
       "name": "Paginate user history in stable deterministic order and exclude other accounts",
@@ -425,7 +401,6 @@
       "requirement": [
         "FR-06"
       ],
-      "viewpoint": [],
       "source_test": "backend/tests/AgriVision.ApiTests/Controllers/HistoryPersistenceTests.cs",
       "test_selector": "GET /api/predictions and GET /api/predictions/{id} after catalog edit and simulated image expiry",
       "name": "Keep snapshot plant/disease labels in history list and detail when catalog changes and image expiry is simulated",

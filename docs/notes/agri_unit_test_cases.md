@@ -2,8 +2,7 @@
 
 > Dùng cấu trúc bảng ca kiểm thử của `Testing Document/`, áp dụng cho một hàm
 > hoặc service cô lập. Đây là **thiết kế**, không phải kết quả chạy test.
-> Liên kết yêu cầu và viewpoint tại [đặc tả yêu cầu](../system_requirements.md)
-> và [viewpoint](agri_test_viewpoints.md).
+> Liên kết testcase với [đặc tả yêu cầu](../system_requirements.md).
 
 ## Cách dùng
 
@@ -17,7 +16,7 @@
 ## Template để sao chép cho một module
 
 - **Module / nguồn:** `<tên lớp/hàm, đường dẫn code>`
-- **Yêu cầu / viewpoint:** `<FR/NFR-XX, VP-XX>`
+- **Yêu cầu:** `<FR/NFR-XX>`
 - **Phiên bản:** `<commit, dataset/model/contract nếu liên quan>`
 - **Môi trường / lệnh chạy:** `<SDK, lệnh, fixture/mock>`
 
@@ -30,7 +29,7 @@ Not run `<n>`; lệnh `<...>`; số test thực chạy `<n>`; artifact `<TRX/cov
 
 ## Case ưu tiên
 
-| ID | Module / viewpoint | Arrange → Act | Assert mong đợi | Trạng thái thiết kế |
+| ID | Module | Arrange → Act | Assert mong đợi | Trạng thái thiết kế |
 |---|---|---|---|---|
 | UNIT-PRED-01 | `PredictionService`, VP-API-01 | File `null` hoặc rỗng → `PredictAsync`. | Báo lỗi đầu vào; storage, AI và repository không được gọi. | Cần đối chiếu test hiện có. |
 | UNIT-PRED-02 | `PredictionService`, VP-API-01 | File đuôi không hỗ trợ → `PredictAsync`. | Báo lỗi đầu vào; không upload/lưu. | Cần đối chiếu test hiện có. |

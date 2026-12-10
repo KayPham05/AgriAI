@@ -113,7 +113,9 @@
         "vitest",
         "run",
         "tests/integration/diagnosis/GuestDiagnosis.test.tsx",
-        "tests/integration/diagnosis/LandingPrediction.test.tsx"
+        "tests/integration/diagnosis/LandingPrediction.test.tsx",
+        "tests/component/views/PrivateHistoryImage.test.tsx",
+        "tests/integration/app/App.authTiming.test.tsx"
       ],
       "timeout_seconds": 600,
       "artifact_globs": [
@@ -121,7 +123,12 @@
       ],
       "case_ids": [
         "WEB-PRED-01",
-        "WEB-PRED-02"
+        "WEB-PRED-02",
+        "WEB-HIST-01",
+        "WEB-HIST-02",
+        "WEB-HIST-03",
+        "WEB-AUTH-01",
+        "WEB-AUTH-02"
       ],
       "prerequisites": [
         "write_access",
@@ -130,13 +137,16 @@
     },
     "playwright": {
       "working_directory": "frontend",
-      "command": "python",
+      "command": "pnpm.cmd",
       "args": [
-        "tests/browser/e2e/run_suite.py"
+        "exec",
+        "playwright",
+        "test"
       ],
-      "timeout_seconds": 300,
+      "timeout_seconds": 420,
       "artifact_globs": [
-        "frontend/playwright-artifacts/**/*"
+        ".cache/playwright-test-results/**/*",
+        ".cache/playwright-report/**/*"
       ],
       "case_ids": [
         "E2E-ADM-01",
@@ -182,7 +192,8 @@
       ],
       "prerequisites": [
         "write_access",
-        "python_playwright",
+        "pnpm_install",
+        "playwright_browsers",
         "frontend_running"
       ]
     }

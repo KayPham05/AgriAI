@@ -119,12 +119,43 @@ feat(ai): AGRI-24 added and fixed... # combines work and does not use imperative
 ## Jira Issue
 AGRI-XXX
 
+## Loại thay đổi
+<!-- Tick every type that applies. Ticking Bug fix requires the `bug` label and a complete Bug section. -->
+- [ ] Bug fix
+- [ ] Feature
+- [ ] Refactor
+- [ ] Documentation
+- [ ] Test
+- [ ] CI / tooling
+- [ ] Experiment
+- [ ] Chore
+
 ## Summary
 [Briefly explain the purpose of the pull request]
 
 ## Changes
 - Add module X to ai/
 - Update API endpoint Y
+
+## Bug
+<!-- Fill every subsection when Bug fix is ticked; delete this section otherwise. -->
+### Jira
+<!-- Existing Jira Bug key, for example AGRI-123. Never invent a key. -->
+
+### Root cause
+<!-- What caused the bug, with file:line when known. -->
+
+### Fix
+<!-- How this pull request fixes it. -->
+
+### Regression test IDs
+<!-- Testcase IDs or test names that failed before the fix and pass after it. -->
+
+### Evidence before fix
+<!-- Failing CI run, Run History row or reproduction steps. -->
+
+### Evidence after fix
+<!-- Passing CI run or retest result. -->
 
 ## Testing
 - [x] Unit tests for module X pass
@@ -144,6 +175,12 @@ AGRI-XXX
 ```
 
 Omit the AI experiment section only when it does not apply.
+
+The same template lives in `.github/pull_request_template.md`; change both together.
+
+- Tick at least one option under `## Loại thay đổi`. Tick `Bug fix` only when the pull request fixes a bug; a feature pull request that contains `fix` commits keeps its own type.
+- A pull request that ticks `Bug fix` or whose title starts with `fix:`, `fix(scope):`, `fix!:` or `fix(scope)!:` **MUST** carry the `bug` label and fill every `## Bug` subsection, with an existing Jira Bug key under `### Jira`. A `bug` label without `Bug fix` also fails. On other pull requests, delete the `## Bug` section; reviewers check this, the workflow does not.
+- The `Bug fix PR` workflow (`.github/scripts/check_bug_pr.py`) enforces this on every open, edit, push and label change. It checks only the `AGRI-<number>` format; the reviewer confirms on Jira that the key is a real Bug. The check runs the pull request's own copy of the script, so reviewers inspect changes under `.github/` closely.
 
 ### 3.3. Review Ownership
 

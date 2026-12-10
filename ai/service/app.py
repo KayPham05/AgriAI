@@ -1,4 +1,4 @@
-"""Internal HTTP API for GSMOCNN v8 tomato inference."""
+"""Internal HTTP API for tomato disease inference (DINOv2-Base KD default, GSMOCNN v8 rollback)."""
 
 import asyncio
 import io
@@ -17,9 +17,14 @@ from fastapi.responses import JSONResponse
 from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
+from ai.service.dinov2_base_kd import (
+    DEFAULT_ARTIFACT_DIR as DINOV2_DEFAULT_ARTIFACT_DIR,
+    MODEL_VERSION as DINOV2_MODEL_VERSION,
+    Dinov2BaseKdPredictor,
+)
 from ai.service.gsmocnn_v8 import (
-    DEFAULT_ARTIFACT_DIR,
-    MODEL_VERSION,
+    DEFAULT_ARTIFACT_DIR as GSMOCNN_DEFAULT_ARTIFACT_DIR,
+    MODEL_VERSION as GSMOCNN_MODEL_VERSION,
     TOMATO,
     GsmocnnV8Predictor,
     TomatoPrediction,
@@ -38,6 +43,25 @@ from ai.service.schemas import (
 LOGGER = logging.getLogger(__name__)
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
+DEFAULT_MODEL_VERSION = DINOV2_MODEL_VERSION
+
+
+def load_configured_predictor() -> Dinov2BaseKdPredictor | GsmocnnV8Predictor:
+    model_version = os.getenv("AGRIVISION_MODEL_VERSION", DEFAULT_MODEL_VERSION).strip().lower()
+    if model_version == DINOV2_MODEL_VERSION:
+        artifact_dir = Path(
+            os.getenv("AGRIVISION_DINOV2_BASE_KD_DIR", str(DINOV2_DEFAULT_ARTIFACT_DIR))
+        )
+        return Dinov2BaseKdPredictor(artifact_dir=artifact_dir)
+    if model_version == GSMOCNN_MODEL_VERSION:
+        artifact_dir = Path(
+            os.getenv("AGRIVISION_GSMOCNN_V8_DIR", str(GSMOCNN_DEFAULT_ARTIFACT_DIR))
+        )
+        return GsmocnnV8Predictor(artifact_dir=artifact_dir)
+    raise ValueError(
+        f"Unsupported AGRIVISION_MODEL_VERSION: {model_version!r}. "
+        f"Expected {DINOV2_MODEL_VERSION!r} or {GSMOCNN_MODEL_VERSION!r}."
+    )
 
 
 def error_response(status: int, code: str, message: str) -> JSONResponse:
@@ -61,19 +85,22 @@ def validate_image(data: bytes) -> bool:
 
 
 def create_app(
-    model_factory: Callable[..., GsmocnnV8Predictor] = GsmocnnV8Predictor,
+    model_factory: Callable[..., object] | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.model = None
         app.state.inference_lock = asyncio.Lock()
         try:
-            app.state.model = await run_in_threadpool(
-                model_factory,
-                artifact_dir=Path(
-                    os.getenv("AGRIVISION_GSMOCNN_V8_DIR", str(DEFAULT_ARTIFACT_DIR))
-                ),
-            )
+            if model_factory is None:
+                app.state.model = await run_in_threadpool(load_configured_predictor)
+            else:
+                app.state.model = await run_in_threadpool(
+                    model_factory,
+                    artifact_dir=Path(
+                        os.getenv("AGRIVISION_DINOV2_BASE_KD_DIR", str(DINOV2_DEFAULT_ARTIFACT_DIR))
+                    ),
+                )
         except Exception:
             LOGGER.exception("Could not load inference checkpoints")
         yield
@@ -188,7 +215,7 @@ def create_app(
         ]
         return PredictionResponse(
             predictionId=str(uuid4()),
-            modelVersion=MODEL_VERSION,
+            modelVersion=getattr(app.state.model, "model_version", DEFAULT_MODEL_VERSION),
             plant=plant,
             disease=diseases[0],
             topPlantPredictions=[

@@ -65,6 +65,73 @@ class CliWorkflowTests(unittest.TestCase):
         value = redact_sensitive("access_token=token-value; private_key=key-value")
         self.assertNotIn("token-value", value)
         self.assertNotIn("key-value", value)
+        fake_jwt = ".".join(["eyJ" + "fake-header", "eyJ" + "fake-body", "fake-signature"])  # built at runtime, not a secret
+        value = redact_sensitive(f"jwt {fake_jwt}; postgres://app:db-pass@db/x; Password=pw-value;")
+        for secret in ("fake-header", "db-pass", "pw-value"):
+            self.assertNotIn(secret, value)
+        self.assertIn("postgres://app:[REDACTED]@db/x", value)
+        self.assertEqual(redact_sensitive("http://localhost:5000/api user@example.com"), "http://localhost:5000/api user@example.com")
+        self.assertEqual(redact_sensitive('Host=db;Password="two words;tail";Port=5'), "Host=db;Password=[REDACTED];Port=5")
+        self.assertEqual(redact_sensitive("/search?q=password=reset&sort=recent"), "/search?q=password=reset&sort=recent")
+        self.assertEqual(redact_sensitive("/login?password=pw-value&next=/"), "/login?password=[REDACTED]&next=/")
+        self.assertEqual(redact_sensitive("Host=db;Password=a&b c;Port=5"), "Host=db;Password=[REDACTED];Port=5")
+        self.assertEqual(redact_sensitive('Password="say ""hi"";x";Port=5'), "Password=[REDACTED];Port=5")
+        # JSON bodies quote the key, and a quoted value may hold spaces or escaped quotes.
+        self.assertEqual(
+            redact_sensitive('{"access_token": "tok en\\"x", "guestToken":"g-value", "id": 1}'),
+            '{"access_token": [REDACTED], "guestToken":[REDACTED], "id": 1}',
+        )
+        self.assertEqual(redact_sensitive('{"Authorization": "Bearer abc-value"}'), '{"Authorization": "Bearer [REDACTED]"}')
+        self.assertEqual(redact_sensitive("redis://:pw-value@cache/0"), "redis://:[REDACTED]@cache/0")
+        self.assertEqual(
+            redact_sensitive("{'private_key': '-----BEGIN KEY-----\\nkey body\\n', 'id': 1}"),
+            "{'private_key': [REDACTED], 'id': 1}",
+        )
+        self.assertEqual(
+            redact_sensitive('{"password": "pw value", "user": "u"} pwd:x1 tail'),
+            '{"password": [REDACTED], "user": "u"} pwd:[REDACTED]',
+        )
+        self.assertEqual(redact_sensitive("password: pw2 suffix\nnext: 1"), "password: [REDACTED]\nnext: 1")
+        self.assertEqual(
+            redact_sensitive("pwd: >\n  block line 1\n  block line 2\nuser: u"), "pwd: [REDACTED]\nuser: u"
+        )
+        # Blank lines stay inside the block; a sibling key at the same indent ends it.
+        self.assertEqual(
+            redact_sensitive("db:\n  password: |\n    first\n\n    second\n  user: u"),
+            "db:\n  password: [REDACTED]\n  user: u",
+        )
+        self.assertEqual(
+            redact_sensitive("- password: |\n    sample\n\n  host: db\n- pwd: >\n    other\n  port: 5"),
+            "- password: [REDACTED]\n\n  host: db\n- pwd: [REDACTED]\n  port: 5",
+        )
+        # An empty token value must not take the next key, with LF or CRLF line ends.
+        for end in ("\n", "\r\n"):
+            text = end.join(["- password: |", "    one", "  access_token:", "  pwd: >-", "    two", "  host: db"])
+            expected = end.join(["- password: [REDACTED]", "  access_token:", "  pwd: [REDACTED]", "  host: db"])
+            self.assertEqual(redact_sensitive(text), expected)
+        # A block that ends the text leaves no lone "\r".
+        self.assertEqual(redact_sensitive("pwd: >\r\n  sample"), "pwd: [REDACTED]")
+        self.assertEqual(redact_sensitive("- password: |\r\n    a\r\n"), "- password: [REDACTED]\r\n")
+        # Redacting twice gives the same text, so evidence redacted again for a Sheets row keeps
+        # the fields after the secret.
+        for sample in (
+            '{"access_token":"fixture","error":"expired"}',
+            '{"password": "pw", "error": "expired"}',
+            "Host=db;Password=pw;Port=5 Authorization: Bearer abc postgres://u:p@db/x",
+        ):
+            once = redact_sensitive(sample)
+            self.assertEqual(redact_sensitive(once), once)
+            self.assertIn("expired" if "expired" in sample else "Port=5", once)
+        jwt_part = "eyJ" + "a.b.c"  # split so the source holds no JWT-like literal
+        self.assertEqual(redact_sensitive(f"x-{jwt_part}.d"), "x-[REDACTED].d")
+        self.assertEqual(redact_sensitive(f"x{jwt_part}"), f"x{jwt_part}", "No word boundary before eyJ, as before")
+
+    def test_redaction_is_linear_on_long_text(self):
+        nested = "".join(f"{'  ' * depth}- password: |\n{'  ' * depth}    x\n" for depth in range(400))
+        for text in ("eyJ-" * 250_000, "a-" * 500_000, "x://" + "u:" * 500_000, "a." * 500_000, nested * 20):
+            started = time.perf_counter()
+            redact_sensitive(text)
+            self.assertLess(time.perf_counter() - started, 5.0)
 
     def test_tab_name_is_trimmed_to_sheets_limit(self):
         name = normalize_tab_name("API-X-01 " + "x" * 200)

@@ -75,12 +75,14 @@ jobs:
           python-version: "3.12"
       - name: Install workflow dependencies
         run: python -m pip install -r tools/testcase-workflow/requirements.txt
-      - name: Install browser test dependency
-        run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
       - name: Run configured Playwright group
         env:
           AGRIVISION_RESULT_DIR: .cache/test-results/playwright
           E2E_BASE_URL: http://127.0.0.1:3000
+          PLAYWRIGHT_REPORT_DIR: ${{ github.workspace }}/.cache/playwright-report
         run: python tools/testcase-workflow/workflow.py run playwright
       - name: Upload Playwright results
         if: ${{ always() }}
@@ -89,7 +91,15 @@ jobs:
           name: testcase-playwright-results
           path: |
             .cache/test-results/playwright
+            .cache/playwright-test-results
             .cache/diagnosis-errors
+          if-no-files-found: warn
+      - name: Upload Playwright HTML report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: testcase-playwright-report
+          path: .cache/playwright-report
           if-no-files-found: warn
 
   backend-tests:
@@ -160,8 +170,8 @@ jobs:
           python-version: "3.12"
       - name: Install workflow dependencies
         run: python -m pip install -r tools/testcase-workflow/requirements.txt
-      - name: Download and verify GSMOCNN v8 checkpoints
-        run: bash .github/scripts/download_gsmocnn_v8.sh
+      - name: Download and verify DINOv2-Base KD checkpoint
+        run: bash .github/scripts/download_dinov2_base_kd.sh
       - name: Start backend contract stack
         run: |
           docker compose config --quiet
@@ -228,8 +238,12 @@ jobs:
           python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
+          # Only the four result artifacts; the optional Run History summary must never block this job.
+          pattern: testcase-*-results
           path: .cache/test-results
       - name: Validate result artifacts
+        # Also run when the download failed, so the summary still records the failure.
+        if: ${{ !cancelled() }}
         run: |
           python tools/testcase-workflow/validate_results.py .cache/test-results \
             --expected-cases tools/testcase-workflow/config/cases \
@@ -237,7 +251,17 @@ jobs:
             --expected-id RUN-screen \
             --expected-id RUN-playwright \
             --expected-id API-HEALTH-01 \
-            --expected-id API-PRED-GUEST-01
+            --expected-id API-PRED-GUEST-01 \
+            --summary-out .cache/result-summary/result-summary.json
+      - name: Upload result summary for Run History
+        # Run History is only a record; a failed upload must not block the testcase gate.
+        continue-on-error: true
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: testcase-result-summary
+          path: .cache/result-summary/result-summary.json
+          if-no-files-found: warn
 
   testcase-gate:
     needs: [workflow-smoke, backend-tests, frontend-tests, playwright-contract, live-contract, test-result-summary]
@@ -277,6 +301,8 @@ jobs:
           python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
+          # Only the four result artifacts; the optional Run History summary must never block this job.
+          pattern: testcase-*-results
           path: .cache/test-results
       - name: Install workflow dependencies
         run: python -m pip install -r tools/testcase-workflow/requirements.txt

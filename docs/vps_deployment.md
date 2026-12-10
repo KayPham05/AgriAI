@@ -26,7 +26,7 @@ flowchart TB
 
 - **Web/API cùng origin:** Caddy chuyển request tới Next.js; Next.js rewrite `/api/*`
   tới backend. Các port trong sơ đồ là port nội bộ container.
-- **Dự đoán:** API gọi AI chạy ensemble GSMOCNN v8 chỉ cho lá cà chua (ảnh ngoài
+- **Dự đoán:** API gọi AI chạy mô hình mặc định **DINOv2-Base KD** (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`, hỗ trợ rollback sang ensemble GSMOCNN v8 qua `AGRIVISION_MODEL_VERSION=gsmocnn-v8`) chỉ cho lá cà chua (ảnh ngoài
   phạm vi trả `422 UNSUPPORTED_SPECIES`) với checkpoint, mapping và preprocessing
   đã kiểm chứng. Guest không lưu ảnh/history; user đăng nhập lưu ảnh R2 và metadata DB.
 - **Xem ảnh:** trình duyệt gọi API bằng JWT; API kiểm owner/expiry rồi đọc R2,
@@ -59,9 +59,8 @@ Cấu hình production cần tạo riêng trong `docker-compose.production.yml`,
   SSL Active, Always Use HTTPS; cache static công khai, bypass API/ảnh/history.
 - R2 tắt public access (`r2.dev`/custom domain), credential chỉ backend và giới hạn
   bucket. Không fallback local; ảnh legacy chuyển riêng sau backup. Xem [hướng dẫn R2](reports/AGRI-129/r2_storage.md).
-- Model bundle GSMOCNN v8 gồm `gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json` theo
-  revision đã chốt và SHA-256 ([plan v8](plans/AGRI-200-gsmocnn-v8-plan.md)); không cần
-  dataset trên VPS. Checkpoint ConvNeXt (59 lớp v1.4) chỉ dùng cho thí nghiệm/rollback.
+- Model mặc định **DINOv2-Base KD** gồm `dinov2_base_kd.pth` và `dinov2_base_kd_summary.json` tải bằng `.github/scripts/download_dinov2_base_kd.sh` vào `ai/models/checkpoints/dino_base_kd/` theo revision đã chốt và SHA-256 ([báo cáo AGRI-222](reports/AGRI-222/README.md)); không cần dataset trên VPS.
+- Rollback về **GSMOCNN v8** (tùy chọn): đặt `AGRIVISION_MODEL_VERSION=gsmocnn-v8` và chuẩn bị `gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json` trong `ai/models/checkpoints/gsmocnn-v8/` bằng `.github/scripts/download_gsmocnn_v8.sh` ([plan v8](plans/AGRI-200-gsmocnn-v8-plan.md)). Checkpoint ConvNeXt (59 lớp v1.4) chỉ dùng cho thí nghiệm.
 - Giữ volume qua các release; **không dùng `down -v`**. Có restart policy,
   health/readiness, log rotation và theo dõi RAM/disk.
 
@@ -77,9 +76,9 @@ ngắt ngắn khi cập nhật. Một VPS không có HA/zero downtime.
   ít nhất 30 warm inference và web chạy đồng thời. Mục tiêu warm p95 ≤ 10 giây,
   **chưa đo**; chỉ giảm VPS xuống 4 GiB nếu RAM đỉnh ≤ 3 GiB và không OOM/swap kéo dài.
 - Xác minh bucket R2 thật, owner/expiry/lỗi storage, catalog DB có đủ 10 cặp cà chua
-  (`Ca_chua`, index `0–9`) khớp nhãn GSMOCNN v8;
+  (`Ca_chua`, index `0–9`) khớp nhãn DINOv2-Base KD (và GSMOCNN v8 khi rollback);
   nghiệm thu cùng ảnh qua FastAPI → API → web (CLI `ai/predict.py` chạy ConvNeXt, không
-  dùng để đối chiếu GSMOCNN v8). Health check/storage fake chưa đủ.
+  dùng để đối chiếu DINOv2-Base KD / GSMOCNN v8). Health check/storage fake chưa đủ.
 - Cần hoàn thiện Compose production/Caddy, forwarded headers, publish/deploy,
   nạp nội dung catalog đã duyệt và script/timer backup/cleanup; checkout chưa có bộ production được kiểm chứng.
 - Chuẩn bị VPS/domain thật, registry, SSH host key/kênh deploy, secret và model/checksum.
@@ -124,7 +123,7 @@ Kế hoạch tự động hóa: [CI/CD](plans/ci_cd_plan.md).
 
 ## 6. Checklist nghiệm thu
 
-- [ ] CI đúng SHA; GSMOCNN v8 khớp 10 cặp cà chua trong catalog DB; inference thật
+- [ ] CI đúng SHA; DINOv2-Base KD khớp 10 cặp cà chua trong catalog DB; inference thật
       xuyên FastAPI–API–web đạt.
 - [ ] Đã backup và restore thử trước `--migrate`; lịch sử cây cũ đọc được qua snapshot.
 - [ ] Benchmark RAM/latency đạt; upload/timeout/hàng chờ và lỗi AI/storage được kiểm.

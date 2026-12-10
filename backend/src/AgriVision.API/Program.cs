@@ -69,7 +69,8 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins(configuredOrigins)
               .AllowAnyMethod()
-              .AllowAnyHeader();
+              .AllowAnyHeader()
+              .WithExposedHeaders("Retry-After");
     });
 });
 

@@ -63,6 +63,10 @@ class SelectorGuardTests(unittest.TestCase):
             with self.subTest(valid_selector=valid_selector):
                 self.assertIsNone(_validate_dotnet_selector_in_source(valid_selector, source))
 
+        theory = "FullyQualifiedName=AgriVision.ApiTests.Controllers.GuestPredictionsControllerTests.GuestSave_RejectsMalformedOrMissingTokens"
+        self.assertIsNone(_validate_dotnet_selector_in_source(theory, source, min_trx_matches=1))
+        self.assertIn("requires min_trx_matches=1", _validate_dotnet_selector_in_source(theory, source, min_trx_matches=2))
+
         for bad_selector, expected_error in (
             ("FullyQualifiedName=Wrong.Namespace.GuestPredictionsControllerTests.GuestSave_RejectsMalformedOrMissingTokens", "namespace"),
             ("FullyQualifiedName=AgriVision.ApiTests.Controllers.GuestPredictionSaveTests.GuestSave_RejectsMalformedOrMissingTokens", "class"),

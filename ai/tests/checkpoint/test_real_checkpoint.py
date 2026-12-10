@@ -5,6 +5,7 @@ import os
 import re
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -47,6 +48,7 @@ class RealCheckpointTests(unittest.TestCase):
                 r"^\((\d+), '([^']+)', '[^']+', '[^']+'\)[,;]", catalog, re.MULTILINE
             )
         }
+        cls.enterClassContext(patch.dict(os.environ, {"AGRIVISION_MODEL_VERSION": "gsmocnn-v8"}))
         cls.app = create_app()
         cls.client = cls.enterClassContext(TestClient(cls.app))
         if cls.client.get("/health/ready").status_code != 200:

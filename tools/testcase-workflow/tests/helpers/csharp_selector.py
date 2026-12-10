@@ -7,7 +7,7 @@ _NON_METHOD_DECLARATION_KEYWORDS = frozenset({
     "class", "struct", "record", "interface", "enum", "delegate", "event", "operator",
 })
 _XUNIT_TEST_ATTR_RE = re.compile(
-    r"^(?:method\s*:\s*)?(?:[\w.]+\.)?(?:Fact|Theory)(?:Attribute)?\s*(?:\(|$)"
+    r"^(?:method\s*:\s*)?(?:[\w.]+\.)?(Fact|Theory|InlineData|MemberData|ClassData)(?:Attribute)?\s*(?:\(|$)"
 )
 
 
@@ -298,7 +298,8 @@ def _iter_class_members(class_body: str):
             pos += 1
 
 
-def _has_xunit_test_attribute(attributes: list[str]) -> bool:
+def _xunit_attributes(attributes: list[str]) -> list[str]:
+    names = []
     for attr_section in attributes:
         parts: list[str] = []
         start = 0
@@ -312,9 +313,10 @@ def _has_xunit_test_attribute(attributes: list[str]) -> bool:
                 parts.append(attr_section[start:index])
                 start = index + 1
         parts.append(attr_section[start:])
-        if any(_XUNIT_TEST_ATTR_RE.match(part.strip()) for part in parts):
-            return True
-    return False
+        for part in parts:
+            if match := _XUNIT_TEST_ATTR_RE.match(part.strip()):
+                names.append(match[1])
+    return names
 
 
 def _is_public_method_header(header: str, method_name: str) -> bool:
@@ -340,14 +342,18 @@ def _is_public_method_header(header: str, method_name: str) -> bool:
     return return_type not in _NON_METHOD_DECLARATION_KEYWORDS
 
 
-def _has_public_test_method(class_body: str, method_name: str) -> bool:
+def _public_test_attributes(class_body: str, method_name: str) -> list[str] | None:
     for attributes, header in _iter_class_members(class_body):
-        if _has_xunit_test_attribute(attributes) and _is_public_method_header(header, method_name):
-            return True
-    return False
+        if _is_public_method_header(header, method_name):
+            names = _xunit_attributes(attributes)
+            if "Fact" in names or "Theory" in names:
+                return names
+    return None
 
 
-def _validate_dotnet_selector_in_source(selector: str, source_text: str) -> str | None:
+def _validate_dotnet_selector_in_source(
+    selector: str, source_text: str, *, min_trx_matches: int | None = None,
+) -> str | None:
     clean = str(selector or "").strip()
     if clean.startswith("FullyQualifiedName="):
         target = clean.split("=", 1)[1].strip()
@@ -375,6 +381,11 @@ def _validate_dotnet_selector_in_source(selector: str, source_text: str) -> str 
         class_bodies.extend(_extract_public_class_bodies(scope, class_name))
     if not class_bodies:
         return f"public class {class_name!r} not found in source for {selector!r}"
-    if not any(_has_public_test_method(body, method_name) for body in class_bodies):
-        return f"public [Fact]/[Theory] test method {method_name!r} not found in class {class_name!r} for {selector!r}"
-    return None
+    for body in class_bodies:
+        if names := _public_test_attributes(body, method_name):
+            if min_trx_matches is not None and not {"MemberData", "ClassData"}.intersection(names):
+                expected_rows = names.count("InlineData") if "Theory" in names else 1
+                if min_trx_matches != expected_rows:
+                    return f"{selector!r} requires min_trx_matches={expected_rows}, got {min_trx_matches}"
+            return None
+    return f"public [Fact]/[Theory] test method {method_name!r} not found in class {class_name!r} for {selector!r}"

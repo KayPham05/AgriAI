@@ -1,8 +1,8 @@
 # AGRI-203 - Postman API Collection & CI Integration
 
-- **Status:** Admin login retry and same-environment recovery rerun added; local verification passed, GitHub Actions pending.
+- **Status:** Merged main into the PR branch locally; Postman verification passed, GitHub Actions pending.
 - **Branch:** `AGRI-203-postman-api-collection`
-- **Verification baseline:** `c80e00e` plus the Admin retry and recovery-rerun changes.
+- **Verification baseline:** PR head `302e472` merged with main `5a2b8720`.
 - **Pull Request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Task Log:** [AGRI-203-postman-collection.md](../../task-logs/AGRI-203/AGRI-203-postman-collection.md)
 

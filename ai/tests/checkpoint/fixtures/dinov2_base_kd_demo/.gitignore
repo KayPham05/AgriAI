@@ -1,0 +1,6 @@
+# Keep private field fixtures out of this public repository;
+# only ATTRIBUTION.md and the 2 CC BY 4.0 PlantDoc images are tracked.
+Ca_chua___*/
+Khong_phai_ca_chua___Khong_phai_ca_chua/*.jpg
+!Khong_phai_ca_chua___Khong_phai_ca_chua/09_plantdoc_hn1.jpg
+!Khong_phai_ca_chua___Khong_phai_ca_chua/10_plantdoc_hn2.jpg

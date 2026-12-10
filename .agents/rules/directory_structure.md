@@ -16,8 +16,8 @@ AgriAI/
 │   │       └── scripts/
 │   ├── tests/             # All AI tests, grouped by test level and concern
 │   ├── configs/
-│   ├── networks/          # convnext.py (training), gsmocnn_v8.py (serving)
-│   ├── service/           # FastAPI app and GSMOCNN v8 loader
+│   ├── networks/          # convnext.py (training), dinov2_base_kd.py & gsmocnn_v8.py (serving)
+│   ├── service/           # FastAPI app, DINOv2-Base KD (default) & GSMOCNN v8 (rollback) loaders
 │   ├── utils/
 │   ├── train.py
 │   ├── evaluate.py
@@ -26,7 +26,7 @@ AgriAI/
 │   └── testcase-workflow/
 │       ├── workflow.py          # Thin CLI; validate_results.py and verify_publish_revision.py alongside
 │       ├── tcworkflow/          # registry/, runners/, sheets/ runtime packages
-│       ├── config/cases/        # Tracked API, screen and viewpoint registries
+│       ├── config/cases/        # Tracked API and Screen registries
 │       └── tests/               # Centralized suites and helpers/
 ├── docs/
 │   ├── task-logs/         # Mandatory Jira completion reports
@@ -136,7 +136,7 @@ docs/reports/AGRI-21/
 
 Every technical report must state the related source file and cite a concrete evidence source (CSV, JSON, or a specific run) for every metric. Do not record estimated or inferred numbers without evidence.
 
-Automated E2E test specifications and Manual test cases/checklists **must never be placed in the same file**, from documentation (`docs/reports/AGRI-XXX/frontend_e2e_test_specification.md` vs `manual_e2e_test_cases.md`) to test source and workflow configurations (`frontend/tests/browser/e2e/`, `tools/testcase-workflow/config/`). Keep testcase IDs strictly disjoint (`overlap = 0`) between automated E2E and manual test files/configs.
+Automated E2E test specifications and Manual test cases/checklists **must never be placed in the same file**, from documentation (`docs/reports/AGRI-XXX/frontend_e2e_test_specification.md` vs `manual_e2e_test_cases.md`) to test source and workflow configurations (`frontend/tests/e2e/` for automated Playwright Test specs, `frontend/tests/browser/e2e/` for Python `LIVE-*` journeys, `tools/testcase-workflow/config/`). Keep testcase IDs strictly disjoint (`overlap = 0`) between automated E2E and manual test files/configs.
 
 ---
 
@@ -159,6 +159,8 @@ User-approved centralized layout on 2026-10-17 supersedes colocated test files.
 ---
 
 ## 5. Rules for `tools/`
+
+For `tools/testcase-workflow/` testcase CRUD (`api`, `screen`), strict file allowlists, runner/Sheets coupling, and verification commands, read [testcase_workflow_rules.md](testcase_workflow_rules.md).
 
 ### 5.1. Placement and dependencies
 

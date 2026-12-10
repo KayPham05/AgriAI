@@ -8,7 +8,7 @@
 
 | Trường | Nội dung cần ghi |
 |---|---|
-| ID, requirement, viewpoint | Ví dụ `API-PRED-01`, `FR-04`, `VP-API-01`. |
+| ID và yêu cầu | Ví dụ `API-PRED-01`, `FR-04`. |
 | API và trạng thái sản phẩm | Method/path theo code hoặc contract đã duyệt; `hiện có`, `mock`, `chờ`. |
 | Tiền điều kiện / dữ liệu | User/token, ảnh fixture, DB state, AI stub/checkpoint và phiên bản. |
 | Request | Headers, params, form/body; không ghi token hoặc secret thật. |
@@ -42,7 +42,7 @@ mock/stub phải ghi rõ đây là contract test, không phải bằng chứng m
 - **Người thiết kế / phiên bản:** `<tên>` / `<commit hoặc phiên bản contract>`
 - **Môi trường / dữ liệu:** `<URL test, DB test, AI stub hoặc checkpoint, fixture>`
 
-| ID | Requirement / viewpoint | Nhóm kiểm tra | Tiền điều kiện | Request (header, params, body/form) | Kết quả HTTP và body mong đợi | DB / storage / AI mong đợi | Actual / bằng chứng | Kết quả | Cách chạy / ghi chú |
+| ID | Yêu cầu | Nhóm kiểm tra | Tiền điều kiện | Request (header, params, body/form) | Kết quả HTTP và body mong đợi | DB / storage / AI mong đợi | Actual / bằng chứng | Kết quả | Cách chạy / ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
 | `API-<AREA>-01` | `<FR-XX, VP-API-XX>` | `Method / Validate / Logic / Format / Error` | `<trạng thái user, DB, AI>` | `<dữ liệu cụ thể; không ghi secret>` | `<status/schema theo contract>` | `<số bản ghi, ảnh, số lần gọi AI>` | `<điền sau khi chạy>` | `Not run` | `Manual/Auto; lệnh hoặc link test` |
 

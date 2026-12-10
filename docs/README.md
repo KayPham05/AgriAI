@@ -81,7 +81,7 @@ docs/
 - [Quy tắc commit và commitlint trong CI](notes/commitlint.md)
 - [Báo cáo unit và integration test AGRI-75](reports/AGRI-75/unit_integration_test_report.md)
 - [Chiến lược kiểm thử, test case và branch coverage](notes/testing_strategy.md)
-- [Viewpoint kiểm thử AgriVision](notes/agri_test_viewpoints.md)
+- [Tài liệu lịch sử Viewpoint kiểm thử AgriVision](notes/agri_test_viewpoints.md)
 - [Mẫu và ca kiểm thử API](notes/agri_api_test_cases.md)
 - [Mẫu và ca kiểm thử giao diện](notes/agri_screen_test_cases.md)
 - [Mẫu và ca kiểm thử unit](notes/agri_unit_test_cases.md)

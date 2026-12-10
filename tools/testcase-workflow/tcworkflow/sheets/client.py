@@ -361,6 +361,18 @@ class SheetsClient:
         return requests
 
     @staticmethod
+    def clear_format_request(sheet_id: int, row_number: int, end_col: int) -> dict:
+        """Reset the format of one row (columns before `end_col`) to the default."""
+        return {"repeatCell": {
+            "range": {
+                "sheetId": sheet_id, "startRowIndex": row_number - 1, "endRowIndex": row_number,
+                "startColumnIndex": 0, "endColumnIndex": end_col,
+            },
+            "cell": {},
+            "fields": "userEnteredFormat",
+        }}
+
+    @staticmethod
     def set_hyperlink_request(sheet_id: int, row_number: int, col_index: int, uri: str | None) -> dict:
         if uri:
             return {

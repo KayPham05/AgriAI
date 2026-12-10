@@ -9,7 +9,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[4]
 CONFIG = ROOT / "tools/testcase-workflow/config"
-KINDS = {"api", "screen", "viewpoint"}
+KINDS = {"api", "screen"}
+RETIRED_KINDS = {"viewpoint"}
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -25,14 +26,14 @@ def normalize_tab_name(value: str) -> str:
     return f"{clean[:91]}-{suffix}"
 
 
-def normalize_case(case: dict[str, Any]) -> dict[str, Any]:
+def normalize_case(case: dict[str, Any], *, allow_retired: bool = False) -> dict[str, Any]:
     if not isinstance(case, dict):
         raise ValueError("testcase must be an object")
     case_id = case.get("id")
     if not isinstance(case_id, str) or not case_id.strip():
         raise ValueError("testcase id must be a non-empty string")
     kind = str(case.get("kind", "")).strip().lower()
-    if kind not in KINDS:
+    if kind not in KINDS and not (allow_retired and kind in RETIRED_KINDS):
         raise ValueError(f"unsupported testcase kind: {kind!r}")
     if "min_trx_matches" in case and case["min_trx_matches"] is not None:
         min_matches = case["min_trx_matches"]
@@ -46,7 +47,6 @@ def normalize_case(case: dict[str, Any]) -> dict[str, Any]:
         "detail_tab": normalize_tab_name(detail_tab or case["id"]),
         "expected_result": str(expected),
         "requirement_refs": case.get("requirement_refs", case.get("requirement", [])),
-        "viewpoint_refs": case.get("viewpoint_refs", case.get("viewpoint", [])),
         "source_path": case.get("source_path", case.get("source_test", "")),
         "api_case_keys": case.get("api_case_keys", []),
     })
@@ -66,8 +66,8 @@ def _check_duplicate_case_ids(cases: list[dict[str, Any]]) -> None:
         raise ValueError(f"duplicate case IDs: {', '.join(duplicates)}")
 
 
-def normalize_cases(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    cases = [normalize_case(case) for case in items]
+def normalize_cases(items: list[dict[str, Any]], *, allow_retired: bool = False) -> list[dict[str, Any]]:
+    cases = [normalize_case(case, allow_retired=allow_retired) for case in items]
     _check_duplicate_case_ids(cases)
     return cases
 

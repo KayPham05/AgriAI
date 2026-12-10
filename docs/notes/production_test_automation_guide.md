@@ -1,10 +1,10 @@
 # Hướng dẫn Vận hành và Chuyển đổi Automation Test chuẩn Production
 
-Tài liệu này quy định kiến trúc, quy trình vận hành và giải pháp kỹ thuật nhằm lưu trữ, cập nhật tự động các ca kiểm thử (testcase) lên 3 Google Sheets của dự án AgriVision theo đúng định dạng biểu mẫu (Living Test Specification) và đạt chuẩn kiểm thử chuyên nghiệp (/qa-testing, TESTING.md).
+Tài liệu này mô tả cách lưu và đồng bộ testcase AgriVision lên hai workbook Google Sheets, Testcase API và Testcase Screen.
 
 ---
 
-## 1. Hiện trạng thực tế của 3 Google Sheets
+## 1. Hai workbook Google Sheets dùng cho testcase
 
 Dữ liệu xác nhận trực tiếp từ hệ thống Google Sheets của dự án:
 
@@ -27,12 +27,12 @@ Dữ liệu xác nhận trực tiếp từ hệ thống Google Sheets của dự
   - Cột K: Result (Passed / Failed / Blocked / Not run)
   - Cột L: Execution (Auto / Manual / N/A)
   - Cột M: Note / Evidence (Bằng chứng thực thi, mã run_id, stderr nếu có lỗi)
+  - Cột N: Bug ID (nhập tay key Jira, sync không ghi; header thêm khi rollout B8)
 
 ### 1.2. Sheet 2: Testcase Screen
-- ID: 1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ
-- Tab tổng hợp: "Report" (Bảng dashboard tổng kết tỷ lệ kiểm thử màn hình, hàng Total nằm ở dòng 12).
-- Tab mẫu thực tế: "Template " (Lưu ý: Có ký tự khoảng trắng không ngắt ở cuối tên tab).
-- Các tab chi tiết hiện có: "WEB-DIAG-01 Diagnosis" và 5 tab màn hình cũ (SR_001 đến SR_005).
+- Workbook đồng bộ — [Testcase Screen](https://docs.google.com/spreadsheets/d/1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ/edit#gid=0).
+- Tab tổng hợp `Report` có hàng `Total` ở dòng 17 khi đối chiếu ngày 02/12/2026.
+- Workflow dùng `WEB-DIAG-01 Diagnosis` làm tab mẫu. Workbook có 9 tab `WEB-E2E-*` và tab [Manual E2E](https://docs.google.com/spreadsheets/d/1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ/edit#gid=145100).
 - Cấu trúc cột dữ liệu chi tiết (từ dòng 15):
   - Cột A: No. (Mã kiểm thử hoặc số thứ tự, ví dụ: WEB-PRED-01)
   - Cột B: Main Category
@@ -45,20 +45,11 @@ Dữ liệu xác nhận trực tiếp từ hệ thống Google Sheets của dự
   - Cột I: Testing result Chrome (Passed / Failed / Blocked / Not run)
   - Cột J: Execution (Auto / Manual / N/A)
   - Cột K: Remarks (Bằng chứng, lỗi và ghi chú)
+  - Cột L: Bug ID (nhập tay key Jira, sync không ghi; header thêm khi rollout B8)
 
-### 1.3. Sheet 3: Test viewpoint
-- ID: 1wFM32VTHADjP-DnB3yLTZ5WjbPwDEs2HDOgnvcN0TbA
-- Tab tổng hợp: "Overview" (Danh sách dạng bảng phẳng: No., Sheet name, Screen, Status, Remarks).
-- Tab mẫu: "Template"
-- Các tab chi tiết hiện có: "VP-API-01 Prediction Upload" và các tab SR_001 đến SR_005.
-- Cấu trúc cột dữ liệu chi tiết (từ dòng 3):
-  - Cột A: No.
-  - Cột B: Tên bộ phận / Tên hệ thống chức năng
-  - Cột C: Đối tượng test - Mục lớn
-  - Cột D: Đối tượng test - Mục trung
-  - Cột E: Đối tượng test - Mục nhỏ
-  - Cột F: Mục xác nhận
-  - Cột G: Ghi chú (Chứa mã ID định danh, ví dụ: VP-API-01)
+Workbook Viewpoint cũ được giữ làm tài liệu lịch sử bên ngoài phạm vi sync.
+
+Khi rollout (B8 của [kế hoạch AGRI-145](../plans/AGRI-145-bug-reporting-plan.md)), mỗi workbook có thêm hai tab được bảo vệ, sync không bao giờ ghi: `Bug List` (nhập tay từ Jira, 11 cột `A:K`, header dòng 5) và `Run History` (writer chỉ thêm dòng, xem mục 5). Luồng báo lỗi và cách nhập `Bug ID`, `Bug List` nằm ở [TESTING.md](../../TESTING.md) §13.1.
 
 ---
 
@@ -71,21 +62,20 @@ Trạng thái trong tài liệu này được hiểu như sau:
 - **Cần xác minh:** phụ thuộc Google Sheets, GitHub Actions hoặc môi trường bên ngoài.
 
 ### Điểm 1: Khớp chính xác tên Tab Template giữa Config và Live Sheets
-- Vấn đề: Tab mẫu trên Screen Sheet thực tế có ký tự đặc biệt ("Template "). Nếu cấu hình sai tên, lệnh nhân bản duplicateSheet sẽ báo lỗi HTTP 400.
-- Giải pháp: Cập nhật tệp tools/testcase-workflow/config/sheets.json để template_tab khớp chính xác chuỗi ký tự trên Sheet. Script dùng hàm kiểm tra tồn tại tự động trước khi gọi lệnh nhân bản.
+- Tên tab mẫu phải khớp chính xác trường `template_tab` trong [cấu hình Sheets](../../tools/testcase-workflow/config/sheets.json). Workflow kiểm tra tab mẫu trước khi nhân bản.
 
 ### Điểm 2: Tính lũy kế an toàn (Idempotency) và khóa ID ổn định
 - Vấn đề: Tránh việc chạy CI nhiều lần làm nhân đôi dòng (duplicate rows) hoặc chèn đè vào dữ liệu nhập tay của QA.
 - Giải pháp:
-  - Cột khóa chính (Primary Key): Cột A đối với API/Screen và Cột G đối với Viewpoint.
+  - Cột khóa chính (Primary Key) nằm ở cột A trên cả hai workbook.
   - Hàm upsert_row quét toàn bộ giá trị của cột khóa. Nếu ID đã tồn tại: Chỉ cập nhật các cột trạng thái kết quả (Result, Execution, Note/Evidence), giữ nguyên các cột mô tả nghiệp vụ đã có.
   - Nếu ID chưa tồn tại: Tìm dòng trống đầu tiên bên dưới vùng dữ liệu mẫu để điền dòng mới, không bao giờ chèn đè lên các dòng tiêu đề header.
 
 ### Điểm 3: Bảo toàn dữ liệu lịch sử và công thức trên Tab tổng hợp
-- Vấn đề: Các tab "Report bug", "Report", "Overview" đang chứa dữ liệu của các màn hình cũ ([API001]..[API003], SR_001..SR_005) và các công thức tổng kết ở dòng Total.
+- Bảo toàn dữ liệu nghiệp vụ cũ và các công thức `Total` trên `Report bug` và `Report`.
 - Giải pháp:
   - Tuyệt đối không xóa hoặc ghi đè toàn bộ bảng tổng kết.
-  - Script xác định chính xác vị trí của dòng "Total" (dòng 10 trên Report bug, dòng 12 trên Report).
+  - Workflow tìm dòng `Total` theo nhãn trên `Report bug` và `Report`.
   - Các dòng dữ liệu mới của AgriVision chỉ được chèn vào trước dòng Total hoặc cập nhật vào dòng đã tồn tại của chính tab đó.
   - Sau khi cập nhật các dòng chi tiết, tính toán lại tổng số case của AgriVision và cập nhật giá trị vào các ô Total tương ứng, không làm lệch hàng của các dự án trước.
 
@@ -133,7 +123,7 @@ Trạng thái trong tài liệu này được hiểu như sau:
 - `Blocked`: không thể thực thi do môi trường, dependency, service hoặc credential; không được coi là Passed và phải làm workflow thất bại nếu là required check.
 - `Skipped`: chỉ dùng khi có điều kiện rõ ràng và phải ghi lý do.
 - `Deprecated`: testcase không còn trong `cases.json`; không xóa dòng lịch sử và không tính vào active dashboard.
-- PR không ghi vào Google Sheets production. Run trên `main` ghi kết quả sau khi policy kiểm tra hoàn tất.
+- PR không ghi vào các tab kết quả testcase trên Google Sheets production. Run trên `main` ghi kết quả sau khi policy kiểm tra hoàn tất. Riêng tab `Run History` có thể nhận dòng từ lượt PR khi bật `AGRIVISION_WRITE_RUN_HISTORY` (mục 5).
 - Trạng thái: **Đã chốt trong validator và runner**. `Passed`/`Failed`/`Blocked` được ghi rõ; `Failed` và `Blocked` làm gate trả exit khác 0; `Skipped`/`Deprecated` được giữ trong schema và lịch sử.
 
 ---
@@ -144,14 +134,14 @@ Trạng thái trong tài liệu này được hiểu như sau:
 - Kiểm thử được viết trực tiếp bằng các framework tiêu chuẩn của dự án:
   - Backend API: xUnit tại backend/tests/AgriVision.ApiTests/ (sử dụng WebApplicationFactory, FluentAssertions).
   - Frontend Screens: Vitest tại frontend/tests/integration/ (kiểm tra render, xử lý lỗi API).
-  - Browser E2E: Playwright tại frontend/tests/browser/ (kiểm tra luồng người dùng trên trình duyệt thật).
+  - Browser E2E: Playwright Test tại frontend/tests/e2e/ (40 ca `E2E-*` có ApiStub) và Python Playwright tại frontend/tests/browser/ (hành trình `LIVE-*`) (kiểm tra luồng người dùng trên trình duyệt thật).
 - Mã kiểm thử tuân thủ chặt chẽ mẫu Arrange - Act - Assert (AAA), kiểm tra sâu kết quả nghiệp vụ (deep assertion), không chỉ kiểm tra HTTP 200 hoặc phần tử DOM tồn tại.
 
 ### Bước 2: Định nghĩa Metadata trong tools/testcase-workflow/config/cases.json
 - Mỗi ca kiểm thử được cấp một ID định danh duy nhất không đổi (ví dụ: API-HEALTH-01, API-PRED-01, WEB-PRED-01).
 - Khai báo đầy đủ các trường thông tin phục vụ việc điền tự động lên Google Sheets:
   - id: Mã ca kiểm thử.
-  - kind: "api", "screen", hoặc "viewpoint".
+  - `kind` có giá trị `api` hoặc `screen`.
   - tab: Tên Tab chi tiết đích trên Google Sheets.
   - item: Hạng mục nghiệp vụ.
   - test_name: Tên chi tiết của ca kiểm thử.
@@ -181,7 +171,7 @@ Trạng thái trong tài liệu này được hiểu như sau:
   - Điền chính xác dữ liệu của từng ca kiểm thử vào các cột tương ứng:
     - Cột thông tin nghiệp vụ: ID, Item, Testcase Name, Precondition, Expected.
     - Cột kết quả thực thi: Result (Passed), Execution (Auto), Note (Mã run_id và bằng chứng thực thi).
-  - Cập nhật số liệu thống kê lên Tab tổng hợp (Report bug, Report, Overview): Tự động tính lại tổng số lượng testcase, số lượng Passed, tỷ lệ hoàn thành mà không chạm vào dữ liệu của các dự án cũ.
+  - Cập nhật tổng số testcase, số ca `Passed` và tỷ lệ hoàn thành trên `Report bug` và `Report`, đồng thời bảo toàn dữ liệu nghiệp vụ cũ.
 
 ---
 
@@ -211,15 +201,18 @@ Developer không cần quyền ghi vào Google Sheets và không cần file Serv
 
 ## 5. Cấu hình GitHub Actions hiện tại
 
-`.github/workflows/testcase-workflow.yml` là nguồn chuẩn. Workflow hiện có 7 job:
+`.github/workflows/testcase-workflow.yml` là nguồn chuẩn. Workflow hiện có 8 job:
 
 - `workflow-smoke`: compile, test Python workflow/sheets, dry-run và kiểm tra credential không bị Git track.
-- `playwright-contract`: cài frontend, build/start, readiness check, chạy `workflow.py run playwright` (`frontend/tests/browser/e2e/run_suite.py` ánh xạ 40 mã `E2E-*` trong `test-groups.json`), upload `RUN-playwright` và evidence.
+- `playwright-contract`: cài frontend, build/start, readiness check, chạy `workflow.py run playwright` (`frontend/tests/e2e/*.spec.ts`, Playwright Test, ánh xạ 40 mã `E2E-*` trong `test-groups.json` qua tag `@E2E-*`), upload `RUN-playwright` và evidence.
 - `backend-tests`: restore .NET, chạy `workflow.py run api`, upload `RUN-api`.
 - `live-contract`: khởi động PostgreSQL/AI/backend bằng Docker, chạy `API-HEALTH-01` và `API-PRED-GUEST-01`, upload result per-case.
 - `frontend-tests`: cài pnpm, chạy `workflow.py run screen`, upload `RUN-screen`.
-- `test-result-summary`: download artifact, validate đủ `RUN-api`, `RUN-screen`, `RUN-playwright`, `API-HEALTH-01`, `API-PRED-GUEST-01`; Failed/Blocked làm job fail. Các ID bắt buộc phải có trạng thái Passed.
-- `sheets-sync`: chỉ chạy sau summary thành công trên push `main` khi bật `AGRIVISION_WRITE_SHEETS`; có concurrency lock, import artifact hiện tại rồi mới `sync --sheets`.
+- `test-result-summary`: download artifact, validate đủ `RUN-api`, `RUN-screen`, `RUN-playwright`, `API-HEALTH-01`, `API-PRED-GUEST-01`; Failed/Blocked làm job fail. Các ID bắt buộc phải có trạng thái Passed. Bước này cố ghi tóm tắt kết quả (ID kỳ vọng theo workbook, ID thiếu, ID fail, lỗi) và upload artifact `testcase-result-summary` với `if: always()`. Ghi hoặc upload lỗi chỉ cảnh báo, không đổi kết quả gate; khi đó `Run History` ghi `Unknown: no result summary`.
+- `testcase-gate`: chỉ đạt khi mọi job phía trên đều `success`; đây là check bắt buộc trên `main`.
+- `sheets-sync`: chỉ chạy trên `main` sau khi `testcase-gate` đạt, khi push và bật `AGRIVISION_WRITE_SHEETS`, hoặc khi chạy tay (`workflow_dispatch`) với `force_sheets_sync=true`; có concurrency lock, import artifact hiện tại rồi mới `sync --sheets`.
+
+Workflow riêng `.github/workflows/testcase-run-history.yml` chạy theo `workflow_run` sau mỗi lượt Testcase workflow: PR, push `main` và lượt chạy tay trên bất kỳ nhánh nào. Workflow dùng code của nhánh mặc định và environment `testcase-sheets`, chỉ có quyền `actions: read`, `contents: read`. Writer thêm một dòng vào tab `Run History` của mỗi workbook theo khóa `(Run ID, Attempt)`, chỉ cho lượt kết thúc `success`, `failure` hoặc `timed_out`; lượt `cancelled`, `action_required` (PR từ fork chờ duyệt) và các trạng thái khác bị bỏ qua. Khi chạy lại một phần (ví dụ **Re-run failed jobs**), job không chạy lại giữ kết quả của attempt cũ như gate; writer tính artifact mà job đó tạo trong lúc chạy và ghi rõ trong `Notes`. Mặc định workflow chỉ in dòng sẽ ghi vào job summary; chỉ ghi Sheets khi biến repo `AGRIVISION_WRITE_RUN_HISTORY` là `true`. Tab và header phải được tạo tay trước, theo [README của tool](../../tools/testcase-workflow/README.md#run-history). Workflow này chỉ chạy sau khi file đã có trên `main`.
 
 Mọi test job upload result với `if: ${{ always() }}`. Hợp đồng artifact là `results.json` do wrapper tạo, gồm `run_id`, job, testcase ID, status, exit code, duration và evidence. Không dùng ví dụ raw `dotnet test` hoặc raw `vitest` làm nguồn kết quả cho Sheets.
 
@@ -249,12 +242,11 @@ Mọi test job upload result với `if: ${{ always() }}`. Hợp đồng artifact
 ### Đợt 2026-11-17 (Ánh xạ 40 ca E2E, fix batch sync & `run_all`)
 - `tools/testcase-workflow`: **27/27** Python unit tests pass (bao gồm guard tách biệt 40 Automated E2E / 10 Manual E2E, đồng bộ priority, batch row allocation với `tab_values_cache` và `run_all()` chạy đủ `api`, `screen`, `playwright`).
 - `sync --dry-run`: **47 cases** hợp lệ (`7` hiện có + `40` `E2E-*` trong `playwright.case_ids`).
-- Playwright Browser UI (`run_suite.py`): P0 **13/13** pass, Full **40/40** pass; Live System E2E (`run_live_suite.py`) xuất báo cáo riêng theo ID `LIVE-*`. `VP-API-01` giữ trạng thái thiết kế/evidence (`execution: "N/A"`).
+- Playwright Browser UI (`run_suite.py`, runner cũ trước AGRI-211): P0 **13/13** pass, Full **40/40** pass; Live System E2E (`run_live_suite.py`) xuất báo cáo riêng theo ID `LIVE-*`. `VP-API-01` giữ trạng thái thiết kế/evidence (`execution: "N/A"`).
 
 ### Vận hành sau review PR #64
 
-- Overview chỉ cập nhật cột được mapping trên dòng của tab trong registry. Report, Report bug và các tab chi tiết xác thực vị trí header trước khi ghi. Dashboard tìm Total trong toàn bộ chiều cao bảng. Khi thêm testcase, dòng nháp và công thức đã có dữ liệu được giữ nguyên.
+- Report, Report bug và các tab chi tiết xác thực vị trí header trước khi ghi. Dashboard tìm Total trong toàn bộ chiều cao bảng. Khi thêm testcase, dòng nháp và công thức đã có dữ liệu được giữ nguyên.
 - Khi kết nối mất sau khi gửi lệnh chèn hàng hoặc sửa cấu trúc Sheet, chạy sync lại để đọc trạng thái mới. Client chỉ tự gửi lại nếu biết yêu cầu bị từ chối do quota hoặc thao tác ghi có thể lặp an toàn.
-- Viewpoint dùng snapshot đã publish để cập nhật ô còn bằng giá trị tự sinh cũ. Nội dung detail ghi ở chế độ RAW để giữ văn bản như `001`; dữ liệu số hoặc boolean cũ chỉ khớp baseline theo biểu diễn chuẩn.
 - Mỗi lệnh local tạo execution riêng trong `AGRIVISION_RESULT_DIR`. Để cộng dồn nhiều lệnh local cùng một lượt, đặt cùng `AGRIVISION_EXECUTION_ID`. Trong Actions, run ID, attempt, job và commit xác định lượt. Khi chạy song song, dùng thư mục output riêng cho từng job. Hệ điều hành giải phóng khóa khi tiến trình kết thúc, kể cả khi bị buộc dừng.
 - Push và pull request kích hoạt workflow cho cả thay đổi chỉ có production source. Điều kiện ghi Sheets vẫn nằm ở job publish.

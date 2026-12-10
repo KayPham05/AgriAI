@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Branch:** `AGRI-145-api-coverage-follow-up` | **Pull request:** [PR #92](https://github.com/KayPham05/AgriAI/pull/92) | **PR đợt tách:** [#91 đã merge](https://github.com/KayPham05/AgriAI/pull/91).
-- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Ma trận nghiệm thu API](../../reports/AGRI-145/api_contract_acceptance.md) | **Status:** Ready for PR.
-- **Next / Blocker** — Chờ hai gate trên commit sửa review, phê duyệt backend và nghiệm thu Sheets sau merge.
+- **Owner:** kats205 | **Branch:** `AGRI-145-spec-2-5-correction` | **Pull request:** pending (trước đó [PR #106](https://github.com/KayPham05/AgriAI/pull/106), đã merge `8b43edf`) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
+- **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
+- **Next / Blocker** — B3 và B8 xong: hai workbook chính có `Bug ID`, `Bug List`, `Run History` và dòng `Run History` thật từ lượt `48263920418`. B9 khảo sát xong (chỉ bước 1) và B10 hoàn tất với AGRI-206. Tiếp theo: sửa định dạng dòng `Run History` (`INSERT_ROWS` mang định dạng header), quyết định #65, B11 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
 
 ## Log
 
@@ -312,6 +312,42 @@
 - **Verified** — Fresh **163/163** unittest, **9/9** Git hook test, `compileall` và dry-run **87** ca đạt. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-1032-0700-kiểm-chứng-lại-trước-khi-push-thay-đổi-sau-review).
 - **Remaining** — Xác nhận hai gate trên commit mới. Sau merge, kiểm tra lượt Sheets sync và readback **44** dòng API active trên **15** tab.
 
+### [2026-12-01 11:07 +07:00] Khôi phục publish và nghiệm thu API trên main
+
+- **Changed** — Khôi phục thuộc tính ẩn của tab nội bộ chứa snapshot sau khi attempt 1 dừng lúc đọc metadata. So sánh các ô trước/sau và chạy lại riêng job `sheets-sync`.
+- **Verified** — `059e7fb`, run `46571929315` attempt **2** pass. Readback **44/44** API Passed trên **15** tab, dashboard khớp, **42** ca .NET đối chiếu TRX gốc và **2** ca live đối chiếu artifact. Snapshot **87** ca, **0** pending. [Chi tiết](../../reports/AGRI-145/README.md#2026-12-01-1107-0700-khôi-phục-publish-và-nghiệm-thu-api-trên-main).
+- **Remaining** — Follow-up backend `API-RESET-03` đã ghi nhận. Nghiệm thu Sheets hoàn tất.
+
+### [2026-12-01 17:32 +07:00] Rà kế hoạch mở rộng API đợt follow-up
+
+- **Changed** — Sửa kế hoạch 30 ID mới, làm rõ assertion, fixture Sheets, nguồn bằng chứng TRX và cách publish khi `main` đã tiến thêm.
+- **Verified** — Workflow unittest **163/163**. Tập ID, phân bố 19 tab, ánh xạ theory và liên kết của kế hoạch khớp các kiểm tra tĩnh. [Chi tiết](../../reports/AGRI-145/README.md#2026-12-01-1732-0700-rà-kế-hoạch-mở-rộng-api-đợt-follow-up).
+- **Remaining** — Triển khai 30 ID mới, chạy API suite, fixture 44→74 và nghiệm thu trên `main`.
+
+### [2026-12-01 17:34 +07:00] Thêm điểm dừng review trước commit
+
+- **Changed** — Giữ thay đổi trong working tree sau khi hoàn tất code và kiểm thử local để người dùng review.
+- **Verified** — Thứ tự các bước và tham chiếu TRX khớp bản cập nhật. [Chi tiết](../../reports/AGRI-145/README.md#2026-12-01-1734-0700-thêm-điểm-dừng-review-trước-commit).
+- **Remaining** — Triển khai, kiểm thử local và bàn giao review trước commit.
+
+### [2026-12-01 18:12 +07:00] Cập nhật kế hoạch mở rộng sau đợt tách
+
+- **Changed** — Chuyển kế hoạch mở rộng sang baseline 52 ID và cập nhật bốn dòng testcase tách riêng.
+- **Verified** — Ma trận 34 ID mới, mốc 86 ID trên 19 tab và điểm dừng review đã qua kiểm tra tĩnh. [Chi tiết](../../reports/AGRI-145/README.md#2026-12-01-1812-0700-cập-nhật-kế-hoạch-mở-rộng-sau-đợt-tách).
+- **Remaining** — Nghiệm thu đợt tách 44→52, sau đó triển khai đợt mở rộng.
+
+### [2026-12-01 18:17 +07:00] Lưu kế hoạch tách testcase cho goal triển khai
+
+- **Changed** — Tạo file kế hoạch riêng cho đợt tách, kèm lệnh `/goal` dừng trước commit.
+- **Verified** — Kiểm tra tĩnh ma trận tám ID mới và mốc bàn giao 52 ID. [Chi tiết](../../reports/AGRI-145/README.md#2026-12-01-1817-0700-lưu-kế-hoạch-tách-testcase-cho-goal-triển-khai).
+- **Remaining** — Triển khai đợt tách, kiểm thử local và bàn giao review.
+
+### [2026-12-01 18:19 +07:00] Tách lệnh goal khỏi tài liệu kế hoạch
+
+- **Changed** — Xóa lệnh `/goal` khỏi file kế hoạch tách testcase.
+- **Verified** — Kiểm tra điểm dừng trước commit và điều kiện chuyển đợt tại baseline 52 ID. [Chi tiết](../../reports/AGRI-145/README.md#2026-12-01-1819-0700-tách-lệnh-goal-khỏi-tài-liệu-kế-hoạch).
+- **Remaining** — Thực hiện hai đợt tuần tự theo kế hoạch.
+
 ### [2026-12-01 18:34 +07:00] Kiểm thử local đợt tách 44→52 ID API
 
 - **Changed** — Tách bảy nhóm xUnit thành 15 selector và cập nhật registry, nhóm chạy, manifest cùng fixture Sheets.
@@ -323,6 +359,18 @@
 - **Changed** — Sửa bốn finding về mapping, công thức dashboard, nội dung ô và baseline lịch sử của fixture API.
 - **Verified** — Fresh **166/166** workflow unittest, **9/9** Git hook test, `compileall` và dry-run đạt. Các phép thử lỗi trong bộ nhớ cho kết quả mong đợi. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-1853-0700-kiểm-chứng-lại-đợt-tách-sau-review).
 - **Remaining** — Hai gate, **97** bản ghi CI, publish trên `main` và readback **52/52 Passed**.
+
+### [2026-12-01 19:02 +07:00] Kiểm tra commit đã push trước khi mở PR
+
+- **Changed** — Chuẩn bị PR đợt tách dựa trên commit `1dfdb59` đã push.
+- **Verified** — **166/166** workflow unittest, `compileall`, `git diff --check` và dry-run **95 ID** đạt. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-1902-0700-kiểm-tra-commit-đã-push-trước-khi-mở-pr).
+- **Remaining** — Review PR, xác nhận hai gate và kiểm tra publish/readback.
+
+### [2026-12-01 22:52 +07:00] Nghiệm thu Sheets đợt tách và chốt baseline 52 ID
+
+- **Changed** — Chốt SHA merge/publish `529e61f` của PR #91 làm baseline cho nhánh đợt mở rộng.
+- **Verified** — Hai gate và **97/97** bản ghi PR/main đạt. Publish attempt **1**, Sheet **52/52 Passed** trên 15 tab, snapshot **95 ID, 0 pending**. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-2252-0700-nghiệm-thu-sheets-đợt-tách-và-chốt-baseline-52-id).
+- **Remaining** — Triển khai đợt mở rộng và chờ review trước commit.
 
 ### [2026-12-01 23:09 +07:00] Hoàn tất kiểm thử local đợt mở rộng 52→86 ID
 
@@ -336,11 +384,250 @@
 - **Verified** — Chạy lại **318/318** xUnit, đối chiếu **85/85** bản ghi local, **168/168** workflow unittest và **9/9** Git hook test. Dry-run và kiểm workbook giả đạt, fixture bắt được lỗi công thức, bỏ snapshot và thiếu artifact. [Bằng chứng](../../reports/AGRI-145/README.md#2026-12-01-2324-0700-xác-minh-bản-sửa-sau-review-đợt-mở-rộng).
 - **Remaining** — Nghiệm thu **131/131** bản ghi CI, hai gate trên cùng SHA, publish trên `main` và readback **86/86 Passed**.
 
+### [2026-12-01 23:36 +07:00] Chuẩn bị PR cho đợt mở rộng API
+
+- **Changed** — Chuẩn bị PR từ commit đã push `a584468` vào `main`.
+- **Verified** — SHA remote khớp local, merge base `529e61f`, `git diff --check` đạt. [Bằng chứng kiểm trước push](../../reports/AGRI-145/README.md#2026-12-01-2336-0700-chuẩn-bị-pr-cho-đợt-mở-rộng-api).
+- **Remaining** — Review backend, hai gate, **131/131** bản ghi CI, publish và readback **86/86 Passed**.
+
 ### [2026-12-02 07:29 +07:00] Củng cố bằng chứng contract sau review PR #92
 
 - **Changed** — Siết bằng chứng commit journal và kiểm mã HTTP của ca GetMe sau đăng ký.
 - **Verified** — **318/318** xUnit, **85/85** bản ghi API, **168/168** workflow unittest và **9/9** Git hook đạt. Ba ca mục tiêu bắt được đúng hai sai lệch mô phỏng. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Remaining** — Chờ hai gate, phê duyệt backend, publish và readback sau merge.
+
+### [2026-12-02 10:25 +07:00] Sửa guard Bước 1 sau review
+
+- **Changed** — Sửa validation cấu hình tab dành riêng, đường dẫn Vitest, ca âm Vitest và allowlist theo đường dẫn Git đầy đủ.
+- **Verified** — **174/174** workflow unittest, `compileall`, `git diff --check` và dry-run state sạch với **129 ID giữ nguyên**. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Bước 2, GitHub Actions và nghiệm thu Sheets live.
+
+### [2026-12-02 10:40 +07:00] Gom API shard và dọn fixture Bước 2
+
+- **Changed** — Gom 34 ca vào bốn shard chuẩn, gỡ bốn file legacy và cập nhật rule. Giữ kiểm tra publish bằng fixture 6 ca registry và thay các số đếm theo đợt bằng kiểm tra cấu trúc.
+- **Verified** — Đối chiếu 129 ID với `b9d9d51` khớp từng trường, dry-run state sạch **0 thêm, 0 di chuyển, 0 ngừng dùng**, **169/169** unittest đạt. Workbook mới đổi 8 vị trí tab và thứ tự dòng trong 5 tab. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Xác minh CI và Sheets theo quy trình publish trên `main`.
+
+### [2026-12-02 10:53 +07:00] Lập kế hoạch ghi nhận bug trong kiểm thử
+
+- **Changed** — Đề xuất nơi theo dõi bug, liên kết PR/Jira và lưu kết quả trước sửa cùng lần retest. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Đối chiếu các bước giữ artifact và điều kiện publish trong workflow hiện tại.
+- **Remaining** — Chốt kế hoạch rồi triển khai bug log và rà bằng chứng lịch sử.
+
+### [2026-12-02 13:03 +07:00] Kiểm chứng phạm vi commit workflow v4
+
+- **Changed** — Chuẩn bị commit Bước 2 cùng các guard Bước 1 và bằng chứng liên quan.
+- **Verified** — **169/169** workflow unittest và `compileall` đạt trên bản sao code đã stage. Registry khớp đủ 129 ca và dry-run state sạch có **0 thêm, 0 di chuyển, 0 ngừng dùng**. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Xác minh CI và nghiệm thu Sheets sau publish trên `main`.
+
+### [2026-12-02 13:07 +07:00] Chốt kế hoạch ghi nhận bug cho một lượt triển khai
+
+- **Changed** — Chốt phạm vi tài liệu, hai hồ sơ lịch sử có nguồn và checklist nghiệm thu. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — **11/11** link nội bộ, **2/2** test đích và **4/4** đầu vào validator cục bộ đạt. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Tạo nhật ký và áp dụng quy trình theo kế hoạch.
+
+### [2026-12-02 15:46 +07:00] Đổi nơi ghi bug sang từng tab Google Sheets
+
+- **Changed** — Cập nhật phạm vi và nghiệm thu cho Bug Log theo từng tab. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Kiểm 11/11 đích link nội bộ và đối chiếu luồng đọc, ghi, sao chép tab với vùng đề xuất. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Triển khai guard sao chép tab, xác nhận vùng trên workbook đích và ghi hồ sơ mẫu.
+
+### [2026-12-02 15:49 +07:00] Bổ sung danh sách bug trên các tab tổng quan
+
+- **Changed** — Bổ sung ba tab tổng quan, link về nơi ghi bug và tiêu chí kiểm công thức sau khi sync. [Kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Verified** — Khớp 3/3 tên tab tổng quan và 12/12 đích link nội bộ. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Triển khai và đọc lại trên workbook thử, sau đó nghiệm thu vùng tổng quan trên workbook đích.
+
+### [2026-12-02 16:00 +07:00] Ngừng đồng bộ Viewpoint
+
+- **Changed** — Gỡ ca Viewpoint, đích Sheets và logic đồng bộ tương ứng. Cập nhật rule và các hướng dẫn đang dùng.
+- **Verified** — **160/160** Python unittest và `compileall` pass. Dry-run chính xác theo SHA `83ef92f` giữ **128** ca và đánh dấu `VP-API-01` ngừng dùng. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Chạy CI và xác nhận snapshot trên API sau publish. Workbook Viewpoint cũ giữ làm lịch sử.
+
+### [2026-12-02 17:12 +07:00] Bổ sung các tình huống triage vào kế hoạch ghi nhận bug
+
+- **Changed** — Cập nhật quy trình cho lỗi chưa có tab, nguồn PR, hồ sơ bug chung và mốc publish trên dashboard.
+- **Verified** — **14/14** liên kết nội bộ và **4/4** tiêu chí nghiệm thu có trong plan. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Triển khai theo plan và nghiệm thu trên workbook thử trước khi ghi Sheets thật.
+
+### [2026-12-02 17:25 +07:00] Bổ sung Severity, Priority và kết luận triage
+
+- **Changed** — Cập nhật các trường triage, cách tính bug và yêu cầu lưu bằng chứng retest trong plan.
+- **Verified** — **2/2** điểm có tiêu chí nghiệm thu, **14/14** liên kết nội bộ hợp lệ. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Triển khai và nghiệm thu trên workbook thử trước khi ghi Sheets thật.
+
+### [2026-12-02 17:33 +07:00] Chốt đích và điều kiện thực thi plan ghi bug
+
+- **Changed** — Chốt cặp đích trên `main`, tình huống publish dở, retry và quy tắc theo dõi bug liên workbook.
+- **Verified** — Xác nhận job publish `91616bc` thành công, **3/3** quyết định có ca nghiệm thu và **17/17** liên kết nội bộ hợp lệ. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Triển khai trên workbook thử trước khi bật trên đích thật đã xác minh.
+
+### [2026-12-02 19:24 +07:00] Nghiệm thu bug reporting trên hai workbook thử
+
+- **Changed** — Thêm guard xóa giá trị Bug Log trong batch sao chép tab. Đặt và chốt mốc publish theo readback hai workbook và snapshot. Bổ sung tổng quan bug, trạng thái riêng cho hồ sơ chưa xác minh và link tới hồ sơ gốc trên hai workbook thử.
+- **Verified** — 163/163 unittest, compileall, diff check, dry-run 128 testcase và readback 7 ca mô phỏng trên hai Google Sheets thử. Kiểm sao chép, chèn dòng, trạng thái và link. Readback lệch giữ mốc cũ và dấu chưa xác nhận, lần chạy lại khôi phục đúng kết quả với pending rỗng.
+- **Remaining** — Diễn tập GitHub Actions fail → sửa → retest trên Draft PR thử sau khi có quyền commit, push và mở PR. Ghi workbook thật chờ các điều kiện rollout.
+- [Công thức và bằng chứng nghiệm thu](../../reports/AGRI-145/bug_reporting_acceptance.md)
+
+### [2026-12-02 19:28 +07:00] Kiểm lỗi giữa lượt publish và diễn tập Vitest
+
+- **Changed** — Thêm fixture lỗi đặt dấu trước ghi và lỗi sau khi dashboard API đã được cập nhật. Chuẩn bị testcase dùng cho Draft PR thử.
+- **Verified** — 165/165 unittest. Vitest chạy WEB-PRED-01 fail rồi pass trên nguồn chuẩn. Parser giữ đúng ID, validator và script testcase-gate chạy cục bộ trả lần lượt 1 và 0. Bằng chứng chi tiết nằm trong báo cáo nghiệm thu.
+- **Remaining** — Chờ quyền thực hiện Draft PR thử để lấy run và SHA từ GitHub Actions. Workbook thật chưa tới bước ghi.
+
+### [2026-12-02 19:50 +07:00] Hoàn tất diễn tập CI bug reporting
+
+- **Changed** — Mở Draft PR #94, chạy assertion fail có kiểm soát rồi bỏ assertion trong commit retest. Gắn artifact fail, log assertion và bằng chứng retest vào cùng dòng ở Screen thử.
+- **Verified** — Lượt fail run 46882275872 chặn testcase-gate và bỏ qua sheets-sync. Retest trên checkout 4687a2266bd554a2c648739756d067d3ed10e996: WEB-PRED-01 Passed ở attempt 1, cả hai gate xanh với 131/131 kết quả hợp lệ ở attempt 2 sau khi chạy lại backend trên cùng SHA. Đọc lại 7 testcase mô phỏng với pending rỗng. 165/165 unittest và dry-run 128 testcase đạt.
+- **Remaining** — Bản triển khai guard và publish còn ở working tree. Draft PR #94 giữ bằng chứng thử. Workbook thật chờ bản triển khai trên main và xác nhận quyền ghi.
+
+### [2026-12-02 20:22 +07:00] Chuẩn bị PR triển khai bug reporting
+
+- **Changed** — Chuyển guard sao chép Bug Log và mốc publish API/Screen sang nhánh riêng từ `main` tại `91616bc`. Thêm công thức đã nghiệm thu và hướng dẫn triage vào tài liệu.
+- **Verified** — 173/173 unittest workflow, compileall, Git hook tests và dry-run 129 testcase. Bằng chứng Sheets thử và diễn tập Draft PR #94 nằm trong báo cáo nghiệm thu.
+- **Remaining** — Chờ CI và review trên PR triển khai. Đối chiếu workbook, `gid`, vùng ghi và quyền trước khi ghi thật sau merge.
+
+### [2026-12-02 20:41 +07:00] Hợp nhất gom registry và ngừng đồng bộ Viewpoint
+
+- **Changed** — Hợp nhất `83ef92f` và `216605a` vào nhánh bug reporting, giữ nguyên SHA gốc. Giữ kế hoạch nghiệm thu hiện hành và chuyển kiểm thử publish sang fixture API/Screen đã gom.
+- **Verified** — 165/165 workflow unittest. Dry-run trên state sạch từ `91616bc` giữ 128 testcase (86 API, 42 Screen) và đánh dấu `VP-API-01` ngừng dùng. `compileall` và kiểm diff đạt.
+- **Remaining** — CI và review của revision hợp nhất. Ghi workbook thật chờ merge và xác nhận đích cùng quyền ghi.
+
+### [2026-12-02 20:52 +07:00] Đồng bộ tài liệu từ checkout API coverage
+
+- **Changed** — Gộp mô tả runtime, hướng dẫn Sheets và lịch sử nghiệm thu vào nhánh Bug Log. Hướng dẫn Screen trỏ workbook đuôi `b0DSCIQ`.
+- **Verified** — Kiểm 43 liên kết nội bộ đã cập nhật, 165/165 unittest workflow đạt, đối chiếu đường dẫn runtime và đọc tên tab, `gid` cùng vị trí dòng `Total` qua Sheets API. `git diff --check` đạt.
+- **Remaining** — Tài liệu đang ở working tree. Ghi workbook thật chờ PR triển khai được merge và có quyền ghi.
+
+### [2026-12-07 20:43 +07:00] Hiệu đính đặc tả bug reporting
+
+- **Changed** — Sửa kết luận về publish CI/Jira, mô tả đúng readback và UTC; bổ sung nhận diện PR sửa bug, sự kiện chạy check, ghi Run History khi gate fail/thiếu artifact và chống trùng. [Đặc tả](../../reports/AGRI-145/bug_reporting_spec.md).
+- **Verified** — Đối chiếu source workflow/publication và các kết luận liên quan; kiểm whitespace đạt, liên kết mới hợp lệ; phát hiện 3 đường dẫn cũ không còn đích (4 liên kết) trong README, giữ nguyên ngoài phạm vi hiệu đính. Các kết quả test ở mục 2.2 là bằng chứng từ phiên review trước lần hiệu đính này, không phải chạy lại sau sửa.
+- **Remaining** — Chưa triển khai code/CI hoặc ghi Sheets; chưa xác minh Jira, tái hiện live HTTP hay kiểm lại toàn bộ CI lịch sử.
+
+### [2026-12-07 21:15 +07:00] Lập kế hoạch triển khai bug reporting
+
+- **Changed** — Viết lại [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) theo S1–S7: 12 bước B0–B11 theo thứ tự phụ thuộc, ánh xạ 9 tiêu chí nghiệm thu và 22 điểm cần quyết định. Link tới kế hoạch cũ trong `TESTING.md` và trong đặc tả giờ trỏ về bản tại `6bda94a`.
+- **Verified** — Đối chiếu source trên `feb8e78` được 12 phát hiện, gồm: thứ tự commit của PR #95, `reserved_tabs` trên `main`, vùng ghi dòng của sync, metadata của artifact và hai giới hạn có thể gây lỗi 429. Đã kiểm link nội bộ và anchor của các file đã sửa. Không chạy test hay CI vì lượt này chỉ sửa tài liệu.
+- **Remaining** — Chờ trả lời các điểm chặn; D1–D4 phải có trước B1 và B2. Chưa triển khai code, chưa thao tác Jira, Sheets, PR hay Git.
+
+### [2026-12-07 21:27 +07:00] Review kế hoạch bug reporting và chốt D2
+
+- **Changed** — Sửa [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md) theo 6 finding của Codex: validator ghi tóm tắt JSON cho `Run History`, writer `append` với `raw=True`, bỏ vòng chặn D6, cập nhật tài liệu trước mỗi PR, cite test ảnh private sẵn có, D1 không chặn. Ghi D2 (PR gom registry merge trước) thành quyết định 8 trong [đặc tả](../../reports/AGRI-145/bug_reporting_spec.md).
+- **Verified** — Đối chiếu từng finding với source (`client.py:129`, `validate_results.py`, `PrivateHistoryImage.test.tsx`). Codex review lần hai (chỉ đọc) báo không còn vấn đề chặn. 49 link và anchor hợp lệ, `git diff --check` đạt. Không chạy test vì chỉ sửa tài liệu.
+- **Remaining** — Bắt đầu B1 (PR gom registry) khi người dùng cho phép thao tác Git. Các điểm D3–D22 trả lời trước bước tương ứng.
+
+### [2026-12-07 22:20 +07:00] Đưa gom registry lên `main` mới (B1)
+
+- **Changed** — Áp `83ef92f` lên `main` `0dfcff1` trên nhánh mới, giải conflict `AGENTS.md`; không kèm guard `AA:AS` (D3).
+- **Verified** — `compileall`, workflow unittest **169/169**, `ApiManifestMappingTests` **5/5**, `git diff --check`; dry-run state cô lập với baseline `0dfcff1` **129 unchanged, 0 thêm/di chuyển/ngừng dùng**; Codex review không chặn. Unrun: `dotnet test` đầy đủ, Vitest, Playwright, CI. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Remaining** — Commit, push, mở PR khi được phép; CI và phê duyệt.
+
+### [2026-12-08 02:20 +07:00] Dựng lại PR #95 trên `main` sau B1 (B2)
+
+- **Changed** — Từ `607b2e7`: cherry-pick `216605a` và `6bda94a`, không đưa code của `fc948ac`; giữ nghiệm thu đã gác (D17); ghép log cũ của #95 với mục B1 theo thời gian (ngoại lệ hợp nhất lịch sử). [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — `compileall`, workflow unittest **160/160**; dry-run cô lập baseline `607b2e7` **128 unchanged, 0 add/move**, chỉ `VP-API-01` deprecated; registry 110 giữ nguyên, 18 chỉ mất `viewpoint`; không còn code publication/guard; `git diff --check`, 0 link gãy mới. Unrun: `dotnet test`, Vitest, Playwright, CI.
+- **Remaining** — Force-push và sửa mô tả #95 chờ cho phép riêng; kiểm CI trên head mới.
+
+### [2026-12-08 04:11 +07:00] Khôi phục mục log B2 trong báo cáo sau merge `main`
+
+- **Changed** — Force-push B2 (`6bda94a...8096cfa`, lease `6bda94a`) lúc 02:49, đổi tiêu đề #95 lúc 03:35 và sửa mô tả. Khanh merge `main` `a984648` (B7) trên GitHub thành `fa15fa4`, làm mất mục 02:20 (B2) của [báo cáo AGRI-145](../../reports/AGRI-145/README.md); chèn lại nguyên văn, ghi rõ ngoại lệ khôi phục. `0948ada` local bị thay thế, không push.
+- **Verified** — CI `47904895157`, Testcase `47904895135` đạt trên `8096cfa`; Bug fix PR `47914712086`, CI `47914712122`, Testcase `47914712225` đạt trên `fa15fa4`. Ruleset đã yêu cầu `bug-fix-pr`; #94 không còn label `bug`. `git diff --check`, 0 link gãy mới. Unrun: unittest local (chỉ đổi docs).
+- **Remaining** — CI trên head mới, 1 approval cho #95; B4–B6.
+
+### [2026-12-08 04:36 +07:00] Bảo vệ tab `Bug List` và `Run History` (B4, S7)
+
+- **Changed** — `reserved_tabs` thêm `Bug List`, `Run History` ([naming-rules.json](../../../tools/testcase-workflow/config/naming-rules.json)); test reserved tab chạy cho ba tab trên ba nguồn; test mới xác nhận sync không gửi lệnh ghi giá trị hay cấu trúc vào hai tab đã có dữ liệu (fake chưa theo dõi `values.append`); rule §3, §4. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — RED/GREEN và mutation `repeatCell`; `compileall`, unittest **161/161**, `.github/scripts` **43/43**; dry-run cô lập 128 unchanged (baseline `300f96f`, `607b2e7`); `git diff --check`. CI đạt trên head trước khi push B4 `300f96f` (`47921757837`, `47921757698`, `47921757708`). Unrun: `dotnet test`, Vitest, Playwright.
+- **Remaining** — CI trên head mới, 1 approval cho #95; B5, B6 (fake `values.append` ở B6).
+
+### [2026-12-08 05:06 +07:00] Sửa test Kestrel chập chờn (CI `f06c16b`)
+
+- **Changed** — `KestrelFactory` chờ `ApplicationStarted` của từng host vì `DeferredHostBuilder` (.NET 9) dùng chung tín hiệu khởi động giữa hai lần `Build()`; thử dọn `testHost` khi khởi động lỗi, vẫn báo lỗi gốc. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — CI `47926468847` `backend-tests` 330/331 (chỉ `Kestrel_Timeout_CancelsInferenceAndReleasesConcurrencyPermit`), Testcase `47926468830` fail theo (`API-PRED-09`), Bug fix PR `47926468759` đạt. Repro ngoài repo: không chờ 0/3, có chờ 3/3; `dotnet build` ApiTests 0 warning; `git diff --check` sạch; Codex review vòng cuối không còn finding. Unrun: `dotnet test` local (Docker không chạy).
+- **Remaining** — CI trên head mới, 1 approval cho #95; B5, B6.
+
+### [2026-12-08 10:15 +07:00] Writer `Run History` (B6, S4)
+
+- **Changed** — `workflow.py run-history` và workflow `testcase-run-history.yml` (`workflow_run`, code nhánh mặc định, `testcase-sheets`, chỉ quyền đọc). Workflow tải zip giới hạn, không giải nén; tải lỗi thì dừng trước khi ghi. Mỗi workbook nhận một dòng RAW cho mỗi `(Run ID, Attempt)`, chỉ tính kết quả cùng attempt. Missing IDs là ID `expected` của summary chưa có kết quả cùng attempt; Failed IDs gồm `Failed`/`Blocked` và ID `expected` khác `Passed`. Ô chữ được che dữ liệu nhạy cảm, `Notes` ≤ 400 ký tự. `validate_results.py --summary-out` (ghi summary theo kiểu best effort); `redact_sensitive()` thêm JWT và mật khẩu. Ghi Sheets chỉ khi `AGRIVISION_WRITE_RUN_HISTORY=true`. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — `compileall`, unittest **187/187**, `.github/scripts` **43/43**; dry-run cô lập 128 unchanged (baseline `8512cdd`, `607b2e7`); dry-run writer trên artifact run `47931182583` cho API 87, Screen 44; mô phỏng bước tải; mutation; `git diff --check`; Codex review 8 vòng, vòng cuối không còn finding. Unrun: `actionlint`, `workflow_run` thật (sau merge), ghi Sheets thật, `dotnet test`, Vitest, Playwright.
+- **Remaining** — CI trên head mới. Sau merge: tạo tab `Run History` với header và bật biến repo. B5, sửa mô tả #95.
+
+### [2026-12-08 10:43 +07:00] Cột `Bug ID` và tab `Bug List` (B5, S3)
+
+- **Changed** — `Bug ID` nhập tay ở `N` (API) và `L` (Screen), header dòng 13. `TESTING.md` §13.1 mô tả luồng Jira → `Bug List` → PR `bug` → retest. `Bug List` có 11 cột `A:K`, `COUNTIFS` ở dòng 2–3. Tài liệu đã cập nhật ở README của tool và hướng dẫn vận hành. Thêm hai test giữ `Bug ID`. Chốt D8–D11. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — `compileall`, unittest **187/187** (một lần lỗi chập chờn ở test khóa tiến trình có sẵn, chạy lại đạt), `.github/scripts` **43/43**; dry-run cô lập 128 unchanged; mutation; CI `58c6bf4` đạt (`47978628856`, `47978629011`, `47978629008`); dry-run writer trên run `47978629011` cho 131 ID kỳ vọng, API 87, Screen 44, không thiếu ID; Codex review 3 vòng. Unrun: B8, ghi Sheets thật, `dotnet test`, Vitest, Playwright.
+- **Remaining** — CI trên head mới, sửa mô tả #95, Codex review toàn PR, 1 approval; B8 cần cho phép riêng.
+
+### [2026-12-08 12:37 +07:00] Sửa sau Codex review toàn PR #95
+
+- **Changed** — Gate và publish chỉ tải `testcase-*-results`. Summary có `exact_ids`. Writer chỉ tải artifact từ lúc attempt bắt đầu, lấy 5 cái cũ nhất mỗi tên; câu "5 artifact mới nhất" trong mục B6 không còn đúng. Redact quét tuyến tính, che thêm khóa có dấu ngoặc và YAML block, chạy hai lần vẫn ra cùng kết quả. B8 bước 4 theo D18: lượt đầu chỉ in, đối chiếu xong mới bật ghi; thứ tự này thay cho mục Remaining của B6. Sửa đặc tả S2, README gốc, hướng dẫn vận hành và các mục cũ của báo cáo. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — `compileall`, unittest **191/191**, `.github/scripts` **43/43**, dry-run cô lập không đổi (128 ca), `git diff --check`, 0 link gãy mới, fuzz JWT và fuzz chạy hai lần không lệch. Codex review toàn PR 11 vòng, vòng 11 không còn finding. Unrun: jq local, actionlint, CI trên head mới, `workflow_run` thật, ghi Sheets thật.
+- **Remaining** — CI trên head mới, sửa mô tả #95, 1 approval; B8 cần cho phép riêng.
+
+### [2026-12-08 12:44 +07:00] CI đạt trên head `e7a6887`
+
+- **Changed** — Chỉ tài liệu: tick hai ô CI trong mô tả #95, làm mới dòng trạng thái. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — CI `47995937646` đạt 7/7 job, Testcase `47995937697` đạt 7 job (`sheets-sync` skipped), cùng attempt 1 trên `e7a6887`. Unrun: jq local, actionlint, `workflow_run` thật, ghi Sheets thật, `dotnet test`, Vitest và Playwright local (dựa vào CI).
+- **Remaining** — 1 approval cho #95; B8 cần cho phép riêng. Yêu cầu chạy CI Ubuntu trong mục Còn lại (run `43570450037`) đã cũ: hai run trên thay cho yêu cầu đó ở head `e7a6887`.
+
+### [2026-12-08 13:21 +07:00] Sửa sau Codex review: Run History khi chạy lại một phần
+
+- **Changed** — Writer tính kết quả của job mà lượt chạy lại một phần giữ từ attempt cũ (gate cũng tính), dựa trên danh sách job và artifact từ API; chỉ tính artifact tạo trong khoảng chạy của job đó. Workflow sắp artifact theo thời gian tạo. Summary có workbook lạ bị bỏ qua; ID thiếu không rõ workbook hiện ở cả hai dòng. Thêm `Owner`. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — RED rồi GREEN; `compileall`, unittest **193/193**, `.github/scripts` **43/43**, dry-run cô lập giống từng byte, 7/7 mutation; mô phỏng bước tải trên 3 run thật và 5 ca offline; Codex 2 vòng, vòng 2 NO NEW FINDINGS. Unrun: actionlint, `workflow_run` thật, writer trên artifact thật, ghi Sheets thật, CI trên bản sửa.
+- **Remaining** — CI trên head mới; 1 approval cho #95; B8 cần cho phép riêng.
+
+### [2026-12-08 13:30 +07:00] CI đạt trên head `ffc58c0`
+
+- **Changed** — Chỉ tài liệu: mô tả #95 bổ sung bản sửa `6525d0c`, commit tài liệu `ffc58c0` và kết quả CI trên `ffc58c0`; làm mới dòng trạng thái. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — CI `48001802202` đạt 7/7 job, Testcase `48001802057` đạt 7 job (`sheets-sync` skipped), Bug fix PR `48001802148` đạt, cùng attempt 1 trên `ffc58c0`. Unrun: actionlint, `workflow_run` thật, chạy bản sửa writer trên artifact thật của một lượt chạy lại một phần, kiểm tra link ở lượt này, ghi Sheets thật, `dotnet test`, Vitest và Playwright local (dựa vào CI).
+- **Remaining** — 1 approval cho #95; B8 cần cho phép riêng.
+
+### [2026-12-08 17:45 +07:00] Sửa 2 finding review của #95
+
+- **Changed** — `run_history.py` và `testcase-run-history.yml` chỉ xử lý lượt `success`/`failure`/`timed_out` (bỏ qua `action_required` và lượt chưa chạy xong); `results.py` tính kết quả attempt sớm hơn cùng run trong summary như gate và loại attempt không hợp lệ. Tài liệu liên quan đã cập nhật. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — RED rồi GREEN; `compileall` exit 0, unittest **193/193**, dry-run 128 ca `unchanged`, `git diff --check` sạch; mô phỏng lượt chạy lại một phần không còn note `validation` sai; Codex 2 vòng, vòng 2 NO NEW FINDINGS. Unrun: actionlint, `workflow_run` thật, ghi Sheets thật, CI trên bản sửa.
+- **Remaining** — CI trên head mới; 1 approval cho #95; B8 cần cho phép riêng.
+
+### [2026-12-08 21:40 +07:00] CI đạt trên head `2c856ea`
+
+- **Changed** — Chỉ tài liệu: ghi kết quả CI trên `2c856ea`, làm mới dòng trạng thái. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — CI `48042817229` đạt 7/7 job, Testcase `48042817253` đạt 7 job (`sheets-sync` skipped), Bug fix PR `48042817295` đạt, cùng attempt 1 trên `2c856ea`; merge chỉ còn chờ `REVIEW_REQUIRED`. Unrun: actionlint, `workflow_run` thật, ghi Sheets thật.
+- **Remaining** — 1 approval cho #95 (chưa request reviewer); B8 cần cho phép riêng.
+
+### [2026-12-09 15:01 +07:00] B3 xong; B8 tạo `Bug ID`, `Bug List`, `Run History` (chưa hoàn tất)
+
+- **Changed** — Chỉ tài liệu. B3: Jira bug mẫu AGRI-205 (Bug, Severity Major, Priority Medium, leader đã duyệt); workflow Bug có 5 trạng thái `To Do`, `Blocked`, `In Progress`, `Review / Test` (mở), `Done` (đóng). B8 trên `main` `aab6c7d`, người dùng cho phép ghi: header `Bug ID`, tab `Bug List` và `Run History` trên workbook API (ghi 2026-12-08/09) và Screen (ghi 2026-12-09 14:40). Không ghi lên `Report`/`Report bug`. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — Đọc lại chỉ GET 14:40–14:41: API 26/26, Screen 16/16 vùng giá trị và công thức; ô đếm bằng 0; merge 20/20 và 10/10; định dạng 23.826 và 25.167 ô, kích thước hàng/cột 2.043 và 2.033 khớp. Script B8 test 28/28. Bằng chứng ngoài repo tại `E:\AgriAI-evidence\AGRI-145\` (máy local của owner), SHA-256 khớp bản gốc. Unrun: D18, kiểm sau `sheets-sync`, dòng `Run History` thật.
+- **Remaining** — D18 trên lượt Testcase workflow kế tiếp; verify sau `sheets-sync` trên `main`; bật `AGRIVISION_WRITE_RUN_HISTORY` khi được cho phép; xác nhận dòng `Run History` thật; B10 với AGRI-205.
+
+### [2026-12-09 15:57 +07:00] B8 hoàn tất: dòng `Run History` thật trên hai workbook
+
+- **Changed** — Chỉ tài liệu. PR #106 đã merge (`8b43edf`). Người dùng bật `AGRIVISION_WRITE_RUN_HISTORY=true` lúc 15:29; writer ghi dòng `Run History` thật đầu tiên trên hai workbook. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
+- **Verified** — D18 khớp hai lần khi biến ghi còn tắt: PR (Testcase `48257984122` → run history `48258672637`) và push `main` (Testcase `48259255023` → run history `48259945658`), mỗi lượt 2 dòng khớp run_id, attempt, conclusion, SHA. Sau `sheets-sync` của `48259255023`: sau sync, hàng 1 `Bug List` đổi 21 → 44/51 px, mọi giá trị, công thức và `Bug ID` khớp; nguyên nhân chưa xác định, không do code sync (người dùng chấp nhận, mốc mới 44/51 px). Lượt ghi thật Testcase `48263920418` (`workflow_dispatch`, attempt 1, success, `8b43edf`) → run history `48264958898`: GET 15:53 thấy mỗi workbook 1 dòng khớp (87/0/0 và 44/0/0), không dòng mô phỏng, `Bug List` 0 dòng bug, `Bug ID` và công thức không đổi. Bằng chứng tại `E:\AgriAI-evidence\AGRI-145\` trên máy owner.
+- **Remaining** — Dòng `Run History` ghi bằng `INSERT_ROWS` mang định dạng header (chỉ hiển thị), cần sửa riêng; B9, B10 (AGRI-205), B11.
+
+### [2026-12-10 11:00 +07:00] B9 khảo sát xong; B10 hoàn tất với AGRI-206
+
+- **Changed** — Chỉ tài liệu. **B10 hoàn tất với AGRI-206** (không phải AGRI-205): [PR #108](https://github.com/KayPham05/AgriAI/pull/108) (`d59d68c`, 2026-12-09T16:43Z) sửa lỗi `429` của `/history`; [PR #109](https://github.com/KayPham05/AgriAI/pull/109) (`e3aad20`, 2026-12-10T02:17Z) ghi tài liệu. Retest trên `main`: [CI 48352632390](https://github.com/KayPham05/AgriAI/actions/runs/48352632390) và [Testcase workflow 48352632451](https://github.com/KayPham05/AgriAI/actions/runs/48352632451), cùng SHA `d59d68c`, đều `success`. Jira AGRI-206 `Done`; `Bug List` Screen `A6:K6` ghi 2026-12-10 08:59 +07:00; workbook API 0 dòng bug. **B9** chỉ làm bước 1 (khảo sát, chỉ đọc); đã bỏ bước 2–5. Bảng kết quả và lý do không ghi bù ở [README](../../reports/AGRI-145/README.md), mục "B9 — bảng kết quả".
+- **Cải chính** — Các mục trước ghi "B10 (AGRI-205)" là nhầm: AGRI-205 là Jira bug mẫu của B3, bug của B10 là AGRI-206. Câu "`Bug List` chờ duyệt ghi" trong tài liệu của PR #109 (`docs/reports/AGRI-206/README.md`, `docs/task-logs/AGRI-206/AGRI-206-history-image-429.md`) **đã lỗi thời** vì dòng này đã ghi lúc 08:59. Các mục cũ giữ nguyên, không sửa.
+- **Verified** — Lượt đọc mới bằng `gh pr/run view` và `git log/show/merge-base/ls-tree` ngày 2026-12-10 (không chạy test, Docker, Sheets, Jira): `d7627b0` và `0dbc876` không lọt `main`; #65 có lỗi trên `main` `e3aad20`; nhánh `AGRI-199-initial-mobile-app` không phải tổ tiên của `origin/main`; run `46402387422` `success`; run `48352632390` và `48352632451` `success` ở `d59d68c`. Không đọc lại Google Sheets. Khảo sát chi tiết lưu ngoài repo tại `E:\AgriAI-evidence\AGRI-145\B9\survey.md` trên máy owner.
+- **Remaining** — Quyết định cho #65 (ghi bù hoặc chờ merge; chưa có Jira). Điều chỉnh [đặc tả](../../reports/AGRI-145/bug_reporting_spec.md) §2.5 (hai điểm `d7627b0`, TRX sai theo git; dữ kiện về `b0f10da` không khớp git). D7. Chạy lại checklist B11 đầy đủ (tiêu chí 1–9) với lệnh và kết quả mới. Sửa định dạng dòng `Run History` (`INSERT_ROWS`). Bug bản in lệch (`.report-dialog`) cần Jira riêng.
+
+### [2026-12-10 11:02 +07:00] B11: chạy lại checklist nghiệm thu bug reporting
+
+- **Changed** — Chỉ tài liệu (nhánh `AGRI-145-b11-close-log`, không đổi `tools/`). Ghi kết quả checklist [kế hoạch §5](../../plans/AGRI-145-bug-reporting-plan.md) bên dưới; bằng chứng lưu ngoài repo tại `E:\AgriAI-evidence\AGRI-145\B11\` trên máy owner.
+- **Verified** — Lượt chạy mới ngày 2026-12-10, `origin/main` `e3aad20`: `compileall` exit 0; workflow unittest **193/193**; `.github/scripts` **43/43**; hook test **9/9**; `git diff --check` sạch; dry-run state rỗng cô lập với `AGRIVISION_CASES_BEFORE_SHA=e3aad20f3febf9cd9d2a4357484f2aa4ec533412` cho **131 `unchanged`, 0 thêm, 0 chuyển, 0 deprecated**. Đọc lại hai workbook bằng GET (không ghi): `Run History` mỗi workbook 13 dòng, không trùng `run_id`+`attempt`; `Bug List` API 0 dòng, Screen 1 dòng (AGRI-206, `Done`, `Đóng` = 1); hàng 1 `Bug List` 44/51 px đúng mốc.
+  - Đạt: **1** (AGRI-206: `Failed` 43/4 tại run `48276809209` trên PR #108 → `Passed` 47/0/0 trên cùng PR tại `48330052779`, `48341405134` và trên `main` `48352632451`; PR #108 có label `bug`, check `bug-fix-pr` pass; `Bug List` đóng). **3**, **6**, **7**, **8** (theo unittest và đọc lại; chưa đối chiếu từng `run_id` với GitHub ngoài các run trên). **4**, **5** (43/43 test; ruleset `main_protection` yêu cầu `ci-gate`, `testcase-gate`, `bug-fix-pr`). **9** (các lệnh trên).
+  - **2: đạt cho Screen, không đạt cho API.** API không có bug thật nên `Bug List` API giữ 0 dòng (D6). `Run History` API có lượt PR #108 `conclusion=failure` nhưng `Failed`=0 (87 `Passed`), do lỗi nằm ở Screen. D7 còn mở.
+  - **Chưa chạy:** `dotnet test`, Vitest, Playwright, live HTTP, actionlint, CI cho nhánh này (không đổi code). Chưa đối chiếu từng `run_id` của `Run History` với GitHub.
+- **Remaining** — Quyết định #65 (ghi bù hoặc chờ merge). D7. Sửa [đặc tả](../../reports/AGRI-145/bug_reporting_spec.md) §2.5. Sửa định dạng dòng `Run History` (`INSERT_ROWS`). Bug bản in lệch (`.report-dialog`). Commit, PR và reviewer chưa làm.
+
+### [2026-12-10 12:24 +07:00] Sửa đặc tả §2.5: `d7627b0` và `0dbc876` không lọt `main`
+
+- **Changed** — [bug_reporting_spec.md](bug_reporting_spec.md) §2.5: chuyển hai mục khỏi "Ghi bù" sang "Không ghi bù", dẫn SHA và PR làm bằng chứng (`c3a5543` thêm và `d7627b0` sửa cùng PR #64; `aecf93f` thêm và `0dbc876` sửa cùng PR #90), bỏ dòng "xác minh lại triệu chứng" của hai mục này. Không đổi tiêu chí §4.1 #5 và các mục khác. Các bảng §2.5 và #86, #87, #89 trong "Ghi bù" giữ nguyên.
+- **Verified** — `git merge-base --is-ancestor`: `c3a5543` không phải tổ tiên của `b3b5d31`, `aecf93f` không phải tổ tiên của `8180d8f`; `git grep _preserve_api_trx 8180d8f` không có kết quả; `gh pr view` xác nhận hai cặp commit cùng nằm trong #64 và #90; `DiagnosePage.tsx` ở `b3b5d31` dùng `PrivateImage`. `git diff --check` sạch. Chưa chạy test (chỉ tài liệu).
+- **Remaining** — Đã xử lý trong cùng ngày: #86, #87, #89 chuyển sang "Không ghi bù" (base `AGRI-199-initial-mobile-app` chưa vào `main`); #65 ghi bù thành AGRI-209 (Jira To Do, `Bug List` Screen `A7:K7`, ghi 2026-12-10 12:36 +07:00, chưa tái hiện trên trình duyệt thật); D7 không phải bug (dòng Failed duy nhất là run `48276809209` của PR #108, đúng thực tế); AGRI-207 ([PR #111](https://github.com/KayPham05/AgriAI/pull/111)) và AGRI-208 ([PR #112](https://github.com/KayPham05/AgriAI/pull/112)) đã merge, Jira Done. Còn: ca Screen cho AGRI-209 trong PR sửa lỗi, retest AGRI-208 trên `Run History`.
 
 ## Còn lại
 

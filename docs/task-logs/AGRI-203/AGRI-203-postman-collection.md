@@ -153,3 +153,9 @@
 - **Changed:** Preserve Admin OTP challenges while waiting for a code and release provisional core run state when login or OTP verification returns an invalid response. CI runs core and teardown with the recovered environment and checks the database baseline.
 - **Verified:** Newman 6.2.3 localhost suite 126/126; both new regressions failed on the pre-fix collection. Validator 141 requests / 92 routes, generator parity, JavaScript syntax and diff check passed.
 - **Remaining:** Confirm the new same-environment rerun in GitHub Actions against disposable ASP.NET Core/PostgreSQL. Real SMTP/OTP delivery, R2 and Google OAuth were outside this run.
+
+### [2026-12-11 00:07 +07:00] Merge main into PR #102
+
+- **Changed:** Resolved the CI workflow conflict by keeping the Postman checks and recovery flow alongside the DINOv2-Base KD checkpoint and smoke checks from main.
+- **Verified:** Newman localhost suite 126/126; collection validator 141 requests / 92 routes; generator parity, CI YAML and staged whitespace passed.
+- **Remaining:** Verify the merged revision's GitHub Actions results. Real R2, SMTP and Google OAuth remain outside this run.

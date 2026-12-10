@@ -1,9 +1,17 @@
-from tests.helpers.fake_sheets import RowClientFixture
+from tests.helpers.fake_sheets import RowClientFixture, parse_a1
+from tests.helpers.fixtures import ApiSheetsHarness
 import json
+import tempfile
 import unittest
+from pathlib import Path
+from urllib.parse import unquote
 
+from tcworkflow.registry import loader as registry_loader
 from tcworkflow.registry.loader import CONFIG
-from tcworkflow.sheets.rows import build_sheet_row, upsert_row, validate_detail_schema
+from tcworkflow.sheets.rows import build_sheet_row, column_number, upsert_row, validate_detail_schema
+
+# Bug ID is typed by hand in the first column after each workbook's mapped range.
+BUG_ID_COLUMNS = {"api": "N", "screen": "L"}
 
 
 class SheetsRowsTests(unittest.TestCase):
@@ -21,11 +29,6 @@ class SheetsRowsTests(unittest.TestCase):
                  "Steps", "Expected Result", "Testing result", "", "Remarks"],
                 ["", "", "", "", "", "", "", "", "Chrome", "Excution"],
             ],
-            "viewpoint_table": [
-                ["No.", "Tên bộ phận/ Tên hệ thống chức năng", "Đối tượng test", "", "",
-                 "Mục xác nhận", "Ghi chú"],
-                ["", "", "Mục lớn", "Mục trung", "Mục nhỏ"],
-            ],
         }
         for mode, headers in layouts.items():
             with self.subTest(mode=mode):
@@ -36,11 +39,11 @@ class SheetsRowsTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "schema drift at D"):
                     validate_detail_schema(client, "sheet", "Case", mode)
 
-                preloaded = ([] if mode == "viewpoint_table" else [[] for _ in range(12)]) + headers
+                preloaded = [[] for _ in range(12)] + headers
                 unused_client = Mock()
                 validate_detail_schema(unused_client, "sheet", "Case", mode, rows=preloaded)
                 unused_client.values.assert_not_called()
-                drifted = ([] if mode == "viewpoint_table" else [[] for _ in range(12)]) + [
+                drifted = [[] for _ in range(12)] + [
                     row[:3] + ["Reviewer notes"] + row[3:] for row in headers
                 ]
                 with self.assertRaisesRegex(RuntimeError, "schema drift at D"):
@@ -49,7 +52,7 @@ class SheetsRowsTests(unittest.TestCase):
 
     def test_new_cases_skip_note_and_formula_rows_without_ids(self):
         rows = [["ID", "Evidence"], ["", "Reviewer draft"], ["", '=IF(TRUE,"","Reviewer note")'], []]
-        for mode in ("api_table", "screen_table", "viewpoint_table"):
+        for mode in ("api_table", "screen_table"):
             with self.subTest(mode=mode):
                 original = [list(row) for row in rows]
                 writes = []
@@ -284,86 +287,6 @@ class SheetsRowsTests(unittest.TestCase):
         self.assertEqual(res["action"], "update")
         self.assertEqual(pending, [("TAB", "A16:D16", [[None, None, "NewItem", "Passed"]])])
 
-    def test_viewpoint_updates_generated_cells_and_preserves_edits_on_reactivation(self):
-        case = {"id": "VP-1", "detail_tab": "VP", "minor": "Old", "confirmation": "Old"}
-        for prefix in ("", "[Moved] "):
-            with self.subTest(prefix=prefix):
-                data = [[], [], ["manual", "Old", prefix + "VP-1; reviewer note", "extra"]]
-                writes = []
-                upsert_row(None, "sid", "VP", dict(case, minor="New", confirmation="New"),
-                           {"minor": "A", "confirmation": "B", "id": "C"},
-                           detail_mode="viewpoint_table", data_start_row=3, pending_updates=writes,
-                           tab_values_cache={("sid", "VP"): data}, previous_case=case)
-                self.assertEqual(data[2], ["manual", "New", "VP-1; reviewer note", "extra"])
-                self.assertEqual([w[1] for w in writes], ["B3:B3", "C3:C3"] if prefix else ["B3:B3"])
-
-    def test_viewpoint_recovers_unpublished_baseline_and_preserves_formula(self):
-        case = {"id": "VP", "detail_tab": "Tab", "confirmation": "C"}
-        mapping = {"id": "A", "confirmation": "B", "minor": "C"}
-        data = [["VP", "B", "=Reviewer!A1"]]
-        writes = []
-        upsert_row(None, "sheet", "Tab", case, mapping, detail_mode="viewpoint_table",
-                   previous_case=dict(case, confirmation="A"), pending_baselines=(dict(case, confirmation="B"),),
-                   pending_updates=writes, tab_values_cache={("sheet", "Tab"): data})
-        self.assertEqual(writes, [("Tab", "B1:B1", [["C"]])])
-        self.assertEqual(data[0][2], "=Reviewer!A1")
-
-    def test_viewpoint_compares_legacy_typed_values_with_canonical_baseline_only(self):
-        cases = [(1, "1", True), (1.0, "1", True), (1.25, "1.25", True),
-                 (True, "TRUE", True), (False, "TRUE", False),
-                 (1, "01", False), (2, "1", False), ("=1", "1", False)]
-        for sheet_value, old_text, should_write in cases:
-            with self.subTest(sheet_value=sheet_value, old_text=old_text):
-                old = {"id": "VP", "detail_tab": "Tab", "confirmation": old_text}
-                writes = []
-                cache = {("sheet", "Tab"): [["VP", sheet_value]]}
-                upsert_row(None, "sheet", "Tab", dict(old, confirmation="3"),
-                           {"id": "A", "confirmation": "B"}, detail_mode="viewpoint_table",
-                           previous_case=old, pending_updates=writes, tab_values_cache=cache)
-                self.assertEqual(writes, [("Tab", "B1:B1", [["3"]])] if should_write else [])
-
-    def test_viewpoint_appends_literal_business_text_with_numeric_row_number(self):
-        from unittest.mock import Mock
-
-        client = Mock()
-        client.values.return_value = []
-        case = {"id": "VP", "detail_tab": "Tab", "confirmation": "001"}
-        upsert_row(client, "sheet", "Tab", case, {"no": "A", "confirmation": "B", "id": "C"},
-                   detail_mode="viewpoint_table")
-        client.append.assert_called_once_with("sheet", "Tab", [1, "001", "VP"], raw=True)
-
-    def test_upsert_viewpoint_table_matches_exact_token_boundary_not_prefix_substring(self):
-        table = [
-            ["No.", "System", "Major", "Middle", "Minor", "Confirm", "ID"],
-            ["", "", "", "", "", "", ""],
-            ["1", "Agri", "Pred", "Upload", "A", "Confirm A", "VP-API-010"],
-            ["2", "Agri", "Pred", "Upload", "B", "Confirm B", "VP-API-02; check timeout"],
-        ]
-
-        class FakeClient(RowClientFixture):
-            def values(self, _sid, _tab, a1="A:Z", **kwargs):
-                if a1 == "G:G":
-                    return [[r[6]] for r in table]
-                return [list(r) for r in table]
-
-        mapping = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]["viewpoint"]["detail_mapping"]
-        pending = []
-        cache = {}
-        res_02 = upsert_row(
-            FakeClient(), "sid", "VP-API-01 Prediction Upload",
-            {"id": "VP-API-02", "detail_tab": "VP-API-01 Prediction Upload", "expected_result": "ok"},
-            mapping, None, detail_mode="viewpoint_table", data_start_row=3, pending_updates=pending, tab_values_cache=cache,
-        )
-        self.assertEqual(res_02, {"action": "unchanged", "tab": "VP-API-01 Prediction Upload", "row": 4})
-
-        res_01 = upsert_row(
-            FakeClient(), "sid", "VP-API-01 Prediction Upload",
-            {"id": "VP-API-01", "detail_tab": "VP-API-01 Prediction Upload", "expected_result": "ok"},
-            mapping, None, detail_mode="viewpoint_table", data_start_row=3, pending_updates=pending, tab_values_cache=cache,
-        )
-        self.assertEqual(res_01["action"], "add")
-        self.assertEqual(res_01["row"], 5)
-
     def test_upsert_append_updates_tab_values_cache_when_pending_updates_none(self):
         class FakeClient(RowClientFixture):
             def __init__(self):
@@ -381,3 +304,65 @@ class SheetsRowsTests(unittest.TestCase):
         self.assertEqual(res1["row"], 15)
         self.assertEqual(res2["row"], 16)
         self.assertEqual(len(client.appended), 2)
+
+    def test_sync_keeps_bug_id_cells_and_new_tabs_never_copy_the_template_bug_id(self):
+        sheets = json.loads((CONFIG / "sheets.json").read_text(encoding="utf-8"))["spreadsheets"]
+        for kind, column in BUG_ID_COLUMNS.items():
+            mapped = max(column_number(letter) for letter in sheets[kind]["detail_mapping"].values())
+            self.assertEqual(column_number(column), mapped + 1, f"{kind} Bug ID must be the first unmapped column")
+        harness = ApiSheetsHarness()
+        api_tab, screen_tab = "API-QA-01 GET /api/fixture", "WEB-DIAG-01 Diagnosis"
+        api_book, screen_book = harness.books[harness.api_sid], harness.books[harness.screen_sid]
+
+        def set_bug_id(grid, case_id, column, key):
+            row = next(row for row in grid if row and row[0] == case_id)
+            row.extend([""] * (column_number(column) - len(row)))
+            row[column_number(column) - 1] = key
+            return row
+
+        api_row = set_bug_id(api_book[api_tab], "API-QA-01", "N", "AGRI-901")
+        # The Screen template is a real tab: its first data row (15) carries a Bug ID too.
+        screen_row = set_bug_id(screen_book[screen_tab], "WEB-FIXTURE-01", "L", "AGRI-902")
+        # Change the registry copy only (prior_cases shares the dict), so sync rewrites the Screen row.
+        index = next(i for i, case in enumerate(harness.all_cases) if case["id"] == "WEB-FIXTURE-01")
+        harness.all_cases[index] = {**harness.all_cases[index], "expected": "Fixture is shown", "expected_result": "Fixture is shown"}
+        template_row = api_book["Template"][15]
+        template_row.extend([""] * (14 - len(template_row)))
+        template_row[13] = "AGRI-903"
+        new_screen_tab = "WEB-NEWTAB Fixture"
+        harness.all_cases.append(registry_loader.normalize_case({
+            "id": "WEB-NEWTAB-01", "kind": "screen", "tab": new_screen_tab, "summary_name": "New tab",
+            "runner": "vitest", "name": "New tab", "main_category": "Fixture", "sub_category": "New tab",
+            "type": "Function", "execution": "Auto", "expected": "Fixture is visible",
+        }))
+        written = []
+        request = harness.fake_request
+
+        def recording_request(method, url, body=None, **kwargs):
+            sid = url.split("/spreadsheets/", 1)[1].split("/", 1)[0].split(":", 1)[0]
+            if method == "PUT" and "/values/" in url:  # SheetsClient.update
+                written.append((sid, (body or {})["range"]))
+            elif method == "POST" and "/values:batchUpdate" in url:
+                written.extend((sid, entry["range"]) for entry in (body or {}).get("data", []))
+            elif method == "POST" and (":append?" in url or url.endswith(":clear")):
+                written.append((sid, unquote(url.split("/values/", 1)[1].split(":", 1)[0])))
+            return request(method, url, body, **kwargs)
+
+        harness.fake_request = recording_request
+        with tempfile.TemporaryDirectory() as tmp:
+            harness.run_sync(Path(tmp) / "state.json")
+        self.assertEqual(api_row[7], "200 OK", "the API row must have been rewritten")
+        expected_column = column_number(sheets["screen"]["detail_mapping"]["expected_result"]) - 1
+        self.assertEqual(screen_row[expected_column], "Fixture is shown", "the Screen row must have been rewritten")
+        self.assertEqual((api_row[13], screen_row[11]), ("AGRI-901", "AGRI-902"))
+        # Sync must not even send the Bug ID value it read back: a hand edit made meanwhile would be lost.
+        bug_columns = {harness.api_sid: column_number("N") - 1, harness.screen_sid: column_number("L") - 1}
+        detail_tabs = {api_tab, screen_tab, "API-QA-03 GET /api/fixture/items", new_screen_tab}
+        self.assertTrue(written)
+        for sid, a1 in written:
+            tab, _, _, first, last = parse_a1(a1)
+            if tab in detail_tabs:
+                self.assertFalse(first <= bug_columns[sid] <= last, a1)
+        new_api_tab = api_book["API-QA-03 GET /api/fixture/items"]
+        self.assertNotIn("AGRI-903", [cell for row in new_api_tab for cell in row])
+        self.assertNotIn("AGRI-902", [cell for row in screen_book[new_screen_tab] for cell in row])
