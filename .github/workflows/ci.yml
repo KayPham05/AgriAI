@@ -165,7 +165,7 @@ jobs:
           test "$(cat .cache/postman/db-post-teardown.txt)" = "1|10|10|0|0|0|0|1"
           active_sessions=$(docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A -c "SELECT count(*) FROM user_sessions WHERE revoked_at IS NULL AND expires_at > now();")
           test "$active_sessions" = "0"
-          # Real API/PostgreSQL recovery with a profile and DB-seeded image-free prediction; not R2 acceptance.
+          # Recover a DB-seeded image-free prediction, then rerun core in the recovered environment.
           NODE_PATH="$(npm root --global)" \
             POSTMAN_BASE_URL=http://127.0.0.1:5080 \
             POSTMAN_ADMIN_EMAIL="$CI_ADMIN_EMAIL" POSTMAN_ADMIN_PASSWORD="$CI_ADMIN_PASSWORD" \

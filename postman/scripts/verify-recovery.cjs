@@ -18,7 +18,7 @@ async function verifyRecovery({ baseUrl, adminEmail, adminPassword, userPassword
   }).map(([key, value]) => ({ key, value, enabled: true })) };
   const run = (folder, env) => new Promise((resolve, reject) => newman.run({
     collection, environment: env, folder, reporters: [],
-    timeoutRequest: 30000, timeoutScript: 30000, timeout: 180000,
+    delayRequest: 400, timeoutRequest: 30000, timeoutScript: 30000, timeout: 180000,
   }, (error, result) => error ? reject(error) : resolve(result)));
   const assertSuccess = (summary, phase) => {
     const failures = summary.run.failures.map(f => `${f.source?.name}: ${f.error?.message}`);
@@ -53,7 +53,16 @@ async function verifyRecovery({ baseUrl, adminEmail, adminPassword, userPassword
   for (const stage of ['medicines', 'knowledge-docs', 'images', 'diseases', 'plants', 'users']) {
     assert.equal(recovery.environment.get(`orphanSweepDone_${stage}`), runId, `Missing recovery stage ${stage}`);
   }
-  const result = { setupRequests: setup.run.executions.length, recoveryRequests: recovery.run.executions.length,
+  const coreFolders = collection.item.filter(f => /^(0[0-8]|10) -/.test(f.name)).map(f => f.name);
+  const rerun = await run(coreFolders, recovery.environment.toJSON());
+  assertSuccess(rerun, 'Core rerun after recovery');
+  const rerunId = rerun.environment.get('fixtureRunId');
+  assert.ok(rerunId && rerunId !== runId, 'Core rerun must create a new fixture run');
+  assert.equal(rerun.environment.get('teardownCompletedRunId'), rerunId, 'Rerun teardown must complete');
+  assert.equal(rerun.environment.get('lastAbortedRunId'), '', 'Rerun must not leave a recovery marker');
+  assert.equal(rerun.environment.get('admin_auth_token'), '', 'Rerun must revoke its Admin session');
+
+  const result = { rerunRequests: rerun.run.executions.length, setupRequests: setup.run.executions.length, recoveryRequests: recovery.run.executions.length,
     historyFixture: seedPrediction ? 'database-seeded image-free prediction' : 'not exercised', failures: 0 };
   console.log('Real API recovery acceptance: ' + JSON.stringify(result));
   return result;

@@ -147,3 +147,9 @@
 - **Changed:** Fixture bearer, owner recovery, repeated creation and Admin image guards with regression tests.
 - **Verified:** Validator 141/92, generator parity and Newman localhost mock 124/124. Unrun: real API/PostgreSQL, R2, SMTP, Google and CI for these changes.
 - **Remaining:** Commit and push after final review; inspect remote CI.
+
+### [2026-12-10 19:28 +07:00] Admin login retry and recovery rerun
+
+- **Changed:** Preserve Admin OTP challenges while waiting for a code and release provisional core run state when login or OTP verification returns an invalid response. CI runs core and teardown with the recovered environment and checks the database baseline.
+- **Verified:** Newman 6.2.3 localhost suite 126/126; both new regressions failed on the pre-fix collection. Validator 141 requests / 92 routes, generator parity, JavaScript syntax and diff check passed.
+- **Remaining:** Confirm the new same-environment rerun in GitHub Actions against disposable ASP.NET Core/PostgreSQL. Real SMTP/OTP delivery, R2 and Google OAuth were outside this run.

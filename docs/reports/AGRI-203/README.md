@@ -1,8 +1,8 @@
 # AGRI-203 - Postman API Collection & CI Integration
 
-- **Status:** In Progress — lifecycle fixes verified locally with 124 Newman mock tests; real API and CI verification pending.
+- **Status:** Admin login retry and same-environment recovery rerun added; local verification passed, GitHub Actions pending.
 - **Branch:** `AGRI-203-postman-api-collection`
-- **Review HEAD:** `976e8dd0badf094c13a9a4a585c3e7c559468260` (working tree changes are not committed)
+- **Verification baseline:** `c80e00e` plus the Admin retry and recovery-rerun changes.
 - **Pull Request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Task Log:** [AGRI-203-postman-collection.md](../../task-logs/AGRI-203/AGRI-203-postman-collection.md)
 

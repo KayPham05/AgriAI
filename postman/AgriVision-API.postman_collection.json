@@ -446,7 +446,7 @@
                   "const existingAdminSess = String(pm.variables.get('adminSessionRunId') || '').trim();",
                   "const existingAdminTok = String(pm.variables.get('admin_auth_token') || '').trim();",
                   "const existingUserSess = String(pm.variables.get('userSessionRunId') || '').trim();",
-                  "if (guidRe.test(pendingAdminCh) && otpRe.test(pendingOtp) && pendingOtp !== '00000000' && !existingAdminSess) {",
+                  "if (guidRe.test(pendingAdminCh) && !existingAdminSess) {",
                   "  setVar('adminLoginLastStatus', '202');",
                   "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
                   "  return;",
@@ -541,13 +541,21 @@
                   "function isUsableGuid(value) { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) && value !== '00000000-0000-0000-0000-000000000000'; }",
                   "function haltSequence() { if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null); }",
                   "function markRunAborted(shouldHalt = true) { if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', pm.variables.get('fixtureRunId')); if (shouldHalt) haltSequence(); }",
+                  "function abandonProvisionalRun() {",
+                  "  const run = String(pm.variables.get('fixtureRunId') || '').trim();",
+                  "  clearVar('fixtureRunId');",
+                  "  if (String(pm.variables.get('lastAbortedRunId') || '').trim() === run) clearVar('lastAbortedRunId');",
+                  "  clearVar('adminTwoFactorLoginChallengeId');",
+                  "  clearVar('verificationCode');",
+                  "  haltSequence();",
+                  "}",
                   "if (pm.response.code === 200) {",
                   "  const responseBody = safeJson();",
                   "  const responseId = responseBody && responseBody.user && responseBody.user.id;",
                   "  const validId = isUsableGuid(responseId);",
                   "  pm.test('Success response contains a usable resource/user ID', function () { pm.expect(validId).to.eql(true); });",
                   "  if (!validId) {",
-                  "    markRunAborted();",
+                  "    abandonProvisionalRun();",
                   "    return;",
                   "  }",
                   "}",
@@ -563,6 +571,8 @@
                   "    saveVar('adminSessionRunId', pm.variables.get('fixtureRunId'));",
                   "    if (json.user.id) saveVar('adminUserId', json.user.id);",
                   "    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/auth/register'); }",
+                  "  } else {",
+                  "    abandonProvisionalRun();",
                   "  }",
                   "} else if (pm.response.code === 202) {",
                   "  const hasChallenge = Boolean(json && isUsableGuid(json.challengeId));",
@@ -571,13 +581,10 @@
                   "    saveVar('adminTwoFactorLoginChallengeId', json.challengeId);",
                   "    clearVar('verificationCode');",
                   "  } else {",
-                  "    haltSequence();",
+                  "    abandonProvisionalRun();",
                   "  }",
-                  "} else if (pm.response.code < 200 || pm.response.code >= 300) {",
-                  "  const provisionalRun = String(pm.variables.get('fixtureRunId') || '').trim();",
-                  "  clearVar('fixtureRunId');",
-                  "  if (String(pm.variables.get('lastAbortedRunId') || '').trim() === provisionalRun) clearVar('lastAbortedRunId');",
-                  "  if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "  abandonProvisionalRun();",
                   "}"
                 ]
               }
@@ -686,13 +693,21 @@
                   "function isUsableGuid(value) { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) && value !== '00000000-0000-0000-0000-000000000000'; }",
                   "function haltSequence() { if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null); }",
                   "function markRunAborted(shouldHalt = true) { if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', pm.variables.get('fixtureRunId')); if (shouldHalt) haltSequence(); }",
+                  "function abandonProvisionalRun() {",
+                  "  const run = String(pm.variables.get('fixtureRunId') || '').trim();",
+                  "  clearVar('fixtureRunId');",
+                  "  if (String(pm.variables.get('lastAbortedRunId') || '').trim() === run) clearVar('lastAbortedRunId');",
+                  "  clearVar('adminTwoFactorLoginChallengeId');",
+                  "  clearVar('verificationCode');",
+                  "  haltSequence();",
+                  "}",
                   "if (pm.response.code === 200) {",
                   "  const responseBody = safeJson();",
                   "  const responseId = responseBody && responseBody.user && responseBody.user.id;",
                   "  const validId = isUsableGuid(responseId);",
                   "  pm.test('Success response contains a usable resource/user ID', function () { pm.expect(validId).to.eql(true); });",
                   "  if (!validId) {",
-                  "    markRunAborted();",
+                  "    abandonProvisionalRun();",
                   "    return;",
                   "  }",
                   "}",
@@ -709,14 +724,13 @@
                   "    clearVar('adminTwoFactorLoginChallengeId');",
                   "    clearVar('verificationCode');",
                   "  } else {",
+                  "  abandonProvisionalRun();",
                   "    clearVar('adminTwoFactorLoginChallengeId');",
                   "    clearVar('verificationCode');",
                   "    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }",
                   "  }",
                   "} else {",
-                  "  const provisionalRun = String(pm.variables.get('fixtureRunId') || '').trim();",
-                  "  clearVar('fixtureRunId');",
-                  "  if (String(pm.variables.get('lastAbortedRunId') || '').trim() === provisionalRun) clearVar('lastAbortedRunId');",
+                  "  abandonProvisionalRun();",
                   "  clearVar('adminTwoFactorLoginChallengeId');",
                   "  clearVar('verificationCode');",
                   "  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }",
@@ -1878,10 +1892,10 @@
               ],
               "query": [
                 {
-                  "key": "includeInactive",
-                  "disabled": true,
                   "value": "false",
-                  "description": "Admin only: include soft-deleted/inactive items"
+                  "disabled": true,
+                  "description": "Admin only: include soft-deleted/inactive items",
+                  "key": "includeInactive"
                 }
               ]
             },
@@ -2402,10 +2416,10 @@
               ],
               "query": [
                 {
-                  "key": "includeInactive",
-                  "disabled": true,
                   "value": "false",
-                  "description": "Admin only: include soft-deleted/inactive items"
+                  "disabled": true,
+                  "description": "Admin only: include soft-deleted/inactive items",
+                  "key": "includeInactive"
                 }
               ]
             },
@@ -3221,29 +3235,29 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "20",
                   "disabled": false,
-                  "value": "20"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "plantId",
+                  "value": "{{plantId}}",
                   "disabled": false,
-                  "value": "{{plantId}}"
+                  "key": "plantId"
                 },
                 {
-                  "key": "diseaseId",
+                  "value": "{{diseaseId}}",
                   "disabled": false,
-                  "value": "{{diseaseId}}"
+                  "key": "diseaseId"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -3363,29 +3377,29 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "20",
                   "disabled": false,
-                  "value": "20"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "plantId",
+                  "value": "{{plantId}}",
                   "disabled": false,
-                  "value": "{{plantId}}"
+                  "key": "plantId"
                 },
                 {
-                  "key": "diseaseId",
+                  "value": "{{diseaseId}}",
                   "disabled": false,
-                  "value": "{{diseaseId}}"
+                  "key": "diseaseId"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -3724,29 +3738,29 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "20",
                   "disabled": false,
-                  "value": "20"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "plantId",
+                  "value": "{{plantId}}",
                   "disabled": false,
-                  "value": "{{plantId}}"
+                  "key": "plantId"
                 },
                 {
-                  "key": "diseaseId",
+                  "value": "{{diseaseId}}",
                   "disabled": false,
-                  "value": "{{diseaseId}}"
+                  "key": "diseaseId"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -4085,29 +4099,29 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "20",
                   "disabled": false,
-                  "value": "20"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "plantId",
+                  "value": "{{plantId}}",
                   "disabled": false,
-                  "value": "{{plantId}}"
+                  "key": "plantId"
                 },
                 {
-                  "key": "diseaseId",
+                  "value": "{{diseaseId}}",
                   "disabled": false,
-                  "value": "{{diseaseId}}"
+                  "key": "diseaseId"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -4325,29 +4339,29 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "20",
                   "disabled": false,
-                  "value": "20"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "plantId",
+                  "value": "{{plantId}}",
                   "disabled": true,
-                  "value": "{{plantId}}"
+                  "key": "plantId"
                 },
                 {
-                  "key": "diseaseId",
+                  "value": "{{diseaseId}}",
                   "disabled": true,
-                  "value": "{{diseaseId}}"
+                  "key": "diseaseId"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -5228,29 +5242,29 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "20",
                   "disabled": false,
-                  "value": "20"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "plantId",
+                  "value": "{{plantId}}",
                   "disabled": true,
-                  "value": "{{plantId}}"
+                  "key": "plantId"
                 },
                 {
-                  "key": "diseaseId",
+                  "value": "{{diseaseId}}",
                   "disabled": true,
-                  "value": "{{diseaseId}}"
+                  "key": "diseaseId"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -5787,29 +5801,29 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "20",
                   "disabled": false,
-                  "value": "20"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "plantId",
+                  "value": "{{plantId}}",
                   "disabled": true,
-                  "value": "{{plantId}}"
+                  "key": "plantId"
                 },
                 {
-                  "key": "diseaseId",
+                  "value": "{{diseaseId}}",
                   "disabled": true,
-                  "value": "{{diseaseId}}"
+                  "key": "diseaseId"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -5942,29 +5956,29 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "20",
                   "disabled": false,
-                  "value": "20"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "plantId",
+                  "value": "{{plantId}}",
                   "disabled": true,
-                  "value": "{{plantId}}"
+                  "key": "plantId"
                 },
                 {
-                  "key": "diseaseId",
+                  "value": "{{diseaseId}}",
                   "disabled": true,
-                  "value": "{{diseaseId}}"
+                  "key": "diseaseId"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -6813,39 +6827,39 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "10",
                   "disabled": false,
-                  "value": "10"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "agriculturalProfileId",
+                  "value": "{{agriculturalProfileId}}",
                   "disabled": true,
-                  "value": "{{agriculturalProfileId}}"
+                  "key": "agriculturalProfileId"
                 },
                 {
-                  "key": "plantId",
+                  "value": "{{plantId}}",
                   "disabled": true,
-                  "value": "{{plantId}}"
+                  "key": "plantId"
                 },
                 {
-                  "key": "diseaseId",
+                  "value": "{{diseaseId}}",
                   "disabled": true,
-                  "value": "{{diseaseId}}"
+                  "key": "diseaseId"
                 },
                 {
-                  "key": "fromDate",
+                  "value": "2026-01-01",
                   "disabled": true,
-                  "value": "2026-01-01"
+                  "key": "fromDate"
                 },
                 {
-                  "key": "toDate",
+                  "value": "2026-12-31",
                   "disabled": true,
-                  "value": "2026-12-31"
+                  "key": "toDate"
                 }
               ]
             },
@@ -6940,30 +6954,30 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "10",
                   "disabled": false,
-                  "value": "10"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 },
                 {
-                  "key": "role",
-                  "disabled": true,
                   "value": "User",
-                  "description": "User or Admin"
+                  "disabled": true,
+                  "description": "User or Admin",
+                  "key": "role"
                 },
                 {
-                  "key": "isActive",
+                  "value": "true",
                   "disabled": true,
-                  "value": "true"
+                  "key": "isActive"
                 }
               ]
             },
@@ -7139,19 +7153,19 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "10",
                   "disabled": false,
-                  "value": "10"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -7358,19 +7372,19 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "10",
                   "disabled": false,
-                  "value": "10"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -7459,14 +7473,14 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "20",
                   "disabled": false,
-                  "value": "20"
+                  "key": "pageSize"
                 }
               ]
             },
@@ -7554,14 +7568,14 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "20",
                   "disabled": false,
-                  "value": "20"
+                  "key": "pageSize"
                 }
               ]
             },
@@ -7661,19 +7675,19 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "10",
                   "disabled": false,
-                  "value": "10"
+                  "key": "pageSize"
                 },
                 {
-                  "key": "search",
+                  "value": "",
                   "disabled": true,
-                  "value": ""
+                  "key": "search"
                 }
               ]
             },
@@ -15085,6 +15099,8 @@
                   "    saveVar('adminSessionRunId', pm.variables.get('fixtureRunId'));",
                   "    if (json.user.id) saveVar('adminUserId', json.user.id);",
                   "    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('GET /api/admin/medicines (Sweep Orphan Medicines)'); }",
+                  "  } else {",
+                  "    haltSequence();",
                   "  }",
                   "} else if (pm.response.code === 202) {",
                   "  const hasChallenge = Boolean(json && isUsableGuid(json.challengeId));",
@@ -15649,14 +15665,14 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "100",
                   "disabled": false,
-                  "value": "100"
+                  "key": "pageSize"
                 }
               ]
             },
@@ -16038,14 +16054,14 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "100",
                   "disabled": false,
-                  "value": "100"
+                  "key": "pageSize"
                 }
               ]
             },
@@ -16427,14 +16443,14 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "100",
                   "disabled": false,
-                  "value": "100"
+                  "key": "pageSize"
                 }
               ]
             },
@@ -16815,10 +16831,10 @@
               ],
               "query": [
                 {
-                  "key": "includeInactive",
-                  "disabled": false,
                   "value": "true",
-                  "description": "Admin only: include inactive/soft-deleted items for orphan sweep"
+                  "disabled": false,
+                  "description": "Admin only: include inactive/soft-deleted items for orphan sweep",
+                  "key": "includeInactive"
                 }
               ]
             },
@@ -17199,10 +17215,10 @@
               ],
               "query": [
                 {
-                  "key": "includeInactive",
-                  "disabled": false,
                   "value": "true",
-                  "description": "Admin only: include inactive/soft-deleted items for orphan sweep"
+                  "disabled": false,
+                  "description": "Admin only: include inactive/soft-deleted items for orphan sweep",
+                  "key": "includeInactive"
                 }
               ]
             },
@@ -17585,14 +17601,14 @@
               ],
               "query": [
                 {
-                  "key": "pageNumber",
+                  "value": "1",
                   "disabled": false,
-                  "value": "1"
+                  "key": "pageNumber"
                 },
                 {
-                  "key": "pageSize",
+                  "value": "100",
                   "disabled": false,
-                  "value": "100"
+                  "key": "pageSize"
                 }
               ]
             },
@@ -17842,10 +17858,10 @@
               ],
               "query": [
                 {
-                  "key": "enabled",
-                  "disabled": false,
                   "value": "true",
-                  "description": "true to enable 2FA, false to disable 2FA"
+                  "disabled": false,
+                  "description": "true to enable 2FA, false to disable 2FA",
+                  "key": "enabled"
                 }
               ]
             },
@@ -17965,10 +17981,10 @@
               ],
               "query": [
                 {
-                  "key": "enabled",
-                  "disabled": false,
                   "value": "true",
-                  "description": "true to enable 2FA, false to disable 2FA"
+                  "disabled": false,
+                  "description": "true to enable 2FA, false to disable 2FA",
+                  "key": "enabled"
                 }
               ]
             },
@@ -18096,10 +18112,10 @@
               ],
               "query": [
                 {
-                  "key": "enabled",
-                  "disabled": false,
                   "value": "true",
-                  "description": "true to enable 2FA, false to disable 2FA"
+                  "disabled": false,
+                  "description": "true to enable 2FA, false to disable 2FA",
+                  "key": "enabled"
                 }
               ]
             },

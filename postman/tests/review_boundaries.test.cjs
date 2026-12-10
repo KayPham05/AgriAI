@@ -550,3 +550,55 @@ for (const [name, imageId, predictionId] of [
     assert.equal(result.requests.some(request => request.method === 'DELETE'), false);
   });
 }
+
+test('Admin login retries on the same environment after malformed success responses', async () => {
+  const names = ['POST /api/auth/login (Admin)', 'POST /api/auth/two-factor/login (Admin)', 'POST /api/auth/register'];
+  const fresh = { fixtureRunId: '', adminSessionRunId: '', admin_auth_token: '',
+    targetUserId: '', targetUserRunId: '', lastAbortedRunId: '' };
+  for (const reply of [{ status: 200, body: { user: { id: ADMIN, role: 'Admin' } } },
+    { status: 200, body: { token: 'token-without-user-id', user: { role: 'Admin' } } },
+    { status: 202, body: { challengeId: 'invalid' } }]) {
+    const first = await runMock(names, () => reply, fresh);
+    failed(first.summary);
+    assert.deepEqual(first.requests.map(request => request.path), ['/api/auth/login']);
+    const retry = await runMock(names.slice(0, 2), () => ({
+      status: 200, body: { token: 'retry-token', user: { id: ADMIN, role: 'Admin' } },
+    }), snapshot(first.environment));
+    assert.deepEqual(retry.requests.map(request => request.path), ['/api/auth/login']);
+    assert.equal(retry.summary.run.failures.length, 0, failureText(retry.summary));
+    assert.equal(retry.environment.get('admin_auth_token'), 'retry-token');
+    assert.equal(retry.environment.get('lastAbortedRunId') || '', '');
+  }
+});
+
+test('reopening Admin login without OTP keeps the challenge until the same environment resumes', async () => {
+  const names = ['POST /api/auth/login (Admin)', 'POST /api/auth/two-factor/login (Admin)'];
+  const first = await runMock(names, () => ({ status: 202, body: { challengeId: CHALLENGE } }), {
+    fixtureRunId: '', adminSessionRunId: '', admin_auth_token: '', targetUserId: '',
+    targetUserRunId: '', lastAbortedRunId: '', verificationCode: '11111111',
+  });
+  assert.deepEqual(first.requests.map(request => request.path), ['/api/auth/login']);
+  assert.equal(first.environment.get('verificationCode'), '');
+  const reopened = await runMock(names, () => undefined, snapshot(first.environment));
+  assert.deepEqual(reopened.requests, []);
+  assert.match(failureText(reopened.summary), /set the 8-digit email OTP/);
+  assert.equal(reopened.environment.get('adminTwoFactorLoginChallengeId'), CHALLENGE);
+  assert.equal(reopened.environment.get('lastAbortedRunId') || '', '');
+  const resumedEnvironment = { ...snapshot(reopened.environment), verificationCode: '87654321' };
+  const missingToken = await runMock(names, () => ({
+    status: 200, body: { user: { id: ADMIN, role: 'Admin' } },
+  }), resumedEnvironment);
+  failed(missingToken.summary);
+  assert.equal(missingToken.environment.get('fixtureRunId') || '', '');
+  const retry = await runMock(names, () => ({
+    status: 200, body: { token: 'retry-token', user: { id: ADMIN, role: 'Admin' } },
+  }), snapshot(missingToken.environment));
+  assert.deepEqual(retry.requests.map(request => request.path), ['/api/auth/login']);
+  assert.equal(retry.summary.run.failures.length, 0, failureText(retry.summary));
+  const resumed = await runMock(names, request => {
+    assert.deepEqual(request.body, { challengeId: CHALLENGE, code: '87654321' });
+    return { status: 200, body: { token: 'resumed-admin', user: { id: ADMIN, role: 'Admin' } } };
+  }, resumedEnvironment);
+  assert.deepEqual(resumed.requests.map(request => request.path), ['/api/auth/two-factor/login']);
+  assert.equal(resumed.summary.run.failures.length, 0, failureText(resumed.summary));
+});

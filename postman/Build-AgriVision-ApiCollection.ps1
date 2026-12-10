@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$OutputPath = ''
 )
 
@@ -535,7 +535,7 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "const existingAdminSess = String(pm.variables.get('adminSessionRunId') || '').trim();",
             "const existingAdminTok = String(pm.variables.get('admin_auth_token') || '').trim();",
             "const existingUserSess = String(pm.variables.get('userSessionRunId') || '').trim();",
-            "if (guidRe.test(pendingAdminCh) && otpRe.test(pendingOtp) && pendingOtp !== '00000000' && !existingAdminSess) {",
+            "if (guidRe.test(pendingAdminCh) && !existingAdminSess) {",
             "  setVar('adminLoginLastStatus', '202');",
             "  if (pm.execution && typeof pm.execution.skipRequest === 'function') { pm.execution.skipRequest(); }",
             "  return;",
@@ -1208,6 +1208,17 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("const updatedResource = '$($updatedResources[$route])';")
         foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'scripts/updated-resource.js'))) { $lines.Add($line) }
     }
+    $coreAdminAuth = $variant -eq 'admin' -and $route -in @('/api/auth/login', '/api/auth/two-factor/login')
+    if ($coreAdminAuth) {
+        $lines.Add("function abandonProvisionalRun() {")
+        $lines.Add("  const run = String(pm.variables.get('fixtureRunId') || '').trim();")
+        $lines.Add("  clearVar('fixtureRunId');")
+        $lines.Add("  if (String(pm.variables.get('lastAbortedRunId') || '').trim() === run) clearVar('lastAbortedRunId');")
+        $lines.Add("  clearVar('adminTwoFactorLoginChallengeId');")
+        $lines.Add("  clearVar('verificationCode');")
+        $lines.Add("  haltSequence();")
+        $lines.Add("}")
+    }
     # Missing IDs are contract failures, not successful creates with optional state capture.
     $createdRoutes = @('/api/plants', '/api/diseases', '/api/admin/medicines', '/api/admin/knowledge-documents', '/api/agricultural-profiles', '/api/admin/plant-diseases')
     $sessionRoutes = @('/api/auth/register', '/api/auth/login', '/api/auth/two-factor/login')
@@ -1223,7 +1234,8 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         if ($route -eq '/api/agricultural-profiles') {
             $lines.Add("    saveVar('ownerResourceCreationUncertainRunId', pm.variables.get('fixtureRunId'));")
         }
-        $lines.Add("    markRunAborted();")
+        if ($coreAdminAuth) { $lines.Add("    abandonProvisionalRun();") }
+        else { $lines.Add("    markRunAborted();") }
         $lines.Add("    return;")
         $lines.Add("  }")
         $lines.Add("}")
@@ -1361,6 +1373,9 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         if ($nextOn200) {
             $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('$nextOn200'); }")
         }
+        $lines.Add("  } else {")
+        if ($variant -eq 'admin') { $lines.Add("    abandonProvisionalRun();") }
+        else { $lines.Add("    haltSequence();") }
         $lines.Add("  }")
         $lines.Add("} else if (pm.response.code === 202) {")
         $lines.Add("  const hasChallenge = Boolean(json && isUsableGuid(json.challengeId));")
@@ -1369,14 +1384,12 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("    saveVar('adminTwoFactorLoginChallengeId', json.challengeId);")
         $lines.Add("    clearVar('verificationCode');")
         $lines.Add("  } else {")
-        $lines.Add("    haltSequence();")
+        if ($variant -eq 'admin') { $lines.Add("    abandonProvisionalRun();") }
+        else { $lines.Add("    haltSequence();") }
         $lines.Add("  }")
         if ($variant -eq 'admin') {
-            $lines.Add("} else if (pm.response.code < 200 || pm.response.code >= 300) {")
-            $lines.Add("  const provisionalRun = String(pm.variables.get('fixtureRunId') || '').trim();")
-            $lines.Add("  clearVar('fixtureRunId');")
-            $lines.Add("  if (String(pm.variables.get('lastAbortedRunId') || '').trim() === provisionalRun) clearVar('lastAbortedRunId');")
-            $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null);")
+            $lines.Add("} else {")
+            $lines.Add("  abandonProvisionalRun();")
         }
         $lines.Add("}")
     }
@@ -1394,16 +1407,13 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("    clearVar('adminTwoFactorLoginChallengeId');")
         $lines.Add("    clearVar('verificationCode');")
         $lines.Add("  } else {")
+        if ($coreAdminAuth) { $lines.Add("  abandonProvisionalRun();") }
         $lines.Add("    clearVar('adminTwoFactorLoginChallengeId');")
         $lines.Add("    clearVar('verificationCode');")
         $lines.Add("    if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
         $lines.Add("  }")
         $lines.Add("} else {")
-        if ($variant -eq 'admin') {
-            $lines.Add("  const provisionalRun = String(pm.variables.get('fixtureRunId') || '').trim();")
-            $lines.Add("  clearVar('fixtureRunId');")
-            $lines.Add("  if (String(pm.variables.get('lastAbortedRunId') || '').trim() === provisionalRun) clearVar('lastAbortedRunId');")
-        }
+        if ($coreAdminAuth) { $lines.Add("  abandonProvisionalRun();") }
         $lines.Add("  clearVar('adminTwoFactorLoginChallengeId');")
         $lines.Add("  clearVar('verificationCode');")
         $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest(null); }")
