@@ -1,4 +1,5 @@
 const linkId = pm.variables.get('plantDiseaseId');
+let relationshipCreationVerified = false;
 function assertLink(item, active) {
   pm.expect(item && item.id).to.eql(linkId);
   pm.expect(item && item.plantId).to.eql(pm.variables.get('plantId'));
@@ -7,12 +8,20 @@ function assertLink(item, active) {
 }
 if (relationshipAction === 'create') {
   const body = safeJson();
+  const responseId = body && body.id;
+  const validId = typeof responseId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(responseId) && responseId !== '00000000-0000-0000-0000-000000000000';
+  relationshipCreationVerified = pm.response.code === 200 && validId && body.plantId === pm.variables.get('plantId') && body.diseaseId === pm.variables.get('diseaseId') && body.isActive === true;
   pm.test('Link belongs to the requested plant and disease', function () {
     pm.expect(pm.response.code).to.eql(200);
     pm.expect(body && body.plantId).to.eql(pm.variables.get('plantId'));
     pm.expect(body && body.diseaseId).to.eql(pm.variables.get('diseaseId'));
     pm.expect(body && body.isActive).to.eql(true);
   });
+  if (!relationshipCreationVerified) {
+    if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', pm.variables.get('fixtureRunId'));
+    if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null);
+    return;
+  }
 } else if (relationshipAction === 'list') {
   pm.test('Read back the exact fixture relationship', function () {
     pm.expect(pm.response.code).to.eql(200);

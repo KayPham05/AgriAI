@@ -2,7 +2,7 @@
 
 - **Owner:** nguyenquangvinh159 | **Branch:** `AGRI-203-postman-api-collection` | **Pull request:** https://github.com/KayPham05/AgriAI/pull/102
 - **Report:** [README.md](../../reports/AGRI-203/README.md) | **Status:** In Progress
-- **Next / Blocker:** Six review findings fixed locally; 97 mock tests and isolated API/PostgreSQL core/recovery pass. Current remote CI and real AI/R2/SMTP/Google remain unverified; no new commit/push in this fix turn.
+- **Next / Blocker:** Commit and push the scoped Postman/CI changes; remote CI and real API/PostgreSQL on the resulting HEAD remain unverified.
 
 ---
 
@@ -107,3 +107,18 @@
 - **Changed:** Added owner-aware verified recovery, core/standalone isolation, OTP retry and Google stop, safe JSON serialization, exact relationship/state assertions, Admin session retirement, and CI profile/history/session checks. Corrected the historical prediction-ownership claim: Admin deletion is supported.
 - **Verified:** Fresh Newman **97/97**, validator **141 requests / 92 routes**, generator parity, JS/YAML/shell/diff checks pass. Real API at `4e2d51b` + disposable PostgreSQL: **190 HTTP / 274 assertions** (two core runs), **95 / 137** (CI folders), **49 + 30 HTTP** (interrupted setup/recovery), zero failures and restored baseline including zero active sessions. [Report](../../reports/AGRI-203/README.md) records exact hash, scope and local evidence; disposable resources removed.
 - **Remaining:** AI was stubbed, R2 disabled and history DB-seeded. Remote CI, real AI/R2/SMTP/Google unrun. Owner-access failures require manual recovery; account/document/avatar/standalone cleanup limits are documented. No backend source changes or new commit/push.
+
+### [2026-12-10 05:53 +07:00] Add Postman review rules and patch whitespace gate
+- **Changed:** Added `postman/AGENTS.md` for PR #102 and future `postman/` changes; added the changed-diff whitespace check to `.github/workflows/ci.yml`.
+- **Verified:** HEAD `d4bdd42097ed4a448b3da9d85f89a10afa5f9862`: generator parity, validator, Newman `6.2.3` mock suite `97/97`, and `git diff --check` passed; GitHub Actions SHA evidence is unrun.
+- **Remaining:** Real API/PostgreSQL and GitHub Actions on this HEAD remain unrun; no stage, commit, or push.
+
+### [2026-12-10 06:33 +07:00] Fix four lifecycle review findings with Newman probes
+- **Changed:** Folder 10 records the exact user/run cleanup proof before deactivation and Folder 11 accepts it for an inactive owner; relationship creation no longer persists a mismatched link ID or sends dependent PUTs; Admin session retirement requires collection provenance; failed initial Admin login clears only its provisional run marker for retry. Added four localhost regression probes. No unrelated backend or collection business behavior was changed.
+- **Verified:** Windows PowerShell generator parity, validator, Newman `6.2.3` mock suite **101/101**, and `git diff --check` passed. Mock evidence is local only; real API/PostgreSQL and GitHub Actions were not run for this working tree. CI evidence SHA: none (unrun).
+- **Remaining:** Reviewer inspection is still required for the exact proof/transition semantics; R2, SMTP/OTP, Google OAuth, real API/PostgreSQL and remote CI remain unrun. No stage, commit, or push.
+
+### [2026-12-10 07:17 +07:00] Complete lifecycle fixes and full transition regression
+- **Changed:** Regenerated the committed collection from the generator; Folder 10 now requires the target user/run pair and verifies the status response identity before recording deactivation. The regression suite now covers the complete catalog-failure transition through Folder 11 and a core rerun on the same exported environment, plus zero dependent requests after a wrong relationship response.
+- **Verified:** The four original probes fail on the archived `HEAD` collection and pass on the working tree; the focused six-case lifecycle set passes **6/6**. The three runtime Newman mock suites pass **102/102**. Generator parity, `node postman/validate_collection.cjs`, and `git diff --check` pass. The validator contract test remains locally blocked by sandbox `spawnSync EPERM`, so the aggregate command exits 1 only for that environment limitation.
+- **Remaining:** Real API/PostgreSQL, R2, SMTP/OTP, Google OAuth and GitHub Actions remain unrun for this working tree; no CI SHA is available. No stage, commit, or push.

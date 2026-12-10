@@ -585,6 +585,7 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             "  'agriculturalProfileId', 'agriculturalProfileRunId', 'profileCleanupDoneRunId',",
             "  'predictionId', 'predictionImageId', 'adminImageId', 'predictionRunId', 'predictionCleanupDoneRunId',",
             "  'guestSavedPredictionId', 'guestSavedPredictionImageId', 'guestSavedAdminImageId', 'guestSavedPredictionRunId', 'guestSavedPredictionCleanupDoneRunId',",
+            "  'recoveryOwnerCleaned',",
             "  'notificationId', 'notificationRunId', 'medicineId', 'knowledgeDocumentId',",
             "  'userTwoFactorSetupChallengeId', 'userTwoFactorLoginChallengeId', 'adminTwoFactorLoginChallengeId', 'passwordChangeChallengeId',",
             "  'standaloneResumeTarget', 'verificationCode', 'guestToken', 'avatarKey'",
@@ -1073,6 +1074,12 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         $guards.Add("if (_run && String(pm.variables.get('guestSavedPredictionRunId') || '').trim() === _run && String(pm.variables.get('guestSavedPredictionCleanupDoneRunId') || '').trim() !== _run) { abortRequest('guest-saved prediction created in this run has not been verified deleted (404); keeping user session active for cleanup.'); }")
         $guards.Add("if (_run && String(pm.variables.get('agriculturalProfileRunId') || '').trim() === _run && String(pm.variables.get('profileCleanupDoneRunId') || '').trim() !== _run) { abortRequest('agricultural profile created in this run has not been verified deleted (404); keeping user session active for cleanup.'); }")
     }
+    if ($method -eq 'PUT' -and $route -eq '/api/admin/users/{id:guid}/status') {
+        $guards.Add("const _ownerProofRun = String(pm.variables.get('fixtureRunId') || '').trim(); const _ownerProofId = String(pm.variables.get('targetUserId') || '').trim(); const _ownerProofUserRun = String(pm.variables.get('targetUserRunId') || '').trim();")
+        $guards.Add("const _ownerProofRequirements = [['agriculturalProfileRunId', 'profileCleanupDoneRunId'], ['predictionRunId', 'predictionCleanupDoneRunId']];")
+        $guards.Add("if (!_ownerProofRun || !_ownerProofId || _ownerProofUserRun !== _ownerProofRun || _ownerProofRequirements.some(([createdKey, cleanedKey]) => { const created = String(pm.variables.get(createdKey) || '').trim(); return created === _ownerProofRun && String(pm.variables.get(cleanedKey) || '').trim() !== _ownerProofRun; })) { abortRequest('owner cleanup proof is incomplete or belongs to another run; do not deactivate the fixture user before verified profile/history cleanup.'); }")
+        $guards.Add("let _ownerProofs = {}; try { const raw = pm.variables.get('recoveryOwnerCleaned'); const parsed = raw ? JSON.parse(raw) : {}; if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) _ownerProofs = parsed; } catch (_) { _ownerProofs = {}; } _ownerProofs[_ownerProofId] = _ownerProofRun; const _proofScope = pm.environment && pm.environment.name ? pm.environment : pm.collectionVariables; _proofScope.set('recoveryOwnerCleaned', JSON.stringify(_ownerProofs));")
+    }
 
     # 12. Folder 10 standalone security/OTP/password guards:
     #     - Enforce fixture-account identity (userId === targetUserId from this run) on 2FA setup & password change so an external Google session can never mutate a real account.
@@ -1322,6 +1329,13 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("    saveVar('adminTwoFactorLoginChallengeId', json.challengeId);")
         $lines.Add("    clearVar('verificationCode');")
         $lines.Add("  }")
+        if ($variant -eq 'admin') {
+            $lines.Add("} else if (pm.response.code < 200 || pm.response.code >= 300) {")
+            $lines.Add("  const provisionalRun = String(pm.variables.get('fixtureRunId') || '').trim();")
+            $lines.Add("  clearVar('fixtureRunId');")
+            $lines.Add("  if (String(pm.variables.get('lastAbortedRunId') || '').trim() === provisionalRun) clearVar('lastAbortedRunId');")
+            $lines.Add("  if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null);")
+        }
         $lines.Add("}")
     }
     elseif ($route -eq '/api/auth/two-factor/login' -and $variant -in @('admin', 'admin-sweep')) {
@@ -1516,10 +1530,11 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("pm.test('Deactivate user returns 200 with isActive === false', function () {")
         $lines.Add("  pm.expect(pm.response.code).to.eql(200);")
         $lines.Add("  const json = safeJson();")
+        $lines.Add("  pm.expect(json && json.id).to.eql(pm.variables.get('targetUserId'));")
         $lines.Add("  pm.expect(json && json.isActive).to.eql(false);")
         $lines.Add("});")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && json.isActive === false) { saveVar('targetUserDeactivatedRunId', pm.variables.get('fixtureRunId')); }")
+        $lines.Add("if (pm.response.code === 200 && json && json.id === pm.variables.get('targetUserId') && json.isActive === false) { saveVar('targetUserDeactivatedRunId', pm.variables.get('fixtureRunId')); }")
     }
     elseif ($route -eq '/api/users/profile' -and $method -eq 'PUT') {
         $lines.Add("pm.test('Update profile returns 200 with updated fullName', function () {")
@@ -1647,7 +1662,7 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
     elseif ($route -eq '/api/admin/plant-diseases' -and $method -eq 'POST') {
         $lines.Add("pm.test('Link plant-disease returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
         $lines.Add("const json = safeJson();")
-        $lines.Add("if (pm.response.code === 200 && json && json.id) { saveVar('plantDiseaseId', json.id); }")
+        $lines.Add("if (pm.response.code === 200 && json && json.id && relationshipCreationVerified) { saveVar('plantDiseaseId', json.id); }")
     }
     elseif ($route -eq '/api/agricultural-profiles' -and $method -eq 'GET') {
         $lines.Add("pm.test('Agricultural profiles list returns 200 with created fixture', function () {")
@@ -1966,7 +1981,7 @@ function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [str
     }
     if ($route -eq '/api/auth/login' -and $variant -in @('admin', 'admin-sweep')) {
         $sessionScript = [System.IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'scripts/admin-session.js'))
-        $canRetire = if ($variant -eq 'admin-sweep') { 'true' } else { "!pm.variables.get('fixtureRunId') || pm.variables.get('teardownCompletedRunId') === pm.variables.get('fixtureRunId')" }
+        $canRetire = "Boolean(pm.variables.get('admin_auth_token') && pm.variables.get('adminSessionRunId') && [pm.variables.get('lastAbortedRunId'), pm.variables.get('teardownCompletedRunId')].filter(Boolean).includes(pm.variables.get('adminSessionRunId')))"
         $preScript = @($sessionScript) + @('function initializeRequest() {') + @($preScript) + @(
             '}',
             "if ($canRetire) retireAdminSession(initializeRequest, function (message) { pm.execution.setNextRequest(null); pm.test('Previous Admin session revoked', function () { pm.expect.fail(message); }); pm.execution.skipRequest(); });",

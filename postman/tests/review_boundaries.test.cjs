@@ -210,3 +210,129 @@ test('recovery login retires the previous admin token before replacing it', asyn
   assert.equal(requests[0].path, '/api/auth/logout');
   assert.equal(requests[0].headers.authorization, 'Bearer synthetic-admin-token');
 });
+
+test('Folder 10 carries owner proof through a catalog failure and Folder 11 recovery', async () => {
+  const teardown = folderRequests('10 -').slice(0, 9);
+  const first = await runMock(teardown, request => {
+    if (request.path === `/api/agricultural-profiles/${PROFILE}` && request.method === 'DELETE') return { status: 204 };
+    if (request.path === `/api/agricultural-profiles/${PROFILE}`) return { status: 404 };
+    if (request.path === '/api/auth/logout' || request.path.endsWith('/logout-all')) return { status: 204 };
+    if (request.path.endsWith('/status')) return { status: 200, body: { id: USER, isActive: false } };
+    if (request.path.endsWith('/role')) {
+      return { status: 200, body: { id: USER, role: request.body.role } };
+    }
+    if (request.path.endsWith(`/uses/${LINK}`)) return { status: 204 };
+    if (request.path === `/api/admin/medicines/${MED}`) return { status: 500 };
+    return { status: 500 };
+  }, {
+    fixtureRunId: RUN, targetUserId: USER, targetUserRunId: RUN,
+    agriculturalProfileRunId: RUN, profileCleanupDoneRunId: RUN,
+    predictionRunId: RUN, predictionCleanupDoneRunId: RUN,
+    plantDiseaseId: LINK, medicineId: MED,
+  });
+  failed(first.summary);
+  assert.equal(first.environment.get('recoveryOwnerCleaned'), JSON.stringify({ [USER]: RUN }));
+  assert.equal(first.requests.filter(request => request.path.endsWith('/status')).length, 1);
+  assert.equal(first.requests.filter(request => request.method === 'DELETE' && request.path === `/api/admin/medicines/${MED}`).length, 1);
+
+  const recovery = recoveryServer();
+  recovery.state.active = false;
+  recovery.state.profile = false;
+  recovery.state.prediction = false;
+  const second = await runMock(folderRequests('11 -'), request => {
+    if (request.path === '/api/admin/users') {
+      return { status: 200, body: page([{ id: USER, email: `postman_${RUN}@example.com`, isActive: false, role: 'User' }]) };
+    }
+    return recovery.respond(request);
+  }, { ...snapshot(first.environment), lastAbortedRunId: RUN });
+  assert.equal(second.summary.run.failures.length, 0, failureText(second.summary));
+  assert.equal(second.environment.get('lastAbortedRunId'), '');
+  assert.equal(recovery.state.medicine, false);
+  assert.equal(recovery.state.deactivatedWithData, false);
+
+  const third = await runMock(['POST /api/auth/login (Admin)'], request => {
+    assert.equal(request.path, '/api/auth/login');
+    return { status: 200, body: { token: 'rerun-admin', user: { id: ADMIN, role: 'Admin' } } };
+  }, snapshot(second.environment));
+  assert.equal(third.summary.run.failures.length, 0, failureText(third.summary));
+  assert.deepEqual(third.requests.map(request => request.path), ['/api/auth/login']);
+  assert.notEqual(third.environment.get('fixtureRunId'), RUN);
+});
+
+test('Folder 10 rejects stale owner-run proof before deactivation', async () => {
+  const status = 'PUT /api/admin/users/{{targetUserId}}/status';
+  const result = await runMock([status], () => ({ status: 200, body: { id: USER, isActive: false } }), {
+    fixtureRunId: RUN, targetUserId: USER, targetUserRunId: 'older-run',
+    agriculturalProfileRunId: RUN, profileCleanupDoneRunId: RUN,
+    predictionRunId: RUN, predictionCleanupDoneRunId: RUN,
+  });
+  failed(result.summary);
+  assert.equal(result.requests.length, 0);
+  assert.equal(result.environment.get('recoveryOwnerCleaned') || '', '');
+});
+
+test('Folder 10 does not certify deactivation when the response identifies another user', async () => {
+  const status = 'PUT /api/admin/users/{{targetUserId}}/status';
+  const result = await runMock([status], () => ({
+    status: 200, body: { id: ADMIN, isActive: false },
+  }), {
+    fixtureRunId: RUN, targetUserId: USER, targetUserRunId: RUN,
+    agriculturalProfileRunId: RUN, profileCleanupDoneRunId: RUN,
+    predictionRunId: RUN, predictionCleanupDoneRunId: RUN,
+  });
+  failed(result.summary);
+  assert.equal(result.environment.get('targetUserDeactivatedRunId') || '', '');
+});
+
+test('wrong relationship identity prevents dependent availability mutations', async () => {
+  const names = [
+    'POST /api/admin/plant-diseases',
+    'PUT /api/admin/plant-diseases/{{plantDiseaseId}}/availability',
+    'PUT /api/admin/plant-diseases/{{plantDiseaseId}}/availability (Restore Link)',
+  ];
+  const writes = [];
+  const result = await runMock(names, request => {
+    if (request.method === 'POST') {
+      return { status: 200, body: { id: LINK, plantId: DISEASE, diseaseId: PLANT, isActive: true } };
+    }
+    if (request.method === 'PUT') {
+      writes.push(request);
+      return { status: 200, body: { id: LINK, plantId: PLANT, diseaseId: DISEASE, isActive: request.body.isActive } };
+    }
+    return { status: 500 };
+  }, { plantId: PLANT, diseaseId: DISEASE, plantDiseaseId: '' });
+  failed(result.summary);
+  assert.equal(writes.length, 0, 'A wrong relationship response must not drive dependent PUTs');
+  assert.deepEqual(result.requests.map(request => request.method + ' ' + request.path), [
+    'POST /api/admin/plant-diseases',
+  ]);
+  assert.equal(result.environment.get('plantDiseaseId') || '', '');
+});
+
+test('core Admin login does not revoke an unproven token from an empty environment', async () => {
+  const result = await runMock(['POST /api/auth/login (Admin)'], () => ({ status: 401 }), {
+    fixtureRunId: '', adminSessionRunId: '', admin_auth_token: 'foreign-admin-token',
+  });
+  failed(result.summary);
+  assert.deepEqual(result.requests.map(request => request.path), ['/api/auth/login']);
+});
+
+test('failed initial Admin login clears only its provisional run marker for retry', async () => {
+  const first = await runMock(['POST /api/auth/login (Admin)'], () => ({ status: 401 }), {
+    fixtureRunId: '', adminSessionRunId: '', targetUserId: '', targetUserRunId: '',
+    plantId: '', diseaseId: '', medicineId: '', knowledgeDocumentId: '', agriculturalProfileId: '',
+    predictionId: '', guestSavedPredictionId: '', admin_password: 'Old!Pass123',
+  });
+  failed(first.summary);
+  assert.equal(first.requests.length, 1);
+  assert.equal(first.environment.get('fixtureRunId') || '', '');
+  assert.equal(first.environment.get('lastAbortedRunId') || '', '');
+
+  const second = await runMock(['POST /api/auth/login (Admin)'], () => ({
+    status: 200, body: { token: 'retried-admin', user: { id: ADMIN, role: 'Admin' } },
+  }), { ...snapshot(first.environment), admin_password: 'Changed!Pass123' });
+  assert.equal(second.summary.run.failures.length, 0, failureText(second.summary));
+  assert.equal(second.requests.length, 1);
+  assert.equal(second.requests[0].body.password, 'Changed!Pass123');
+  assert.equal(second.environment.get('admin_auth_token'), 'retried-admin');
+});
