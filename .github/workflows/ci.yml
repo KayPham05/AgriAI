@@ -64,8 +64,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: Download and verify GSMOCNN v8 checkpoints
-        run: bash .github/scripts/download_gsmocnn_v8.sh
+      - name: Download and verify DINOv2-Base KD checkpoint
+        run: bash .github/scripts/download_dinov2_base_kd.sh
       - name: Build containers and verify real AI inference
         env:
           COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
