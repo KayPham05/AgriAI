@@ -242,7 +242,7 @@ Mọi test job upload result với `if: ${{ always() }}`. Hợp đồng artifact
 ### Đợt 2026-11-17 (Ánh xạ 40 ca E2E, fix batch sync & `run_all`)
 - `tools/testcase-workflow`: **27/27** Python unit tests pass (bao gồm guard tách biệt 40 Automated E2E / 10 Manual E2E, đồng bộ priority, batch row allocation với `tab_values_cache` và `run_all()` chạy đủ `api`, `screen`, `playwright`).
 - `sync --dry-run`: **47 cases** hợp lệ (`7` hiện có + `40` `E2E-*` trong `playwright.case_ids`).
-- Playwright Browser UI (`pnpm test:e2e`): P0 **13/13** pass, Full **40/40** pass; Live System E2E (`run_live_suite.py`) xuất báo cáo riêng theo ID `LIVE-*`. `VP-API-01` giữ trạng thái thiết kế/evidence (`execution: "N/A"`).
+- Playwright Browser UI (`run_suite.py`, runner cũ trước AGRI-211): P0 **13/13** pass, Full **40/40** pass; Live System E2E (`run_live_suite.py`) xuất báo cáo riêng theo ID `LIVE-*`. `VP-API-01` giữ trạng thái thiết kế/evidence (`execution: "N/A"`).
 
 ### Vận hành sau review PR #64
 

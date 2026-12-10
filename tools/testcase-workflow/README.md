@@ -67,10 +67,10 @@ git diff --check
 
 Registry imports and the validation CLI work without third-party packages; keep
 `tcworkflow/__init__.py` free of Sheets/runner imports. The existing CI discovery
-command runs all suites, including root-layout and Python line-budget guardrails and
+command runs all suites, including root-layout and Python/JSON line-budget guardrails and
 their temporary negative fixtures. Hard limits: CLI 200, runtime/helper 450,
 test suite 550 lines; the shared Sheets engine stays within 350 lines. Case JSON
-files have no line limit. See the repository directory rules and the
+files stay within 1,000 lines. See the repository directory rules and the
 [2026-11-28 acceptance report](../../docs/reports/AGRI-145/tools_structure_verification.md)
 for phase-by-phase measurements and the unpublished local baseline caveat.
 

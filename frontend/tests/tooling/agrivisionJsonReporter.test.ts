@@ -27,8 +27,8 @@ const config = {
   projects: [{ use: { baseURL: 'http://127.0.0.1:3000' } }],
 } as unknown as FullConfig;
 
-function makeTest(title: string, tags: string[]): TestCase {
-  return { title, tags } as unknown as TestCase;
+function makeTest(title: string, tags: string[], extra: Record<string, unknown> = {}): TestCase {
+  return { title, tags, ...extra } as unknown as TestCase;
 }
 
 function makeSuite(tests: TestCase[]): Suite {
@@ -144,6 +144,61 @@ describe('AgrivisionJsonReporter', () => {
 
     expect(await reporter.onEnd()).toEqual({ status: 'failed' });
     expect(existsSync(target)).toBe(false);
+  });
+
+  it('accepts --repeat-each runs of one declaration without a duplicate-ID error', async () => {
+    const location = { file: '/tests/e2e/auth.spec.ts', line: 15, column: 1 };
+    const tags = ['@E2E-AUTH-01', '@P0'];
+    const firstRun = makeTest('test_a', tags, { location, repeatEachIndex: 0 });
+    const secondRun = makeTest('test_a', tags, { location, repeatEachIndex: 1 });
+    const reporter = new AgrivisionJsonReporter();
+    reporter.onBegin(config, makeSuite([firstRun, secondRun]));
+    reporter.onTestEnd(firstRun, makeResult('passed'));
+    reporter.onTestEnd(secondRun, makeResult('failed', { message: 'flaky' }));
+
+    expect(await reporter.onEnd()).toBeUndefined();
+    const report = readReport();
+    expect(report.total).toBe(1);
+    expect(report.cases[0]).toMatchObject({ id: 'E2E-AUTH-01', status: 'Failed', detail: 'flaky' });
+  });
+
+  it('never reports Passed when a repeat run is missing or skipped', async () => {
+    const location = { file: '/tests/e2e/auth.spec.ts', line: 15, column: 1 };
+    const tags = ['@E2E-AUTH-01', '@P0'];
+    const missing = makeTest('test_a', tags, { location, repeatEachIndex: 0 });
+    const lost = makeTest('test_a', tags, { location, repeatEachIndex: 1 });
+    let reporter = new AgrivisionJsonReporter();
+    reporter.onBegin(config, makeSuite([missing, lost]));
+    reporter.onTestEnd(missing, makeResult('passed'));
+    await reporter.onEnd();
+    expect(readReport().cases[0]).toMatchObject({
+      status: 'Failed',
+      detail: 'Test did not run to completion',
+    });
+
+    const first = makeTest('test_a', tags, { location, repeatEachIndex: 0 });
+    const second = makeTest('test_a', tags, { location, repeatEachIndex: 1 });
+    reporter = new AgrivisionJsonReporter();
+    reporter.onBegin(config, makeSuite([first, second]));
+    reporter.onTestEnd(first, makeResult('passed'));
+    reporter.onTestEnd(second, makeResult('skipped'));
+    await reporter.onEnd();
+    expect(readReport().cases[0].status).toBe('Skipped');
+  });
+
+  it('still rejects two different declarations that share one ID', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const tags = ['@E2E-AUTH-01', '@P0'];
+    const first = makeTest('test_a', tags, {
+      location: { file: '/a.spec.ts', line: 3, column: 1 },
+    });
+    const second = makeTest('test_a', tags, {
+      location: { file: '/a.spec.ts', line: 30, column: 1 },
+    });
+    const reporter = new AgrivisionJsonReporter();
+    reporter.onBegin(config, makeSuite([first, second]));
+
+    expect(await reporter.onEnd()).toEqual({ status: 'failed' });
   });
 
   it('resolves a relative PLAYWRIGHT_JSON_REPORT against process.cwd() and leaves no tmp file', async () => {

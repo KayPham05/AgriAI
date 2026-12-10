@@ -110,8 +110,11 @@ def _preserve_api_trx(report: Path, run_id: str) -> str:
 
 
 def _playwright_env(report: Path, **extra: str) -> dict[str, str]:
-    """Always point the reporter at a fresh path, overriding any inherited value."""
-    return {**os.environ, "PLAYWRIGHT_JSON_REPORT": str(report), **extra}
+    """Always point the reporter at a fresh path, overriding any inherited value.
+
+    PLAYWRIGHT_HTML_OPEN is pinned too: an inherited `on-failure` would start a blocking report server.
+    """
+    return {**os.environ, "PLAYWRIGHT_JSON_REPORT": str(report), "PLAYWRIGHT_HTML_OPEN": "never", **extra}
 
 
 def _run_group_report(
@@ -293,9 +296,19 @@ def run_case(case_id: str, health_url: str | None = None, guest_url: str | None 
         full_command, report = _runner_report_command(command, group, Path(tmp_dir))
         env = None
         if group == "playwright":
-            # A single-case run must not overwrite the full-suite HTML report.
-            case_report_dir = registry_loader.ROOT / ".cache" / "playwright-report-case" / case_id
-            env = _playwright_env(report, PLAYWRIGHT_REPORT_DIR=str(case_report_dir))
+            # A single-case run must not overwrite the full-suite HTML report or raw artifacts
+            # (Playwright empties its output directory when a run starts).
+            cache = registry_loader.ROOT / ".cache"
+            case_report = str(cache / "playwright-report-case" / case_id)
+            env = _playwright_env(
+                report,
+                PLAYWRIGHT_REPORT_DIR=case_report,
+                # Playwright prefers its own HTML env vars over the config; pin them as well so an
+                # inherited value cannot point the case run at the suite report.
+                PLAYWRIGHT_HTML_OUTPUT_DIR=case_report,
+                PLAYWRIGHT_HTML_REPORT=case_report,
+                PLAYWRIGHT_OUTPUT_DIR=str(cache / "playwright-test-results-case" / case_id),
+            )
         try:
             completed = subprocess.run(
                 full_command, cwd=cwd, text=True, errors="replace", capture_output=True, check=False, timeout=900, env=env,

@@ -41,7 +41,7 @@ export default defineConfig({
   ...(process.env.PLAYWRIGHT_AUTO_START === '1'
     ? {
         webServer: {
-          command: 'node .next/standalone/server.js',
+          command: 'node tests/e2e/support/start-standalone.mjs',
           url: baseURL,
           reuseExistingServer: true,
           env: { HOSTNAME: new URL(baseURL).hostname, PORT: new URL(baseURL).port || '3000' },

@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import {
   type BrowserContext,
   expect,
@@ -64,21 +65,43 @@ export const test = base.extend<Fixtures>({
     { auto: true },
   ],
 
-  newContext: async ({ browser, baseURL, pageErrors }, use) => {
+  newContext: async ({ browser, baseURL, pageErrors, video }, use, testInfo) => {
     const contexts: BrowserContext[] = [];
+    const pages: Page[] = [];
+    // Playwright Test only records video for its own `context` fixture, so mirror the `video` option here.
+    const videoMode = typeof video === 'string' ? video : video.mode;
+    const recordVideo = videoMode !== 'off';
     const create: NewContext = async (options = {}) => {
+      const viewport = options.viewport ?? { width: 1280, height: 900 };
       const context = await browser.newContext({
         baseURL,
-        viewport: options.viewport ?? { width: 1280, height: 900 },
+        viewport,
         reducedMotion: options.reducedMotion ?? 'reduce',
+        ...(recordVideo
+          ? {
+              recordVideo: { dir: testInfo.outputPath(`video-${contexts.length}`), size: viewport },
+            }
+          : {}),
       });
       contexts.push(context);
       trackContext(context, pageErrors);
       const page = await context.newPage();
+      pages.push(page);
       if (options.fixedUtc) await page.clock.install({ time: options.fixedUtc });
       return { context, page };
     };
     await use(create);
+    const videos = pages.map((page) => page.video()).filter((item) => item !== null);
     for (const context of contexts) await context.close();
+    const failed = testInfo.status !== testInfo.expectedStatus || pageErrors.length > 0;
+    const keep = videoMode === 'on' || (failed && videoMode !== 'off');
+    for (const [index, recording] of videos.entries()) {
+      const path = await recording.path();
+      if (keep) {
+        await testInfo.attach(`video-${index}`, { path, contentType: 'video/webm' });
+      } else {
+        rmSync(path, { force: true });
+      }
+    }
   },
 });

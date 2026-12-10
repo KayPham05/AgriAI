@@ -59,6 +59,21 @@ class ConfigContractTests(unittest.TestCase):
             lines = len(path.read_text(encoding="utf-8").splitlines())
             self.assertLessEqual(lines, budget, f"{relative}: {lines} lines exceeds {budget}")
 
+    def test_json_case_files_stay_within_size_budget(self):
+        for path in sorted((WORKFLOW_DIR / "config/cases").glob("*.json")):
+            lines = len(path.read_text(encoding="utf-8").splitlines())
+            self.assertLessEqual(lines, 1000, f"{path.name}: {lines} lines exceeds 1000")
+
+    def test_json_budget_guard_accepts_limit_and_rejects_one_line_over(self):
+        with tempfile.TemporaryDirectory() as tmp, patch(f"{__name__}.WORKFLOW_DIR", Path(tmp)):
+            source = Path(tmp) / "config/cases/budget_probe.json"
+            source.parent.mkdir(parents=True)
+            source.write_text('{"cases": []}\n' + "\n" * 999, encoding="utf-8")
+            self.test_json_case_files_stay_within_size_budget()
+            source.write_text(source.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(AssertionError, "budget_probe.json: 1001 lines exceeds 1000"):
+                self.test_json_case_files_stay_within_size_budget()
+
     def test_layout_guards_reject_temporary_violations(self):
         with tempfile.TemporaryDirectory() as tmp, patch(f"{__name__}.WORKFLOW_DIR", Path(tmp)):
             root_test = Path(tmp) / "test_stray.py"

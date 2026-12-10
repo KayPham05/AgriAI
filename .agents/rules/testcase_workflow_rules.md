@@ -45,7 +45,7 @@ Name every new file by **permanent domain or subsystem concern**.
    - **Tab placement:** Keep each new tab in one domain shard. Place new API cases in the canonical domain shard (`api_identity.json` for auth/admin/user-profile/change-password, `api_catalog_content.json` for catalog/knowledge/medicines/profiles, `api_prediction.json` for prediction/history/image/guest-save, `api_health.json` for health). This also applies to new cases on tabs that already have cases in `api.json`.
    - **Alphabetical load order:** `load_cases()` reads `sorted(config/cases/*.json)`. Moving an existing case across JSON shards while keeping `id` and `tab` identical does **not** trigger `[Moved]` on existing Sheets rows, but changes fresh-sheet tab/row insertion order and which case supplies `summary_name` / detail headers.
    - **Deleting the last case in a file:** Delete a secondary domain shard when its last case is removed. Prune its entry in `ALLOWED_CASE_FILES` when retiring the domain. Keep the canonical roots `api.json` and `screen.json`.
-   - **Optional `screen.json` split:** `config/cases/*.json` files have no line limit; keep `screen.json` unsplit unless splitting improves clarity. When splitting, split strictly by domain (`screen_vitest.json` + `screen_e2e_<area>.json`) and update `ALLOWED_CASE_FILES` — **and `REQUIRED_CASE_FILES` if removing the root `screen.json`** — with user approval. Never create `screen_follow_up.json` or PR-named shards.
+   - **Planned `screen.json` split (only when nearing 1,000L):** Keep `screen.json` unsplit until the next batch of screen cases approaches the `directory_structure.md` §5.2 hard limit; when splitting, split strictly by domain (`screen_vitest.json` + `screen_e2e_<area>.json`) and update `ALLOWED_CASE_FILES` — **and `REQUIRED_CASE_FILES` if removing the root `screen.json`** — with user approval. Never create `screen_follow_up.json` or PR-named shards.
 4. **Runtime, cache, lock, and credential hygiene:**
    - All runtime state and locks live in ignored `.cache/testcase-workflow/` (`state.json`, `state.lock`, `sheets-sync.lock`) and `$AGRIVISION_RESULT_DIR`.
    - Never create, edit, or stage legacy `config/state.lock`, `config/state.json`, `config/sheets-sync.lock`, `__pycache__/`, `*.trx`, or Service Account keys (`angelic-tracer-*.json`, `*service-account*.json`, `*google-credentials*.json`).
@@ -136,7 +136,7 @@ Name every new file by **permanent domain or subsystem concern**.
 ## 4. Runtime Code, Test Hygiene & Contract Enforcement
 
 - **Architecture & budgets:** Follow `directory_structure.md` §5.1–§5.2 (`CLI → runtime → registry`; `runners/` & `sheets/` siblings; stdlib-only `tcworkflow/__init__.py` & `tcworkflow/registry/*`; line caps). Additionally keep `validate_results.py` and `verify_publish_revision.py` stdlib-only (`python -S`), and keep optional `google-auth` lazily imported inside `tcworkflow/sheets/client.py`.
-- **Files near the size limits:** Monitor `tcworkflow/sheets/summary.py` and `tcworkflow/sheets/client.py` when editing them. Split by permanent concern or domain when a cap requires it.
+- **Files near the size limits:** Monitor `tcworkflow/sheets/summary.py`, `tcworkflow/sheets/client.py`, and `config/cases/screen.json` when editing them. Split by permanent concern or domain when a cap requires it.
 - **Helper discipline (`tests/helpers/`):** Extend existing shared helpers (`fake_sheets.py:InMemorySheetsClient`, `csharp_selector.py`, `manual_fixtures.py`) before adding a new helper file. Never extract single-caller `make_<test_name>()` factories just to dodge test line caps, and never split a single-concern test file just to manufacture `>=2` helper callers.
 - **Test & fixture hygiene:**
   - Do not spawn `<80`-line standalone `test_*.py` files for single bugfixes when the owning subsystem suite is below 450 lines.
@@ -147,7 +147,7 @@ Name every new file by **permanent domain or subsystem concern**.
 
 | Check | Automated Suite / Runtime | Manual Discipline Required |
 |---|---|---|
-| Root layout, Python caps, stdlib registry, `runners ↛ sheets` | **Python `workflow-smoke`** (`test_config_contracts.py`, `test_registry_loader.py`) | Also keep `sheets ↛ runners` and `tcworkflow ↛ CLI/tests` |
+| Root layout, Python caps, `config/cases/*.json <= 1,000L`, stdlib registry, `runners ↛ sheets` | **Python `workflow-smoke`** (`test_config_contracts.py`, `test_registry_loader.py`) | Also keep `sheets ↛ runners` and `tcworkflow ↛ CLI/tests` |
 | **Strict Allowlist** for `config/` and case shards, no JSON under `tests/helpers/`, banned PR/wave filenames across `{config/cases,tcworkflow,tests}/`, single-`kind` per file | **Python `workflow-smoke`** (`test_config_contracts.py`) | Update `ALLOWED_CASE_FILES` (and `REQUIRED_CASE_FILES` if replacing a root) only with explicit user approval |
 | Reserved tabs (incl. `Manual E2E`, `_AgriVision Sync State`, `Bug List` & `Run History`, normalized/case-insensitive) | **Runtime `sync.py`** (active registry, `snapshot["cases"]`/state, `snapshot["pending"]`) **+ Python `workflow-smoke`** | Keep `WEB-DIAG-01 Diagnosis` template tab intact |
 | `(kind, runner)` tab naming patterns (`API-*`, `WEB-*`, `WEB-E2E-*`) | **Python `workflow-smoke`** (`test_config_contracts.py`) | Keep `naming-rules.json` aligned when introducing a new tab format |

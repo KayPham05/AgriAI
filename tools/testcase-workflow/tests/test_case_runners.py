@@ -264,7 +264,7 @@ class CaseRunnerTests(unittest.TestCase):
 
         try:
             with (
-                patch.dict(os.environ, {"PLAYWRIGHT_JSON_REPORT": stale.name}),
+                patch.dict(os.environ, {"PLAYWRIGHT_JSON_REPORT": stale.name, "PLAYWRIGHT_HTML_OPEN": "on-failure"}),
                 patch("tcworkflow.runners.executors.subprocess.run", side_effect=crash_without_report),
                 patch("tcworkflow.registry.state.emit_result") as emit,
             ):
@@ -273,6 +273,7 @@ class CaseRunnerTests(unittest.TestCase):
             os.unlink(stale.name)
 
         self.assertNotEqual(seen["env"]["PLAYWRIGHT_JSON_REPORT"], stale.name)
+        self.assertEqual(seen["env"]["PLAYWRIGHT_HTML_OPEN"], "never")
         self.assertNotIn("--json-report", seen["cmd"])
         summary = emit.call_args_list[-1].args[0]
         self.assertEqual(summary.id, "RUN-playwright")
@@ -302,6 +303,10 @@ class CaseRunnerTests(unittest.TestCase):
             self.assertEqual(Path(kwargs["cwd"]).name, "frontend")
             report_dir = Path(kwargs["env"]["PLAYWRIGHT_REPORT_DIR"])
             self.assertEqual(report_dir.parts[-2:], ("playwright-report-case", "E2E-AUTH-01"))
+            self.assertEqual(kwargs["env"]["PLAYWRIGHT_HTML_OUTPUT_DIR"], str(report_dir))
+            self.assertEqual(kwargs["env"]["PLAYWRIGHT_HTML_REPORT"], str(report_dir))
+            output_dir = Path(kwargs["env"]["PLAYWRIGHT_OUTPUT_DIR"])
+            self.assertEqual(output_dir.parts[-2:], ("playwright-test-results-case", "E2E-AUTH-01"))
             self.assertNotIn("|", command[-1].replace("(?!", ""))
 
     def test_run_all_skips_redundant_run_case_for_grouped_dotnet_and_vitest(self):

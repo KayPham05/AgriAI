@@ -33,6 +33,12 @@ function extractCaseId(test: TestCase): string | undefined {
   return undefined;
 }
 
+/** Identifies a test declaration; every `--repeat-each` run of it shares one key. */
+function declarationKey(test: TestCase): string {
+  const { file, line, column } = test.location ?? {};
+  return file === undefined ? test.title : `${file}:${line}:${column}`;
+}
+
 function toStatus(status: TestResult['status']): CaseStatus {
   if (status === 'passed') return 'Passed';
   if (status === 'skipped') return 'Skipped';
@@ -49,8 +55,12 @@ function describeErrors(result: TestResult): string {
 
 /** Writes the flat `{ cases: [...] }` report consumed by tools/testcase-workflow. */
 export default class AgrivisionJsonReporter implements Reporter {
-  private readonly records = new Map<string, CaseRecord>();
-  private readonly expected = new Map<string, string>();
+  // One record per repeat run (`--repeat-each`); retries of a run overwrite each other.
+  private readonly records = new Map<string, Map<number, CaseRecord>>();
+  private readonly expected = new Map<
+    string,
+    { title: string; declaration: string; runs: Set<number> }
+  >();
   private readonly configErrors: string[] = [];
   private baseUrl = '';
 
@@ -60,10 +70,17 @@ export default class AgrivisionJsonReporter implements Reporter {
       const id = extractCaseId(test);
       if (!id) {
         this.configErrors.push(`Test "${test.title}" has no @E2E-* tag`);
-      } else if (this.expected.has(id)) {
+      } else if (!this.expected.has(id)) {
+        this.expected.set(id, {
+          title: test.title,
+          declaration: declarationKey(test),
+          runs: new Set([test.repeatEachIndex ?? 0]),
+        });
+      } else if (this.expected.get(id)?.declaration !== declarationKey(test)) {
+        // Repeat runs of one declaration are fine; two declarations sharing an ID are not.
         this.configErrors.push(`Duplicate testcase ID ${id}`);
       } else {
-        this.expected.set(id, test.title);
+        this.expected.get(id)?.runs.add(test.repeatEachIndex ?? 0);
       }
     }
   }
@@ -80,8 +97,10 @@ export default class AgrivisionJsonReporter implements Reporter {
       attempts: result.retry + 1,
     };
     if (status === 'Failed') record.detail = describeErrors(result) || result.status;
-    // Later attempts overwrite earlier ones, so a retried test keeps one record.
-    this.records.set(id, record);
+    // Later attempts overwrite earlier ones, so a retried test keeps one record per repeat run.
+    const runs = this.records.get(id) ?? new Map<number, CaseRecord>();
+    runs.set(test.repeatEachIndex ?? 0, record);
+    this.records.set(id, runs);
   }
 
   async onEnd(_result?: FullResult): Promise<{ status: 'failed' } | undefined> {
@@ -90,22 +109,30 @@ export default class AgrivisionJsonReporter implements Reporter {
         console.error(`[agrivision-json-reporter] ${message}`);
       return { status: 'failed' };
     }
-    for (const [id, title] of this.expected) {
-      if (!this.records.has(id)) {
-        this.records.set(id, {
+    const cases: CaseRecord[] = [];
+    for (const [id, { title, runs: expectedRuns }] of this.expected) {
+      const finished = this.records.get(id) ?? new Map<number, CaseRecord>();
+      const unfinished = [...expectedRuns].some((run) => !finished.has(run));
+      const records = [...finished.values()];
+      // Every repeat run must pass: a failure, a missing run or a skipped run is never reported as Passed.
+      const record =
+        records.find((item) => item.status === 'Failed') ??
+        (unfinished ? undefined : records.find((item) => item.status === 'Skipped')) ??
+        (unfinished ? undefined : records[0]);
+      cases.push(
+        record ?? {
           id,
           test: title,
           status: 'Failed',
           detail: 'Test did not run to completion',
           duration_ms: 0,
           attempts: 0,
-        });
-      }
+        },
+      );
     }
     const target = process.env.PLAYWRIGHT_JSON_REPORT;
     if (!target) return undefined;
 
-    const cases = [...this.records.values()];
     const count = (status: CaseStatus) => cases.filter((item) => item.status === status).length;
     const report = {
       base_url: this.baseUrl,
