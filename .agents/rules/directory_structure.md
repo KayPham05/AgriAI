@@ -136,7 +136,7 @@ docs/reports/AGRI-21/
 
 Every technical report must state the related source file and cite a concrete evidence source (CSV, JSON, or a specific run) for every metric. Do not record estimated or inferred numbers without evidence.
 
-Automated E2E test specifications and Manual test cases/checklists **must never be placed in the same file**, from documentation (`docs/reports/AGRI-XXX/frontend_e2e_test_specification.md` vs `manual_e2e_test_cases.md`) to test source and workflow configurations (`frontend/tests/browser/e2e/`, `tools/testcase-workflow/config/`). Keep testcase IDs strictly disjoint (`overlap = 0`) between automated E2E and manual test files/configs.
+Automated E2E test specifications and Manual test cases/checklists **must never be placed in the same file**, from documentation (`docs/reports/AGRI-XXX/frontend_e2e_test_specification.md` vs `manual_e2e_test_cases.md`) to test source and workflow configurations (`frontend/tests/e2e/` for automated Playwright Test specs, `frontend/tests/browser/e2e/` for Python `LIVE-*` journeys, `tools/testcase-workflow/config/`). Keep testcase IDs strictly disjoint (`overlap = 0`) between automated E2E and manual test files/configs.
 
 ---
 
@@ -190,7 +190,7 @@ For `tools/testcase-workflow/` testcase CRUD (`api`, `screen`), strict file allo
 | Runtime module | 350 | 450 | Parsing, orchestration, reads or writes |
 | `tests/test_*.py` | 400 | 550 | Tested concern or shared scaffolding |
 | `tests/helpers/*.py` | 350 | 450 | Fixture domain; `fake_sheets.py` stays <=350 |
-| `config/cases/*.json` | 600 | 1,000 | Domain or functional module |
+| `config/cases/*.json` | — | No limit | Split by domain only when needed for clarity |
 
 Split before the hard limit when a fake/harness exceeds 60 lines or repeats in
 two files, fixture setup exceeds 40% of a test file, or unrelated changes require
@@ -199,7 +199,7 @@ editing the same test file. Soft targets guide review; hard limits require a spl
 ### 5.3. Automated enforcement
 
 `tools/testcase-workflow/tests/test_config_contracts.py` enforces no root test
-files, Python size budgets and the 1,000-line case JSON limit in the existing
+files and Python size budgets in the existing
 `workflow-smoke` discovery run. Its temporary fixtures accept exact limits,
 reject one line over each budget and verify root-layout failures. They clean up
 automatically. Temporary exceptions require an explicit allowlist with

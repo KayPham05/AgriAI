@@ -52,7 +52,8 @@ Ma trận phải bao gồm alias và các nhánh lỗi áp dụng. Khi một hà
 | Frontend Component | UI riêng lẻ qua Testing Library | `frontend/tests/component/` |
 | Frontend Integration | Composition giữa UI/provider/routing/service với network có kiểm soát | `frontend/tests/integration/` |
 | Frontend Tooling | Kiểm tra công cụ/quy tắc thực tế | `frontend/tests/tooling/` |
-| Browser checks | Script browser có scope, gồm cả trường hợp dùng response giả | `frontend/tests/browser/` |
+| Browser E2E (Playwright Test) | 40 ca `E2E-*` trên Next.js production với ApiStub; chạy `pnpm test:e2e` trong `frontend/` | `frontend/tests/e2e/` |
+| Browser checks | Script Python Playwright có scope (hành trình `LIVE-*`, kiểm tra giao diện), gồm cả trường hợp dùng response giả | `frontend/tests/browser/` |
 | Python Unit | Data/preprocessing/mapping/metrics/predictor logic với fixture tổng hợp | `ai/tests/unit/` |
 | Python Integration | FastAPI HTTP và contract với model fake | `ai/tests/integration/` |
 | Checkpoint/manual | Checkpoint thật hoặc chẩn đoán phần cứng theo yêu cầu | `ai/tests/checkpoint/`, `ai/tests/manual/` |

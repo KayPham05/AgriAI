@@ -45,7 +45,7 @@ Name every new file by **permanent domain or subsystem concern**.
    - **Tab placement:** Keep each new tab in one domain shard. Place new API cases in the canonical domain shard (`api_identity.json` for auth/admin/user-profile/change-password, `api_catalog_content.json` for catalog/knowledge/medicines/profiles, `api_prediction.json` for prediction/history/image/guest-save, `api_health.json` for health). This also applies to new cases on tabs that already have cases in `api.json`.
    - **Alphabetical load order:** `load_cases()` reads `sorted(config/cases/*.json)`. Moving an existing case across JSON shards while keeping `id` and `tab` identical does **not** trigger `[Moved]` on existing Sheets rows, but changes fresh-sheet tab/row insertion order and which case supplies `summary_name` / detail headers.
    - **Deleting the last case in a file:** Delete a secondary domain shard when its last case is removed. Prune its entry in `ALLOWED_CASE_FILES` when retiring the domain. Keep the canonical roots `api.json` and `screen.json`.
-   - **Planned `screen.json` split (only when nearing 1,000L):** Keep `screen.json` unsplit until the next batch of screen cases approaches the `directory_structure.md` §5.2 hard limit; when splitting, split strictly by domain (`screen_vitest.json` + `screen_e2e_<area>.json`) and update `ALLOWED_CASE_FILES` — **and `REQUIRED_CASE_FILES` if removing the root `screen.json`** — with user approval. Never create `screen_follow_up.json` or PR-named shards.
+   - **Optional `screen.json` split:** `config/cases/*.json` files have no line limit; keep `screen.json` unsplit unless splitting improves clarity. When splitting, split strictly by domain (`screen_vitest.json` + `screen_e2e_<area>.json`) and update `ALLOWED_CASE_FILES` — **and `REQUIRED_CASE_FILES` if removing the root `screen.json`** — with user approval. Never create `screen_follow_up.json` or PR-named shards.
 4. **Runtime, cache, lock, and credential hygiene:**
    - All runtime state and locks live in ignored `.cache/testcase-workflow/` (`state.json`, `state.lock`, `sheets-sync.lock`) and `$AGRIVISION_RESULT_DIR`.
    - Never create, edit, or stage legacy `config/state.lock`, `config/state.json`, `config/sheets-sync.lock`, `__pycache__/`, `*.trx`, or Service Account keys (`angelic-tracer-*.json`, `*service-account*.json`, `*google-credentials*.json`).
@@ -101,33 +101,33 @@ Name every new file by **permanent domain or subsystem concern**.
 
 **Ownership, tab formats & strict `overlap = 0` with Manual E2E:**
 - **`runner: "vitest"`** (`WEB-*`, grouped in `groups.screen`): tab format `WEB-<AREA>-<NN> <ScreenName>`.
-- **`runner: "playwright"`** (`E2E-*`, grouped in `groups.playwright`): tab format `WEB-E2E-<AREA>` (prefer existing tabs); coupled 4-way with `frontend/tests/browser/e2e/test_*.py` and `docs/reports/AGRI-145/frontend_e2e_test_specification.md`.
+- **`runner: "playwright"`** (`E2E-*`, grouped in `groups.playwright`): tab format `WEB-E2E-<AREA>` (prefer existing tabs); coupled 4-way with `frontend/tests/e2e/*.spec.ts` and `docs/reports/AGRI-145/frontend_e2e_test_specification.md`.
 - **Manual E2E (NEVER in `tools/testcase-workflow/config/`):** Managed exclusively in `docs/reports/AGRI-145/manual_e2e_test_cases.md` and the protected `Manual E2E` Sheet tab (`auto ∩ manual = ∅` across docs, E2E source, `config/cases/`, and `config/test-groups.json`; `Manual E2E` is blocked across active registry, snapshot, and pending journal in `sync.py` and `test_config_contracts.py`). `LIVE-*` journeys also stay outside `config/cases/` and `test-groups.json`.
 - **CRITICAL template trap:** `config/sheets.json` uses `"WEB-DIAG-01 Diagnosis"` (a **live data tab**, not a blank `Template`) as `screen.template_tab`. Never rename/delete `"WEB-DIAG-01 Diagnosis"` or alter its headers (`A13:K14`) without updating `config/sheets.json`.
 
 **ADD:**
 1. *For `vitest`:* Ensure the test exists in `frontend/tests/.../*.test.tsx`, add the case to `config/cases/screen*.json` with `runner: "vitest"`, **repo-root-relative** `source_test` (`frontend/tests/...`), and substring `selector` matching the `it()`/`test()` title; add `id` to `groups.screen.case_ids` **AND ensure the `frontend/`-relative `.test.tsx` path (`tests/...`) is covered by `groups.screen.args`** (enforced by `test_config_contracts.py`; missing `args` coverage silently produces `Blocked` at runtime).
 2. *For `playwright`:*
-   - Add unittest method in `frontend/tests/browser/e2e/test_*.py` decorated with `@case_meta("<E2E-ID>", "<P0|P1|P2>")` (method name == `selector`; **forbid** `wait_for_timeout` and `page.pause`).
+   - Add a Playwright Test in `frontend/tests/e2e/*.spec.ts` declared as `test('<selector>', { tag: ['@<E2E-ID>', '@<P0|P1|P2>'] }, ...)` (test title == `selector`; **forbid** `waitForTimeout`, `page.pause`, and `.only`).
    - Add `<E2E-ID>` and matching `**P0/P1/P2**` priority to `docs/reports/AGRI-145/frontend_e2e_test_specification.md` (verify disjoint from `manual_e2e_test_cases.md`).
-   - Add case to `config/cases/screen*.json` and append `<E2E-ID>` to `groups.playwright.case_ids` (`parse_playwright_group()` enforces exact 1:1 bijection with `run_suite.py`).
+   - Add case to `config/cases/screen*.json` and append `<E2E-ID>` to `groups.playwright.case_ids` (`parse_playwright_group()` enforces an exact 1:1 match with the IDs written by `agrivision-json-reporter.ts`).
 3. *Required `screen` fields:* `type in {"UI", "Function", "Validate"}`, `main_category`, `sub_category`, non-empty non-placeholder `precondition`, `steps`, `test_description` (`test_description != expected`), `execution: "Auto"`.
 4. Verify the runner group and, for Playwright, the specification and source mapping with `tests/test_config_contracts.py`.
 5. **Sheets behavior:** Duplicates `"WEB-DIAG-01 Diagnosis"` if new tab (clears rows `>=15`), strips stray `I8` conditional formatting, appends row, refreshes `C4:C11` + `G8:G10` `COUNTIFS`, updates `Report` dashboard + percentage row while keeping `Manual E2E` tab & `Report` row untouched.
 
 **EDIT:**
 - *Metadata/fields (same `id` & `tab`):* Edit in place. Sheets sync preserves manual metadata edits except for stale placeholders / prior auto values and authoritative execution-result fields (`status`, `execution`, `actual`, `evidence`, `run_id`, `run_at` when supplied by a test-result artifact, per `rows.py:224-265`).
-- *Playwright priority/selector edit:* Sync `@case_meta`, `frontend_e2e_test_specification.md`, and `screen*.json` together.
+- *Playwright priority/selector edit:* Sync the spec file tag/title, `frontend_e2e_test_specification.md`, and `screen*.json` together.
 - *Vitest title/file move:* Sync repo-root `source_test`, `selector`, and `frontend/`-relative `groups.screen.args` together.
 - *Tab move (same `id`):* Same `[Moved] ` archive + dual-tab recalculation as `api` (never rename `"WEB-DIAG-01 Diagnosis"` and never target `"Manual E2E"`).
 - *`Manual <-> Auto` E2E transition:*
-  - **Manual → Auto:** First remove the ID from `docs/reports/AGRI-145/manual_e2e_test_cases.md`. Add it to `frontend_e2e_test_specification.md`, `frontend/tests/browser/e2e/test_*.py`, `config/cases/screen*.json`, and `groups.playwright.case_ids`. Record the required manual cleanup on the `Manual E2E` tab.
+  - **Manual → Auto:** First remove the ID from `docs/reports/AGRI-145/manual_e2e_test_cases.md`. Add it to `frontend_e2e_test_specification.md`, `frontend/tests/e2e/*.spec.ts`, `config/cases/screen*.json`, and `groups.playwright.case_ids`. Record the required manual cleanup on the `Manual E2E` tab.
   - **Auto → Manual:** Reverse the steps; sync archives the old auto row as `[Deprecated]` (`execution: "N/A"`) and never writes to `Manual E2E` (add the manual row on Sheets manually, respecting the template row boundary).
 
 **DELETE:**
 1. Remove the case from `config/cases/screen*.json` and from `groups.screen.case_ids` (`vitest`) or `groups.playwright.case_ids` (`playwright`).
 2. *For `vitest`:* Prune any `.test.tsx` path from `groups.screen.args` no longer referenced by remaining cases (unless explicitly retained).
-3. *For `playwright`:* Remove the matching `@case_meta` test from `frontend/tests/browser/e2e/test_*.py` AND its row from `docs/reports/AGRI-145/frontend_e2e_test_specification.md` together. Never alter `manual_e2e_test_cases.md` unless explicitly requested.
+3. *For `playwright`:* Remove the matching tagged test from `frontend/tests/e2e/*.spec.ts` AND its row from `docs/reports/AGRI-145/frontend_e2e_test_specification.md` together. Never alter `manual_e2e_test_cases.md` unless explicitly requested.
 4. Verify the remaining mappings with `tests/test_config_contracts.py`.
 5. **Sheets behavior:** Non-destructive `[Deprecated]` + `execution="N/A"` + `COUNTIFS` exclusion; `Manual E2E` tabs and `Report` rows remain untouched.
 
@@ -136,7 +136,7 @@ Name every new file by **permanent domain or subsystem concern**.
 ## 4. Runtime Code, Test Hygiene & Contract Enforcement
 
 - **Architecture & budgets:** Follow `directory_structure.md` §5.1–§5.2 (`CLI → runtime → registry`; `runners/` & `sheets/` siblings; stdlib-only `tcworkflow/__init__.py` & `tcworkflow/registry/*`; line caps). Additionally keep `validate_results.py` and `verify_publish_revision.py` stdlib-only (`python -S`), and keep optional `google-auth` lazily imported inside `tcworkflow/sheets/client.py`.
-- **Files near the size limits:** Monitor `tcworkflow/sheets/summary.py`, `tcworkflow/sheets/client.py`, and `config/cases/screen.json` when editing them. Split by permanent concern or domain when a cap requires it.
+- **Files near the size limits:** Monitor `tcworkflow/sheets/summary.py` and `tcworkflow/sheets/client.py` when editing them. Split by permanent concern or domain when a cap requires it.
 - **Helper discipline (`tests/helpers/`):** Extend existing shared helpers (`fake_sheets.py:InMemorySheetsClient`, `csharp_selector.py`, `manual_fixtures.py`) before adding a new helper file. Never extract single-caller `make_<test_name>()` factories just to dodge test line caps, and never split a single-concern test file just to manufacture `>=2` helper callers.
 - **Test & fixture hygiene:**
   - Do not spawn `<80`-line standalone `test_*.py` files for single bugfixes when the owning subsystem suite is below 450 lines.
@@ -147,7 +147,7 @@ Name every new file by **permanent domain or subsystem concern**.
 
 | Check | Automated Suite / Runtime | Manual Discipline Required |
 |---|---|---|
-| Root layout, Python caps, `config/cases/*.json <= 1,000L`, stdlib registry, `runners ↛ sheets` | **Python `workflow-smoke`** (`test_config_contracts.py`, `test_registry_loader.py`) | Also keep `sheets ↛ runners` and `tcworkflow ↛ CLI/tests` |
+| Root layout, Python caps, stdlib registry, `runners ↛ sheets` | **Python `workflow-smoke`** (`test_config_contracts.py`, `test_registry_loader.py`) | Also keep `sheets ↛ runners` and `tcworkflow ↛ CLI/tests` |
 | **Strict Allowlist** for `config/` and case shards, no JSON under `tests/helpers/`, banned PR/wave filenames across `{config/cases,tcworkflow,tests}/`, single-`kind` per file | **Python `workflow-smoke`** (`test_config_contracts.py`) | Update `ALLOWED_CASE_FILES` (and `REQUIRED_CASE_FILES` if replacing a root) only with explicit user approval |
 | Reserved tabs (incl. `Manual E2E`, `_AgriVision Sync State`, `Bug List` & `Run History`, normalized/case-insensitive) | **Runtime `sync.py`** (active registry, `snapshot["cases"]`/state, `snapshot["pending"]`) **+ Python `workflow-smoke`** | Keep `WEB-DIAG-01 Diagnosis` template tab intact |
 | `(kind, runner)` tab naming patterns (`API-*`, `WEB-*`, `WEB-E2E-*`) | **Python `workflow-smoke`** (`test_config_contracts.py`) | Keep `naming-rules.json` aligned when introducing a new tab format |

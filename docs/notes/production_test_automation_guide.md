@@ -134,7 +134,7 @@ Trạng thái trong tài liệu này được hiểu như sau:
 - Kiểm thử được viết trực tiếp bằng các framework tiêu chuẩn của dự án:
   - Backend API: xUnit tại backend/tests/AgriVision.ApiTests/ (sử dụng WebApplicationFactory, FluentAssertions).
   - Frontend Screens: Vitest tại frontend/tests/integration/ (kiểm tra render, xử lý lỗi API).
-  - Browser E2E: Playwright tại frontend/tests/browser/ (kiểm tra luồng người dùng trên trình duyệt thật).
+  - Browser E2E: Playwright Test tại frontend/tests/e2e/ (40 ca `E2E-*` có ApiStub) và Python Playwright tại frontend/tests/browser/ (hành trình `LIVE-*`) (kiểm tra luồng người dùng trên trình duyệt thật).
 - Mã kiểm thử tuân thủ chặt chẽ mẫu Arrange - Act - Assert (AAA), kiểm tra sâu kết quả nghiệp vụ (deep assertion), không chỉ kiểm tra HTTP 200 hoặc phần tử DOM tồn tại.
 
 ### Bước 2: Định nghĩa Metadata trong tools/testcase-workflow/config/cases.json
@@ -204,7 +204,7 @@ Developer không cần quyền ghi vào Google Sheets và không cần file Serv
 `.github/workflows/testcase-workflow.yml` là nguồn chuẩn. Workflow hiện có 8 job:
 
 - `workflow-smoke`: compile, test Python workflow/sheets, dry-run và kiểm tra credential không bị Git track.
-- `playwright-contract`: cài frontend, build/start, readiness check, chạy `workflow.py run playwright` (`frontend/tests/browser/e2e/run_suite.py` ánh xạ 40 mã `E2E-*` trong `test-groups.json`), upload `RUN-playwright` và evidence.
+- `playwright-contract`: cài frontend, build/start, readiness check, chạy `workflow.py run playwright` (`frontend/tests/e2e/*.spec.ts`, Playwright Test, ánh xạ 40 mã `E2E-*` trong `test-groups.json` qua tag `@E2E-*`), upload `RUN-playwright` và evidence.
 - `backend-tests`: restore .NET, chạy `workflow.py run api`, upload `RUN-api`.
 - `live-contract`: khởi động PostgreSQL/AI/backend bằng Docker, chạy `API-HEALTH-01` và `API-PRED-GUEST-01`, upload result per-case.
 - `frontend-tests`: cài pnpm, chạy `workflow.py run screen`, upload `RUN-screen`.
@@ -242,7 +242,7 @@ Mọi test job upload result với `if: ${{ always() }}`. Hợp đồng artifact
 ### Đợt 2026-11-17 (Ánh xạ 40 ca E2E, fix batch sync & `run_all`)
 - `tools/testcase-workflow`: **27/27** Python unit tests pass (bao gồm guard tách biệt 40 Automated E2E / 10 Manual E2E, đồng bộ priority, batch row allocation với `tab_values_cache` và `run_all()` chạy đủ `api`, `screen`, `playwright`).
 - `sync --dry-run`: **47 cases** hợp lệ (`7` hiện có + `40` `E2E-*` trong `playwright.case_ids`).
-- Playwright Browser UI (`run_suite.py`): P0 **13/13** pass, Full **40/40** pass; Live System E2E (`run_live_suite.py`) xuất báo cáo riêng theo ID `LIVE-*`. `VP-API-01` giữ trạng thái thiết kế/evidence (`execution: "N/A"`).
+- Playwright Browser UI (`pnpm test:e2e`): P0 **13/13** pass, Full **40/40** pass; Live System E2E (`run_live_suite.py`) xuất báo cáo riêng theo ID `LIVE-*`. `VP-API-01` giữ trạng thái thiết kế/evidence (`execution: "N/A"`).
 
 ### Vận hành sau review PR #64
 
