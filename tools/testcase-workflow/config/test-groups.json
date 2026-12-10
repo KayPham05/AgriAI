@@ -114,7 +114,8 @@
         "run",
         "tests/integration/diagnosis/GuestDiagnosis.test.tsx",
         "tests/integration/diagnosis/LandingPrediction.test.tsx",
-        "tests/component/views/PrivateHistoryImage.test.tsx"
+        "tests/component/views/PrivateHistoryImage.test.tsx",
+        "tests/integration/app/App.authTiming.test.tsx"
       ],
       "timeout_seconds": 600,
       "artifact_globs": [
@@ -125,7 +126,9 @@
         "WEB-PRED-02",
         "WEB-HIST-01",
         "WEB-HIST-02",
-        "WEB-HIST-03"
+        "WEB-HIST-03",
+        "WEB-AUTH-01",
+        "WEB-AUTH-02"
       ],
       "prerequisites": [
         "write_access",

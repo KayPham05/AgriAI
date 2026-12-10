@@ -111,6 +111,50 @@
       "sub_category": "Tải ảnh riêng tư"
     },
     {
+      "kind": "screen",
+      "tab": "WEB-AUTH-01 Public login",
+      "requirement": [
+        "FR-02"
+      ],
+      "source_test": "frontend/tests/integration/app/App.authTiming.test.tsx",
+      "status": "Not run",
+      "execution": "Auto",
+      "runner": "vitest",
+      "summary_name": "Đăng nhập từ trang công khai (Integration)",
+      "main_category": "Xác thực",
+      "id": "WEB-AUTH-01",
+      "name": "Admin đăng nhập từ trang tra cứu công khai được chuyển vào khu quản trị",
+      "precondition": "Chưa đăng nhập; trình duyệt đang ở một trang công khai (/plants, /plants/coffee, /diseases, /medicines, /knowledge, /about hoặc /diagnose); mock đăng nhập trả tài khoản Admin",
+      "test_description": "Xác minh admin đăng nhập từ trang công khai được đưa về / để chạy lời chào admin rồi chuyển sang /admin sau 4 giây, không tải lịch sử dự đoán.",
+      "steps": "1. Mở một trang công khai và hoàn tất đăng nhập bằng tài khoản Admin.\n2. Kiểm tra router thay đường dẫn bằng / đúng một lần và chưa gọi lịch sử dự đoán.\n3. Hoàn tất hoạt ảnh admin; sau 3,999 giây chưa chuyển trang, tới giây thứ 4 kiểm tra chuyển sang /admin.",
+      "expected": "An admin who signs in on a public lookup page is routed through / and then to /admin after the four-second notice, without loading prediction history.",
+      "selector": "enters the admin login flow when signing in from",
+      "type": "Function",
+      "sub_category": "Chuyển hướng admin"
+    },
+    {
+      "kind": "screen",
+      "tab": "WEB-AUTH-01 Public login",
+      "requirement": [
+        "FR-02"
+      ],
+      "source_test": "frontend/tests/integration/app/App.authTiming.test.tsx",
+      "status": "Not run",
+      "execution": "Auto",
+      "runner": "vitest",
+      "summary_name": "Đăng nhập từ trang công khai (Integration)",
+      "main_category": "Xác thực",
+      "id": "WEB-AUTH-02",
+      "name": "Người dùng thường đăng nhập từ trang tra cứu công khai vẫn ở lại trang đó",
+      "precondition": "Chưa đăng nhập; trình duyệt ở /plants; mock đăng nhập trả tài khoản User",
+      "test_description": "Xác minh người dùng thường đăng nhập từ trang công khai không bị chuyển trang và không tải lịch sử dự đoán.",
+      "steps": "1. Mở /plants và hoàn tất đăng nhập bằng tài khoản User.\n2. Kiểm tra router không thay đường dẫn.\n3. Kiểm tra không gian đã xác thực hiển thị và chưa gọi lịch sử dự đoán.",
+      "expected": "A regular user stays on the public page after signing in and no prediction history request is made.",
+      "selector": "keeps a regular user on the public catalog after sign-in",
+      "type": "Validate",
+      "sub_category": "Giữ nguyên trang công khai"
+    },
+    {
       "id": "E2E-ADM-01",
       "kind": "screen",
       "tab": "WEB-E2E-ADMIN",
