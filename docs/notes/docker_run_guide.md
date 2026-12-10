@@ -62,22 +62,27 @@ thay URL tương ứng.
 
 ## 3. Khởi động web, API, PostgreSQL và AI
 
-Tải ba artifact GSMOCNN v8 vào `ai/models/checkpoints/gsmocnn-v8/` trước khi chạy
-stack: `gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json`. Script dưới đây tải đúng
-revision đã khóa trên Hugging Face và kiểm SHA-256. Trong PowerShell, gọi `bash.exe`
+Tải artifact mặc định **DINOv2-Base KD** vào `ai/models/checkpoints/dino_base_kd/` trước khi chạy
+stack: `dinov2_base_kd.pth`, `dinov2_base_kd_summary.json`. Script dưới đây tải đúng
+revision đã khóa trên Hugging Face (`FOEHT/dinov2_base_kd`) và kiểm SHA-256. Trong PowerShell, gọi `bash.exe`
 của Git; lệnh `bash` trơn thường trỏ tới WSL và lỗi `execvpe(/bin/bash) failed` nếu
 chưa cài distro:
 
 ```powershell
-& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_gsmocnn_v8.sh
+& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_dinov2_base_kd.sh
 ```
 
-Trong Git Bash, Linux hoặc macOS: `bash .github/scripts/download_gsmocnn_v8.sh`.
+Trong Git Bash, Linux hoặc macOS: `bash .github/scripts/download_dinov2_base_kd.sh`.
 
-AI chạy CPU, checkpoint được mount read-only và service đọc thư mục qua
-`AGRIVISION_GSMOCNN_V8_DIR`. Model chỉ chẩn đoán lá cà chua; ảnh cây khác trả
+> **Rollback về GSMOCNN v8 (tùy chọn):** Đặt `AGRIVISION_MODEL_VERSION=gsmocnn-v8` trong `.env` và tải 3 artifact (`gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json`) vào `ai/models/checkpoints/gsmocnn-v8/`:
+> ```powershell
+> & "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_gsmocnn_v8.sh
+> ```
+> Trong Git Bash, Linux hoặc macOS: `bash .github/scripts/download_gsmocnn_v8.sh`.
+
+AI chạy CPU, checkpoint được mount read-only; mặc định service chạy `AGRIVISION_MODEL_VERSION=dinov2-base-kd` (đọc từ `AGRIVISION_DINOV2_BASE_KD_DIR`) và hỗ trợ rollback sang `gsmocnn-v8` (`AGRIVISION_GSMOCNN_V8_DIR`). Model chỉ chẩn đoán lá cà chua; ảnh cây khác trả
 `422 UNSUPPORTED_SPECIES`. Checkpoint ConvNeXt cũ trong `plant/` và `disease/` không
-còn được stack dùng. Nếu thiếu hoặc nạp checkpoint lỗi,
+còn được stack dùng. Nếu thiếu hoặc nạp checkpoint của model đang chọn bị lỗi,
 AI không healthy và backend chưa khởi động. Giữ `ai/models/` ngoài Git và loại khỏi
 build context bằng `ai/.dockerignore`. Compose dùng context `ai/` và mount
 `ai/models/checkpoints/` read-only vào container.
@@ -101,7 +106,7 @@ thì thoát và hướng dẫn chạy `--migrate`. Backend chờ DB và AI healt
 chờ backend healthy.
 API chạy ở `Production`; migration không seed tài khoản hoặc danh mục demo cũ.
 Migration `DatasetV14Catalog` nhập danh mục 59 lớp v1.4, rồi `TomatoOnlyCatalog`
-(một chiều) thu gọn còn 10 cặp cà chua khớp GSMOCNN v8; không cần import SQL riêng
+(một chiều) thu gọn còn 10 cặp cà chua khớp DINOv2-Base KD / GSMOCNN v8; không cần import SQL riêng
 và không chạy lại SQL import v1.4 sau migration này. Ở `Development`, lệnh migration chỉ tạo tài khoản demo
 khi có đủ cấu hình mật khẩu.
 Sao lưu database đang có trước migration mới; xem [quy trình chi tiết](database_migrations.md).
@@ -147,9 +152,9 @@ model thật để xác nhận inference. Khi AI không khả dụng, endpoint d
 ## 5. Chạy Docker smoke với AI thật
 
 Compose CI bổ sung migration job cho database thử nghiệm; AI vẫn dùng image
-CPU và checkpoint thật như Compose chính. Chuẩn bị checkpoint ở bước 3
-trước khi chạy smoke local. GitHub Actions tải checkpoint GSMOCNN v8 từ Hugging
-Face trong workflow, kiểm tra SHA-256 rồi mới khởi động.
+CPU và checkpoint thật như Compose chính. Chuẩn bị checkpoint mặc định ở bước 3
+trước khi chạy smoke local. GitHub Actions tải checkpoint DINOv2-Base KD từ Hugging
+Face trong workflow (`.github/scripts/download_dinov2_base_kd.sh`), kiểm tra SHA-256 rồi mới khởi động.
 
 Nếu stack ở bước 3 đang chạy, dừng stack đó trước để giải phóng cổng:
 
@@ -177,13 +182,12 @@ curl.exe --fail --max-time 60 --form 'file=@frontend/src/assets/diagnosis/ca_chu
 curl.exe --max-time 60 --form 'file=@frontend/src/assets/banner-leaves/rice-leaf-cutout.png;type=image/png' http://localhost:8000/predict
 ```
 
-Workflow CI kiểm tra nhãn thuộc 10 lớp cà chua (`0–9`) của GSMOCNN v8, confidence
+Workflow CI kiểm tra nhãn thuộc 10 lớp cà chua (`0–9`), confidence
 trong `[0,1]`, một nhóm cây `Ca_chua`, và ca ảnh lá lúa bị từ chối qua cả FastAPI
 lẫn Next.js proxy. Ảnh này chỉ kiểm tra model chạy và hợp đồng HTTP;
 không phải dữ liệu test để đánh giá độ chính xác hoặc nghiệm thu E2E.
 
-Từ AGRI-200, CI tải checkpoint GSMOCNN v8 từ Hugging Face theo revision đã khóa
-và kiểm SHA-256 (xem [plan v8](../plans/AGRI-200-gsmocnn-v8-plan.md)). Phần dưới
+Từ AGRI-222, CI tải checkpoint mặc định DINOv2-Base KD từ Hugging Face (`FOEHT/dinov2_base_kd`) theo revision đã khóa và kiểm SHA-256 (xem [hướng dẫn setup DINOv2-Base KD](dinov2_base_kd_setup_guide.md)); GSMOCNN v8 (`AGRI-200`, [plan v8](../plans/AGRI-200-gsmocnn-v8-plan.md)) được giữ để rollback qua `AGRIVISION_MODEL_VERSION=gsmocnn-v8`. Phần dưới
 đây là quy trình artifact ConvNeXt-Tiny cũ, giữ cho thí nghiệm và rollback.
 
 Nguồn artifact ConvNeXt trước đây là [gói model trên Google Drive](https://drive.usercontent.google.com/download?id=1G7xkhJE-ZXVIXHoBn11wbSZayQk1Cm6V&export=download&authuser=0&confirm=t).

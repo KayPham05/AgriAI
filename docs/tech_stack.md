@@ -11,7 +11,7 @@ Tài liệu này phân biệt công nghệ đã có trong mã nguồn với thà
 | Cơ sở dữ liệu | PostgreSQL 16 | Lưu dữ liệu ứng dụng; dùng trực tiếp `postgres:16-alpine` trong Compose. |
 | AI ngoại tuyến | Python, PyTorch, torchvision, timm; kiến trúc ConvNeXt-Tiny | Mã huấn luyện, đánh giá và CLI inference trong `ai/`; cấu hình dataset v1.4, 59 lớp, chỉ dùng cho thí nghiệm và rollback, tách khỏi catalog dataset trong DB (chỉ còn 10 cặp cà chua từ AGRI-200). Báo cáo AGRI-21 ghi kết quả nội bộ, chưa xác nhận inference qua web. |
 | Container | Docker Compose | Compose gốc chạy PostgreSQL, backend, frontend và FastAPI CPU; có thể chỉ khởi động service `postgres` từ root. |
-| AI service | FastAPI phục vụ ensemble GSMOCNN v8 chỉ cho cà chua | `ai-service` trong Compose gốc và CI, checkpoint từ `ai/models/checkpoints/gsmocnn-v8` mount read-only; ảnh ngoài phạm vi trả `422 UNSUPPORTED_SPECIES`. CI được cấu hình tải model, kiểm checksum và gọi inference thật; chưa nghiệm thu luồng xuyên suốt. |
+| AI service | FastAPI phục vụ DINOv2-Base KD mặc định chỉ cho cà chua (rollback GSMOCNN v8) | `ai-service` trong Compose gốc và CI, checkpoint mặc định từ `ai/models/checkpoints/dino_base_kd` (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`, rollback `gsmocnn-v8`) mount read-only; ảnh ngoài phạm vi trả `422 UNSUPPORTED_SPECIES`. CI tải model, kiểm checksum, assert `modelVersion` và gọi inference thật. |
 | Kiểm thử và CI | xUnit/Testcontainers, Vitest, unittest/coverage.py, GitHub Actions | Kiểm tra backend, frontend, Python và Compose smoke. Coverage có ngưỡng tạm thời riêng cho từng phần. |
 
 ## Dự kiến hoặc chưa vận hành

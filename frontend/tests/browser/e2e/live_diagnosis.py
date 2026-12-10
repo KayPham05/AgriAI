@@ -20,7 +20,7 @@ if str(BROWSER_DIR) not in sys.path:
 from e2e.live_resources import created_resource
 from e2e.support import FRONTEND_DIR, DEFAULT_BASE_URL, env_value, extract_auth_token, read_dialog_captcha  # noqa: E402
 
-# GSMOCNN v8 only accepts tomato leaves; synthetic images are now rejected as out of scope.
+# The tomato-only AI model (DINOv2-Base KD default, GSMOCNN v8 rollback) only accepts tomato leaves; synthetic images are now rejected as out of scope.
 TOMATO_FIXTURE = FRONTEND_DIR / "src/assets/diagnosis/ca_chua_chay_la_som.jpg"
 HEALTHY_TOMATO_FIXTURE_ENV = "AGRIVISION_HEALTHY_TOMATO_FIXTURE"
 DEFAULT_HEALTHY_TOMATO_FIXTURE = (

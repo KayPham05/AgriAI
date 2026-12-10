@@ -4,7 +4,7 @@ Recorded 2026-10-17; QA modules are now bundled under .agents/skills/qa-testing/
 
 ## Product
 
-AgriVision AI is a web application for farmers and agriculture students to classify leaf conditions. Since AGRI-200, new diagnoses cover tomato leaves only (GSMOCNN v8); the dataset catalog is tomato-only (migration TomatoOnlyCatalog removed the nine other dataset plants and keeps plants with other names; their history stays readable from stored snapshots). Scope is classification, not detection, segmentation, severity estimation, LLMs or RAG. Preserve dataset v1.4, the 59-class mapping, fixed splits and metric semantics for the ConvNeXt-Tiny experiments only.
+AgriVision AI is a web application for farmers and agriculture students to classify leaf conditions. New diagnoses cover tomato leaves only (DINOv2-Base KD default since AGRI-222, rollback to GSMOCNN v8 via `AGRIVISION_MODEL_VERSION=gsmocnn-v8`); the dataset catalog is tomato-only (migration TomatoOnlyCatalog removed the nine other dataset plants and keeps plants with other names; their history stays readable from stored snapshots). Scope is classification, not detection, segmentation, severity estimation, LLMs or RAG. Preserve dataset v1.4, the 59-class mapping, fixed splits and metric semantics for the ConvNeXt-Tiny experiments only.
 
 Critical journeys to test as their implementation becomes available:
 
@@ -23,7 +23,7 @@ Items above include target behavior, not blanket acceptance. See docs/reports/AG
 
 - Frontend: Next.js 16.3.6 App Router, React 19.2, TypeScript; frontend/package.json. pnpm 10.34.5, Node 24 according to package engines; do not upgrade as part of QA setup.
 - Backend: ASP.NET Core REST controllers, target net9.0; backend/AgriVision.sln. EF Core 9.0.2 and Npgsql with PostgreSQL 16.
-- Inference: Python/FastAPI and PyTorch GSMOCNN v8 tomato-only ensemble since AGRI-200; ai/service/app.py and ai/service/gsmocnn_v8.py. ai/predict.py is the legacy ConvNeXt-Tiny CLI. Read actual requirements before choosing Python tooling.
+- Inference: Python/FastAPI and PyTorch DINOv2-Base KD tomato-only classifier by default since AGRI-222 (`ai/service/app.py` and `ai/service/dinov2_base_kd.py`, rollback to GSMOCNN v8 `ai/service/gsmocnn_v8.py` via `AGRIVISION_MODEL_VERSION=gsmocnn-v8`). `ai/predict.py` is the legacy ConvNeXt-Tiny CLI. Read actual requirements before choosing Python tooling.
 - Storage: private Cloudflare R2 for images (R2ImageStorage.cs; no Cloudinary or local fallback), PostgreSQL metadata/history/snapshots; private R2 access is not accepted merely because a fake passes (real-R2 tests use Category=RealR2).
 - Hosting baseline: Docker Compose and GitHub Actions. VPS/provider/domain remain unconfirmed; do not invent production URLs or assume cloud dashboards exist.
 

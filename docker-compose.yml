@@ -20,6 +20,8 @@ services:
     build: ./ai
     environment:
       AGRIVISION_DATASET_VERSION: ${AGRIVISION_DATASET_VERSION:-v1.4}
+      AGRIVISION_MODEL_VERSION: ${AGRIVISION_MODEL_VERSION:-dinov2-base-kd}
+      AGRIVISION_DINOV2_BASE_KD_DIR: /app/ai/models/checkpoints/dino_base_kd
       AGRIVISION_GSMOCNN_V8_DIR: /app/ai/models/checkpoints/gsmocnn-v8
     ports:
       - "127.0.0.1:${AI_HOST_PORT:-8000}:8000"
