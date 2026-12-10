@@ -1,7 +1,7 @@
 <div align="center">
   <h1>AgriVision AI</h1>
   <p><strong>Hệ thống Nhận diện Bệnh Lá Cây & Quản lý Nông nghiệp Thông minh</strong></p>
-  <p>Nhận diện tình trạng bệnh lá cà chua qua ảnh bằng ensemble GSMOCNN v8, lưu lịch sử theo khu vực canh tác và tra cứu thông tin xử lý.</p>
+  <p>Nhận diện tình trạng bệnh lá cà chua qua ảnh bằng mô hình DINOv2-Base KD, lưu lịch sử theo khu vực canh tác và tra cứu thông tin xử lý.</p>
 
   <p>
     <img src="https://img.shields.io/badge/Next.js-16-black?style=flat-square&amp;logo=nextdotjs" alt="Next.js 16">
@@ -29,7 +29,7 @@
 **AgriVision AI** hỗ trợ nhà nông và kỹ sư nông nghiệp nhận diện tình trạng cây từ ảnh lá. Kết quả hiển thị độ tin cậy của mô hình cùng thông tin tham khảo từ danh mục cây, bệnh và thuốc bảo vệ thực vật.
 
 - **Dữ liệu huấn luyện:** Chuẩn bộ dữ liệu `v1.4` (88.000 ảnh lá cây chất lượng cao). [Báo cáo dữ liệu và mô hình](docs/reports/AGRI-21/README.md)
-- **Mô hình AI:** Dịch vụ chẩn đoán dùng ensemble GSMOCNN v8 cho **10 lớp lá cà chua** (ảnh ngoài phạm vi bị từ chối); catalog dataset trong DB chỉ còn cà chua. ConvNeXt-Tiny (**10 loại cây**, **59 lớp** dataset v1.4) được giữ cho thí nghiệm.
+- **Mô hình AI:** Dịch vụ chẩn đoán dùng **DINOv2-Base KD** (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`, hỗ trợ rollback về ensemble GSMOCNN v8 qua `AGRIVISION_MODEL_VERSION=gsmocnn-v8`) cho **10 lớp lá cà chua** (ảnh ngoài phạm vi bị từ chối); catalog dataset trong DB chỉ còn cà chua. ConvNeXt-Tiny (**10 loại cây**, **59 lớp** dataset v1.4) được giữ cho thí nghiệm.
 
 ---
 
@@ -54,7 +54,7 @@
  ASP.NET Core Web API (cổng host 5080, cổng container 8080)
       ├── PostgreSQL 16 (dữ liệu và snapshot chẩn đoán)
       ├── Cloudflare R2 (kho ảnh riêng tư)
-      └── FastAPI (cổng 8000) → GSMOCNN v8 (PyTorch)
+      └── FastAPI (cổng 8000) → DINOv2-Base KD (PyTorch)
 ```
 
 | Thành phần | Công nghệ | Nhiệm vụ chính |
@@ -62,7 +62,7 @@
 | **Frontend** | Next.js 16.4.5, React 19, Tailwind CSS 4 | App Router, proxy `/api/*`, bản dựng `standalone` cho Docker; giao diện tải ảnh, xem chẩn đoán, tra cứu danh mục và lịch sử. |
 | **Backend** | ASP.NET Core 9, C#, EF Core | Xác thực, hồ sơ nông nghiệp, danh mục bệnh/thuốc, lịch sử và tích hợp dịch vụ AI. |
 | **Dữ liệu và ảnh** | PostgreSQL 16 (Alpine), Cloudflare R2 | PostgreSQL lưu dữ liệu nghiệp vụ, 10 lớp cà chua và snapshot chẩn đoán (lịch sử các cây cũ vẫn đọc được từ snapshot). R2 lưu các tệp ảnh riêng tư. |
-| **AI Service** | FastAPI, PyTorch, ensemble GSMOCNN v8 | Chẩn đoán ảnh lá cà chua (10 tình trạng, gồm khỏe mạnh) trên CPU trong cấu hình Compose mặc định; ảnh cây khác bị từ chối bằng `422 UNSUPPORTED_SPECIES`. |
+| **AI Service** | FastAPI, PyTorch, DINOv2-Base KD | Chẩn đoán ảnh lá cà chua (10 tình trạng, gồm khỏe mạnh) trên CPU trong cấu hình Compose mặc định (có thể rollback sang GSMOCNN v8 qua `AGRIVISION_MODEL_VERSION=gsmocnn-v8`); ảnh cây khác bị từ chối bằng `422 UNSUPPORTED_SPECIES`. |
 
 ---
 
@@ -79,15 +79,17 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 - Cấu hình `R2_SERVICE_URL`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` cho kho ảnh R2 private theo [hướng dẫn R2](docs/reports/AGRI-129/r2_storage.md). Không commit credential; backend không còn Cloudinary/local fallback. Health không chứng minh kết nối storage.
 - Cấu hình `GOOGLE_CLIENT_ID` nếu cần đăng nhập Google. Các chức năng gửi email cần SMTP.
 
-Tải checkpoint GSMOCNN v8 (`gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json`, khoảng 215 MB) vào `ai/models/checkpoints/gsmocnn-v8/`. Script cố định revision trên Hugging Face và kiểm SHA-256 từng file. Chạy từ thư mục gốc repo bằng Git Bash. Trong PowerShell, gọi `bash.exe` đi kèm Git vì lệnh `bash` trơn thường trỏ tới WSL và lỗi `execvpe(/bin/bash) failed` khi máy chưa có distro Linux:
+Tải checkpoint mặc định **DINOv2-Base KD** (`dinov2_base_kd.pth`, `dinov2_base_kd_summary.json`, khoảng 333 MB) vào `ai/models/checkpoints/dino_base_kd/`. Script cố định revision trên Hugging Face và kiểm SHA-256 từng file. Chạy từ thư mục gốc repo bằng Git Bash. Trong PowerShell, gọi `bash.exe` đi kèm Git vì lệnh `bash` trơn thường trỏ tới WSL và lỗi `execvpe(/bin/bash) failed` khi máy chưa có distro Linux:
 
 ```powershell
-& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_gsmocnn_v8.sh
+& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_dinov2_base_kd.sh
 ```
 
-Trong Git Bash, Linux hoặc macOS: `bash .github/scripts/download_gsmocnn_v8.sh`. [Hướng dẫn Docker](docs/notes/docker_run_guide.md)
+Trong Git Bash, Linux hoặc macOS: `bash .github/scripts/download_dinov2_base_kd.sh`. [Hướng dẫn setup DINOv2-Base KD](docs/notes/dinov2_base_kd_setup_guide.md) · [Hướng dẫn Docker](docs/notes/docker_run_guide.md)
 
-> `ai/models/` nằm ngoài Git, nên mỗi máy phải tự tải. Thiếu hoặc sai checkpoint thì AI trả `503 MODEL_UNAVAILABLE`, không healthy và backend chưa khởi động. Checkpoint ConvNeXt cũ (`plant/`, `disease/`) không còn được stack dùng. Không cần migration DB khi chuyển model.
+> **Rollback về GSMOCNN v8 (tùy chọn):** Đặt `AGRIVISION_MODEL_VERSION=gsmocnn-v8` trong `.env` và tải 3 file `gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json` vào `ai/models/checkpoints/gsmocnn-v8/` bằng `.github/scripts/download_gsmocnn_v8.sh`.
+>
+> `ai/models/` nằm ngoài Git, nên mỗi máy phải tự tải. Thiếu hoặc sai checkpoint của model đang chọn thì AI trả `503 MODEL_UNAVAILABLE`, không healthy và backend chưa khởi động. Checkpoint ConvNeXt cũ (`plant/`, `disease/`) không còn được stack dùng. Không cần migration DB khi chuyển model.
 
 ### 2. Áp dụng migration và khởi chạy
 
