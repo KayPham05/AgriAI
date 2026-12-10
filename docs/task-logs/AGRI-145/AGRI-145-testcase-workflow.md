@@ -1,8 +1,8 @@
 # AGRI-145 — Task log
 
-- **Owner:** kats205 | **Branch:** `AGRI-145-b8-complete-log` | **Pull request:** pending (trước đó [PR #106](https://github.com/KayPham05/AgriAI/pull/106), đã merge `8b43edf`) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
+- **Owner:** kats205 | **Branch:** `AGRI-145-b11-close-log` | **Pull request:** pending (trước đó [PR #106](https://github.com/KayPham05/AgriAI/pull/106), đã merge `8b43edf`) | **Diễn tập:** [Draft PR #94](https://github.com/KayPham05/AgriAI/pull/94).
 - **Report:** [README.md](../../reports/AGRI-145/README.md) · [Nghiệm thu bug reporting](../../reports/AGRI-145/bug_reporting_acceptance.md) | **Status:** In Progress.
-- **Next / Blocker** — B3 và B8 xong: hai workbook chính có `Bug ID`, `Bug List`, `Run History` và dòng `Run History` thật từ lượt `48263920418`. Tiếp theo: sửa định dạng dòng `Run History` (`INSERT_ROWS` mang định dạng header), B9, B10 (AGRI-205), B11 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
+- **Next / Blocker** — B3 và B8 xong: hai workbook chính có `Bug ID`, `Bug List`, `Run History` và dòng `Run History` thật từ lượt `48263920418`. B9 khảo sát xong (chỉ bước 1) và B10 hoàn tất với AGRI-206. Tiếp theo: sửa định dạng dòng `Run History` (`INSERT_ROWS` mang định dạng header), quyết định #65, B11 theo [kế hoạch](../../plans/AGRI-145-bug-reporting-plan.md).
 
 ## Log
 
@@ -606,6 +606,22 @@
 - **Changed** — Chỉ tài liệu. PR #106 đã merge (`8b43edf`). Người dùng bật `AGRIVISION_WRITE_RUN_HISTORY=true` lúc 15:29; writer ghi dòng `Run History` thật đầu tiên trên hai workbook. [Báo cáo AGRI-145](../../reports/AGRI-145/README.md).
 - **Verified** — D18 khớp hai lần khi biến ghi còn tắt: PR (Testcase `48257984122` → run history `48258672637`) và push `main` (Testcase `48259255023` → run history `48259945658`), mỗi lượt 2 dòng khớp run_id, attempt, conclusion, SHA. Sau `sheets-sync` của `48259255023`: sau sync, hàng 1 `Bug List` đổi 21 → 44/51 px, mọi giá trị, công thức và `Bug ID` khớp; nguyên nhân chưa xác định, không do code sync (người dùng chấp nhận, mốc mới 44/51 px). Lượt ghi thật Testcase `48263920418` (`workflow_dispatch`, attempt 1, success, `8b43edf`) → run history `48264958898`: GET 15:53 thấy mỗi workbook 1 dòng khớp (87/0/0 và 44/0/0), không dòng mô phỏng, `Bug List` 0 dòng bug, `Bug ID` và công thức không đổi. Bằng chứng tại `E:\AgriAI-evidence\AGRI-145\` trên máy owner.
 - **Remaining** — Dòng `Run History` ghi bằng `INSERT_ROWS` mang định dạng header (chỉ hiển thị), cần sửa riêng; B9, B10 (AGRI-205), B11.
+
+### [2026-12-10 11:00 +07:00] B9 khảo sát xong; B10 hoàn tất với AGRI-206
+
+- **Changed** — Chỉ tài liệu. **B10 hoàn tất với AGRI-206** (không phải AGRI-205): [PR #108](https://github.com/KayPham05/AgriAI/pull/108) (`d59d68c`, 2026-12-09T16:43Z) sửa lỗi `429` của `/history`; [PR #109](https://github.com/KayPham05/AgriAI/pull/109) (`e3aad20`, 2026-12-10T02:17Z) ghi tài liệu. Retest trên `main`: [CI 48352632390](https://github.com/KayPham05/AgriAI/actions/runs/48352632390) và [Testcase workflow 48352632451](https://github.com/KayPham05/AgriAI/actions/runs/48352632451), cùng SHA `d59d68c`, đều `success`. Jira AGRI-206 `Done`; `Bug List` Screen `A6:K6` ghi 2026-12-10 08:59 +07:00; workbook API 0 dòng bug. **B9** chỉ làm bước 1 (khảo sát, chỉ đọc); đã bỏ bước 2–5. Bảng kết quả và lý do không ghi bù ở [README](../../reports/AGRI-145/README.md), mục "B9 — bảng kết quả".
+- **Cải chính** — Các mục trước ghi "B10 (AGRI-205)" là nhầm: AGRI-205 là Jira bug mẫu của B3, bug của B10 là AGRI-206. Câu "`Bug List` chờ duyệt ghi" trong tài liệu của PR #109 (`docs/reports/AGRI-206/README.md`, `docs/task-logs/AGRI-206/AGRI-206-history-image-429.md`) **đã lỗi thời** vì dòng này đã ghi lúc 08:59. Các mục cũ giữ nguyên, không sửa.
+- **Verified** — Lượt đọc mới bằng `gh pr/run view` và `git log/show/merge-base/ls-tree` ngày 2026-12-10 (không chạy test, Docker, Sheets, Jira): `d7627b0` và `0dbc876` không lọt `main`; #65 có lỗi trên `main` `e3aad20`; nhánh `AGRI-199-initial-mobile-app` không phải tổ tiên của `origin/main`; run `46402387422` `success`; run `48352632390` và `48352632451` `success` ở `d59d68c`. Không đọc lại Google Sheets. Khảo sát chi tiết lưu ngoài repo tại `E:\AgriAI-evidence\AGRI-145\B9\survey.md` trên máy owner.
+- **Remaining** — Quyết định cho #65 (ghi bù hoặc chờ merge; chưa có Jira). Điều chỉnh [đặc tả](../../reports/AGRI-145/bug_reporting_spec.md) §2.5 (hai điểm `d7627b0`, TRX sai theo git; dữ kiện về `b0f10da` không khớp git). D7. Chạy lại checklist B11 đầy đủ (tiêu chí 1–9) với lệnh và kết quả mới. Sửa định dạng dòng `Run History` (`INSERT_ROWS`). Bug bản in lệch (`.report-dialog`) cần Jira riêng.
+
+### [2026-12-10 11:02 +07:00] B11: chạy lại checklist nghiệm thu bug reporting
+
+- **Changed** — Chỉ tài liệu (nhánh `AGRI-145-b11-close-log`, không đổi `tools/`). Ghi kết quả checklist [kế hoạch §5](../../plans/AGRI-145-bug-reporting-plan.md) bên dưới; bằng chứng lưu ngoài repo tại `E:\AgriAI-evidence\AGRI-145\B11\` trên máy owner.
+- **Verified** — Lượt chạy mới ngày 2026-12-10, `origin/main` `e3aad20`: `compileall` exit 0; workflow unittest **193/193**; `.github/scripts` **43/43**; hook test **9/9**; `git diff --check` sạch; dry-run state rỗng cô lập với `AGRIVISION_CASES_BEFORE_SHA=e3aad20f3febf9cd9d2a4357484f2aa4ec533412` cho **131 `unchanged`, 0 thêm, 0 chuyển, 0 deprecated**. Đọc lại hai workbook bằng GET (không ghi): `Run History` mỗi workbook 13 dòng, không trùng `run_id`+`attempt`; `Bug List` API 0 dòng, Screen 1 dòng (AGRI-206, `Done`, `Đóng` = 1); hàng 1 `Bug List` 44/51 px đúng mốc.
+  - Đạt: **1** (AGRI-206: `Failed` 43/4 tại run `48276809209` trên PR #108 → `Passed` 47/0/0 trên cùng PR tại `48330052779`, `48341405134` và trên `main` `48352632451`; PR #108 có label `bug`, check `bug-fix-pr` pass; `Bug List` đóng). **3**, **6**, **7**, **8** (theo unittest và đọc lại; chưa đối chiếu từng `run_id` với GitHub ngoài các run trên). **4**, **5** (43/43 test; ruleset `main_protection` yêu cầu `ci-gate`, `testcase-gate`, `bug-fix-pr`). **9** (các lệnh trên).
+  - **2: đạt cho Screen, không đạt cho API.** API không có bug thật nên `Bug List` API giữ 0 dòng (D6). `Run History` API có lượt PR #108 `conclusion=failure` nhưng `Failed`=0 (87 `Passed`), do lỗi nằm ở Screen. D7 còn mở.
+  - **Chưa chạy:** `dotnet test`, Vitest, Playwright, live HTTP, actionlint, CI cho nhánh này (không đổi code). Chưa đối chiếu từng `run_id` của `Run History` với GitHub.
+- **Remaining** — Quyết định #65 (ghi bù hoặc chờ merge). D7. Sửa [đặc tả](../../reports/AGRI-145/bug_reporting_spec.md) §2.5. Sửa định dạng dòng `Run History` (`INSERT_ROWS`). Bug bản in lệch (`.report-dialog`). Commit, PR và reviewer chưa làm.
 
 ## Còn lại
 
