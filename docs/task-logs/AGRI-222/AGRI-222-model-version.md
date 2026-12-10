@@ -1,0 +1,33 @@
+# AGRI-222 - Switch Default AI Inference Model to DINOv2-Base KD
+
+- **Status:** Complete locally (pinned HuggingFace download script, CI workflows, code, tests, Docker smoke, and setup guide verified; pending user commit/PR)
+- **Branch:** `AGRI-222-model-version`
+- **Report:** [docs/reports/AGRI-222/README.md](../../reports/AGRI-222/README.md)
+- **Updated:** 2026-12-10 17:23 +07:00
+
+### [2026-12-10 17:15 +07:00] Integrate `dinov2-base-kd` default model with `gsmocnn-v8` rollback
+
+- **Changed:**
+  - Created branch `AGRI-222-model-version` from `main` (`c913bb1`).
+  - Added `Dinov2BaseKdNet` (`ai/networks/dinov2_base_kd.py`) and `Dinov2BaseKdPredictor` (`ai/service/dinov2_base_kd.py`) with pinned SHA-256 verification, `weights_only=True`, `strict=True`, `AspectPadResize(392)`, 2× horizontal flip TTA, `PLANT_GATE_WEIGHT=1.6`, and `tau_plant=0.7`.
+  - Updated `ai/service/app.py` and `ai/service/gsmocnn_v8.py` to default to `AGRIVISION_MODEL_VERSION=dinov2-base-kd` while preserving instant rollback via `AGRIVISION_MODEL_VERSION=gsmocnn-v8`.
+  - Updated `docker-compose.yml`, `ai/Dockerfile`, `.env.example`, `AGENTS.md`, and `.agents/commands/docker.md`.
+  - Added TDD unit tests (`ai/tests/unit/inference/test_dinov2_base_kd.py`), real checkpoint tests (`ai/tests/checkpoint/test_dinov2_base_kd_checkpoint.py`), download script (`.github/scripts/download_dinov2_base_kd.sh`), and teammate setup guide (`docs/notes/dinov2_base_kd_setup_guide.md`).
+- **Verified:**
+  - `python -m unittest ai.tests.unit.inference.test_dinov2_base_kd ai.tests.integration.test_inference_service -v` → 25/25 PASS.
+  - `python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v` → 4/4 PASS (10/10 tomato classes + 2/2 non-tomato `422 UNSUPPORTED_SPECIES`).
+  - `docker compose build ai-service` + `docker compose up -d --wait` → all 4 containers `healthy`; `/v1/predictions` on `ca_chua_chay_la_som.jpg` returned `200` (`modelVersion: "dinov2-base-kd"`, `Ca_chua / Chay_la_som`, `97.59%`); `/predict` on `rice-leaf-cutout.png` returned `422 UNSUPPORTED_SPECIES`; `/api/health/deps` returned `Healthy`.
+- **Remaining:**
+  - Pin public HuggingFace URL/revision in `.github/scripts/download_dinov2_base_kd.sh` (and CI workflows if desired) once the user provides the link.
+  - Un-ignore `AGRI-222` files under `ai/` before staging/committing when the user requests a commit.
+
+### [2026-12-10 17:23 +07:00] Pin HuggingFace `FOEHT/dinov2_base_kd` revision in download script and CI
+
+- **Changed:**
+  - Pinned HuggingFace `FOEHT/dinov2_base_kd` revision `11a3a387dabad379d7d336c68ac846ec7a0f3252` and SHA-256 checksums for `dinov2_base_kd.pth` and `dinov2_base_kd_summary.json` in `.github/scripts/download_dinov2_base_kd.sh` and `ai/service/dinov2_base_kd.py`.
+  - Updated `.github/workflows/ci.yml` (`compose-smoke`) and `.github/workflows/testcase-workflow.yml` to download `dinov2_base_kd` via `.github/scripts/download_dinov2_base_kd.sh`.
+  - Updated setup guide (`docs/notes/dinov2_base_kd_setup_guide.md`), `.agents/commands/docker.md`, and `docs/reports/AGRI-222/README.md`.
+- **Verified:**
+  - Verified HuggingFace API metadata (`FOEHT/dinov2_base_kd` @ `11a3a387dabad379d7d336c68ac846ec7a0f3252`, `dinov2_base_kd.pth` LFS SHA-256 `255c75d9e26e932580259f45903e03abf3703f59fd6019fbc9445239b7b7e5b4`), script syntax, URL reachability, and fresh unit/integration tests.
+- **Remaining:**
+  - Un-ignore `AGRI-222` files under `ai/` and commit/push when explicitly requested by the user.

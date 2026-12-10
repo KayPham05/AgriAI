@@ -2,10 +2,10 @@
 
 Run from the root in PowerShell. Docker Desktop must use Linux containers. Keep the existing .env; if absent, copy .env.example and set POSTGRES_PASSWORD and JWT_SECRET first. Keep secrets out of Git.
 
-Base Compose includes CPU FastAPI inference with the GSMOCNN v8 tomato ensemble.
-Before starting the full stack, download `gsmo.pth`, `pmjdm_inspired.pth` and
-`ensemble.json` to `ai/models/checkpoints/gsmocnn-v8/` (pinned revision and SHA-256
-checks). In PowerShell use Git's bash, because plain `bash` may resolve to WSL:
+Base Compose includes CPU FastAPI inference with the DINOv2-Base KD tomato classifier by default (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`, rollback to `gsmocnn-v8` via `AGRIVISION_MODEL_VERSION=gsmocnn-v8`).
+Before starting the full stack with the default model, download `dinov2_base_kd.pth` and `dinov2_base_kd_summary.json` to `ai/models/checkpoints/dino_base_kd/` (pinned revision `11a3a387dabad379d7d336c68ac846ec7a0f3252` and SHA-256 checks) using Git's bash:
+`& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_dinov2_base_kd.sh` (see [DINOv2-Base KD setup guide](../../docs/notes/dinov2_base_kd_setup_guide.md)).
+For `gsmocnn-v8` rollback, download `gsmo.pth`, `pmjdm_inspired.pth` and `ensemble.json` to `ai/models/checkpoints/gsmocnn-v8/` using Git's bash:
 `& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_gsmocnn_v8.sh`. They are mounted read-only. Missing or invalid checkpoints keep AI unhealthy
 and prevent backend startup. Keep `ai/models/` outside Git and the image.
 
