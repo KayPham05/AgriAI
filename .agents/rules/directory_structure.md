@@ -16,8 +16,8 @@ AgriAI/
 │   │       └── scripts/
 │   ├── tests/             # All AI tests, grouped by test level and concern
 │   ├── configs/
-│   ├── networks/          # convnext.py (training), gsmocnn_v8.py (serving)
-│   ├── service/           # FastAPI app and GSMOCNN v8 loader
+│   ├── networks/          # convnext.py (training), dinov2_base_kd.py & gsmocnn_v8.py (serving)
+│   ├── service/           # FastAPI app, DINOv2-Base KD (default) & GSMOCNN v8 (rollback) loaders
 │   ├── utils/
 │   ├── train.py
 │   ├── evaluate.py

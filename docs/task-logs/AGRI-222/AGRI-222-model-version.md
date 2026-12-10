@@ -1,9 +1,9 @@
 # AGRI-222 - Switch Default AI Inference Model to DINOv2-Base KD
 
-- **Status:** PR #119 open; all review items from `kats205` addressed and verified locally
+- **Status:** PR #119 open; 58 crawled images removed from public tree, PlantDoc CC BY 4.0 attribution + private download script added, 2 small doc fixes applied
 - **Branch:** `AGRI-222-model-version`
 - **Report:** [docs/reports/AGRI-222/README.md](../../reports/AGRI-222/README.md)
-- **Updated:** 2026-12-10 21:28 +07:00
+- **Updated:** 2026-12-10 21:58 +07:00
 
 ### [2026-12-10 17:15 +07:00] Integrate `dinov2-base-kd` default model with `gsmocnn-v8` rollback
 
@@ -89,3 +89,17 @@
   - `python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v` -> 6/6 PASS (`29.866s`).
 - **Remaining:**
   - Commit and push these review fixes to `origin/AGRI-222-model-version` when explicitly requested by the user, and update PR #119 description with the full sections (including "Cần reviewer quyết định").
+
+### [2026-12-10 21:58 +07:00] Remove 58 crawled fixtures from public repo and fix final doc notes
+
+- **Changed:**
+  - Removed the 58 field-crawled JPEGs from `ai/tests/checkpoint/fixtures/dinov2_base_kd_demo/` (archived locally to `.cache/dinov2_base_kd_private_fixtures.zip`, SHA-256 `79daed9fdad81ed28675555b5017c44acda1bc35a7328e7dd8eb05967b04ec79` for private Hugging Face dataset hosting).
+  - Kept the 2 PlantDoc (CC BY 4.0) images with `ATTRIBUTION.md` and a directory `.gitignore` to prevent accidental re-commits of private fixtures.
+  - Added `.github/scripts/download_dinov2_smoke_fixtures.sh` to fetch and SHA-256 verify the 58 private fixtures.
+  - Fixed `.agents/rules/directory_structure.md:19-20` (added `dinov2_base_kd.py` and DINOv2-Base KD loader) and `AGENTS.md:11` (clarified only `compose-smoke` asserts `modelVersion == "dinov2-base-kd"`).
+- **Verified:**
+  - `bash -n .github/scripts/download_dinov2_smoke_fixtures.sh` -> OK.
+  - `commitlint --from main --to HEAD` -> 0 problems, 0 warnings.
+- **Remaining:**
+  - Use **Squash and merge** when merging PR #119 so the 58 crawled images do not enter `main` history.
+  - Follow-up: upload `.cache/dinov2_base_kd_private_fixtures.zip` to a private Hugging Face dataset, configure `HF_TOKEN` secret, and wire `ai-checkpoint-tests` (with `dorny/paths-filter`) into `ci-gate`.

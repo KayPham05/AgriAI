@@ -29,10 +29,9 @@
 
 ## Fixture Sources, License & Threshold Rationale
 
-- **Sources & license (`ai/tests/checkpoint/fixtures/dinov2_base_kd_demo/`, 60 JPEGs):**
-  - 50 tomato images (`Ca_chua___*`, 5/class): sampled from the team's internal field-crawled blind set (`01_handcraw_98`, academic/internal testing only; no commercial license verified).
-  - 8 field hard negatives (`01_hard_potato.jpg` .. `08_la_nho_vn.jpg`): sampled from internal field test sets (`03_tomato2_60`, `02_argivision_test_vn`).
-  - 2 PlantDoc hard negatives (`09_plantdoc_hn1.jpg`, `10_plantdoc_hn2.jpg`): from PlantDoc (Singh et al., 2020, **CC BY 4.0**).
+- **Sources & license (`ai/tests/checkpoint/fixtures/dinov2_base_kd_demo/`):**
+  - **Publicly tracked in repo (2 images + `ATTRIBUTION.md`):** `09_plantdoc_hn1.jpg`, `10_plantdoc_hn2.jpg` from PlantDoc (Singh et al., 2020, **CC BY 4.0**).
+  - **Private archive (kept out of public Git, `.gitignore` protected):** 58 field-crawled JPEGs (50 tomato from `01_handcraw_98` + 8 field hard negatives from `03_tomato2_60` / `02_argivision_test_vn`), packaged as `dinov2_base_kd_private_fixtures.zip` (SHA-256 `79daed9fdad81ed28675555b5017c44acda1bc35a7328e7dd8eb05967b04ec79`) and downloaded via `.github/scripts/download_dinov2_smoke_fixtures.sh`.
 - **Why `41/50 (82%)` differs from `v10_test_acc = 0.99257` & why `>= 3/5`:**
   - `v10_test_acc = 0.99257` is measured on the in-distribution `V10 Test` split (`5,656` lab + field images).
   - The 50 fixture images are strictly out-of-distribution blind field photos (where full 437-image blind benchmark `all_test` measures `82.76%` tomato disease accuracy after the plant gate, with visual overlap among `Septoria` / `Bacterial Spot` / `Target Spot`).
