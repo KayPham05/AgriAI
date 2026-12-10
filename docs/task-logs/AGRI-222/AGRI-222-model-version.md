@@ -1,9 +1,9 @@
 # AGRI-222 - Switch Default AI Inference Model to DINOv2-Base KD
 
-- **Status:** Complete locally (CI `python-tests` fix applied; ready for PR into `main`)
+- **Status:** Complete locally (PR #118 review P2/P3 fixes applied and verified; ready to push)
 - **Branch:** `AGRI-222-model-version`
 - **Report:** [docs/reports/AGRI-222/README.md](../../reports/AGRI-222/README.md)
-- **Updated:** 2026-12-10 18:02 +07:00
+- **Updated:** 2026-12-10 19:24 +07:00
 
 ### [2026-12-10 17:15 +07:00] Integrate `dinov2-base-kd` default model with `gsmocnn-v8` rollback
 
@@ -41,3 +41,17 @@
   - Prior GitHub Actions run `48529150062` on `3d6b95a` already passed `commitlint`, `secret-scan`, `compose-smoke`, `backend-tests`, and `frontend`.
 - **Remaining:**
   - Re-open/create PR with title `AGRI-222 ...` and confirm all 7 CI checks (`ci-gate`) pass on GitHub Actions.
+
+### [2026-12-10 19:24 +07:00] Address PR #118 review findings (P2 docs + P3 extreme aspect ratio)
+
+- **Changed:**
+  - **P2 (Default checkpoint docs):** Updated `README.md`, `docs/notes/docker_run_guide.md`, and `docs/vps_deployment.md` to instruct downloading the default `dinov2-base-kd` checkpoint (`download_dinov2_base_kd.sh` -> `ai/models/checkpoints/dino_base_kd/`) before starting Compose, while preserving GSMOCNN v8 download instructions under rollback (`AGRIVISION_MODEL_VERSION=gsmocnn-v8`).
+  - **P3 (Extreme aspect ratio):** Updated `AspectPadResize` in `ai/service/dinov2_base_kd.py` to clamp resized dimensions to at least `1 px` (`max(1, min(self.size, round(...)))`) instead of letting `ImageOps.contain` round a short side to `0`.
+  - Added regression tests in `ai/tests/unit/inference/test_dinov2_base_kd.py` for both `799×1` (landscape) and `1×799` (portrait) PNGs at unit and HTTP (`/predict`, `/v1/predictions`) levels.
+- **Verified:**
+  - `python -m unittest discover -s ai/tests/unit -t . -p "test_*.py"` -> 87/87 PASS (`20.863s`).
+  - `python -m unittest discover -s ai/tests/integration -t . -p "test_*.py"` -> 16/16 PASS (`0.868s`).
+  - `python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v` -> 4/4 PASS (`14.642s`).
+  - Real `dinov2_base_kd.pth` check with `799×1` and `1×799` PNGs on both `/predict` and `/v1/predictions` -> all 4 returned `422 UNSUPPORTED_SPECIES` (no `500 INFERENCE_FAILED`).
+- **Remaining:**
+  - Commit and push these review fixes to `origin/AGRI-222-model-version` when explicitly requested by the user.

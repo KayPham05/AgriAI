@@ -1,6 +1,6 @@
 # AGRI-222 — DINOv2-Base KD Default Inference Model
 
-- **Status:** Complete locally (code, tests, Docker smoke, pinned HuggingFace download script, CI wiring, and setup guide verified; pending user commit/PR)
+- **Status:** Complete locally (PR #118 review P2/P3 fixes applied and verified; ready to push)
 - **Branch:** `AGRI-222-model-version` (from `main` @ `c913bb1`)
 - **Default Model:** `dinov2-base-kd` (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`)
 - **Rollback Model:** `gsmocnn-v8` (`AGRIVISION_MODEL_VERSION=gsmocnn-v8`)
