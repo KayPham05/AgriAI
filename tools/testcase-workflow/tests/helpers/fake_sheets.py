@@ -126,6 +126,12 @@ class InMemorySheetsClient:
                         uri = uc["rows"][0]["values"][0]["textFormatRuns"][0]["format"]["link"]["uri"]
                         self.hyperlinks[(title, rng["startRowIndex"] + 1, rng["startColumnIndex"])] = uri
                 replies.append({})
+            elif "repeatCell" in req and "userEnteredFormat" in req["repeatCell"].get("fields", "") and "userEnteredFormat" not in req["repeatCell"].get("cell", {}):
+                rng = req["repeatCell"]["range"]
+                title = self._title_by_sheet_id(sid, rng["sheetId"])
+                for row in range(rng["startRowIndex"] + 1, rng["endRowIndex"] + 1):
+                    self.__dict__.setdefault("row_formats", {}).pop((sid, title, row), None)
+                replies.append({})
             else:
                 replies.append({})
         return {"replies": replies}
@@ -176,6 +182,12 @@ class InMemorySheetsClient:
         end = max((i + 1 for i, row in enumerate(grid) if any(str(cell).strip() for cell in row)), default=0)
         self._record_if_manual_touched(sid, tab, end + 1, end + max(len(rows), 1), f"append({tab})")
         grid[end:end] = deepcopy(rows)
+        # Like INSERT_ROWS, new rows take the format of the row above them.
+        formats = self.__dict__.setdefault("row_formats", {})
+        inherited = formats.get((sid, tab, end))
+        for offset in range(len(rows)):
+            if inherited is not None:
+                formats[(sid, tab, end + 1 + offset)] = inherited
         mode = parse_qs(urlsplit(url).query).get("valueInputOption", [""])[0]
         self.__dict__.setdefault("append_log", []).append((sid, tab, deepcopy(rows), mode))
         return {"updates": {"updatedRows": len(rows)}}
