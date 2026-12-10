@@ -236,7 +236,13 @@ class InferenceServiceTests(unittest.TestCase):
                     (artifact_dir / "pmjdm_inspired.pth").write_bytes(second_checkpoint)
 
                 with (
-                    patch.dict("os.environ", {"AGRIVISION_GSMOCNN_V8_DIR": directory}),
+                    patch.dict(
+                        "os.environ",
+                        {
+                            "AGRIVISION_MODEL_VERSION": "gsmocnn-v8",
+                            "AGRIVISION_GSMOCNN_V8_DIR": directory,
+                        },
+                    ),
                     patch.dict(ARTIFACT_SHA256, checksums),
                     patch("ai.service.gsmocnn_v8.GsmoV8Net") as first_model,
                     patch("ai.service.gsmocnn_v8.PmjdmV8Net"),

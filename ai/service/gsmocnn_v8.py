@@ -105,6 +105,8 @@ def _make_transform(size: int) -> transforms.Compose:
 
 
 class GsmocnnV8Predictor:
+    model_version = MODEL_VERSION
+
     def __init__(self, *, artifact_dir: Path):
         manifest = (artifact_dir / "ensemble.json").read_bytes()
         _verify_artifact("ensemble.json", hashlib.sha256(manifest).hexdigest())
