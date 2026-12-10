@@ -735,6 +735,8 @@
     max-height: none;
     overflow: visible;
     transform: none;
+    translate: none;
+    animation: none;
     box-shadow: none;
     border: none;
   }
