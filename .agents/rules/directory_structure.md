@@ -136,7 +136,7 @@ docs/reports/AGRI-21/
 
 Every technical report must state the related source file and cite a concrete evidence source (CSV, JSON, or a specific run) for every metric. Do not record estimated or inferred numbers without evidence.
 
-Automated E2E test specifications and Manual test cases/checklists **must never be placed in the same file**, from documentation (`docs/reports/AGRI-XXX/frontend_e2e_test_specification.md` vs `manual_e2e_test_cases.md`) to test source and workflow configurations (`frontend/tests/browser/e2e/`, `tools/testcase-workflow/config/`). Keep testcase IDs strictly disjoint (`overlap = 0`) between automated E2E and manual test files/configs.
+Automated E2E test specifications and Manual test cases/checklists **must never be placed in the same file**, from documentation (`docs/reports/AGRI-XXX/frontend_e2e_test_specification.md` vs `manual_e2e_test_cases.md`) to test source and workflow configurations (`frontend/tests/e2e/` for automated Playwright Test specs, `frontend/tests/browser/e2e/` for Python `LIVE-*` journeys, `tools/testcase-workflow/config/`). Keep testcase IDs strictly disjoint (`overlap = 0`) between automated E2E and manual test files/configs.
 
 ---
 

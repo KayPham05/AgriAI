@@ -75,12 +75,14 @@ jobs:
           python-version: "3.12"
       - name: Install workflow dependencies
         run: python -m pip install -r tools/testcase-workflow/requirements.txt
-      - name: Install browser test dependency
-        run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
       - name: Run configured Playwright group
         env:
           AGRIVISION_RESULT_DIR: .cache/test-results/playwright
           E2E_BASE_URL: http://127.0.0.1:3000
+          PLAYWRIGHT_REPORT_DIR: ${{ github.workspace }}/.cache/playwright-report
         run: python tools/testcase-workflow/workflow.py run playwright
       - name: Upload Playwright results
         if: ${{ always() }}
@@ -89,7 +91,15 @@ jobs:
           name: testcase-playwright-results
           path: |
             .cache/test-results/playwright
+            .cache/playwright-test-results
             .cache/diagnosis-errors
+          if-no-files-found: warn
+      - name: Upload Playwright HTML report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: testcase-playwright-report
+          path: .cache/playwright-report
           if-no-files-found: warn
 
   backend-tests:

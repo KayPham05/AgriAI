@@ -9,10 +9,8 @@ import uuid
 from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime, timezone
-from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
-from stat import S_ISREG
 from typing import Any
 
 from tcworkflow.registry import loader as registry_loader, state as registry_state
@@ -83,8 +81,8 @@ def _runner_report_command(command: list[str], group: str, directory: Path) -> t
     if group == "screen":
         report = directory / "vitest-results.json"
         return [*command, "--reporter=default", "--reporter=json", "--outputFile", str(report)], report
-    report = directory / "playwright-results.json"
-    return [*command, "--json-report", str(report)], report
+    # Playwright's custom reporter writes here via the PLAYWRIGHT_JSON_REPORT env var.
+    return command, directory / "playwright-results.json"
 
 
 def _find_runner_report(report: Path, group: str) -> Path | None:
@@ -111,24 +109,12 @@ def _preserve_api_trx(report: Path, run_id: str) -> str:
     return relative.as_posix()
 
 
-def _playwright_report_path(command: list[str], working_dir: Path) -> Path | None:
-    for index in range(len(command) - 1, -1, -1):
-        option, equals, value = command[index].partition("=")
-        if option == "--json-report":
-            if not equals and index + 1 < len(command):
-                value = command[index + 1]
-            return working_dir / value
-    return None
+def _playwright_env(report: Path, **extra: str) -> dict[str, str]:
+    """Always point the reporter at a fresh path, overriding any inherited value.
 
-
-def _report_signature(report: Path) -> tuple[int, int, bytes] | None:
-    try:
-        info = report.stat()
-        if S_ISREG(info.st_mode):
-            return info.st_mtime_ns, info.st_ino, sha256(report.read_bytes()).digest()
-    except FileNotFoundError:
-        return None
-    return None
+    PLAYWRIGHT_HTML_OPEN is pinned too: an inherited `on-failure` would start a blocking report server.
+    """
+    return {**os.environ, "PLAYWRIGHT_JSON_REPORT": str(report), "PLAYWRIGHT_HTML_OPEN": "never", **extra}
 
 
 def _run_group_report(
@@ -136,7 +122,6 @@ def _run_group_report(
     expected_ids: set[str],
     command: list[str],
     report: Path,
-    prior_signature: tuple[int, int, bytes] | None,
     completed: subprocess.CompletedProcess[str],
     run: CaseResult,
     source: str = "",
@@ -146,11 +131,7 @@ def _run_group_report(
     failed_run = replace(run, status=report_status, exit_code=completed.returncode or 1)
     trx_reference = ""
     try:
-        if group == "playwright":
-            signature = _report_signature(report)
-            actual_report = report if signature is not None and signature != prior_signature else None
-        else:
-            actual_report = _find_runner_report(report, group)
+        actual_report = _find_runner_report(report, group)
         if actual_report is None:
             reason = "Playwright JSON report not produced" if group == "playwright" else f"{group} report not produced"
             missing = replace(failed_run, blocker=reason)
@@ -220,21 +201,17 @@ def run_group(group_name: str, *, ci_artifact: Path | None = None) -> bool:
                   f"ci_commit_sha={manifest['commit_sha']}")
         imported = replace(run, command="Read API TRX from CI", duration_seconds=None)
         completed = subprocess.CompletedProcess(command, 0 if manifest["api_outcome"] == "success" else 1)
-        return _run_group_report(group_cases, expected_ids, command, ci_artifact / REPORT_NAME, None, completed, imported, source)
-    explicit_report = _playwright_report_path(command, working_dir) if group_name == "playwright" else None
-    with tempfile.TemporaryDirectory() if needs_report and explicit_report is None else nullcontext() as tmp_dir:
-        full_command, report = command, explicit_report
+        return _run_group_report(group_cases, expected_ids, command, ci_artifact / REPORT_NAME, completed, imported, source)
+    with tempfile.TemporaryDirectory() if needs_report else nullcontext() as tmp_dir:
+        full_command, report = command, None
         if tmp_dir is not None:
             full_command, report = _runner_report_command(command, group_name, Path(tmp_dir))
+        env = _playwright_env(report) if group_name == "playwright" else None
 
-        try:
-            prior_signature = _report_signature(explicit_report) if explicit_report is not None else None
-        except OSError as error:
-            return _emit_report_failure(group_cases, replace(run, blocker=report_error_reason(group_name, error), exit_code=1), full_command)
         try:
             completed = subprocess.run(
                 full_command, cwd=working_dir, text=True, errors="replace",
-                capture_output=True, check=False, timeout=timeout,
+                capture_output=True, check=False, timeout=timeout, env=env,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             reason = str(error)
@@ -271,7 +248,7 @@ def run_group(group_name: str, *, ci_artifact: Path | None = None) -> bool:
             duration_seconds=(datetime.now(timezone.utc) - started).total_seconds(),
         )
         if report is not None:
-            return _run_group_report(group_cases, expected_ids, full_command, report, prior_signature, completed, run)
+            return _run_group_report(group_cases, expected_ids, full_command, report, completed, run)
 
         result = replace(run, status="Passed" if completed.returncode == 0 else "Failed")
         registry_state.emit_result(result)
@@ -303,7 +280,9 @@ def run_case(case_id: str, health_url: str | None = None, guest_url: str | None 
         cwd = registry_loader.ROOT / "frontend"
     elif runner == "playwright":
         group = "playwright"
-        command = ["python", "tests/browser/e2e/run_suite.py", "--case", case["id"]]
+        pnpm_exec = "pnpm.cmd" if os.name == "nt" else "pnpm"
+        # No "|" or "^": pnpm.cmd runs through cmd.exe. The lookahead keeps E2E-AUTH-01 from matching E2E-AUTH-010.
+        command = [pnpm_exec, "exec", "playwright", "test", "--grep", f"@{case['id']}(?![0-9A-Z-])"]
         cwd = registry_loader.ROOT / "frontend"
     else:
         raise RuntimeError(f"case {case_id} has no explicit runner adapter; group exit cannot mark it Passed")
@@ -315,9 +294,24 @@ def run_case(case_id: str, health_url: str | None = None, guest_url: str | None 
     )
     with tempfile.TemporaryDirectory() as tmp_dir:
         full_command, report = _runner_report_command(command, group, Path(tmp_dir))
+        env = None
+        if group == "playwright":
+            # A single-case run must not overwrite the full-suite HTML report or raw artifacts
+            # (Playwright empties its output directory when a run starts).
+            cache = registry_loader.ROOT / ".cache"
+            case_report = str(cache / "playwright-report-case" / case_id)
+            env = _playwright_env(
+                report,
+                PLAYWRIGHT_REPORT_DIR=case_report,
+                # Playwright prefers its own HTML env vars over the config; pin them as well so an
+                # inherited value cannot point the case run at the suite report.
+                PLAYWRIGHT_HTML_OUTPUT_DIR=case_report,
+                PLAYWRIGHT_HTML_REPORT=case_report,
+                PLAYWRIGHT_OUTPUT_DIR=str(cache / "playwright-test-results-case" / case_id),
+            )
         try:
             completed = subprocess.run(
-                full_command, cwd=cwd, text=True, errors="replace", capture_output=True, check=False, timeout=900,
+                full_command, cwd=cwd, text=True, errors="replace", capture_output=True, check=False, timeout=900, env=env,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             result = replace(result, blocker=registry_state.redact_sensitive(str(error)))
