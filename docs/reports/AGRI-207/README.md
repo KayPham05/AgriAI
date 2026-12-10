@@ -1,6 +1,6 @@
 ﻿# AGRI-207 — Bản in báo cáo bị lệch khỏi trang
 
-- **Owner:** kats205 | **Branch:** `AGRI-207-print-layout` | **Pull request:** pending
+- **Owner:** kats205 | **Branch:** `AGRI-207-print-layout` | **Pull request:** [PR #111](https://github.com/KayPham05/AgriAI/pull/111)
 - **Jira:** AGRI-207 (Bug) | **Task log:** [AGRI-207-print-layout.md](../../task-logs/AGRI-207/AGRI-207-print-layout.md)
 - **Status:** Ready for PR. Test hồi quy đỏ trước sửa, xanh sau sửa; chưa kiểm tra bản in thật trên trình duyệt.
 - **Next / Blocker:** Reviewer frontend duyệt; retest in thật sau merge.
