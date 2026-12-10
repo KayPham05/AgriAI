@@ -103,3 +103,13 @@
 - **Remaining:**
   - Use **Squash and merge** when merging PR #119 so the 58 crawled images do not enter `main` history.
   - Follow-up: upload `.cache/dinov2_base_kd_private_fixtures.zip` to a private Hugging Face dataset, configure `HF_TOKEN` secret, and wire `ai-checkpoint-tests` (with `dorny/paths-filter`) into `ci-gate`.
+
+### [2026-12-10 22:09 +07:00] Pin private HF fixture dataset and wire `ai-checkpoint-tests` into CI
+
+- **Changed:**
+  - Pinned `FOEHT/agrivision-dinov2-smoke-fixtures` @ `10aeb71732e5bde9db7841591527194e48113e01` (SHA-256 `79daed9fdad81ed28675555b5017c44acda1bc35a7328e7dd8eb05967b04ec79`) in `.github/scripts/download_dinov2_smoke_fixtures.sh`.
+  - Added `ai-checkpoint-tests` job to `.github/workflows/ci.yml` using `dorny/paths-filter@v3` (runs when `ai/**` or checkpoint download scripts change, succeeds cleanly when skipped), pulling the 58 private fixtures via `secrets.HF_TOKEN` and running `ai.tests.checkpoint.test_dinov2_base_kd_checkpoint`, and added `ai-checkpoint-tests` to `ci-gate` `needs`.
+- **Verified:**
+  - Validated `.github/scripts/download_dinov2_smoke_fixtures.sh` with `bash -n`, `.github/workflows/ci.yml` with `yaml.safe_load`, and `commitlint`.
+- **Remaining:**
+  - Confirm `ai-checkpoint-tests` and `ci-gate` pass on GitHub Actions for PR #119, then Squash and merge.
