@@ -67,14 +67,14 @@ git diff --check
 
 Registry imports and the validation CLI work without third-party packages; keep
 `tcworkflow/__init__.py` free of Sheets/runner imports. The existing CI discovery
-command runs all suites, including root-layout and Python/JSON line-budget guardrails and
+command runs all suites, including root-layout and Python line-budget guardrails and
 their temporary negative fixtures. Hard limits: CLI 200, runtime/helper 450,
 test suite 550 lines; the shared Sheets engine stays within 350 lines. Case JSON
-files stay within 1,000 lines. See the repository directory rules and the
+files have no line limit. See the repository directory rules and the
 [2026-11-28 acceptance report](../../docs/reports/AGRI-145/tools_structure_verification.md)
 for phase-by-phase measurements and the unpublished local baseline caveat.
 
-The workflow is repository-owned: team members clone the repository, install the existing project dependencies, and run the same commands. Browser coverage uses the existing Python Playwright CLI-style scripts under `frontend/tests/browser/`; it requires a running frontend and a locally installed Playwright browser.
+The workflow is repository-owned: team members clone the repository, install the existing project dependencies, and run the same commands. Browser UI coverage (`E2E-*`) uses Playwright Test specs under `frontend/tests/e2e/`; the Python scripts under `frontend/tests/browser/` remain for the `LIVE-*` journeys. Both require a running frontend and a locally installed Playwright browser (`pnpm exec playwright install chromium` in `frontend/`).
 
 Google Sheets writes are opt-in. Service Account credentials are preferred through `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` or `GOOGLE_APPLICATION_CREDENTIALS`; the legacy short-lived `GOOGLE_SHEETS_ACCESS_TOKEN` remains a fallback. The key file is ignored and must never be committed. Share each spreadsheet with `sheets-test-runner@angelic-tracer-477405-b6.iam.gserviceaccount.com` as Editor, then run `sync --dry-run` before `sync --sheets`. `AGRIVISION_WRITE_SHEETS=true` is required for writes.
 

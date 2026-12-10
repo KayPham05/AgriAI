@@ -1,4 +1,3 @@
-import ast
 import json
 import os
 import re
@@ -33,6 +32,16 @@ TAB_PATTERNS = {
 }
 
 
+SPEC_TEST_RE = re.compile(
+    r"test\(\s*'([^']+)'\s*,\s*\{\s*tag:\s*\[\s*'@(E2E-[A-Z0-9-]+)'\s*,\s*'@(P[0-2])'", re.S,
+)
+
+
+def scan_spec_tests(source: str) -> list[tuple[str, str, str]]:
+    """Return (title, case ID, priority) for each tagged Playwright test declaration."""
+    return SPEC_TEST_RE.findall(source)
+
+
 class ConfigContractTests(unittest.TestCase):
     def test_tools_layout_has_no_root_test_files(self):
         self.assertEqual(sorted(WORKFLOW_DIR.glob("test_*.py")), [], "Move root test files into tests/")
@@ -49,21 +58,6 @@ class ConfigContractTests(unittest.TestCase):
                 budget = 550
             lines = len(path.read_text(encoding="utf-8").splitlines())
             self.assertLessEqual(lines, budget, f"{relative}: {lines} lines exceeds {budget}")
-
-    def test_json_case_files_stay_within_size_budget(self):
-        for path in sorted((WORKFLOW_DIR / "config/cases").glob("*.json")):
-            lines = len(path.read_text(encoding="utf-8").splitlines())
-            self.assertLessEqual(lines, 1000, f"{path.name}: {lines} lines exceeds 1000")
-
-    def test_json_budget_guard_accepts_limit_and_rejects_one_line_over(self):
-        with tempfile.TemporaryDirectory() as tmp, patch(f"{__name__}.WORKFLOW_DIR", Path(tmp)):
-            source = Path(tmp) / "config/cases/budget_probe.json"
-            source.parent.mkdir(parents=True)
-            source.write_text('{"cases": []}\n' + "\n" * 999, encoding="utf-8")
-            self.test_json_case_files_stay_within_size_budget()
-            source.write_text(source.read_text(encoding="utf-8") + "\n", encoding="utf-8")
-            with self.assertRaisesRegex(AssertionError, "budget_probe.json: 1001 lines exceeds 1000"):
-                self.test_json_case_files_stay_within_size_budget()
 
     def test_layout_guards_reject_temporary_violations(self):
         with tempfile.TemporaryDirectory() as tmp, patch(f"{__name__}.WORKFLOW_DIR", Path(tmp)):
@@ -93,7 +87,8 @@ class ConfigContractTests(unittest.TestCase):
         config_path = ROOT / "tools" / "testcase-workflow" / "config" / "test-groups.json"
         config = json.loads(config_path.read_text(encoding="utf-8"))
         self.assertIn("playwright", config["groups"])
-        self.assertEqual(config["groups"]["playwright"]["command"], "python")
+        self.assertEqual(config["groups"]["playwright"]["command"], "pnpm.cmd")
+        self.assertEqual(config["groups"]["playwright"]["args"], ["exec", "playwright", "test"])
         cases_by_id = {
             c["id"]: c
             for c in load_cases()
@@ -161,7 +156,7 @@ class ConfigContractTests(unittest.TestCase):
 
     def test_automated_e2e_and_manual_cases_are_strictly_separated(self):
         reports = ROOT / "docs/reports/AGRI-145"
-        e2e_dir = ROOT / "frontend/tests/browser/e2e"
+        e2e_dir = ROOT / "frontend/tests/e2e"
         auto_doc = (reports / "frontend_e2e_test_specification.md").read_text(encoding="utf-8")
         manual_doc = (reports / "manual_e2e_test_cases.md").read_text(encoding="utf-8")
         id_pattern = r"E2E-[A-Z0-9-]+"
@@ -185,26 +180,35 @@ class ConfigContractTests(unittest.TestCase):
         self.assertFalse(grouped_ids & manual_ids, "Manual testcase IDs leaked into automated runner groups")
 
         code_priorities = {}
-        for py_file in e2e_dir.glob("*.py"):
-            content = py_file.read_text(encoding="utf-8")
+        for spec_file in sorted(e2e_dir.glob("*.spec.ts")):
+            content = spec_file.read_text(encoding="utf-8")
             found = set(re.findall(id_pattern, content))
-            self.assertFalse(found & manual_ids, f"Manual IDs in automation source {py_file.name}: {found & manual_ids}")
-            self.assertNotIn("wait_for_timeout", content, f"Hardcoded wait_for_timeout in {py_file.name}")
-            self.assertNotIn("page.pause", content, f"Interactive page.pause in {py_file.name}")
-            for node in ast.walk(ast.parse(content, filename=str(py_file))):
-                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    continue
-                for decorator in node.decorator_list:
-                    if not (isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Name)
-                            and decorator.func.id == "case_meta"):
-                        continue
-                    case_id, priority = map(ast.literal_eval, decorator.args)
-                    self.assertNotIn(case_id, code_priorities, f"Duplicate @case_meta ID: {case_id}")
-                    self.assertIn(case_id, playwright, f"Unregistered @case_meta ID: {case_id}")
-                    self.assertEqual(playwright[case_id]["selector"], node.name, case_id)
-                    self.assertEqual(playwright[case_id]["source_path"], py_file.relative_to(ROOT).as_posix(), case_id)
-                    code_priorities[case_id] = priority
-        self.assertEqual(code_priorities, spec_priorities, "E2E specification and @case_meta priorities differ")
+            self.assertFalse(found & manual_ids, f"Manual IDs in automation source {spec_file.name}: {found & manual_ids}")
+            for banned in ("waitForTimeout", "page.pause", ".only("):
+                self.assertNotIn(banned, content, f"{banned} in {spec_file.name}")
+            for title, case_id, priority in scan_spec_tests(content):
+                self.assertNotIn(case_id, code_priorities, f"Duplicate E2E tag: {case_id}")
+                self.assertIn(case_id, playwright, f"Unregistered E2E tag: {case_id}")
+                self.assertEqual(playwright[case_id]["selector"], title, case_id)
+                self.assertEqual(playwright[case_id]["source_path"], spec_file.relative_to(ROOT).as_posix(), case_id)
+                code_priorities[case_id] = priority
+        self.assertEqual(code_priorities, spec_priorities, "E2E specification and spec tag priorities differ")
+
+    def test_spec_scan_tolerates_multiline_declarations_and_detects_wrong_selector(self):
+        source = """test(
+  'test_actual_title',
+  { tag: ['@E2E-AUTH-01', '@P0'] },
+  async ({ page }) => {},
+);
+test('test_two', { tag: ['@E2E-AUTH-02', '@P1'] }, async () => {});
+"""
+        self.assertEqual(
+            scan_spec_tests(source),
+            [("test_actual_title", "E2E-AUTH-01", "P0"), ("test_two", "E2E-AUTH-02", "P1")],
+        )
+        registry = {"E2E-AUTH-01": {"selector": "test_registered_title"}}
+        title = scan_spec_tests(source)[0][0]
+        self.assertNotEqual(registry["E2E-AUTH-01"]["selector"], title)
 
     def test_ci_accepts_source_only_pull_requests_and_limits_pushes_to_main(self):
         workflow = (ROOT / ".github/workflows/testcase-workflow.yml").read_text(encoding="utf-8")

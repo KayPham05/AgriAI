@@ -16,6 +16,12 @@ from tcworkflow.registry.state import CaseResult
 from tcworkflow.runners.reports import parse_playwright_group
 
 
+def report_target(command, kwargs):
+    """Playwright writes its JSON report where the PLAYWRIGHT_JSON_REPORT env points; other runners use argv."""
+    env = kwargs.get("env") or {}
+    return Path(env["PLAYWRIGHT_JSON_REPORT"]) if "PLAYWRIGHT_JSON_REPORT" in env else Path(command[-1])
+
+
 class CaseRunnerTests(unittest.TestCase):
     def test_run_group_playwright_emits_per_case_results_and_run_summary(self):
         emitted = []
@@ -23,13 +29,14 @@ class CaseRunnerTests(unittest.TestCase):
         expected_ids = config["groups"]["playwright"]["case_ids"]
 
         def fake_subprocess_run(cmd, **_kwargs):
-            report_idx = cmd.index("--json-report") + 1
+            self.assertNotIn("--json-report", cmd)
+            self.assertEqual(cmd[1:4], ["exec", "playwright", "test"])
             cases = [
                 {"id": "E2E-AUTH-01", "test": "e2e.test_auth.AuthBrowserTests.test_register", "status": "Passed"},
                 {"id": "E2E-ADM-01", "test": "e2e.test_admin.AdminBrowserTests.test_admin_portal", "status": "Passed"},
             ]
             cases.extend({"id": cid, "test": "e2e.fixture", "status": "Passed"} for cid in expected_ids if cid not in {"E2E-AUTH-01", "E2E-ADM-01"})
-            Path(cmd[report_idx]).write_text(json.dumps({
+            report_target(cmd, _kwargs).write_text(json.dumps({
                 "browser": "chromium-headless",
                 "build_mode": "next-production",
                 "total": len(cases),
@@ -53,7 +60,7 @@ class CaseRunnerTests(unittest.TestCase):
 
     def test_run_group_playwright_rejects_partial_report_with_successful_exit(self):
         def fake_subprocess_run(cmd, **_kwargs):
-            Path(cmd[-1]).write_text(json.dumps({
+            report_target(cmd, _kwargs).write_text(json.dumps({
                 "total": 1, "passed": 1, "failed": 0,
                 "cases": [{"id": "E2E-AUTH-01", "test": "e2e.test_auth", "status": "Passed"}],
             }), encoding="utf-8")
@@ -135,8 +142,8 @@ class CaseRunnerTests(unittest.TestCase):
                     elif "--results-directory" in command:
                         filename = next(arg.split("=", 1)[1] for arg in command if arg.startswith("trx;LogFileName="))
                         (Path(command[-1]) / filename).write_text("<TestRun/>", encoding="utf-8")
-                    elif "--json-report" in command:
-                        Path(command[-1]).write_text('{"cases": [{"id": "CASE-01", "status": "Skipped"}]}', encoding="utf-8")
+                    elif "playwright" in command:
+                        report_target(command, _kwargs).write_text('{"cases": [{"id": "CASE-01", "status": "Skipped"}]}', encoding="utf-8")
                     return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
                 with (
@@ -186,7 +193,7 @@ class CaseRunnerTests(unittest.TestCase):
         for group, payload, returncode in fixtures:
             with self.subTest(group=group, payload=payload, returncode=returncode):
                 def write_invalid_report(command, **_kwargs):
-                    destination = Path(command[-1])
+                    destination = report_target(command, _kwargs)
                     if group == "api":
                         destination /= "api-results.trx"
                     destination.write_bytes(payload)
@@ -212,7 +219,7 @@ class CaseRunnerTests(unittest.TestCase):
         case = {"id": "CASE-01", "runner": "playwright", "selector": "fixture"}
 
         def write_report(command, **_kwargs):
-            Path(command[-1]).write_text('{"cases": [null]}', encoding="utf-8")
+            report_target(command, _kwargs).write_text('{"cases": [null]}', encoding="utf-8")
             return subprocess.CompletedProcess(command, 0)
 
         with (
@@ -244,39 +251,58 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("WEB-PRED-01", run.blocker)
         self.assertIn("WEB-PRED-02", run.blocker)
 
-    def test_run_group_playwright_reads_only_fresh_explicit_report(self):
-        config = json.loads((WORKFLOW.parent / "config/test-groups.json").read_text(encoding="utf-8"))
-        group = config["groups"]["playwright"]
-        records = [{"id": cid, "test": "e2e.fixture", "status": "Passed"} for cid in group["case_ids"]]
-        with tempfile.TemporaryDirectory() as tmpdir:
-            report_path = Path(tmpdir) / "playwright.json"
-            payload = json.dumps({"cases": records})
-            report_path.write_text(payload, encoding="utf-8")
-            group["args"] += ["--json-report", str(report_path)]
+    def test_run_group_playwright_overrides_inherited_report_env_and_requires_fresh_report(self):
+        stale = tempfile.NamedTemporaryFile(suffix=".json", delete=False)
+        stale.write(b'{"cases": []}')
+        stale.close()
+        seen = {}
 
-            def fake_read_json(path):
-                return config if path.name == "test-groups.json" else json.loads(path.read_text(encoding="utf-8"))
+        def crash_without_report(cmd, **kwargs):
+            seen["env"] = kwargs["env"]
+            seen["cmd"] = cmd
+            return subprocess.CompletedProcess(cmd, 0)
 
-            def fresh_run(cmd, **_kwargs):
-                path = Path(cmd[-1])
-                existing = path.stat()
-                path.write_text(payload.replace("e2e.fixture", "e2e.updated"), encoding="utf-8")
-                os.utime(path, ns=(existing.st_atime_ns, existing.st_mtime_ns))
-                self.assertEqual(path.stat().st_mtime_ns, existing.st_mtime_ns)
-                self.assertEqual(path.stat().st_size, existing.st_size)
-                return subprocess.CompletedProcess(cmd, 0)
+        try:
+            with (
+                patch.dict(os.environ, {"PLAYWRIGHT_JSON_REPORT": stale.name}),
+                patch("tcworkflow.runners.executors.subprocess.run", side_effect=crash_without_report),
+                patch("tcworkflow.registry.state.emit_result") as emit,
+            ):
+                self.assertFalse(run_group("playwright"))
+        finally:
+            os.unlink(stale.name)
 
-            def stale_run(cmd, **_kwargs):
-                existing = report_path.stat()
-                os.utime(report_path, ns=(existing.st_atime_ns + 10_000_000_000, existing.st_mtime_ns))
-                return subprocess.CompletedProcess(cmd, 0)
+        self.assertNotEqual(seen["env"]["PLAYWRIGHT_JSON_REPORT"], stale.name)
+        self.assertNotIn("--json-report", seen["cmd"])
+        summary = emit.call_args_list[-1].args[0]
+        self.assertEqual(summary.id, "RUN-playwright")
+        self.assertIn("Playwright JSON report not produced", summary.blocker)
 
-            with patch("tcworkflow.registry.loader.read_json", side_effect=fake_read_json):
-                with patch("tcworkflow.runners.executors.subprocess.run", side_effect=stale_run), patch("tcworkflow.registry.state.emit_result"):
-                    self.assertFalse(run_group("playwright"))
-                with patch("tcworkflow.runners.executors.subprocess.run", side_effect=fresh_run), patch("tcworkflow.registry.state.emit_result") as emit:
-                    self.assertTrue(run_group("playwright"))
-            self.assertEqual({call.args[0].id for call in emit.call_args_list}, set(group["case_ids"]) | {"RUN-playwright"})
+    def test_run_case_playwright_uses_exact_grep_and_isolated_report_dir(self):
+        case = {"id": "E2E-AUTH-01", "runner": "playwright", "selector": "test_register"}
+        calls = []
+
+        def start(command, **kwargs):
+            calls.append((command, kwargs))
+            report_target(command, kwargs).write_text(json.dumps({"cases": [
+                {"id": "E2E-AUTH-01", "test": "test_register", "status": "Passed"},
+            ]}), encoding="utf-8")
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        for fake_os, expected_exec in (("posix", "pnpm"), ("nt", "pnpm.cmd")):
+            with (
+                patch("tcworkflow.registry.loader.load_cases", return_value=[case]),
+                patch("tcworkflow.runners.executors.os", SimpleNamespace(name=fake_os, environ={})),
+                patch("tcworkflow.runners.executors.subprocess.run", side_effect=start),
+                patch("tcworkflow.registry.state.emit_result"),
+            ):
+                self.assertTrue(run_case("E2E-AUTH-01"))
+            command, kwargs = calls[-1]
+            self.assertEqual(command, [expected_exec, "exec", "playwright", "test", "--grep", "@E2E-AUTH-01(?![0-9A-Z-])"])
+            self.assertEqual(Path(kwargs["cwd"]).name, "frontend")
+            report_dir = Path(kwargs["env"]["PLAYWRIGHT_REPORT_DIR"])
+            self.assertEqual(report_dir.parts[-2:], ("playwright-report-case", "E2E-AUTH-01"))
+            self.assertNotIn("|", command[-1].replace("(?!", ""))
 
     def test_run_all_skips_redundant_run_case_for_grouped_dotnet_and_vitest(self):
         cases = [
