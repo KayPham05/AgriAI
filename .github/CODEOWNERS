@@ -1,0 +1,26 @@
+# Code owners for pull requests into main (AGRI-210).
+# Owners must approve changes in the matching paths when the ruleset
+# "Require review from Code Owners" is on. One owner's approval is enough;
+# a PR author cannot approve their own PR, so the other owner approves it.
+# Later matches override earlier ones; the lines below keep every domain
+# explicit so a domain can be handed to someone else by editing one line.
+
+# Default
+*                       @kats205 @KayPham05
+
+# Domains
+/frontend/              @kats205 @KayPham05
+/backend/               @kats205 @KayPham05
+/ai/                    @kats205 @KayPham05
+/tools/                 @kats205 @KayPham05
+/database/              @kats205 @KayPham05
+/experiments/           @kats205 @KayPham05
+
+# Repository control: CI, hooks, agent rules and this file
+/.github/               @kats205 @KayPham05
+/.githooks/             @kats205 @KayPham05
+/.agents/               @kats205 @KayPham05
+/AGENTS.md              @kats205 @KayPham05
+
+# Documentation
+/docs/                  @kats205 @KayPham05
