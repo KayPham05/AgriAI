@@ -68,14 +68,16 @@ for (const [name, fields, vars] of [
   test(`${name}: JSON credentials preserve quotes, backslashes and literal placeholders`, async () => {
     const original = 'Original!\\n"{{userId}}123';
     const changed = 'Changed!\\n"{{userId}}123';
-    const { requests } = await runMock([name], () => ({ status: 400 }), {
-      login_password: original, standaloneCurrentPassword: original, new_password: changed,
+    const { requests } = await runMock([name], request => request.path === '/api/auth/me'
+      ? { status: 200, body: { id: USER, email: 'fixture@example.com' } } : { status: 400 }, {
+      login_email: 'fixture@example.com', login_password: original, standaloneCurrentPassword: original, new_password: changed,
       reset_password: changed, verificationCode: '12345678', ...vars,
     });
-    assert.equal(requests.length, 1);
+    const mutation = requests.filter(request => request.path !== '/api/auth/me');
+    assert.equal(mutation.length, 1);
     for (const field of fields) {
       const expected = field === 'currentPassword' || name.includes('/login') || name.includes('/register') ? original : changed;
-      assert.equal(requests[0].body[field], expected);
+      assert.equal(mutation[0].body[field], expected);
     }
   });
 }
@@ -113,14 +115,14 @@ test('wrong standalone login OTP retains challenge and resumes without registrat
   const target = 'POST /api/auth/two-factor/login (User - After Password Reset)';
   const vars = { standaloneRunId: RUN, standaloneResumeTarget: target,
     userTwoFactorLoginChallengeId: CHALLENGE, userLoginLastStatus: '202',
-    verificationCode: '12345678', auth_token: '', userSessionRunId: '' };
+    verificationCode: '12345678', auth_token: '', userSessionRunId: '', login_email: 'fixture@example.com' };
   const first = await runMock(folderRequests('12 -'), () => ({ status: 400 }), vars);
   failed(first.summary);
   assert.equal(first.environment.get('userTwoFactorLoginChallengeId'), CHALLENGE);
   assert.equal(first.environment.get('standaloneResumeTarget'), target);
   const second = await runMock(folderRequests('12 -'), request => {
     if (request.path === '/api/auth/two-factor/login') return { status: 200,
-      body: { token: 'resumed-token', user: { id: USER, role: 'User' } } };
+      body: { token: 'resumed-token', user: { id: USER, role: 'User', email: 'fixture@example.com' } } };
     if (request.path === '/api/auth/logout') return { status: 204 };
     return { status: 400 };
   }, { ...snapshot(first.environment), verificationCode: '87654321' });
@@ -416,15 +418,135 @@ test('invalid setup challenge is not persisted and cannot advance to verificatio
   const setup = 'POST /api/auth/two-factor/setup';
   const verify = 'POST /api/auth/two-factor/setup/verify';
   const result = await runMock([setup, verify], request => {
+    if (request.path === '/api/auth/me') return { status: 200, body: { id: USER, email: 'fixture@example.com' } };
     if (request.path === '/api/auth/two-factor/setup') {
       return { status: 200, body: { challengeId: 'not-a-guid' } };
     }
     return { status: 204 };
-  }, { userTwoFactorSetupChallengeId: '', standaloneResumeTarget: '', verificationCode: '12345678' });
+  }, { login_email: 'fixture@example.com', userTwoFactorSetupChallengeId: '', standaloneResumeTarget: '', verificationCode: '12345678' });
   failed(result.summary);
   assert.deepEqual(result.requests.map(request => `${request.method} ${request.path}`), [
-    'POST /api/auth/two-factor/setup',
+    'GET /api/auth/me', 'POST /api/auth/two-factor/setup',
   ]);
   assert.equal(result.environment.get('userTwoFactorSetupChallengeId') || '', '');
   assert.equal(result.environment.get('standaloneResumeTarget') || '', '');
 });
+
+test('wrong user login cannot send profile mutation', async () => {
+  const other = '99999999-9999-4999-8999-999999999999';
+  const result = await runMock(['POST /api/auth/login (User)', 'GET /api/auth/me', 'PUT /api/users/profile'], request => {
+    if (request.path === '/api/auth/login') return { status: 200, body: { token: 'wrong', user: { id: other, email: 'other@example.com', role: 'User' } } };
+    if (request.path === '/api/auth/me') return { status: 200, body: { id: other, email: 'other@example.com' } };
+    return { status: 200, body: { fullName: 'changed' } };
+  }, { login_email: 'fixture@example.com' });
+  failed(result.summary);
+  assert.deepEqual(result.requests.map(r => r.path), ['/api/auth/login']);
+});
+
+test('failed guest save preserves owner access and recovery state', async () => {
+  const result = await runMock(['POST /api/predictions/guest/save', 'PUT /api/admin/users/{{targetUserId}}/status'],
+    request => request.path.endsWith('/guest/save') ? { status: 500 } : { status: 200, body: { id: USER, isActive: false } },
+    { guestToken: 'guest', lastAbortedRunId: '' });
+  failed(result.summary);
+  assert.deepEqual(result.requests.map(r => r.path), ['/api/predictions/guest/save']);
+  assert.equal(result.environment.get('ownerResourceCreationUncertainRunId'), RUN);
+});
+
+test('deactivation response lost after commit retains owner cleanup proof for recovery', async () => {
+  const first = await runMock(['PUT /api/admin/users/{{targetUserId}}/status'], () => ({ status: 500 }), {
+    agriculturalProfileRunId: RUN, profileCleanupDoneRunId: RUN,
+    predictionRunId: RUN, predictionCleanupDoneRunId: RUN,
+  });
+  failed(first.summary);
+  assert.equal(JSON.parse(first.environment.get('recoveryOwnerCleaned'))[USER], RUN);
+  const recovery = recoveryServer();
+  recovery.state.active = false;
+  recovery.state.profile = false;
+  recovery.state.prediction = false;
+  const result = await runMock(folderRequests('11 -'), recovery.respond, {
+    ...snapshot(first.environment), lastAbortedRunId: RUN,
+  });
+  assert.equal(result.summary.run.failures.length, 0, failureText(result.summary));
+  assert.equal(result.environment.get('lastAbortedRunId'), '');
+});
+
+test('wrong 2FA identity cannot send profile mutation', async () => {
+  const other = '99999999-9999-4999-8999-999999999999';
+  const result = await runMock(['POST /api/auth/two-factor/login (User)', 'GET /api/auth/me', 'PUT /api/users/profile'],
+    request => request.path === '/api/auth/two-factor/login'
+      ? { status: 200, body: { token: 'wrong', user: { id: other, email: 'other@example.com', role: 'User' } } }
+      : { status: 200, body: {} },
+    { login_email: 'fixture@example.com', userTwoFactorLoginChallengeId: CHALLENGE, userLoginLastStatus: '202',
+      verificationCode: '12345678', auth_token: '', userSessionRunId: '' });
+  failed(result.summary);
+  assert.deepEqual(result.requests.map(r => r.path), ['/api/auth/two-factor/login']);
+});
+
+test('failed me identity check blocks subsequent profile mutation', async () => {
+  const result = await runMock(['GET /api/auth/me', 'PUT /api/users/profile'], request =>
+    request.path === '/api/auth/me' ? { status: 200, body: { id: USER, email: 'other@example.com' } } : { status: 200 },
+    { login_email: 'fixture@example.com' });
+  failed(result.summary);
+  assert.deepEqual(result.requests.map(r => r.path), ['/api/auth/me']);
+});
+
+test('recovery rejects fresh owner token for another user before history deletion', async () => {
+  const server = recoveryServer();
+  const paths = [];
+  let wrongTokenVerified = false;
+  const result = await runMock(folderRequests('11 -'), request => {
+    paths.push(request.path);
+    if (request.path === '/api/auth/login' && request.body.email.startsWith('postman_')) {
+      return { status: 200, body: { token: 'wrong-owner', user: { id: USER, role: 'User' } } };
+    }
+    if (request.path === '/api/auth/me' && request.headers.authorization === 'Bearer wrong-owner') {
+      wrongTokenVerified = true;
+      return { status: 200, body: { id: '99999999-9999-4999-8999-999999999999', email: 'other@example.com' } };
+    }
+    return server.respond(request);
+  }, { lastAbortedRunId: RUN, auth_token: '' });
+  failed(result.summary);
+  assert.equal(wrongTokenVerified, true);
+  assert.equal(paths.includes('/api/predictions'), false);
+  assert.equal(result.environment.get('lastAbortedRunId'), RUN);
+});
+
+test('standalone setup rejects token for different principal', async () => {
+  const result = await runMock(['POST /api/auth/two-factor/setup'], request => {
+    if (request.path === '/api/auth/me') return { status: 200, body: { id: '99999999-9999-4999-8999-999999999999', email: 'other@example.com' } };
+    return { status: 200, body: { challengeId: CHALLENGE } };
+  }, { login_email: 'fixture@example.com' });
+  failed(result.summary);
+  assert.deepEqual(result.requests.map(r => r.path), ['/api/auth/me']);
+});
+
+test('retrying a profile create cannot replace an existing fixture id', async () => {
+  const name = 'Vuon Ca Chua ' + RUN;
+  const first = await runMock(['POST /api/agricultural-profiles'], () => ({
+    status: 201, body: { id: PROFILE, name }
+  }), { profileFixtureName: name });
+  assert.equal(first.summary.run.failures.length, 0, failureText(first.summary));
+  const second = await runMock(['POST /api/agricultural-profiles'], () => ({
+    status: 201, body: { id: '99999999-9999-4999-8999-999999999999', name }
+  }), snapshot(first.environment));
+  failed(second.summary);
+  assert.equal(second.requests.length, 0);
+  assert.equal(second.environment.get('agriculturalProfileId'), PROFILE);
+});
+
+for (const [name, imageId, predictionId] of [
+  ['DELETE /api/admin/images/{{adminImageId}}', 'adminImageId', 'predictionId'],
+  ['DELETE /api/admin/images/{{guestSavedAdminImageId}} (Guest Saved)', 'guestSavedAdminImageId', 'guestSavedPredictionId'],
+]) {
+  test(name + ' refuses an image not readable by the fixture owner', async () => {
+    const variables = { [imageId]: LINK, [predictionId]: PROFILE,
+      predictionRunId: RUN, guestSavedPredictionRunId: RUN, predictionImageId: LINK,
+      guestSavedPredictionImageId: LINK };
+    const result = await runMock([name], request => {
+      if (request.path === '/api/auth/me') return { status: 200, body: { id: USER } };
+      return request.method === 'GET' ? { status: 404 } : { status: 204 };
+    }, variables);
+    failed(result.summary);
+    assert.equal(result.requests.some(request => request.method === 'DELETE'), false);
+  });
+}

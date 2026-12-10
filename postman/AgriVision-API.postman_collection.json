@@ -7,292 +7,292 @@
   },
   "variable": [
     {
-      "value": "http://localhost:5080",
-      "key": "base_url"
+      "key": "base_url",
+      "value": "http://localhost:5080"
     },
     {
-      "value": "false",
-      "key": "enable_r2_tests"
+      "key": "enable_r2_tests",
+      "value": "false"
     },
     {
-      "value": "postman_user@example.com",
-      "key": "login_email"
+      "key": "login_email",
+      "value": "postman_user@example.com"
     },
     {
-      "value": "",
-      "key": "login_password"
+      "key": "login_password",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "new_password"
+      "key": "new_password",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "reset_password"
+      "key": "reset_password",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "standaloneCurrentPassword"
+      "key": "standaloneCurrentPassword",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "standaloneRunId"
+      "key": "standaloneRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "recoveryOwnerCleaned"
+      "key": "recoveryOwnerCleaned",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "recoveryOwnerToken"
+      "key": "recoveryOwnerToken",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "recoveryOwnerId"
+      "key": "recoveryOwnerId",
+      "value": ""
     },
     {
-      "value": "admin@agrivision.ai",
-      "key": "admin_email"
+      "key": "admin_email",
+      "value": "admin@agrivision.ai"
     },
     {
-      "value": "",
-      "key": "admin_password"
+      "key": "admin_password",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "auth_token"
+      "key": "auth_token",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "admin_auth_token"
+      "key": "admin_auth_token",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "fixtureRunId"
+      "key": "fixtureRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "userSessionRunId"
+      "key": "userSessionRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "adminSessionRunId"
+      "key": "adminSessionRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "adminLoginLastStatus"
+      "key": "adminLoginLastStatus",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "userLoginLastStatus"
+      "key": "userLoginLastStatus",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "teardownCompletedRunId"
+      "key": "teardownCompletedRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "cleanupSteps"
+      "key": "cleanupSteps",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "lastAbortedRunId"
+      "key": "lastAbortedRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "userId"
+      "key": "userId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "adminUserId"
+      "key": "adminUserId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "targetUserId"
+      "key": "targetUserId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "targetUserRunId"
+      "key": "targetUserRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "targetUserDeactivatedRunId"
+      "key": "targetUserDeactivatedRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "userUpdatedFullName"
+      "key": "userUpdatedFullName",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "warningMessageMarker"
+      "key": "warningMessageMarker",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "warningSentRunId"
+      "key": "warningSentRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "plantId"
+      "key": "plantId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "plantFixtureName"
+      "key": "plantFixtureName",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "plantUpdatedName"
+      "key": "plantUpdatedName",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "diseaseId"
+      "key": "diseaseId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "diseaseFixtureName"
+      "key": "diseaseFixtureName",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "diseaseUpdatedName"
+      "key": "diseaseUpdatedName",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "plantDiseaseId"
+      "key": "plantDiseaseId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "agriculturalProfileId"
+      "key": "agriculturalProfileId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "agriculturalProfileRunId"
+      "key": "agriculturalProfileRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "ownerResourceCreationUncertainRunId"
+      "key": "ownerResourceCreationUncertainRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "profileCleanupDoneRunId"
+      "key": "profileCleanupDoneRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "profileFixtureName"
+      "key": "profileFixtureName",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "profileUpdatedName"
+      "key": "profileUpdatedName",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "predictionId"
+      "key": "predictionId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "predictionImageId"
+      "key": "predictionImageId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "adminImageId"
+      "key": "adminImageId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "predictionRunId"
+      "key": "predictionRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "predictionCleanupDoneRunId"
+      "key": "predictionCleanupDoneRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "guestSavedPredictionId"
+      "key": "guestSavedPredictionId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "guestSavedPredictionImageId"
+      "key": "guestSavedPredictionImageId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "guestSavedAdminImageId"
+      "key": "guestSavedAdminImageId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "guestSavedPredictionRunId"
+      "key": "guestSavedPredictionRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "guestSavedPredictionCleanupDoneRunId"
+      "key": "guestSavedPredictionCleanupDoneRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "notificationId"
+      "key": "notificationId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "notificationRunId"
+      "key": "notificationRunId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "medicineId"
+      "key": "medicineId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "medicineFixtureName"
+      "key": "medicineFixtureName",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "medicineUpdatedName"
+      "key": "medicineUpdatedName",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "knowledgeDocumentId"
+      "key": "knowledgeDocumentId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "knowledgeDocTitle"
+      "key": "knowledgeDocTitle",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "knowledgeDocUpdatedTitle"
+      "key": "knowledgeDocUpdatedTitle",
+      "value": ""
     },
     {
-      "value": "plants",
-      "key": "catalogKind"
+      "key": "catalogKind",
+      "value": "plants"
     },
     {
-      "value": "",
-      "key": "catalogItemId"
+      "key": "catalogItemId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "userTwoFactorSetupChallengeId"
+      "key": "userTwoFactorSetupChallengeId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "userTwoFactorLoginChallengeId"
+      "key": "userTwoFactorLoginChallengeId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "adminTwoFactorLoginChallengeId"
+      "key": "adminTwoFactorLoginChallengeId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "passwordChangeChallengeId"
+      "key": "passwordChangeChallengeId",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "standaloneResumeTarget"
+      "key": "standaloneResumeTarget",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "verificationCode"
+      "key": "verificationCode",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "guestToken"
+      "key": "guestToken",
+      "value": ""
     },
     {
-      "value": "",
-      "key": "avatarKey"
+      "key": "avatarKey",
+      "value": ""
     }
   ],
   "item": [
@@ -1017,7 +1017,9 @@
                   "if (pm.response.code === 200) {",
                   "  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);",
                   "  pm.test('Login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });",
-                  "  if (hasToken) {",
+                  "  const identityVerified = Boolean(json && json.user && json.user.role === 'User' && json.user.id === pm.variables.get('targetUserId') && json.user.email === pm.variables.get('login_email'));",
+                  "  pm.test('Login identifies the registered fixture user', function () { pm.expect(identityVerified).to.eql(true); });",
+                  "  if (hasToken && identityVerified) {",
                   "    const role = json.user && json.user.role;",
                   "    if (role === 'Admin') {",
                   "      saveVar('admin_auth_token', json.token);",
@@ -1032,6 +1034,7 @@
                   "      if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('GET /api/auth/me'); }",
                   "    }",
                   "  }",
+                  "  if (!hasToken || !identityVerified) { clearVar('auth_token'); clearVar('userSessionRunId'); markRunAborted(); }",
                   "} else if (pm.response.code === 202) {",
                   "  const hasChallenge = Boolean(json && isUsableGuid(json.challengeId));",
                   "  pm.test('Login 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });",
@@ -1164,7 +1167,9 @@
                   "if (pm.response.code === 200) {",
                   "  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);",
                   "  pm.test('User 2FA login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });",
-                  "  if (hasToken) {",
+                  "  const identityVerified = Boolean(json && json.user && json.user.role === 'User' && json.user.id === pm.variables.get('targetUserId') && json.user.email === pm.variables.get('login_email'));",
+                  "  pm.test('2FA identifies the registered fixture user', function () { pm.expect(identityVerified).to.eql(true); });",
+                  "  if (hasToken && identityVerified) {",
                   "    const role = json.user && json.user.role;",
                   "    if (role === 'Admin') {",
                   "      saveVar('admin_auth_token', json.token);",
@@ -1283,7 +1288,9 @@
                   "  const json = safeJson();",
                   "  pm.expect(json && json.id).to.eql(pm.variables.get('userId'));",
                   "  pm.expect(json && json.email).to.eql(pm.variables.get('login_email'));",
-                  "});"
+                  "});",
+                  "const me = safeJson();",
+                  "if (pm.response.code !== 200 || !me || me.id !== pm.variables.get('targetUserId') || me.email !== pm.variables.get('login_email')) { clearVar('auth_token'); clearVar('userSessionRunId'); markRunAborted(); }"
                 ]
               }
             }
@@ -1871,9 +1878,9 @@
               ],
               "query": [
                 {
-                  "value": "false",
-                  "disabled": true,
                   "key": "includeInactive",
+                  "disabled": true,
+                  "value": "false",
                   "description": "Admin only: include soft-deleted/inactive items"
                 }
               ]
@@ -2395,9 +2402,9 @@
               ],
               "query": [
                 {
-                  "value": "false",
-                  "disabled": true,
                   "key": "includeInactive",
+                  "disabled": true,
+                  "value": "false",
                   "description": "Admin only: include soft-deleted/inactive items"
                 }
               ]
@@ -3214,29 +3221,29 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "20",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "20"
                 },
                 {
-                  "value": "{{plantId}}",
+                  "key": "plantId",
                   "disabled": false,
-                  "key": "plantId"
+                  "value": "{{plantId}}"
                 },
                 {
-                  "value": "{{diseaseId}}",
+                  "key": "diseaseId",
                   "disabled": false,
-                  "key": "diseaseId"
+                  "value": "{{diseaseId}}"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -3356,29 +3363,29 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "20",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "20"
                 },
                 {
-                  "value": "{{plantId}}",
+                  "key": "plantId",
                   "disabled": false,
-                  "key": "plantId"
+                  "value": "{{plantId}}"
                 },
                 {
-                  "value": "{{diseaseId}}",
+                  "key": "diseaseId",
                   "disabled": false,
-                  "key": "diseaseId"
+                  "value": "{{diseaseId}}"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -3717,29 +3724,29 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "20",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "20"
                 },
                 {
-                  "value": "{{plantId}}",
+                  "key": "plantId",
                   "disabled": false,
-                  "key": "plantId"
+                  "value": "{{plantId}}"
                 },
                 {
-                  "value": "{{diseaseId}}",
+                  "key": "diseaseId",
                   "disabled": false,
-                  "key": "diseaseId"
+                  "value": "{{diseaseId}}"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -4078,29 +4085,29 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "20",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "20"
                 },
                 {
-                  "value": "{{plantId}}",
+                  "key": "plantId",
                   "disabled": false,
-                  "key": "plantId"
+                  "value": "{{plantId}}"
                 },
                 {
-                  "value": "{{diseaseId}}",
+                  "key": "diseaseId",
                   "disabled": false,
-                  "key": "diseaseId"
+                  "value": "{{diseaseId}}"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -4318,29 +4325,29 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "20",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "20"
                 },
                 {
-                  "value": "{{plantId}}",
+                  "key": "plantId",
                   "disabled": true,
-                  "key": "plantId"
+                  "value": "{{plantId}}"
                 },
                 {
-                  "value": "{{diseaseId}}",
+                  "key": "diseaseId",
                   "disabled": true,
-                  "key": "diseaseId"
+                  "value": "{{diseaseId}}"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -5221,29 +5228,29 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "20",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "20"
                 },
                 {
-                  "value": "{{plantId}}",
+                  "key": "plantId",
                   "disabled": true,
-                  "key": "plantId"
+                  "value": "{{plantId}}"
                 },
                 {
-                  "value": "{{diseaseId}}",
+                  "key": "diseaseId",
                   "disabled": true,
-                  "key": "diseaseId"
+                  "value": "{{diseaseId}}"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -5780,29 +5787,29 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "20",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "20"
                 },
                 {
-                  "value": "{{plantId}}",
+                  "key": "plantId",
                   "disabled": true,
-                  "key": "plantId"
+                  "value": "{{plantId}}"
                 },
                 {
-                  "value": "{{diseaseId}}",
+                  "key": "diseaseId",
                   "disabled": true,
-                  "key": "diseaseId"
+                  "value": "{{diseaseId}}"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -5935,29 +5942,29 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "20",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "20"
                 },
                 {
-                  "value": "{{plantId}}",
+                  "key": "plantId",
                   "disabled": true,
-                  "key": "plantId"
+                  "value": "{{plantId}}"
                 },
                 {
-                  "value": "{{diseaseId}}",
+                  "key": "diseaseId",
                   "disabled": true,
-                  "key": "diseaseId"
+                  "value": "{{diseaseId}}"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -6080,6 +6087,9 @@
                   "}",
                   "if (!String(pm.variables.get('auth_token') || '').trim()) { abortRequest('auth_token is missing (complete User login / 2FA first).'); }",
                   "requireCurrentRun('userSessionRunId', 'complete User login (and 2FA if 202) in the current run before calling User endpoints');",
+                  "const _creationRun = String(pm.variables.get('fixtureRunId') || '').trim();",
+                  "if (!_creationRun || String(pm.variables.get('agriculturalProfileRunId') || '').trim() === _creationRun || String(pm.variables.get('ownerResourceCreationUncertainRunId') || '').trim() === _creationRun) { abortRequest('owner resource already created or its creation is uncertain; recover before retrying.'); }",
+                  "const _creationScope = pm.environment && pm.environment.name ? pm.environment : pm.collectionVariables; _creationScope.set('ownerResourceCreationUncertainRunId', _creationRun);",
                   "// Resolve JSON values before encoding, never substitute raw credentials into JSON text.",
                   "if (pm.request.body && pm.request.body.mode === 'raw') {",
                   "  function resolveJsonValue(value) {",
@@ -6136,6 +6146,7 @@
                   "if (pm.response.code === 201 && profileIdValid && json.name === pm.variables.get('profileFixtureName')) {",
                   "  saveVar('agriculturalProfileId', json.id);",
                   "  saveVar('agriculturalProfileRunId', pm.variables.get('fixtureRunId'));",
+                  "  clearVar('ownerResourceCreationUncertainRunId');",
                   "} else {",
                   "  saveVar('ownerResourceCreationUncertainRunId', pm.variables.get('fixtureRunId'));",
                   "  if (!pm.variables.get('lastAbortedRunId')) saveVar('lastAbortedRunId', pm.variables.get('fixtureRunId'));",
@@ -6802,39 +6813,39 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "10",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "10"
                 },
                 {
-                  "value": "{{agriculturalProfileId}}",
+                  "key": "agriculturalProfileId",
                   "disabled": true,
-                  "key": "agriculturalProfileId"
+                  "value": "{{agriculturalProfileId}}"
                 },
                 {
-                  "value": "{{plantId}}",
+                  "key": "plantId",
                   "disabled": true,
-                  "key": "plantId"
+                  "value": "{{plantId}}"
                 },
                 {
-                  "value": "{{diseaseId}}",
+                  "key": "diseaseId",
                   "disabled": true,
-                  "key": "diseaseId"
+                  "value": "{{diseaseId}}"
                 },
                 {
-                  "value": "2026-01-01",
+                  "key": "fromDate",
                   "disabled": true,
-                  "key": "fromDate"
+                  "value": "2026-01-01"
                 },
                 {
-                  "value": "2026-12-31",
+                  "key": "toDate",
                   "disabled": true,
-                  "key": "toDate"
+                  "value": "2026-12-31"
                 }
               ]
             },
@@ -6929,30 +6940,30 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "10",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "10"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 },
                 {
-                  "value": "User",
-                  "disabled": true,
                   "key": "role",
+                  "disabled": true,
+                  "value": "User",
                   "description": "User or Admin"
                 },
                 {
-                  "value": "true",
+                  "key": "isActive",
                   "disabled": true,
-                  "key": "isActive"
+                  "value": "true"
                 }
               ]
             },
@@ -7128,19 +7139,19 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "10",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "10"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -7347,19 +7358,19 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "10",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "10"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -7448,14 +7459,14 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "20",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "20"
                 }
               ]
             },
@@ -7543,14 +7554,14 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "20",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "20"
                 }
               ]
             },
@@ -7650,19 +7661,19 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "10",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "10"
                 },
                 {
-                  "value": "",
+                  "key": "search",
                   "disabled": true,
-                  "key": "search"
+                  "value": ""
                 }
               ]
             },
@@ -8494,6 +8505,9 @@
                   "if (!String(pm.variables.get('auth_token') || '').trim()) { abortRequest('auth_token is missing (complete User login / 2FA first).'); }",
                   "requireCurrentRun('userSessionRunId', 'complete User login (and 2FA if 202) in the current run before calling User endpoints');",
                   "if (!String(pm.variables.get('guestToken') || '').trim()) { abortRequest('guestToken is missing (run POST /api/predictions (Guest - No Auth) first).'); }",
+                  "const _creationRun = String(pm.variables.get('fixtureRunId') || '').trim();",
+                  "if (!_creationRun || String(pm.variables.get('guestSavedPredictionRunId') || '').trim() === _creationRun || String(pm.variables.get('ownerResourceCreationUncertainRunId') || '').trim() === _creationRun) { abortRequest('owner resource already created or its creation is uncertain; recover before retrying.'); }",
+                  "const _creationScope = pm.environment && pm.environment.name ? pm.environment : pm.collectionVariables; _creationScope.set('ownerResourceCreationUncertainRunId', _creationRun);",
                   "// Resolve JSON values before encoding, never substitute raw credentials into JSON text.",
                   "if (pm.request.body && pm.request.body.mode === 'raw') {",
                   "  function resolveJsonValue(value) {",
@@ -8540,10 +8554,14 @@
                   "if (pm.response.code === 201 && predictionIdValid && predictionImageValid) {",
                   "  saveVar('guestSavedPredictionId', json.id);",
                   "  saveVar('guestSavedPredictionRunId', pm.variables.get('fixtureRunId'));",
+                  "  clearVar('ownerResourceCreationUncertainRunId');",
                   "  if (Array.isArray(json.images) && json.images.length > 0) {",
                   "    saveVar('guestSavedPredictionImageId', json.images[0].id);",
                   "    saveVar('guestSavedAdminImageId', json.images[0].id);",
                   "  }",
+                  "} else {",
+                  "  saveVar('ownerResourceCreationUncertainRunId', pm.variables.get('fixtureRunId'));",
+                  "  markRunAborted();",
                   "}"
                 ]
               }
@@ -8620,7 +8638,10 @@
                   "  }",
                   "}",
                   "if (!String(pm.variables.get('auth_token') || '').trim()) { abortRequest('auth_token is missing (complete User login / 2FA first).'); }",
-                  "requireCurrentRun('userSessionRunId', 'complete User login (and 2FA if 202) in the current run before calling User endpoints');"
+                  "requireCurrentRun('userSessionRunId', 'complete User login (and 2FA if 202) in the current run before calling User endpoints');",
+                  "const _creationRun = String(pm.variables.get('fixtureRunId') || '').trim();",
+                  "if (!_creationRun || String(pm.variables.get('predictionRunId') || '').trim() === _creationRun || String(pm.variables.get('ownerResourceCreationUncertainRunId') || '').trim() === _creationRun) { abortRequest('owner resource already created or its creation is uncertain; recover before retrying.'); }",
+                  "const _creationScope = pm.environment && pm.environment.name ? pm.environment : pm.collectionVariables; _creationScope.set('ownerResourceCreationUncertainRunId', _creationRun);"
                 ]
               }
             },
@@ -8653,6 +8674,7 @@
                   "if (pm.response.code === 201 && predictionIdValid && predictionImageValid) {",
                   "  saveVar('predictionId', json.id);",
                   "  saveVar('predictionRunId', pm.variables.get('fixtureRunId'));",
+                  "  clearVar('ownerResourceCreationUncertainRunId');",
                   "  if (Array.isArray(json.images) && json.images.length > 0) {",
                   "    saveVar('predictionImageId', json.images[0].id);",
                   "    saveVar('adminImageId', json.images[0].id);",
@@ -9274,6 +9296,15 @@
                   "requireGuid('adminImageId', 'create a fixture prediction image via POST /api/predictions in this run');",
                   "requireCurrentRun('predictionRunId', 'adminImageId must belong to a fixture created in this run');",
                   "if (!String(pm.variables.get('warningMessageMarker') || '').trim()) { abortRequest('warningMessageMarker must be set by this run.'); }",
+                  "const ownerToken = String(pm.variables.get('auth_token') || '').trim();",
+                  "const ownerId = requireGuid('targetUserId', 'fixture owner is required');",
+                  "requireCurrentRun('targetUserRunId', 'fixture owner must belong to this run');",
+                  "requireCurrentRun('userSessionRunId', 'fixture owner session must belong to this run');",
+                  "const imagePrediction = requireGuid('predictionId', 'fixture prediction is required');",
+                  "const fixtureImage = requireGuid('adminImageId', 'fixture image is required');",
+                  "if (!ownerToken) { abortRequest('fixture owner token is required'); }",
+                  "const base = String(pm.variables.get('base_url') || '').replace(/\\/+$/, ''); const ownerHeader = { Authorization: 'Bearer ' + ownerToken };",
+                  "pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: ownerHeader }, function (err, response) { let owner = null; try { owner = response && response.json(); } catch (_) {} if (err || !response || response.code !== 200 || !owner || owner.id !== ownerId) { abortRequest('owner identity could not be verified'); return; } pm.sendRequest({ url: base + '/api/predictions/' + imagePrediction + '/images/' + fixtureImage, method: 'GET', header: ownerHeader }, function (imageErr, imageResponse) { if (imageErr || !imageResponse || imageResponse.code !== 200) { abortRequest('image does not belong to the fixture prediction'); } }); });",
                   "// Resolve JSON values before encoding, never substitute raw credentials into JSON text.",
                   "if (pm.request.body && pm.request.body.mode === 'raw') {",
                   "  function resolveJsonValue(value) {",
@@ -9422,7 +9453,16 @@
                   "if (!String(pm.variables.get('admin_auth_token') || '').trim()) { abortRequest('admin_auth_token is missing (complete Admin login / 2FA first).'); }",
                   "requireCurrentRun('adminSessionRunId', 'complete Admin login (and 2FA if 202) in the current run before calling Admin endpoints');",
                   "requireGuid('adminImageId', 'create a fixture prediction image via POST /api/predictions in this run');",
-                  "requireCurrentRun('predictionRunId', 'adminImageId must belong to a fixture created in this run');"
+                  "requireCurrentRun('predictionRunId', 'adminImageId must belong to a fixture created in this run');",
+                  "const ownerToken = String(pm.variables.get('auth_token') || '').trim();",
+                  "const ownerId = requireGuid('targetUserId', 'fixture owner is required');",
+                  "requireCurrentRun('targetUserRunId', 'fixture owner must belong to this run');",
+                  "requireCurrentRun('userSessionRunId', 'fixture owner session must belong to this run');",
+                  "const imagePrediction = requireGuid('predictionId', 'fixture prediction is required');",
+                  "const fixtureImage = requireGuid('adminImageId', 'fixture image is required');",
+                  "if (!ownerToken) { abortRequest('fixture owner token is required'); }",
+                  "const base = String(pm.variables.get('base_url') || '').replace(/\\/+$/, ''); const ownerHeader = { Authorization: 'Bearer ' + ownerToken };",
+                  "pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: ownerHeader }, function (err, response) { let owner = null; try { owner = response && response.json(); } catch (_) {} if (err || !response || response.code !== 200 || !owner || owner.id !== ownerId) { abortRequest('owner identity could not be verified'); return; } pm.sendRequest({ url: base + '/api/predictions/' + imagePrediction + '/images/' + fixtureImage, method: 'GET', header: ownerHeader }, function (imageErr, imageResponse) { if (imageErr || !imageResponse || imageResponse.code !== 200) { abortRequest('image does not belong to the fixture prediction'); } }); });"
                 ]
               }
             },
@@ -9729,7 +9769,16 @@
                   "if (!String(pm.variables.get('admin_auth_token') || '').trim()) { abortRequest('admin_auth_token is missing (complete Admin login / 2FA first).'); }",
                   "requireCurrentRun('adminSessionRunId', 'complete Admin login (and 2FA if 202) in the current run before calling Admin endpoints');",
                   "requireGuid('guestSavedAdminImageId', 'save a guest prediction in this run');",
-                  "requireCurrentRun('guestSavedPredictionRunId', 'guest-saved prediction image must belong to this run');"
+                  "requireCurrentRun('guestSavedPredictionRunId', 'guest-saved prediction image must belong to this run');",
+                  "const ownerToken = String(pm.variables.get('auth_token') || '').trim();",
+                  "const ownerId = requireGuid('targetUserId', 'fixture owner is required');",
+                  "requireCurrentRun('targetUserRunId', 'fixture owner must belong to this run');",
+                  "requireCurrentRun('userSessionRunId', 'fixture owner session must belong to this run');",
+                  "const imagePrediction = requireGuid('guestSavedPredictionId', 'fixture prediction is required');",
+                  "const fixtureImage = requireGuid('guestSavedAdminImageId', 'fixture image is required');",
+                  "if (!ownerToken) { abortRequest('fixture owner token is required'); }",
+                  "const base = String(pm.variables.get('base_url') || '').replace(/\\/+$/, ''); const ownerHeader = { Authorization: 'Bearer ' + ownerToken };",
+                  "pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: ownerHeader }, function (err, response) { let owner = null; try { owner = response && response.json(); } catch (_) {} if (err || !response || response.code !== 200 || !owner || owner.id !== ownerId) { abortRequest('owner identity could not be verified'); return; } pm.sendRequest({ url: base + '/api/predictions/' + imagePrediction + '/images/' + fixtureImage, method: 'GET', header: ownerHeader }, function (imageErr, imageResponse) { if (imageErr || !imageResponse || imageResponse.code !== 200) { abortRequest('image does not belong to the fixture prediction'); } }); });"
                 ]
               }
             },
@@ -11424,6 +11473,7 @@
                   "const _ownerProofRun = String(pm.variables.get('fixtureRunId') || '').trim(); const _ownerProofId = String(pm.variables.get('targetUserId') || '').trim(); const _ownerProofUserRun = String(pm.variables.get('targetUserRunId') || '').trim();",
                   "const _ownerProofRequirements = [['agriculturalProfileRunId', 'profileCleanupDoneRunId'], ['predictionRunId', 'predictionCleanupDoneRunId']];",
                   "if (!_ownerProofRun || !_ownerProofId || _ownerProofUserRun !== _ownerProofRun || _ownerProofRequirements.some(([createdKey, cleanedKey]) => { const created = String(pm.variables.get(createdKey) || '').trim(); return created === _ownerProofRun && String(pm.variables.get(cleanedKey) || '').trim() !== _ownerProofRun; }) || String(pm.variables.get('ownerResourceCreationUncertainRunId') || '').trim() === _ownerProofRun) { abortRequest('owner cleanup proof is incomplete or a profile/history creation result is uncertain; verify owner data in Folder 11 before deactivation.'); }",
+                  "let _proofs = {}; try { _proofs = JSON.parse(pm.variables.get('recoveryOwnerCleaned') || '{}'); } catch (_) { _proofs = {}; } _proofs[_ownerProofId] = _ownerProofRun; const _scope = pm.environment && pm.environment.name ? pm.environment : pm.collectionVariables; _scope.set('recoveryOwnerCleaned', JSON.stringify(_proofs));",
                   "// Resolve JSON values before encoding, never substitute raw credentials into JSON text.",
                   "if (pm.request.body && pm.request.body.mode === 'raw') {",
                   "  function resolveJsonValue(value) {",
@@ -15388,21 +15438,23 @@
                   "      if (error || !response || response.code !== 200 || !body || !body.token || body.user?.id !== item.id) {",
                   "        rejectSweep('owner login/2FA needs manual recovery; account remains active'); return;",
                   "      }",
-                  "      saveVar('recoveryOwnerToken', body.token);",
-                  "      saveVar('recoveryOwnerId', item.id);",
-                  "      asOwner(body.token);",
+                  "      verifyOwnerToken(body.token, true);",
                   "    });",
                   "  }",
                   "  const ownerToken = pm.variables.get('recoveryOwnerId') === item.id ? pm.variables.get('recoveryOwnerToken') :",
                   "    (pm.variables.get('targetUserId') === item.id && pm.variables.get('targetUserRunId') === runId ? pm.variables.get('auth_token') : '');",
+                  "  function verifyOwnerToken(ownerToken, fresh) {",
+                  "    pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
+                  "      if (!fresh && !error && response?.code === 401) { loginOwner(); return; }",
+                  "      let body;",
+                  "      try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
+                  "      if (error || response?.code !== 200 || body?.id !== item.id || body?.email !== item.email) { rejectSweep('owner session identity could not be verified'); return; }",
+                  "      if (fresh) { saveVar('recoveryOwnerToken', ownerToken); saveVar('recoveryOwnerId', item.id); }",
+                  "      asOwner(ownerToken);",
+                  "    });",
+                  "  }",
                   "  if (!ownerToken) { loginOwner(); return; }",
-                  "  pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
-                  "    if (!error && response?.code === 401) { loginOwner(); return; }",
-                  "    let body;",
-                  "    try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
-                  "    if (error || response?.code !== 200 || body?.id !== item.id) { rejectSweep('owner session identity could not be verified'); return; }",
-                  "    asOwner(ownerToken);",
-                  "  });",
+                  "  verifyOwnerToken(ownerToken, false);",
                   "}",
                   "// Embedded by the generator. Read a stable snapshot before any mutation:",
                   "// deleting while traversing offset pages can silently hide later fixtures.",
@@ -15597,14 +15649,14 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "100",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "100"
                 }
               ]
             },
@@ -15775,21 +15827,23 @@
                   "      if (error || !response || response.code !== 200 || !body || !body.token || body.user?.id !== item.id) {",
                   "        rejectSweep('owner login/2FA needs manual recovery; account remains active'); return;",
                   "      }",
-                  "      saveVar('recoveryOwnerToken', body.token);",
-                  "      saveVar('recoveryOwnerId', item.id);",
-                  "      asOwner(body.token);",
+                  "      verifyOwnerToken(body.token, true);",
                   "    });",
                   "  }",
                   "  const ownerToken = pm.variables.get('recoveryOwnerId') === item.id ? pm.variables.get('recoveryOwnerToken') :",
                   "    (pm.variables.get('targetUserId') === item.id && pm.variables.get('targetUserRunId') === runId ? pm.variables.get('auth_token') : '');",
+                  "  function verifyOwnerToken(ownerToken, fresh) {",
+                  "    pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
+                  "      if (!fresh && !error && response?.code === 401) { loginOwner(); return; }",
+                  "      let body;",
+                  "      try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
+                  "      if (error || response?.code !== 200 || body?.id !== item.id || body?.email !== item.email) { rejectSweep('owner session identity could not be verified'); return; }",
+                  "      if (fresh) { saveVar('recoveryOwnerToken', ownerToken); saveVar('recoveryOwnerId', item.id); }",
+                  "      asOwner(ownerToken);",
+                  "    });",
+                  "  }",
                   "  if (!ownerToken) { loginOwner(); return; }",
-                  "  pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
-                  "    if (!error && response?.code === 401) { loginOwner(); return; }",
-                  "    let body;",
-                  "    try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
-                  "    if (error || response?.code !== 200 || body?.id !== item.id) { rejectSweep('owner session identity could not be verified'); return; }",
-                  "    asOwner(ownerToken);",
-                  "  });",
+                  "  verifyOwnerToken(ownerToken, false);",
                   "}",
                   "// Embedded by the generator. Read a stable snapshot before any mutation:",
                   "// deleting while traversing offset pages can silently hide later fixtures.",
@@ -15984,14 +16038,14 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "100",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "100"
                 }
               ]
             },
@@ -16162,21 +16216,23 @@
                   "      if (error || !response || response.code !== 200 || !body || !body.token || body.user?.id !== item.id) {",
                   "        rejectSweep('owner login/2FA needs manual recovery; account remains active'); return;",
                   "      }",
-                  "      saveVar('recoveryOwnerToken', body.token);",
-                  "      saveVar('recoveryOwnerId', item.id);",
-                  "      asOwner(body.token);",
+                  "      verifyOwnerToken(body.token, true);",
                   "    });",
                   "  }",
                   "  const ownerToken = pm.variables.get('recoveryOwnerId') === item.id ? pm.variables.get('recoveryOwnerToken') :",
                   "    (pm.variables.get('targetUserId') === item.id && pm.variables.get('targetUserRunId') === runId ? pm.variables.get('auth_token') : '');",
+                  "  function verifyOwnerToken(ownerToken, fresh) {",
+                  "    pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
+                  "      if (!fresh && !error && response?.code === 401) { loginOwner(); return; }",
+                  "      let body;",
+                  "      try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
+                  "      if (error || response?.code !== 200 || body?.id !== item.id || body?.email !== item.email) { rejectSweep('owner session identity could not be verified'); return; }",
+                  "      if (fresh) { saveVar('recoveryOwnerToken', ownerToken); saveVar('recoveryOwnerId', item.id); }",
+                  "      asOwner(ownerToken);",
+                  "    });",
+                  "  }",
                   "  if (!ownerToken) { loginOwner(); return; }",
-                  "  pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
-                  "    if (!error && response?.code === 401) { loginOwner(); return; }",
-                  "    let body;",
-                  "    try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
-                  "    if (error || response?.code !== 200 || body?.id !== item.id) { rejectSweep('owner session identity could not be verified'); return; }",
-                  "    asOwner(ownerToken);",
-                  "  });",
+                  "  verifyOwnerToken(ownerToken, false);",
                   "}",
                   "// Embedded by the generator. Read a stable snapshot before any mutation:",
                   "// deleting while traversing offset pages can silently hide later fixtures.",
@@ -16371,14 +16427,14 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "100",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "100"
                 }
               ]
             },
@@ -16549,21 +16605,23 @@
                   "      if (error || !response || response.code !== 200 || !body || !body.token || body.user?.id !== item.id) {",
                   "        rejectSweep('owner login/2FA needs manual recovery; account remains active'); return;",
                   "      }",
-                  "      saveVar('recoveryOwnerToken', body.token);",
-                  "      saveVar('recoveryOwnerId', item.id);",
-                  "      asOwner(body.token);",
+                  "      verifyOwnerToken(body.token, true);",
                   "    });",
                   "  }",
                   "  const ownerToken = pm.variables.get('recoveryOwnerId') === item.id ? pm.variables.get('recoveryOwnerToken') :",
                   "    (pm.variables.get('targetUserId') === item.id && pm.variables.get('targetUserRunId') === runId ? pm.variables.get('auth_token') : '');",
+                  "  function verifyOwnerToken(ownerToken, fresh) {",
+                  "    pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
+                  "      if (!fresh && !error && response?.code === 401) { loginOwner(); return; }",
+                  "      let body;",
+                  "      try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
+                  "      if (error || response?.code !== 200 || body?.id !== item.id || body?.email !== item.email) { rejectSweep('owner session identity could not be verified'); return; }",
+                  "      if (fresh) { saveVar('recoveryOwnerToken', ownerToken); saveVar('recoveryOwnerId', item.id); }",
+                  "      asOwner(ownerToken);",
+                  "    });",
+                  "  }",
                   "  if (!ownerToken) { loginOwner(); return; }",
-                  "  pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
-                  "    if (!error && response?.code === 401) { loginOwner(); return; }",
-                  "    let body;",
-                  "    try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
-                  "    if (error || response?.code !== 200 || body?.id !== item.id) { rejectSweep('owner session identity could not be verified'); return; }",
-                  "    asOwner(ownerToken);",
-                  "  });",
+                  "  verifyOwnerToken(ownerToken, false);",
                   "}",
                   "// Embedded by the generator. Read a stable snapshot before any mutation:",
                   "// deleting while traversing offset pages can silently hide later fixtures.",
@@ -16757,9 +16815,9 @@
               ],
               "query": [
                 {
-                  "value": "true",
-                  "disabled": false,
                   "key": "includeInactive",
+                  "disabled": false,
+                  "value": "true",
                   "description": "Admin only: include inactive/soft-deleted items for orphan sweep"
                 }
               ]
@@ -16931,21 +16989,23 @@
                   "      if (error || !response || response.code !== 200 || !body || !body.token || body.user?.id !== item.id) {",
                   "        rejectSweep('owner login/2FA needs manual recovery; account remains active'); return;",
                   "      }",
-                  "      saveVar('recoveryOwnerToken', body.token);",
-                  "      saveVar('recoveryOwnerId', item.id);",
-                  "      asOwner(body.token);",
+                  "      verifyOwnerToken(body.token, true);",
                   "    });",
                   "  }",
                   "  const ownerToken = pm.variables.get('recoveryOwnerId') === item.id ? pm.variables.get('recoveryOwnerToken') :",
                   "    (pm.variables.get('targetUserId') === item.id && pm.variables.get('targetUserRunId') === runId ? pm.variables.get('auth_token') : '');",
+                  "  function verifyOwnerToken(ownerToken, fresh) {",
+                  "    pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
+                  "      if (!fresh && !error && response?.code === 401) { loginOwner(); return; }",
+                  "      let body;",
+                  "      try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
+                  "      if (error || response?.code !== 200 || body?.id !== item.id || body?.email !== item.email) { rejectSweep('owner session identity could not be verified'); return; }",
+                  "      if (fresh) { saveVar('recoveryOwnerToken', ownerToken); saveVar('recoveryOwnerId', item.id); }",
+                  "      asOwner(ownerToken);",
+                  "    });",
+                  "  }",
                   "  if (!ownerToken) { loginOwner(); return; }",
-                  "  pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
-                  "    if (!error && response?.code === 401) { loginOwner(); return; }",
-                  "    let body;",
-                  "    try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
-                  "    if (error || response?.code !== 200 || body?.id !== item.id) { rejectSweep('owner session identity could not be verified'); return; }",
-                  "    asOwner(ownerToken);",
-                  "  });",
+                  "  verifyOwnerToken(ownerToken, false);",
                   "}",
                   "// Embedded by the generator. Read a stable snapshot before any mutation:",
                   "// deleting while traversing offset pages can silently hide later fixtures.",
@@ -17139,9 +17199,9 @@
               ],
               "query": [
                 {
-                  "value": "true",
-                  "disabled": false,
                   "key": "includeInactive",
+                  "disabled": false,
+                  "value": "true",
                   "description": "Admin only: include inactive/soft-deleted items for orphan sweep"
                 }
               ]
@@ -17314,21 +17374,23 @@
                   "      if (error || !response || response.code !== 200 || !body || !body.token || body.user?.id !== item.id) {",
                   "        rejectSweep('owner login/2FA needs manual recovery; account remains active'); return;",
                   "      }",
-                  "      saveVar('recoveryOwnerToken', body.token);",
-                  "      saveVar('recoveryOwnerId', item.id);",
-                  "      asOwner(body.token);",
+                  "      verifyOwnerToken(body.token, true);",
                   "    });",
                   "  }",
                   "  const ownerToken = pm.variables.get('recoveryOwnerId') === item.id ? pm.variables.get('recoveryOwnerToken') :",
                   "    (pm.variables.get('targetUserId') === item.id && pm.variables.get('targetUserRunId') === runId ? pm.variables.get('auth_token') : '');",
+                  "  function verifyOwnerToken(ownerToken, fresh) {",
+                  "    pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
+                  "      if (!fresh && !error && response?.code === 401) { loginOwner(); return; }",
+                  "      let body;",
+                  "      try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
+                  "      if (error || response?.code !== 200 || body?.id !== item.id || body?.email !== item.email) { rejectSweep('owner session identity could not be verified'); return; }",
+                  "      if (fresh) { saveVar('recoveryOwnerToken', ownerToken); saveVar('recoveryOwnerId', item.id); }",
+                  "      asOwner(ownerToken);",
+                  "    });",
+                  "  }",
                   "  if (!ownerToken) { loginOwner(); return; }",
-                  "  pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {",
-                  "    if (!error && response?.code === 401) { loginOwner(); return; }",
-                  "    let body;",
-                  "    try { body = response && response.json(); } catch (_) { /* Fail closed. */ }",
-                  "    if (error || response?.code !== 200 || body?.id !== item.id) { rejectSweep('owner session identity could not be verified'); return; }",
-                  "    asOwner(ownerToken);",
-                  "  });",
+                  "  verifyOwnerToken(ownerToken, false);",
                   "}",
                   "// Embedded by the generator. Read a stable snapshot before any mutation:",
                   "// deleting while traversing offset pages can silently hide later fixtures.",
@@ -17523,14 +17585,14 @@
               ],
               "query": [
                 {
-                  "value": "1",
+                  "key": "pageNumber",
                   "disabled": false,
-                  "key": "pageNumber"
+                  "value": "1"
                 },
                 {
-                  "value": "100",
+                  "key": "pageSize",
                   "disabled": false,
-                  "key": "pageSize"
+                  "value": "100"
                 }
               ]
             },
@@ -17720,7 +17782,8 @@
                   "const _uid = requireGuid('userId', 'logged-in fixture user required');",
                   "const _tid = requireGuid('targetUserId', 'register a dedicated fixture user in this run');",
                   "requireCurrentRun('targetUserRunId', 'account security mutations require a dedicated fixture user created in this run');",
-                  "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest('logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).'); }"
+                  "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest('logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).'); }",
+                  "pm.sendRequest({ url: String(pm.variables.get('base_url') || '').replace(/\\/+$/, '') + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + pm.variables.get('auth_token') } }, function (error, response) { let principal = null; try { principal = response && response.json(); } catch (_) {} if (error || !response || response.code !== 200 || !principal || principal.id !== _tid || principal.email !== pm.variables.get('login_email')) { if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null); abortRequest('authenticated token does not identify the fixture user'); } });"
                 ]
               }
             },
@@ -17779,9 +17842,9 @@
               ],
               "query": [
                 {
-                  "value": "true",
-                  "disabled": false,
                   "key": "enabled",
+                  "disabled": false,
+                  "value": "true",
                   "description": "true to enable 2FA, false to disable 2FA"
                 }
               ]
@@ -17824,6 +17887,7 @@
                   "requireCurrentRun('targetUserRunId', 'account security mutations require a dedicated fixture user created in this run');",
                   "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest('logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).'); }",
                   "requireGuid('userTwoFactorSetupChallengeId', 'call POST /api/auth/two-factor/setup first');",
+                  "pm.sendRequest({ url: String(pm.variables.get('base_url') || '').replace(/\\/+$/, '') + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + pm.variables.get('auth_token') } }, function (error, response) { let principal = null; try { principal = response && response.json(); } catch (_) {} if (error || !response || response.code !== 200 || !principal || principal.id !== _tid || principal.email !== pm.variables.get('login_email')) { if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null); abortRequest('authenticated token does not identify the fixture user'); } });",
                   "// Resolve JSON values before encoding, never substitute raw credentials into JSON text.",
                   "if (pm.request.body && pm.request.body.mode === 'raw') {",
                   "  function resolveJsonValue(value) {",
@@ -17901,9 +17965,9 @@
               ],
               "query": [
                 {
-                  "value": "true",
-                  "disabled": false,
                   "key": "enabled",
+                  "disabled": false,
+                  "value": "true",
                   "description": "true to enable 2FA, false to disable 2FA"
                 }
               ]
@@ -17957,6 +18021,7 @@
                   "requireGuid('userTwoFactorSetupChallengeId', 'call POST /api/auth/two-factor/setup first');",
                   "const _otp = String(pm.variables.get('verificationCode') || '').trim();",
                   "if (!/^[0-9]{8}$/.test(_otp) || _otp === '00000000') { abortRequest('verificationCode must be set to a real 8-digit OTP before verification.'); }",
+                  "pm.sendRequest({ url: String(pm.variables.get('base_url') || '').replace(/\\/+$/, '') + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + pm.variables.get('auth_token') } }, function (error, response) { let principal = null; try { principal = response && response.json(); } catch (_) {} if (error || !response || response.code !== 200 || !principal || principal.id !== _tid || principal.email !== pm.variables.get('login_email')) { if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null); abortRequest('authenticated token does not identify the fixture user'); } });",
                   "// Resolve JSON values before encoding, never substitute raw credentials into JSON text.",
                   "if (pm.request.body && pm.request.body.mode === 'raw') {",
                   "  function resolveJsonValue(value) {",
@@ -18031,9 +18096,9 @@
               ],
               "query": [
                 {
-                  "value": "true",
-                  "disabled": false,
                   "key": "enabled",
+                  "disabled": false,
+                  "value": "true",
                   "description": "true to enable 2FA, false to disable 2FA"
                 }
               ]
@@ -18148,7 +18213,9 @@
                   "if (pm.response.code === 200) {",
                   "  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);",
                   "  pm.test('Login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });",
-                  "  if (hasToken) {",
+                  "  const identityVerified = Boolean(json && json.user && json.user.role === 'User' && json.user.id === pm.variables.get('targetUserId') && json.user.email === pm.variables.get('login_email'));",
+                  "  pm.test('Login identifies the registered fixture user', function () { pm.expect(identityVerified).to.eql(true); });",
+                  "  if (hasToken && identityVerified) {",
                   "    const role = json.user && json.user.role;",
                   "    if (role === 'Admin') {",
                   "      saveVar('admin_auth_token', json.token);",
@@ -18163,6 +18230,7 @@
                   "      if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/users/change-password/code'); }",
                   "    }",
                   "  }",
+                  "  if (!hasToken || !identityVerified) { clearVar('auth_token'); clearVar('userSessionRunId'); markRunAborted(); }",
                   "} else if (pm.response.code === 202) {",
                   "  const hasChallenge = Boolean(json && isUsableGuid(json.challengeId));",
                   "  pm.test('Login 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });",
@@ -18406,7 +18474,9 @@
                   "if (pm.response.code === 200) {",
                   "  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);",
                   "  pm.test('User 2FA login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });",
-                  "  if (hasToken) {",
+                  "  const identityVerified = Boolean(json && json.user && json.user.role === 'User' && json.user.id === pm.variables.get('targetUserId') && json.user.email === pm.variables.get('login_email'));",
+                  "  pm.test('2FA identifies the registered fixture user', function () { pm.expect(identityVerified).to.eql(true); });",
+                  "  if (hasToken && identityVerified) {",
                   "    const role = json.user && json.user.role;",
                   "    if (role === 'Admin') {",
                   "      saveVar('admin_auth_token', json.token);",
@@ -18502,7 +18572,8 @@
                   "const _uid = requireGuid('userId', 'logged-in fixture user required');",
                   "const _tid = requireGuid('targetUserId', 'register a dedicated fixture user in this run');",
                   "requireCurrentRun('targetUserRunId', 'account security mutations require a dedicated fixture user created in this run');",
-                  "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest('logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).'); }"
+                  "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest('logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).'); }",
+                  "pm.sendRequest({ url: String(pm.variables.get('base_url') || '').replace(/\\/+$/, '') + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + pm.variables.get('auth_token') } }, function (error, response) { let principal = null; try { principal = response && response.json(); } catch (_) {} if (error || !response || response.code !== 200 || !principal || principal.id !== _tid || principal.email !== pm.variables.get('login_email')) { if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null); abortRequest('authenticated token does not identify the fixture user'); } });"
                 ]
               }
             },
@@ -18598,6 +18669,7 @@
                   "requireCurrentRun('targetUserRunId', 'account security mutations require a dedicated fixture user created in this run');",
                   "if (_uid.toLowerCase() !== _tid.toLowerCase()) { abortRequest('logged-in userId must match the dedicated fixture targetUserId (refusing to mutate non-fixture account).'); }",
                   "requireGuid('passwordChangeChallengeId', 'call POST /api/users/change-password/code first');",
+                  "pm.sendRequest({ url: String(pm.variables.get('base_url') || '').replace(/\\/+$/, '') + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + pm.variables.get('auth_token') } }, function (error, response) { let principal = null; try { principal = response && response.json(); } catch (_) {} if (error || !response || response.code !== 200 || !principal || principal.id !== _tid || principal.email !== pm.variables.get('login_email')) { if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null); abortRequest('authenticated token does not identify the fixture user'); } });",
                   "// Resolve JSON values before encoding, never substitute raw credentials into JSON text.",
                   "if (pm.request.body && pm.request.body.mode === 'raw') {",
                   "  function resolveJsonValue(value) {",
@@ -18726,6 +18798,7 @@
                   "const _curPwd = String(pm.variables.get('standaloneCurrentPassword') || pm.variables.get('login_password') || '');",
                   "const _newPwd = String(pm.variables.get('new_password') || '');",
                   "if (!_newPwd || _newPwd === _curPwd) { abortRequest('new_password must be non-empty and different from current standalone password.'); }",
+                  "pm.sendRequest({ url: String(pm.variables.get('base_url') || '').replace(/\\/+$/, '') + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + pm.variables.get('auth_token') } }, function (error, response) { let principal = null; try { principal = response && response.json(); } catch (_) {} if (error || !response || response.code !== 200 || !principal || principal.id !== _tid || principal.email !== pm.variables.get('login_email')) { if (pm.execution && typeof pm.execution.setNextRequest === 'function') pm.execution.setNextRequest(null); abortRequest('authenticated token does not identify the fixture user'); } });",
                   "// Resolve JSON values before encoding, never substitute raw credentials into JSON text.",
                   "if (pm.request.body && pm.request.body.mode === 'raw') {",
                   "  function resolveJsonValue(value) {",
@@ -18913,7 +18986,9 @@
                   "if (pm.response.code === 200) {",
                   "  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);",
                   "  pm.test('Login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });",
-                  "  if (hasToken) {",
+                  "  const identityVerified = Boolean(json && json.user && json.user.role === 'User' && json.user.id === pm.variables.get('targetUserId') && json.user.email === pm.variables.get('login_email'));",
+                  "  pm.test('Login identifies the registered fixture user', function () { pm.expect(identityVerified).to.eql(true); });",
+                  "  if (hasToken && identityVerified) {",
                   "    const role = json.user && json.user.role;",
                   "    if (role === 'Admin') {",
                   "      saveVar('admin_auth_token', json.token);",
@@ -18928,6 +19003,7 @@
                   "      if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/auth/forgot-password'); }",
                   "    }",
                   "  }",
+                  "  if (!hasToken || !identityVerified) { clearVar('auth_token'); clearVar('userSessionRunId'); markRunAborted(); }",
                   "} else if (pm.response.code === 202) {",
                   "  const hasChallenge = Boolean(json && isUsableGuid(json.challengeId));",
                   "  pm.test('Login 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });",
@@ -19062,7 +19138,9 @@
                   "if (pm.response.code === 200) {",
                   "  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);",
                   "  pm.test('User 2FA login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });",
-                  "  if (hasToken) {",
+                  "  const identityVerified = Boolean(json && json.user && json.user.role === 'User' && json.user.id === pm.variables.get('targetUserId') && json.user.email === pm.variables.get('login_email'));",
+                  "  pm.test('2FA identifies the registered fixture user', function () { pm.expect(identityVerified).to.eql(true); });",
+                  "  if (hasToken && identityVerified) {",
                   "    const role = json.user && json.user.role;",
                   "    if (role === 'Admin') {",
                   "      saveVar('admin_auth_token', json.token);",
@@ -19530,7 +19608,9 @@
                   "if (pm.response.code === 200) {",
                   "  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);",
                   "  pm.test('Login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });",
-                  "  if (hasToken) {",
+                  "  const identityVerified = Boolean(json && json.user && json.user.role === 'User' && json.user.id === pm.variables.get('targetUserId') && json.user.email === pm.variables.get('login_email'));",
+                  "  pm.test('Login identifies the registered fixture user', function () { pm.expect(identityVerified).to.eql(true); });",
+                  "  if (hasToken && identityVerified) {",
                   "    const role = json.user && json.user.role;",
                   "    if (role === 'Admin') {",
                   "      saveVar('admin_auth_token', json.token);",
@@ -19545,6 +19625,7 @@
                   "      if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/auth/logout (Standalone Scenario User)'); }",
                   "    }",
                   "  }",
+                  "  if (!hasToken || !identityVerified) { clearVar('auth_token'); clearVar('userSessionRunId'); markRunAborted(); }",
                   "} else if (pm.response.code === 202) {",
                   "  const hasChallenge = Boolean(json && isUsableGuid(json.challengeId));",
                   "  pm.test('Login 202 returns challengeId', function () { pm.expect(hasChallenge).to.eql(true); });",
@@ -19679,7 +19760,9 @@
                   "if (pm.response.code === 200) {",
                   "  const hasToken = Boolean(json && typeof json.token === 'string' && json.token.trim().length > 0);",
                   "  pm.test('User 2FA login returns non-empty token', function () { pm.expect(hasToken).to.eql(true); });",
-                  "  if (hasToken) {",
+                  "  const identityVerified = Boolean(json && json.user && json.user.role === 'User' && json.user.id === pm.variables.get('targetUserId') && json.user.email === pm.variables.get('login_email'));",
+                  "  pm.test('2FA identifies the registered fixture user', function () { pm.expect(identityVerified).to.eql(true); });",
+                  "  if (hasToken && identityVerified) {",
                   "    const role = json.user && json.user.role;",
                   "    if (role === 'Admin') {",
                   "      saveVar('admin_auth_token', json.token);",

@@ -146,12 +146,13 @@ test('folder 12 missing setup OTP halts before login, keeps mailbox, and never i
     if (request.path === '/api/auth/register') {
       return { status: 200, body: { token: 'synthetic-user-token', user: { id: USER, email: mailbox, role: 'User' } } };
     }
+    if (request.path === '/api/auth/me') return { status: 200, body: { id: USER, email: mailbox } };
     if (request.path === '/api/auth/two-factor/setup') {
       return { status: 200, body: { challengeId: CHALLENGE } };
     }
     return { status: 500 };
   }, { fixtureRunId: '', login_email: mailbox, verificationCode: '' });
-  assert.deepEqual(trace(requests), ['POST /api/auth/register', 'POST /api/auth/two-factor/setup']);
+  assert.deepEqual(trace(requests), ['POST /api/auth/register', 'GET /api/auth/me', 'POST /api/auth/two-factor/setup']);
   assert.equal(requests[0].body.email, mailbox);
   assert.equal(environment.get('login_email'), mailbox);
   assert.equal(environment.get('userTwoFactorSetupChallengeId'), CHALLENGE);
@@ -228,6 +229,7 @@ test('standalone resumes across exported environments through setup, login, chan
   for (const [index, step] of steps.entries()) {
     let received = 0;
     const { summary, requests, environment } = await runMock(names, request => {
+      if (request.path === '/api/auth/me') return { status: 200, body: { id: USER, email: mailbox } };
       const expected = step.exchanges[received++];
       assert.ok(expected, `Unexpected request in resume run ${index + 1}: ${request.path}`);
       assert.equal(request.method, 'POST');
@@ -239,7 +241,7 @@ test('standalone resumes across exported environments through setup, login, chan
     }, { ...snapshot, verificationCode: step.otp,
       reset_password: step.resetPassword ?? snapshot.reset_password });
     assert.equal(received, step.exchanges.length, `Missing HTTP request in resume run ${index + 1}`);
-    allRequests.push(...requests);
+    allRequests.push(...requests.filter(request => request.path !== '/api/auth/me'));
     if (step.pause) {
       expectFailure(summary, step.pause);
       assert.ok(summary.run.failures.every(f => f.source?.name === step.pause), failureText(summary));

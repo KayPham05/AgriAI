@@ -88,19 +88,21 @@ function cleanOwner(item, done) {
       if (error || !response || response.code !== 200 || !body || !body.token || body.user?.id !== item.id) {
         rejectSweep('owner login/2FA needs manual recovery; account remains active'); return;
       }
-      saveVar('recoveryOwnerToken', body.token);
-      saveVar('recoveryOwnerId', item.id);
-      asOwner(body.token);
+      verifyOwnerToken(body.token, true);
     });
   }
   const ownerToken = pm.variables.get('recoveryOwnerId') === item.id ? pm.variables.get('recoveryOwnerToken') :
     (pm.variables.get('targetUserId') === item.id && pm.variables.get('targetUserRunId') === runId ? pm.variables.get('auth_token') : '');
+  function verifyOwnerToken(ownerToken, fresh) {
+    pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {
+      if (!fresh && !error && response?.code === 401) { loginOwner(); return; }
+      let body;
+      try { body = response && response.json(); } catch (_) { /* Fail closed. */ }
+      if (error || response?.code !== 200 || body?.id !== item.id || body?.email !== item.email) { rejectSweep('owner session identity could not be verified'); return; }
+      if (fresh) { saveVar('recoveryOwnerToken', ownerToken); saveVar('recoveryOwnerId', item.id); }
+      asOwner(ownerToken);
+    });
+  }
   if (!ownerToken) { loginOwner(); return; }
-  pm.sendRequest({ url: base + '/api/auth/me', method: 'GET', header: { Authorization: 'Bearer ' + ownerToken } }, function (error, response) {
-    if (!error && response?.code === 401) { loginOwner(); return; }
-    let body;
-    try { body = response && response.json(); } catch (_) { /* Fail closed. */ }
-    if (error || response?.code !== 200 || body?.id !== item.id) { rejectSweep('owner session identity could not be verified'); return; }
-    asOwner(ownerToken);
-  });
+  verifyOwnerToken(ownerToken, false);
 }

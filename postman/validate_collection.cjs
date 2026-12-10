@@ -585,9 +585,9 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
   // Simulate User login 200 -> jumps past 2FA step to GET /api/auth/me, AND 2FA step auto-skips if entered
   const userLogin = findOne((e) => e.item.name === 'POST /api/auth/login (User)', 'POST /api/auth/login (User)');
   const user200 = runScript(userLogin, 'test', {
-    initialVars: { fixtureRunId: 'run-B' },
+    initialVars: { fixtureRunId: 'run-B', targetUserId: UUID_2, login_email: 'fixture@example.com' },
     statusCode: 200,
-    body: { token: 'user-tok-B', user: { id: UUID_2, role: 'User' } },
+    body: { token: 'user-tok-B', user: { id: UUID_2, role: 'User', email: 'fixture@example.com' } },
   });
   assert.equal(user200.getNextRequest(), 'GET /api/auth/me', 'User login 200 must branch past 2FA directly to GET /api/auth/me');
   assert.equal(user200.envStore.get('userSessionRunId'), 'run-B');
@@ -781,7 +781,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
     });
     assert.ok(collected.testFailures.length > 0, `${reqName} missing token must record test failure`);
     assert.equal(collected.envStore.get(sessionVar), '', `${reqName} missing token must not mark ${sessionVar} active`);
-    assert.equal(collected.wasNextRequestSet(), false, `${reqName} missing token must not call setNextRequest`);
+    if (collected.wasNextRequestSet()) assert.equal(collected.getNextRequest(), null, `${reqName} missing token must halt`);
   }
 
   // Finding #4 [Medium]: 2FA login step distinguishes login failure (401/429) from 202 OTP, AND supports Resume-from-2FA without looping!
@@ -1445,7 +1445,7 @@ for (const name of ['GET /api/admin/users', 'GET /api/admin/medicines', 'GET /ap
       if (req.url.endsWith('/agricultural-profiles')) return cb(null, { code: 200, json: () => [] });
       if (req.url.includes('/predictions?')) return cb(null, { code: 200, json: () => ({ items: [], pageNumber: 1, pageSize: 100, totalCount: 0 }) });
       if (req.url.endsWith('/auth/logout')) return cb(null, { code: 204 });
-      if (req.url.endsWith('/auth/me')) return cb(null, { code: 401 });
+      if (req.url.endsWith('/auth/me')) return req.header.Authorization === 'Bearer owner' ? cb(null, { code: 200, json: () => ({ id: UUID_2, email: 'postman_run-old@example.com' }) }) : cb(null, { code: 401 });
       if (req.method === 'PUT') {
         callOrder.push(`${req.method} ${req.url}`);
         if (req.url.endsWith('/status')) recoveredActive = false;

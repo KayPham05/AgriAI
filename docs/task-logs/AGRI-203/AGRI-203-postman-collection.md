@@ -137,3 +137,13 @@
 - **Changed:** Catalog create steps now persist IDs only after usable-ID and semantic identity checks, and stop dependent PUTs while retaining the recovery marker on failure. Registration now persists the token and user IDs only after matching the requested email, User role, and usable user ID; missing-token failures retain recovery state without jumping. All 2FA/password challenge capture and resend paths now require a usable GUID before saving a challenge or resume target. Removed a duplicate setup assertion from the real recovery runner. Added seven Newman regression cases covering wrong catalog identities, foreign registration responses, missing registration tokens, and malformed setup challenges; unrelated backend changes remain untouched.
 - **Verified:** On HEAD `976e8dd0badf094c13a9a4a585c3e7c559468260`, the new regression cases were red before the fix and green afterward. Full Newman `6.2.3` localhost/mock suite passed **114/114**; generator parity passed (`141` requests / `92` routes), `node postman/validate_collection.cjs` passed, and `git diff --check` passed. Real API/PostgreSQL, R2, SMTP/OTP, Google OAuth and GitHub Actions were not run; CI has no evidence SHA for this working tree.
 - **Remaining:** Review the generated collection and run the real API/PostgreSQL and remote CI checks when credentials and a pushed commit are available. No stage, commit, or push.
+
+### [2026-12-10 10:42 +07:00] Fix identity and recovery failure paths
+- **Changed:** Postman generator, generated collection, validator and regression tests for fixture identity, guest-save uncertainty and deactivation retry.
+- **Verified:** Local Newman mock suite and validator; Unrun: API/PostgreSQL, R2, SMTP, Google OAuth and GitHub Actions on these changes.
+- **Remaining:** Verify real API recovery and review changes before any commit or push.
+
+### [2026-12-10 18:55 +07:00] Review lifecycle and image ownership boundaries
+- **Changed:** Fixture bearer, owner recovery, repeated creation and Admin image guards with regression tests.
+- **Verified:** Validator 141/92, generator parity and Newman localhost mock 124/124. Unrun: real API/PostgreSQL, R2, SMTP, Google and CI for these changes.
+- **Remaining:** Commit and push after final review; inspect remote CI.

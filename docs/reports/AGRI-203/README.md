@@ -1,6 +1,6 @@
 # AGRI-203 - Postman API Collection & CI Integration
 
-- **Status:** In Progress — working tree contains uncommitted fixes for the PR #102 lifecycle findings on HEAD `976e8dd0badf094c13a9a4a585c3e7c559468260`. Generator parity, validator, 114/114 Newman mock regressions, and diff-check pass; real API/PostgreSQL and GitHub Actions verification remain unrun.
+- **Status:** In Progress — lifecycle fixes verified locally with 124 Newman mock tests; real API and CI verification pending.
 - **Branch:** `AGRI-203-postman-api-collection`
 - **Review HEAD:** `976e8dd0badf094c13a9a4a585c3e7c559468260` (working tree changes are not committed)
 - **Pull Request:** https://github.com/KayPham05/AgriAI/pull/102
@@ -81,3 +81,13 @@
 - **Changed:** Committed the scoped Postman rules, lifecycle fixes, generated collection, regression probes, CI diff gate, and evidence updates as `6ac88342d768c3d77658e3a2f73825ef03f27739`; pushed `AGRI-203-postman-api-collection` to `origin`.
 - **Verified:** Push output advanced `d4bdd42` to `6ac8834`; local HEAD and upstream both resolve to `6ac88342d768c3d77658e3a2f73825ef03f27739`. Existing local evidence remains: Newman mock `102/102`, generator parity, validator, and `git diff --check` pass.
 - **Remaining:** GitHub Actions SHA and real API/PostgreSQL evidence remain unrun; the two unrelated backend files remain intentionally uncommitted.
+
+### [2026-12-10 10:42 +07:00] Lifecycle recovery fixes
+
+- User login and 2FA require the fixture identity, Guest save failure retains owner recovery state, and deactivation records owner cleanup proof before the request.
+- Verified locally with Newman mock regression tests and validator; API/PostgreSQL, R2, SMTP and GitHub Actions remain unrun for these changes.
+
+### [2026-12-10 18:55 +07:00] Review and fix lifecycle boundaries
+
+- **Changed:** Verified fixture bearer identity, preserved uncertain owner state, guarded repeated creates, and verified image ownership before Admin writes.
+- **Verified:** Validator 141 requests / 92 routes, generator parity, 124/124 Newman localhost mock tests, and diff check. Real R2, SMTP, Google and API/PostgreSQL are unrun for these changes.

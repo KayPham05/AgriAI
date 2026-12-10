@@ -94,6 +94,8 @@ for (const failImageDelete of [false, true]) {
     const { summary, environment } = await runMock([
       'DELETE /api/users/notifications', ...mediaCleanup, ...folderRequests('10 -'),
     ], request => {
+      if (request.path === '/api/auth/me' && request.headers.authorization === 'Bearer synthetic-user-token') return { status: 200, body: { id: USER } };
+      if (request.method === 'GET' && [`/api/predictions/${PLANT}/images/${LINK}`, `/api/predictions/${DISEASE}/images/${DOCUMENT}`].includes(request.path)) return { status: 200 };
       if (request.path.startsWith('/api/admin/images/') || request.path.startsWith('/api/predictions/') ||
           request.path.startsWith('/api/catalog/')) {
         if (failImageDelete && request.method === 'DELETE' && request.path === `/api/admin/images/${LINK}`) {
