@@ -159,3 +159,9 @@
 - **Changed:** Resolved the CI workflow conflict by keeping the Postman checks and recovery flow alongside the DINOv2-Base KD checkpoint and smoke checks from main.
 - **Verified:** Newman localhost suite 126/126; collection validator 141 requests / 92 routes; generator parity, CI YAML and staged whitespace passed.
 - **Remaining:** Verify the merged revision's GitHub Actions results. Real R2, SMTP and Google OAuth remain outside this run.
+
+### [2026-12-11 07:59 +07:00] Document local Google Sign-In configuration
+
+- **Changed:** Documented the Google web client ID, authorized origin and Compose rebuild/recreate steps in the example environment.
+- **Verified:** Example assignments are unchanged, the Google ID remains blank, and the staged diff passes whitespace checks.
+- **Remaining:** Await verification on the new documentation commit. Runtime acceptance evidence remains scoped to 3cfa7a4.
