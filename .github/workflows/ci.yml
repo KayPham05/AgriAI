@@ -24,6 +24,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Check changed patch whitespace
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$BASE_SHA" = "$HEAD_SHA" ]; then
+            git diff --check HEAD^ HEAD
+          else
+            git diff --check "$BASE_SHA...$HEAD_SHA"
+          fi
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: package.json
@@ -62,8 +72,26 @@ jobs:
   compose-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install Newman
+        run: npm install --global newman@6.2.3
+      - name: Check Newman
+        run: newman --version
+      - name: Check Postman generator parity
+        run: |
+          pwsh -NoProfile -File postman/Build-AgriVision-ApiCollection.ps1 -OutputPath /tmp/generated-postman-collection.json
+          node -e 'const fs=require("node:fs"),a=require("node:assert/strict"); a.deepStrictEqual(JSON.parse(fs.readFileSync("postman/AgriVision-API.postman_collection.json","utf8")), JSON.parse(fs.readFileSync("/tmp/generated-postman-collection.json","utf8"))); console.log("Generator parity OK");'
+      - name: Validate Postman collection and environment
+        run: node postman/validate_collection.cjs
+      - name: Test Postman failure and recovery flows (localhost mock)
+        run: NODE_PATH="$(npm root --global)" node --test postman/tests/*.test.cjs
       - name: Download and verify DINOv2-Base KD checkpoint
         run: bash .github/scripts/download_dinov2_base_kd.sh
       - name: Build containers and verify real AI inference
@@ -96,6 +124,60 @@ jobs:
           python3 -c 'import json,sys; h=json.load(sys.stdin); assert h["status"] == "Healthy" and h["checks"]["database"] == "Healthy", h' < .cache/compose/api-health.json
           curl --fail --silent --show-error --max-time 15 http://127.0.0.1:5080/api/health/deps > .cache/compose/ai-health.json
           python3 -c 'import json,sys; assert json.load(sys.stdin)["checks"]["aiService"] == "Healthy"' < .cache/compose/ai-health.json
+          mkdir -p .cache/postman
+          CI_ADMIN_EMAIL="ci-admin-$(openssl rand -hex 6)@example.com"
+          CI_ADMIN_PASSWORD="CiAdmin!$(openssl rand -hex 8)"
+          CI_USER_PASSWORD="CiUser!$(openssl rand -hex 8)"
+          CI_NEW_PASSWORD="CiNew!$(openssl rand -hex 8)"
+          CI_RESET_PASSWORD="CiReset!$(openssl rand -hex 8)"
+          curl --fail --silent --show-error --max-time 15 \
+            -H "Content-Type: application/json" \
+            -d "{\"fullName\":\"CI Smoke Admin\",\"email\":\"${CI_ADMIN_EMAIL}\",\"password\":\"${CI_ADMIN_PASSWORD}\"}" \
+            http://127.0.0.1:5080/api/auth/register > /dev/null
+          docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
+            psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 \
+            -c "UPDATE users SET role = 'Admin' WHERE email = '${CI_ADMIN_EMAIL}';"
+          newman run postman/AgriVision-API.postman_collection.json \
+            -e postman/AgriVision-Local.postman_environment.json \
+            --folder "00 - Health" \
+            --folder "01 - Auth (Sequential Session Setup)" \
+            --folder "02 - Users (Profile)" \
+            --folder "03 - Catalog Setup & Read" \
+            --folder "04 - Admin Catalog Links, Medicines & Knowledge" \
+            --folder "05 - Knowledge & Medicines (Public)" \
+            --folder "06 - Agricultural Profiles" \
+            --folder "07 - Guest Predictions & History" \
+            --folder "08 - Admin Workspace & User Notifications" \
+            --folder "10 - Cleanup & Teardown" \
+            --env-var base_url=http://127.0.0.1:5080 \
+            --env-var admin_email="$CI_ADMIN_EMAIL" \
+            --env-var admin_password="$CI_ADMIN_PASSWORD" \
+            --env-var login_password="$CI_USER_PASSWORD" \
+            --env-var new_password="$CI_NEW_PASSWORD" \
+            --env-var reset_password="$CI_RESET_PASSWORD" \
+            --iteration-count 2 --delay-request 400 \
+            --reporters cli,junit \
+            --reporter-junit-export .cache/postman/results.xml
+          docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
+            psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A \
+            -c "SELECT (SELECT count(*) FROM plants), (SELECT count(*) FROM diseases), (SELECT count(*) FROM plant_diseases), (SELECT count(*) FROM medicines), (SELECT count(*) FROM agricultural_profiles), (SELECT count(*) FROM predictions), (SELECT count(*) FROM knowledge_documents WHERE is_active OR is_public), (SELECT count(*) FROM users WHERE is_active);" \
+            | tee .cache/postman/db-post-teardown.txt
+          test "$(cat .cache/postman/db-post-teardown.txt)" = "1|10|10|0|0|0|0|1"
+          active_sessions=$(docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A -c "SELECT count(*) FROM user_sessions WHERE revoked_at IS NULL AND expires_at > now();")
+          test "$active_sessions" = "0"
+          # Recover a DB-seeded image-free prediction, then rerun core in the recovered environment.
+          NODE_PATH="$(npm root --global)" \
+            POSTMAN_BASE_URL=http://127.0.0.1:5080 \
+            POSTMAN_ADMIN_EMAIL="$CI_ADMIN_EMAIL" POSTMAN_ADMIN_PASSWORD="$CI_ADMIN_PASSWORD" \
+            POSTMAN_USER_PASSWORD="$CI_USER_PASSWORD" POSTMAN_RECOVERY_SEED_DB=true \
+            node postman/scripts/verify-recovery.cjs | tee .cache/postman/recovery.txt
+          docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
+            psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A \
+            -c "SELECT (SELECT count(*) FROM plants), (SELECT count(*) FROM diseases), (SELECT count(*) FROM plant_diseases), (SELECT count(*) FROM medicines), (SELECT count(*) FROM agricultural_profiles), (SELECT count(*) FROM predictions), (SELECT count(*) FROM knowledge_documents WHERE is_active OR is_public), (SELECT count(*) FROM users WHERE is_active);" \
+            | tee .cache/postman/db-post-recovery.txt
+          test "$(cat .cache/postman/db-post-recovery.txt)" = "1|10|10|0|0|0|0|1"
+          active_sessions=$(docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A -c "SELECT count(*) FROM user_sessions WHERE revoked_at IS NULL AND expires_at > now();")
+          test "$active_sessions" = "0"
           tomato='frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg'
           outside='frontend/src/assets/banner-leaves/rice-leaf-cutout.png'
           curl --fail --silent --show-error --max-time 60 \
@@ -152,11 +234,24 @@ jobs:
           grep -q 'AgriAI' .cache/compose/frontend.html
           curl --fail --silent --show-error --max-time 15 http://127.0.0.1:3000/api/health > .cache/compose/proxy-health.json
           python3 -c 'import json,sys; assert json.load(sys.stdin)["status"] == "Healthy"' < .cache/compose/proxy-health.json
+      - name: Publish Newman test results
+        if: >-
+          ${{ !cancelled() &&
+              hashFiles('.cache/postman/results.xml') != '' &&
+              (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: dorny/test-reporter@v3
+        with:
+          name: Postman API tests
+          path: .cache/postman/results.xml
+          reporter: java-junit
+          fail-on-error: true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: compose-smoke-results
-          path: .cache/compose/
+          path: |
+            .cache/compose/
+            .cache/postman/
           retention-days: 14
 
   python-tests:
