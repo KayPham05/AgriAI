@@ -72,6 +72,7 @@ docs/
 
 - [Báo cáo backend và hướng dẫn tích hợp frontend AGRI-45](reports/AGRI-45/BACKEND_SYSTEM_REPORT_AND_FRONTEND_INTEGRATION_GUIDE.md).
 - [Báo cáo frontend và tích hợp backend AGRI-57](reports/AGRI-57/README.md).
+- [Tổng quan và tài liệu vận hành Mobile AGRI-199](../reactNative/docs/operations.md) · [Báo cáo kỹ thuật AGRI-199](reports/AGRI-199/README.md).
 - [Đối chiếu yêu cầu, source và kiểm thử AGRI-76](reports/AGRI-76/traceability.md).
 - [Kiểm chứng cơ sở dữ liệu AGRI-76](reports/AGRI-76/database_verification.md).
 - [Kiểm tra tài liệu AGRI-76](reports/AGRI-76/verification.md).

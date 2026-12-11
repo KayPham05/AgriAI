@@ -10,7 +10,8 @@ using Microsoft.Extensions.Logging;
 namespace AgriVision.Infrastructure.Services;
 
 public sealed class CatalogImageService(AppDbContext db, IImageStorage storage,
-    IImageUploadJournal journal, ILogger<CatalogImageService> logger) : ICatalogImageService
+    IImageUploadJournal journal, ILogger<CatalogImageService> logger,
+    IDataChangePublisher? dataChanges = null) : ICatalogImageService
 {
     public const int MaxBytes = 5 * 1024 * 1024;
     private sealed record Metadata(string? Key, bool IsActive);
@@ -39,6 +40,7 @@ public sealed class CatalogImageService(AppDbContext db, IImageStorage storage,
             await db.SaveChangesAsync(ct);
             await journal.CompleteAsync(key, ct);
             await transaction.CommitAsync(ct);
+            if (dataChanges is not null) await dataChanges.PublishCatalogChangeAsync();
         }
         finally
         {
@@ -67,6 +69,7 @@ public sealed class CatalogImageService(AppDbContext db, IImageStorage storage,
                 await db.SaveChangesAsync(ct);
             }
             await transaction.CommitAsync(ct);
+            if (previous != null && dataChanges is not null) await dataChanges.PublishCatalogChangeAsync();
         }
         finally
         {

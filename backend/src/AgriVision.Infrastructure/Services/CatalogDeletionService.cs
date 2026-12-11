@@ -10,7 +10,8 @@ using Microsoft.Extensions.Logging;
 namespace AgriVision.Infrastructure.Services;
 
 public sealed class CatalogDeletionService(AppDbContext db, IImageUploadJournal journal,
-    IServiceProvider services, ILogger<CatalogDeletionService> logger) : ICatalogDeletionService
+    IServiceProvider services, ILogger<CatalogDeletionService> logger,
+    IDataChangePublisher? dataChanges = null) : ICatalogDeletionService
 {
     public async Task DeleteAsync(string kind, Guid id, Guid actorId, CancellationToken ct = default)
     {
@@ -65,6 +66,8 @@ public sealed class CatalogDeletionService(AppDbContext db, IImageUploadJournal 
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
+        if (kind != "medicines" && dataChanges is not null)
+            await dataChanges.PublishCatalogChangeAsync();
         if (imageKey == null) return;
         // Resolve storage only for records with photos; text deletion needs no R2 configuration.
         try

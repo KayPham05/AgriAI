@@ -37,3 +37,9 @@ Repository-wide guidance. Explicit user instructions take precedence; report any
 - Commit, push, rewrite history, or perform destructive Git operations only when explicitly requested. Inspect staged paths and diff first; exclude User Story drafts and unrelated work.
 - Branch: `AGRI-XXX-<short-description>`. Commit: `<type>(<optional-scope>): AGRI-XXX <imperative description>` (one logical change per commit, enforced by CI `commitlint`); use the actual branch Jira key.
 - Use Vietnamese for conversation and English for this guide.
+
+## Mobile workspace and branch base
+
+- Mobile base branch is `AGRI-199-initial-mobile-app`, created from main for AGRI-199. Start subsequent mobile task branches from this branch and target mobile integration PRs here unless the user directs otherwise. This mobile-specific instruction overrides the generic main-base/target rule for mobile work.
+- All mobile source, dependencies, assets, config, tests and developer docs belong in `reactNative/`. Mandatory Jira reports/task logs stay in the root documentation locations. Follow `reactNative/AGENTS.md`.
+- Do not switch to or change `main` for routine mobile tasks; preserve dirty work and use a separate worktree when checkout would overwrite it. No commit or push without a user request.

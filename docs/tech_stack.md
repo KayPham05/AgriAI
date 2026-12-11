@@ -7,6 +7,7 @@ Tài liệu này phân biệt công nghệ đã có trong mã nguồn với thà
 | Phần | Công nghệ | Vai trò / trạng thái |
 |---|---|---|
 | Web | Next.js 16.3.6, React 19.2.0, TypeScript, Tailwind CSS 4, pnpm 10.34.5 | Giao diện và proxy API; cấu hình trong `frontend/package.json`. |
+| Mobile | Expo 58, React Native 0.88.1, React 19.3.0, TypeScript, Expo Router, Uniwind, pnpm 10.34.5 | Ứng dụng di động Guest/User (chụp/chọn ảnh, chẩn đoán, lịch sử, hồ sơ, danh mục, đồng bộ realtime SignalR LongPolling); chạy cục bộ qua `reactNative/pnpm.ps1`. |
 | Backend | ASP.NET Core Web API trên .NET 9, Entity Framework Core 9, Npgsql | API nghiệp vụ, truy cập PostgreSQL; cấu hình trong `backend/src/` và `backend/Dockerfile`. |
 | Cơ sở dữ liệu | PostgreSQL 16 | Lưu dữ liệu ứng dụng; dùng trực tiếp `postgres:16-alpine` trong Compose. |
 | AI ngoại tuyến | Python, PyTorch, torchvision, timm; kiến trúc ConvNeXt-Tiny | Mã huấn luyện, đánh giá và CLI inference trong `ai/`; cấu hình dataset v1.4, 59 lớp, chỉ dùng cho thí nghiệm và rollback, tách khỏi catalog dataset trong DB (chỉ còn 10 cặp cà chua từ AGRI-200). Báo cáo AGRI-21 ghi kết quả nội bộ, chưa xác nhận inference qua web. |
@@ -20,4 +21,4 @@ Tài liệu này phân biệt công nghệ đã có trong mã nguồn với thà
 |---|---|---|
 | Staging | Dự kiến Docker Compose trên VPS | Chưa cấu hình CD hoặc Compose staging vì chưa dùng đến; bổ sung khi có nhu cầu triển khai. |
 
-Nguồn cấu hình chính: [`frontend/package.json`](../frontend/package.json), [`backend/Directory.Build.props`](../backend/Directory.Build.props), [`backend/Dockerfile`](../backend/Dockerfile), [`ai/requirements.txt`](../ai/requirements.txt), [`docker-compose.yml`](../docker-compose.yml), [CI workflow](../.github/workflows/ci.yml).
+Nguồn cấu hình chính: [`frontend/package.json`](../frontend/package.json), [`reactNative/package.json`](../reactNative/package.json), [`backend/Directory.Build.props`](../backend/Directory.Build.props), [`backend/Dockerfile`](../backend/Dockerfile), [`ai/requirements.txt`](../ai/requirements.txt), [`docker-compose.yml`](../docker-compose.yml), [CI workflow](../.github/workflows/ci.yml).

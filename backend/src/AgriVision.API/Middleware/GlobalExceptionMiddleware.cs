@@ -1,4 +1,6 @@
 using System.Net;
+using System.Globalization;
+using AgriVision.Application.Common.Interfaces.Authentication;
 using System.Text.Json;
 using AgriVision.Application.Common;
 using AgriVision.Infrastructure.Services;
@@ -43,6 +45,7 @@ public class GlobalExceptionMiddleware
             AiServiceException aiServiceException => aiServiceException.StatusCode,
             ImageStorageException => HttpStatusCode.ServiceUnavailable,
             KeyNotFoundException => HttpStatusCode.NotFound,
+            LoginLockedException => HttpStatusCode.TooManyRequests,
             UnauthorizedAccessException => HttpStatusCode.Unauthorized,
             ArgumentException or InvalidOperationException => HttpStatusCode.BadRequest,
             FluentValidation.ValidationException => HttpStatusCode.BadRequest,
@@ -52,7 +55,13 @@ public class GlobalExceptionMiddleware
         context.Response.StatusCode = (int)statusCode;
 
         object response;
-        if (exception is UnsupportedSpeciesException)
+        if (exception is LoginLockedException locked)
+        {
+            context.Response.Headers.RetryAfter = locked.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+            response = new { StatusCode = (int)statusCode, Message = locked.Message,
+                Code = "LOGIN_LOCKED", RetryAfterSeconds = locked.RetryAfterSeconds };
+        }
+        else if (exception is UnsupportedSpeciesException)
         {
             response = new { StatusCode = (int)statusCode, Message = exception.Message, Code = UnsupportedSpeciesException.Code };
         }
