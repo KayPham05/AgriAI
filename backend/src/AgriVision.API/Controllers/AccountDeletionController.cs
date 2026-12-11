@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using AgriVision.Application.Common.Interfaces.Authentication;
 using AgriVision.Application.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Logging;
 
 namespace AgriVision.API.Controllers;
 
@@ -11,7 +13,9 @@ namespace AgriVision.API.Controllers;
 [Authorize(Roles = "User")]
 [EnableRateLimiting("account-challenges")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AccountDeletionController(IAccountDeletionService deletion) : ControllerBase
+public sealed class AccountDeletionController(
+    IAccountDeletionService deletion,
+    ILogger<AccountDeletionController> logger) : ControllerBase
 {
     [HttpGet]
     public IActionResult Capability() => Ok(new { available = deletion.Enabled, retentionPolicy = "anonymized-history", reauthentication = "email-otp" });
@@ -52,10 +56,13 @@ public sealed class AccountDeletionController(IAccountDeletionService deletion) 
     {
         if (!deletion.Enabled) return Unavailable();
         try { return await operation(); }
-        catch (InvalidOperationException error) when (error.Message.Contains("đợi 30 giây", StringComparison.Ordinal))
+        catch (ChallengeCooldownException)
         { return StatusCode(429, new { message = "Vui lòng đợi trước khi yêu cầu mã mới." }); }
-        catch (Exception) when (!ct.IsCancellationRequested)
-        { return StatusCode(503, new { message = "Chưa thể gửi mã xóa tài khoản. Vui lòng thử lại." }); }
+        catch (Exception error) when (!ct.IsCancellationRequested)
+        {
+            logger.LogError(error, "Account deletion challenge request failed ({ErrorType}).", error.GetType().Name);
+            return StatusCode(503, new { message = "Chưa thể gửi mã xóa tài khoản. Vui lòng thử lại." });
+        }
     }
     private IActionResult Unavailable() => StatusCode(503, new { message = "Chức năng xóa tài khoản chưa khả dụng." });
     private Guid UserId() => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub")!);

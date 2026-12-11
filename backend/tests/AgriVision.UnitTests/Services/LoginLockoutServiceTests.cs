@@ -62,13 +62,44 @@ public class LoginLockoutServiceTests
     }
 
     [Fact]
-    public async Task HighEscalation_DoesNotOverflowTheRepresentableTimestamp()
+    public async Task HighEscalation_CapsLockoutDurationAtOneHour()
     {
         _user.FailedLoginAttempts = 4;
         _user.LoginLockoutLevel = int.MaxValue;
         var action = () => _service.LoginAsync(new LoginRequest(_user.Email, "Wrong!"));
-        (await action.Should().ThrowAsync<LoginLockedException>()).Which.RetryAfterSeconds.Should().BeGreaterThan(300);
-        _user.LoginLockedUntil.Should().BeAfter(_clock.GetUtcNow().UtcDateTime.AddYears(100));
+        (await action.Should().ThrowAsync<LoginLockedException>()).Which.RetryAfterSeconds.Should().Be(3600);
+        _user.LoginLockedUntil.Should().Be(_clock.GetUtcNow().UtcDateTime.AddHours(1));
+    }
+
+    [Fact]
+    public async Task ExpiredLockout_DecaysEscalationAfterTwentyFourHours()
+    {
+        _user.FailedLoginAttempts = 4;
+        _user.LoginLockoutLevel = 4;
+        _user.LoginLockedUntil = _clock.GetUtcNow().UtcDateTime.AddHours(-25);
+
+        var action = () => _service.LoginAsync(new LoginRequest(_user.Email, "Wrong!"));
+        await action.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("Invalid email or password.");
+        _user.FailedLoginAttempts.Should().Be(1);
+        _user.LoginLockoutLevel.Should().Be(0);
+        _user.LoginLockedUntil.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UnknownEmail_LocksAfterFiveFailuresWithSameSchedule()
+    {
+        var unknownEmail = $"missing-{Guid.NewGuid():N}@example.test";
+        _users.Setup(u => u.GetByEmailForUpdateAsync(unknownEmail, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+
+        for (var i = 0; i < 4; i++)
+        {
+            var attempt = () => _service.LoginAsync(new LoginRequest(unknownEmail, "Wrong!"));
+            await attempt.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("Invalid email or password.");
+        }
+
+        var fifth = () => _service.LoginAsync(new LoginRequest(unknownEmail, "Wrong!"));
+        (await fifth.Should().ThrowAsync<LoginLockedException>()).Which.RetryAfterSeconds.Should().Be(300);
     }
 
     [Fact]

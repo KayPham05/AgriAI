@@ -34,7 +34,7 @@ public sealed class EmailTwoFactor(
         var recent = now.AddSeconds(-30);
         if (await database.UserActionTokens.AnyAsync(item => item.UserId == user.Id
                 && item.Purpose == purpose && item.CreatedAt > recent, cancellationToken))
-            throw new InvalidOperationException("Vui lòng đợi 30 giây trước khi yêu cầu mã mới.");
+            throw new ChallengeCooldownException("Vui lòng đợi 30 giây trước khi yêu cầu mã mới.");
 
         var code = RandomNumberGenerator.GetInt32(100_000_000).ToString("D8", CultureInfo.InvariantCulture);
         var challengeId = Guid.NewGuid();
