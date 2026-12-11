@@ -1,8 +1,8 @@
 # AGRI-212 - Fix Google login for existing password accounts
 
 - **Owner:** phamtan606 | **Branch:** `AGRI-212-google-login-existing-account` | **Pull request:** [#121](https://github.com/KayPham05/AgriAI/pull/121)
-- **Report:** [README.md](../../reports/AGRI-212/README.md) | **Status:** Ready for PR
-- **Next / Blocker:** Wait for PR #121 checks to finish and backend review approval from `@kats205` before merging to `main`.
+- **Report:** [README.md](../../reports/AGRI-212/README.md) | **Status:** In Review
+- **Next / Blocker:** Await fresh CI checks and `@kats205` re-review approval on PR #121 before merging to `main`.
 
 ---
 
@@ -17,3 +17,8 @@
 - **Changed:** `docs/task-logs/AGRI-212/AGRI-212-google-login-existing-account.md` - recorded PR #121 link in the status header and appended this follow-up entry to trigger a fresh `synchronize` run after the `bug` label is already attached.
 - **Verified:** Prior PR #121 checks on `92ae067` passed `CI` (`ci-gate`, run `48711104556`), `Testcase workflow` (`testcase-gate`, run `48711104550`), and `Bug fix PR` (`bug-fix-pr`, run `48711107049`); fresh checks triggered on this commit.
 - **Remaining:** Await fresh PR #121 checks and `@kats205` review approval, then merge to `main`.
+
+### [2026-12-11 15:40 +07:00] Address PR #121 security review findings from @kats205
+- **Changed:** `backend/src/AgriVision.Infrastructure/Authentication/GoogleAccountLogin.cs`, `backend/tests/AgriVision.IntegrationTests/Services/GoogleAccountLoginTests.cs`, `docs/reports/AGRI-212/README.md` - restricted linking to `Role == User`, cleared `PasswordHash` + revoked active sessions + consumed pending action tokens atomically when `EmailVerifiedAt` is null, added best-effort "Đã liên kết tài khoản Google" email notification, and expanded integration regression coverage to 6 cases.
+- **Verified:** `dotnet build backend/AgriVision.sln` (0 warnings, 0 errors), `AgriVision.UnitTests` (287/287 passed), `git diff --check` (0 issues); Unrun/Blocked: `AgriVision.ApiTests` & `AgriVision.IntegrationTests` (Docker daemon unavailable locally; delegated to GitHub Actions CI).
+- **Remaining:** Push to `origin/AGRI-212-google-login-existing-account`, await green CI and `@kats205` approval, then merge to `main`.
