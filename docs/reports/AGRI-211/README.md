@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-211-playwright-report-e2e` | **Pull request:** pending
 - **Jira:** [AGRI-211](https://phamtan.atlassian.net/browse/AGRI-211) | **Task log:** [AGRI-211-playwright-report.md](../../task-logs/AGRI-211/AGRI-211-playwright-report.md)
-- **Status:** In Progress — 40 ca `E2E-*` đã chuyển sang Playwright Test (TypeScript), pass 40/40; chờ review, commit và CI thực tế.
+- **Status:** In Progress — Playwright migration and command guides updated; CI for the latest documentation changes is pending.
 - **Design / Plan:** [playwright_node_migration_design.md](playwright_node_migration_design.md) | [plan](../../plans/AGRI-211-playwright-node-migration-plan.md)
 
 | Hạng mục | Thực hiện | Nguồn |

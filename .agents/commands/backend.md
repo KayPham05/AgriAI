@@ -40,6 +40,13 @@ dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-re
 dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-restore --filter "ApiCase=<key>"
 ~~~
 
+For an exact API contract case, use its trait value, or use the registered ID when you need testcase evidence:
+
+~~~powershell
+dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-restore --filter 'ApiCase=health.dependencies.http_failure'
+python tools/testcase-workflow/workflow.py run-case API-HEALTH-05
+~~~
+
 Or run all three ordinary suites with TRX output:
 
 ~~~powershell

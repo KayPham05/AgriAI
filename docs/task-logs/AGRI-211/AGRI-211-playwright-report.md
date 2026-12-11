@@ -27,3 +27,9 @@
 - **Changed:** `fixtures.ts` (quay và đính kèm video cho context tạo bằng `newContext`), `executors.py` + `playwright.config.ts` (thư mục artifact và HTML riêng cho `run-case`, ghim `PLAYWRIGHT_HTML_OPEN=never`), `agrivision-json-reporter.ts` (hỗ trợ `--repeat-each`, lượt thiếu/skip không bao giờ thành `Passed`), `start-standalone.mjs` (auto-start copy `.next/static` và `public`), khôi phục giới hạn 1.000 dòng cho `config/cases/*.json` cùng hai test guard (về đúng `origin/main`), giữ nguyên mục lịch sử `run_suite.py` trong `production_test_automation_guide.md`.
 - **Verified:** `playwright test` 40/40 (cổng 3100); auto-start + `--repeat-each=2` 4/4 và JSON đúng; video `.webm` giữ khi fail và xoá khi pass; unittest `tools/testcase-workflow` 195/195; Vitest `tests/tooling` 26/26; typecheck và Biome lint sạch. Codex review lượt 2 không chạy được (hết hạn mức), thay bằng Claude `/code-review high`: 1 phát hiện đã sửa, 1 nit về timeout nhóm 420s chưa xử lý.
 - **Remaining:** Theo dõi CI của PR #116; kiểm tra thời gian job `playwright-contract` so với `timeout_seconds` 420; chờ duyệt design spec.
+
+### [2026-12-11 08:05 +07:00] Document full and targeted test commands
+
+- **Changed:** Added commands for full suites, testcase selection, Playwright UI and headed execution.
+- **Verified:** Playwright lists 40 tests and the targeted browser case passed; targeted Vitest and Python tests passed; run-all CLI help and whitespace checks passed.
+- **Remaining:** Full suites and GitHub Actions were not run for this documentation change. The local .NET test listing did not complete.

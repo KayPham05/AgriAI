@@ -29,16 +29,55 @@ pnpm --dir frontend exec vitest run tests/unit/<path>.test.ts -t "<test name>"
 pnpm --dir frontend exec vitest run tests/integration/<path>.test.tsx -t "<test name>"
 ~~~
 
-Playwright E2E (`@playwright/test`, requires Next.js running at `http://127.0.0.1:3000`, or set `$env:PLAYWRIGHT_AUTO_START = "1"` after `build` to auto-start `.next/standalone/server.js`):
+For example, run only the catalog normalization test:
 
 ~~~powershell
-pnpm --dir frontend exec playwright install chromium   # first-time browser setup
-pnpm --dir frontend test:e2e
-pnpm --dir frontend test:e2e:ui
-pnpm --dir frontend test:e2e:headed
-pnpm --dir frontend test:e2e:report
-pnpm --dir frontend exec playwright test tests/e2e/auth.spec.ts --grep "@E2E-AUTH-01"
+pnpm --dir frontend exec vitest run tests/unit/catalogText.test.ts -t "normalizes spacing"
 ~~~
+
+## Playwright E2E
+
+Start Next.js first. The default base URL is `http://127.0.0.1:3000`. If you use a different isolated server, set `$env:E2E_BASE_URL` in the same PowerShell session to match it. Install Chromium once with `pnpm --dir frontend exec playwright install chromium`.
+
+~~~powershell
+# Run the entire suite headless.
+pnpm --dir frontend test:e2e
+
+# List the matching case without executing it.
+pnpm --dir frontend exec playwright test tests/e2e/auth.spec.ts --grep '@E2E-AUTH-01(?![0-9A-Z-])' --list
+
+# Run one registered case and record local testcase evidence.
+python tools/testcase-workflow/workflow.py run-case E2E-AUTH-01
+
+# Open the interactive Playwright runner with the case selected by its tag.
+pnpm --dir frontend test:e2e:ui --grep '@E2E-AUTH-01(?![0-9A-Z-])'
+
+# Run that case immediately in a visible Chromium window.
+pnpm --dir frontend test:e2e:headed --grep '@E2E-AUTH-01(?![0-9A-Z-])'
+
+# Open the HTML report from the last default Playwright run.
+pnpm --dir frontend test:e2e:report
+~~~
+
+The registry runner writes the HTML report for a single Playwright case under `.cache/playwright-report-case/<case-id>`. Open the example with:
+
+~~~powershell
+pnpm --dir frontend exec playwright show-report ../.cache/playwright-report-case/E2E-AUTH-01
+~~~
+
+To let Playwright start a production build automatically instead of starting Next.js yourself:
+
+~~~powershell
+pnpm --dir frontend build
+$env:PLAYWRIGHT_AUTO_START = "1"
+try {
+    pnpm --dir frontend test:e2e:ui
+} finally {
+    Remove-Item Env:PLAYWRIGHT_AUTO_START
+}
+~~~
+
+The startup helper copies static assets into the standalone build. Playwright can reuse a server already running at the configured base URL. Use the Docker guide for real-system UI checks. The automated Playwright suite uses API stubs.
 
 Choose the relevant suites or all tests; there is no need to repeat all suites. Lint uses Biome; typecheck is a separate `corepack pnpm --dir frontend typecheck` command. Branch coverage target is 80%, current CI floor is 60%. Tests/mocks do not establish real web-to-model inference.
 
