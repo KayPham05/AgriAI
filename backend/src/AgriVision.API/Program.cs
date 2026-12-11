@@ -33,6 +33,7 @@ builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddControllers(options => options.Filters.Add<RequestValidationFilter>());
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<ISessionNoticePublisher, SessionNoticePublisher>();
+builder.Services.AddSingleton<IDataChangePublisher, DataChangePublisher>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

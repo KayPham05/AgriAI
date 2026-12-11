@@ -11,7 +11,10 @@ namespace AgriVision.API.Hubs;
 public sealed class SessionEventsHub(AppDbContext db) : Hub
 {
     public const string NoticeEvent = "SessionRevoked";
+    public const string DataChangedEvent = "DataChanged";
     public static string SessionGroup(Guid sessionId) => $"session:{sessionId:D}";
+    public static string UserGroup(Guid userId) => $"user:{userId:D}";
+    public const string CatalogGroup = "catalog";
 
     public override async Task OnConnectedAsync()
     {
@@ -24,6 +27,8 @@ public sealed class SessionEventsHub(AppDbContext db) : Hub
 
         // Session-scoped groups keep a new login from receiving an old session's logout.
         await Groups.AddToGroupAsync(Context.ConnectionId, SessionGroup(sessionId), Context.ConnectionAborted);
+        await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(userId), Context.ConnectionAborted);
+        await Groups.AddToGroupAsync(Context.ConnectionId, CatalogGroup, Context.ConnectionAborted);
         // Recheck after joining so a revocation between JWT validation and group join is not missed.
         var session = await db.UserSessions.AsNoTracking().Include(s => s.User)
             .SingleOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, Context.ConnectionAborted);
