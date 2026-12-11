@@ -51,10 +51,11 @@ it('restores visibility and explains a failed delete', async () => {
   expect(screen.getByText(/Chưa thể xóa kết quả/)).toBeVisible();
 });
 
-it('cancels a pending request when its signed-in owner unmounts', async () => {
-  const request = jest.fn();
+it('flushes a pending delete immediately when its signed-in owner unmounts', async () => {
+  const request = jest.fn().mockResolvedValue({ kind: 'ok' });
   const view = await start(request);
   await view.unmount();
+  expect(request).toHaveBeenCalledTimes(1);
   await act(() => { jest.advanceTimersByTime(6000); });
-  expect(request).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledTimes(1);
 });

@@ -113,7 +113,51 @@ describe('signalrLongPolling', () => {
     expect(scopes).toEqual(['notifications']);
   });
 
-  it('stops without reconnecting on 401 unauthorized', async () => {
+  it('reconnects immediately with a refreshed token after 401 unauthorized', async () => {
+    const controller = new AbortController();
+    let currentToken = 'expired-jwt';
+    const scopes: string[] = [];
+    const onUnauthorized = jest.fn(() => {
+      currentToken = 'fresh-jwt';
+    });
+
+    const request = jest.fn(async (url: string, init: RequestInit) => {
+      const headers = init.headers as Record<string, string> | undefined;
+      if (headers?.Authorization === 'Bearer expired-jwt') {
+        return { status: 401, text: async () => '' };
+      }
+      if (url.endsWith('/negotiate?negotiateVersion=1')) {
+        return { status: 200, text: async () => JSON.stringify({ connectionToken: 'tok-fresh' }) };
+      }
+      if (init.method === 'POST') return { status: 200, text: async () => '{}\x1e' };
+      if (init.method === 'GET') {
+        controller.abort();
+        return {
+          status: 200,
+          text: async () => `${JSON.stringify({ type: 1, target: 'DataChanged', arguments: [{ scope: 'predictions' }] })}\x1e`,
+        };
+      }
+      return { status: 200, text: async () => '' };
+    });
+
+    await runSignalRLongPolling({
+      apiOrigin: 'https://api.example.test',
+      readToken: async () => currentToken,
+      request,
+      signal: controller.signal,
+      onDataChanged: (scope) => scopes.push(scope),
+      onUnauthorized,
+      delay: async () => {},
+    });
+
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(5);
+    expect(request.mock.calls[1]?.[1]).toMatchObject({
+      headers: expect.objectContaining({ Authorization: 'Bearer fresh-jwt' }),
+    });
+  });
+
+  it('stops after bounded retries when 401 persists with an unchanged token', async () => {
     const controller = new AbortController();
     const onUnauthorized = jest.fn();
     const request = jest.fn(async () => ({ status: 401, text: async () => '' }));
@@ -128,7 +172,7 @@ describe('signalrLongPolling', () => {
       delay: async () => {},
     });
 
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(onUnauthorized).toHaveBeenCalledTimes(3);
+    expect(request).toHaveBeenCalledTimes(3);
   });
 });

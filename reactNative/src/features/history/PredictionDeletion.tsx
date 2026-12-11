@@ -22,7 +22,11 @@ export function PredictionDeletionProvider({ children }: { children: ReactNode }
   const [entries, setEntries] = useState<Entry[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
   const [jobs] = useState(() => new Map<string, {
-    expires: number; controller: AbortController; timer: ReturnType<typeof setTimeout>;
+    expires: number;
+    controller: AbortController;
+    timer: ReturnType<typeof setTimeout>;
+    request: Request;
+    phase: 'pending' | 'sending';
   }>());
   const mounted = useRef(true);
   useEffect(() => {
@@ -31,7 +35,11 @@ export function PredictionDeletionProvider({ children }: { children: ReactNode }
       mounted.current = false;
       for (const job of jobs.values()) {
         clearTimeout(job.timer);
-        job.controller.abort();
+        if (job.phase === 'pending') {
+          job.phase = 'sending';
+          // Flush confirmed deletions before the signed-in owner scope unmounts (e.g. sign-out).
+          void job.request(new AbortController().signal).catch(() => {});
+        }
       }
       jobs.clear();
     };
@@ -50,6 +58,8 @@ export function PredictionDeletionProvider({ children }: { children: ReactNode }
     const expires = Date.now() + UNDO_DURATION_MS;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
+      const currentJob = jobs.get(id);
+      if (currentJob) currentJob.phase = 'sending';
       setEntries(current => current.map(entry => entry.id === id ? { ...entry, phase: 'sending' } : entry));
       let deleted = false;
       try {
@@ -67,7 +77,7 @@ export function PredictionDeletionProvider({ children }: { children: ReactNode }
         setFailure('Chưa thể xóa kết quả. Bạn có thể mở lại kết quả để thử lại.');
       }
     }, UNDO_DURATION_MS);
-    jobs.set(id, { timer, controller, expires });
+    jobs.set(id, { timer, controller, expires, request, phase: 'pending' });
     setEntries(current => [...current, { id, expires, phase: 'pending' }]);
   }
 

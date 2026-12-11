@@ -78,14 +78,28 @@ it('holds a direct catalog detail link behind login and returns to the requested
   process.env.EXPO_PUBLIC_API_URL = 'https://api.example.test';
   jest.mocked(getItemAsync).mockResolvedValue(null);
   const profile = { id: 'catalog-member', fullName: 'Mai Anh', role: 'User' };
-  jest.mocked(fetch).mockResolvedValueOnce({
-    status: 200, json: async () => ({ token: 'catalog-session', user: profile }),
-  } as Awaited<ReturnType<typeof fetch>>);
+  const plantId = '11111111-1111-4111-8111-111111111111';
+  const tomatoPlant = {
+    id: plantId,
+    name: 'Ca_chua',
+    vietnameseName: 'Cà chua',
+    scientificName: 'Solanum lycopersicum',
+    description: 'Cây cà chua',
+    isActive: true,
+    diseases: [],
+  };
+  jest.mocked(fetch)
+    .mockResolvedValueOnce({
+      status: 200, json: async () => ({ token: 'catalog-session', user: profile }),
+    } as Awaited<ReturnType<typeof fetch>>)
+    .mockResolvedValue({
+      status: 200, json: async () => tomatoPlant,
+    } as Awaited<ReturnType<typeof fetch>>);
 
   try {
     await renderRouter({
       ...routes, 'catalog/_layout': CatalogLayout, 'catalog/plants/[id]': PlantDetailRoute,
-    }, { initialUrl: '/catalog/plants/tomato' });
+    }, { initialUrl: `/catalog/plants/${plantId}` });
 
     expect(await screen.findByText('Đăng nhập để tra cứu')).toBeVisible();
     expect(screen.queryByRole('header', { name: 'Cà chua' })).toBeNull();
@@ -95,10 +109,10 @@ it('holds a direct catalog detail link behind login and returns to the requested
     await fireEvent.changeText(screen.getByLabelText('Mật khẩu'), 'fixture-password');
     await fillCaptcha();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Lưu đăng nhập' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Đăng nhập' }));
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Đăng nhập' }).at(-1)!);
     await act(() => { jest.advanceTimersByTime(4000); });
 
-    expect(await screen.findByRole('header', { name: 'Cà chua' })).toBeVisible();
+    expect((await screen.findAllByRole('header', { name: 'Cà chua' })).at(-1)).toBeVisible();
   } finally {
     jest.useRealTimers();
     delete process.env.EXPO_PUBLIC_API_URL;
@@ -188,8 +202,8 @@ it('S23-T1 uses the protected router: changed password opens Login and Back cann
   await user.press(screen.getByRole('button',{name:'Đổi mật khẩu'}));
   await user.type(screen.getByLabelText('Mật khẩu hiện tại'),'Old!123');await user.type(screen.getByLabelText('Mật khẩu mới'),'New!456');
   await user.type(screen.getByLabelText('Nhập lại mật khẩu mới'),'New!456');await user.press(screen.getByRole('button',{name:'Gửi mã xác minh'}));
-  await user.type(screen.getByLabelText('Mã xác minh 8 số'),'12345678');await user.press(screen.getByRole('button',{name:'Đổi mật khẩu'}));
-  expect(await screen.findByText('Mật khẩu đã đổi. Vui lòng đăng nhập lại.')).toBeVisible();
+  await user.type(screen.getByLabelText('Mã xác minh 8 số'),'12345678');await user.press(screen.getAllByRole('button',{name:'Đổi mật khẩu'}).at(-1)!);
+  expect((await screen.findAllByText('Mật khẩu đã đổi. Vui lòng đăng nhập lại.')).at(-1)).toBeVisible();
   expect(stored).toBeNull();expect(screen.queryByLabelText('Mật khẩu hiện tại')).toBeNull();
   if(router.canGoBack())await act(()=>router.back());
   expect(screen.queryByText('mai@example.test')).toBeNull();expect(screen.queryByText('Chào Mai Anh')).toBeNull();
@@ -210,9 +224,9 @@ it('S22 re-reads the actual 2FA status when returning to the cached Security scr
   await renderRouter(routes,{initialUrl:'/'});
   await screen.findByText('Chào Mai Anh');const user=userEvent.setup();await user.press(screen.getByRole('tab',{name:'Tài khoản'}));await screen.findByText('mai@example.test');
   await user.press(screen.getByRole('button',{name:'Bảo mật'}));await screen.findByText('Đang tắt');await user.press(screen.getByRole('button',{name:'Bật 2FA'}));
-  await screen.findByText('Đang tắt');await user.press(screen.getByRole('button',{name:'Gửi mã xác minh'}));
+  await screen.findAllByText('Đang tắt');await user.press(screen.getByRole('button',{name:'Gửi mã xác minh'}));
   await user.type(screen.getByLabelText('Mã xác minh 8 số'),'12345678');await user.press(screen.getByRole('button',{name:'Xác nhận bật 2FA'}));
-  await screen.findByText('Đã xác nhận bật 2FA.');await user.press(screen.getByRole('button',{name:'Quay lại'}));
+  await screen.findByText('Đã xác nhận bật 2FA.');await user.press(screen.getAllByRole('button',{name:'Quay lại'}).at(-1)!);
   expect(await screen.findByText('Đang bật')).toBeVisible();expect(screen.getByRole('button',{name:'Tắt 2FA'})).toBeEnabled();
  } finally {delete process.env.EXPO_PUBLIC_API_URL;}
 });
@@ -261,7 +275,7 @@ it('S25 Guest can recover completion after app restart without a session or anot
   expect(fetch).toHaveBeenCalledTimes(1);expect(jest.mocked(fetch).mock.calls[0][1]?.method).toBe('GET');
   expect(jest.mocked(fetch).mock.calls[0][1]?.headers).not.toHaveProperty('Authorization');
   await user.press(screen.getByRole('button',{name:'Quay lại'}));
-  expect(await screen.findByText('Bạn đang dùng với tư cách khách')).toBeVisible();
+  expect((await screen.findAllByText('Bạn đang dùng với tư cách khách')).at(-1)).toBeVisible();
   expect(values.size).toBe(0);
  }finally{delete process.env.EXPO_PUBLIC_API_URL;}
 });

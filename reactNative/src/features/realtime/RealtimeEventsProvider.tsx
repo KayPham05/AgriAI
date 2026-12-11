@@ -2,6 +2,7 @@ import { fetch } from 'expo/fetch';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { restoreSession } from '@/features/auth/restoreSession';
 import { useStartupSession } from '@/features/auth/StartupSession';
 import { runSignalRLongPolling, type RealtimeScope } from '@/lib/realtime/signalrLongPolling';
 import { sessionToken } from '@/lib/storage/sessionToken';
@@ -77,6 +78,17 @@ export function RealtimeEventsProvider({ children }: { children: ReactNode }) {
       onDataChanged: (scope) => bumpScopes([scope]),
       onSessionRevoked: () => {
         void clearSession(userId, 'expired');
+      },
+      onUnauthorized: async () => {
+        const result = await restoreSession({
+          ...sessionToken,
+          apiOrigin: process.env.EXPO_PUBLIC_API_URL,
+          allowHttp: __DEV__,
+          request: fetch,
+        });
+        if (result.status === 'guest') {
+          await clearSession(userId, 'expired');
+        }
       },
     });
     return () => controller.abort();

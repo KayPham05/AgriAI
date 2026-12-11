@@ -5,6 +5,7 @@ const RECORD_SEPARATOR = '\x1e';
 const HANDSHAKE_PAYLOAD = `{"protocol":"json","version":1}${RECORD_SEPARATOR}`;
 const INITIAL_BACKOFF_MS = 1_000;
 const MAX_BACKOFF_MS = 15_000;
+const MAX_SAME_TOKEN_UNAUTHORIZED_RETRIES = 2;
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Pick<Response, 'status' | 'text'>>;
 
@@ -16,7 +17,7 @@ export interface SignalRLongPollingOptions {
   signal: AbortSignal;
   onDataChanged: (scope: RealtimeScope) => void;
   onSessionRevoked?: () => void;
-  onUnauthorized?: () => void;
+  onUnauthorized?: () => void | Promise<void>;
   delay?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
 
@@ -94,6 +95,21 @@ export async function runSignalRLongPolling(options: SignalRLongPollingOptions):
   if (!hubUrl) return;
   const wait = options.delay ?? defaultDelay;
   let backoffMs = INITIAL_BACKOFF_MS;
+  let sameTokenUnauthorizedCount = 0;
+
+  async function handleUnauthorized(failedToken: string): Promise<'retry-immediate' | 'retry-backoff' | 'stop'> {
+    await options.onUnauthorized?.();
+    if (options.signal.aborted) return 'stop';
+    const nextToken = await options.readToken();
+    if (!nextToken || options.signal.aborted) return 'stop';
+    if (nextToken !== failedToken) {
+      sameTokenUnauthorizedCount = 0;
+      backoffMs = INITIAL_BACKOFF_MS;
+      return 'retry-immediate';
+    }
+    sameTokenUnauthorizedCount += 1;
+    return sameTokenUnauthorizedCount <= MAX_SAME_TOKEN_UNAUTHORIZED_RETRIES ? 'retry-backoff' : 'stop';
+  }
 
   while (!options.signal.aborted) {
     const token = await options.readToken();
@@ -105,6 +121,7 @@ export async function runSignalRLongPolling(options: SignalRLongPollingOptions):
     };
 
     let connectionUrl: string | null = null;
+    let skipPostLoopBackoff = false;
     try {
       const negotiate = await options.request(`${hubUrl}/negotiate?negotiateVersion=1`, {
         method: 'POST',
@@ -116,8 +133,15 @@ export async function runSignalRLongPolling(options: SignalRLongPollingOptions):
 
       if (options.signal.aborted) return;
       if (negotiate.status === 401 || negotiate.status === 403) {
-        options.onUnauthorized?.();
-        return;
+        const decision = await handleUnauthorized(token);
+        if (decision === 'stop') return;
+        if (decision === 'retry-immediate') {
+          skipPostLoopBackoff = true;
+          continue;
+        }
+        await wait(backoffMs, options.signal);
+        backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
+        continue;
       }
       if (negotiate.status !== 200) {
         await wait(backoffMs, options.signal);
@@ -148,8 +172,15 @@ export async function runSignalRLongPolling(options: SignalRLongPollingOptions):
 
       if (options.signal.aborted) break;
       if (handshake.status === 401 || handshake.status === 403) {
-        options.onUnauthorized?.();
-        return;
+        const decision = await handleUnauthorized(token);
+        if (decision === 'stop') return;
+        if (decision === 'retry-immediate') {
+          skipPostLoopBackoff = true;
+          continue;
+        }
+        await wait(backoffMs, options.signal);
+        backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
+        continue;
       }
       if (handshake.status < 200 || handshake.status >= 300) {
         await wait(backoffMs, options.signal);
@@ -157,8 +188,9 @@ export async function runSignalRLongPolling(options: SignalRLongPollingOptions):
         continue;
       }
 
-      // Connected cleanly — reset backoff.
+      // Connected cleanly — reset backoff and unauthorized counter.
       backoffMs = INITIAL_BACKOFF_MS;
+      sameTokenUnauthorizedCount = 0;
 
       while (!options.signal.aborted) {
         const poll = await options.request(connectionUrl, {
@@ -171,8 +203,10 @@ export async function runSignalRLongPolling(options: SignalRLongPollingOptions):
 
         if (options.signal.aborted) break;
         if (poll.status === 401 || poll.status === 403) {
-          options.onUnauthorized?.();
-          return;
+          const decision = await handleUnauthorized(token);
+          if (decision === 'stop') return;
+          if (decision === 'retry-immediate') skipPostLoopBackoff = true;
+          break;
         }
         if (poll.status === 204) {
           // Server cleanly ended the connection; renegotiate.
@@ -208,7 +242,7 @@ export async function runSignalRLongPolling(options: SignalRLongPollingOptions):
       }
     }
 
-    if (!options.signal.aborted) {
+    if (!options.signal.aborted && !skipPostLoopBackoff) {
       await wait(backoffMs, options.signal);
       backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
     }

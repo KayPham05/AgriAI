@@ -445,9 +445,30 @@ jobs:
           path: .cache/coverage/frontend/
           retention-days: 14
 
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: reactNative
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: reactNative/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: reactNative/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+      - run: pnpm run test
+
   ci-gate:
     if: always()
-    needs: [commitlint, secret-scan, compose-smoke, python-tests, ai-checkpoint-tests, backend-tests, frontend]
+    needs: [commitlint, secret-scan, compose-smoke, python-tests, ai-checkpoint-tests, backend-tests, frontend, mobile]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
