@@ -20,7 +20,7 @@ namespace AgriVision.IntegrationTests.Persistence;
 // Real PostgreSQL: the migration is raw SQL, so only a real database proves it.
 public class TomatoOnlyCatalogMigrationTests
 {
-    private const string Before = "20261107134812_PasswordChangeTokenPurpose";
+    private const string Before = "20261128164702_AccountDeletionReceipts";
     private const string Target = "20261206110000_TomatoOnlyCatalog";
     private static readonly string[] TomatoOnlyDiseases =
     [
