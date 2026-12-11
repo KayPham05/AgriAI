@@ -165,3 +165,9 @@
 - **Changed:** Documented the Google web client ID, authorized origin and Compose rebuild/recreate steps in the example environment.
 - **Verified:** Example assignments are unchanged, the Google ID remains blank, and the staged diff passes whitespace checks.
 - **Remaining:** Await verification on the new documentation commit. Runtime acceptance evidence remains scoped to 3cfa7a4.
+
+### [2026-12-11 08:08 +07:00] Document test commands
+
+- **Changed:** Added full-suite, individual-case and Playwright UI commands in the command guides.
+- **Verified:** Targeted Playwright, Vitest and Python examples passed in the source worktree. Playwright listed 40 cases; registry selectors and whitespace were checked.
+- **Remaining:** Full suites and GitHub Actions were not run for this documentation change; local .NET test listing did not complete.

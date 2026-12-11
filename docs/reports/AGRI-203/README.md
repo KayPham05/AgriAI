@@ -1,6 +1,6 @@
 # AGRI-203 - Postman API Collection & CI Integration
 
-- **Status:** Postman CI and external integration acceptance passed on `3cfa7a4`. Google Sign-In setup is documented in the example environment.
+- **Status:** Postman verification passed on 3cfa7a4; command guides include full and targeted test runs.
 - **Branch:** `AGRI-203-postman-api-collection`
 - **Verification baseline:** PR head `302e472` merged with main `5a2b8720`.
 - **Pull Request:** https://github.com/KayPham05/AgriAI/pull/102
