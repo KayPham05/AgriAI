@@ -145,3 +145,8 @@ Scoped Tomari styling to the register mode in frontend/src/components/modals/Log
 - Added mobile operations runbook [reactNative/docs/operations.md](../../../reactNative/docs/operations.md) and quick command guide [.agents/commands/mobile.md](../../../.agents/commands/mobile.md).
 - Added `/reactNative/` to `.github/CODEOWNERS` and updated mobile entry points in `README.md`, `docs/tech_stack.md`, `docs/README.md`, `.agents/commands/README.md`, and `reactNative/README.md`.
 - Fresh post-merge verification: `dotnet test backend/tests/AgriVision.UnitTests/AgriVision.UnitTests.csproj` passed (292/292); `git diff --check` passed (0 whitespace issues). PR #120 description aligned with the new `.github/pull_request_template.md`.
+
+### CI fixes after main merge (run 48697279916) — 2026-12-11
+
+- Fixed 3 PostgreSQL migration integration tests (`CatalogImportTests`, `TomatoOnlyCatalogMigrationTests`) by aligning the pre-`TomatoOnlyCatalog` migration target to the migration immediately preceding `20261206110000_TomatoOnlyCatalog` (`20261128164702_AccountDeletionReceipts`). Verified locally with Testcontainers PostgreSQL: 30/30 passed.
+- Added the 5 `account-deletion` routes from `api_manifest.json` into Folder 12 of `postman/Build-AgriVision-ApiCollection.ps1`, added semantic variables in `postman/AgriVision-Local.postman_environment.json`, extended `postman/validate_collection.cjs` to recognize sync `IActionResult` actions, and regenerated `postman/AgriVision-API.postman_collection.json` (146 requests covering all 97 manifest routes). Verified: `validate_collection.cjs` passed (all P1/P2/P3 checks) and `validator_contract.test.cjs` passed; Newman mock suite runs in CI `compose-smoke`.
