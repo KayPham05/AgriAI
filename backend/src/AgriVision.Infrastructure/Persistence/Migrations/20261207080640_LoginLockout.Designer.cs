@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AgriVision.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261127080640_LoginLockout")]
+    [Migration("20261207080640_LoginLockout")]
     partial class LoginLockout
     {
         /// <inheritdoc />

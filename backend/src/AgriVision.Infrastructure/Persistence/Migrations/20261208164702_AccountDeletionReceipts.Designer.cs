@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AgriVision.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261128164702_AccountDeletionReceipts")]
+    [Migration("20261208164702_AccountDeletionReceipts")]
     partial class AccountDeletionReceipts
     {
         /// <inheritdoc />

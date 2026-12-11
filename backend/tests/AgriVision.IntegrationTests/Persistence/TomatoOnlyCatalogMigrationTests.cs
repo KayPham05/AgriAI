@@ -20,7 +20,7 @@ namespace AgriVision.IntegrationTests.Persistence;
 // Real PostgreSQL: the migration is raw SQL, so only a real database proves it.
 public class TomatoOnlyCatalogMigrationTests
 {
-    private const string Before = "20261128164702_AccountDeletionReceipts";
+    private const string Before = "20261107134812_PasswordChangeTokenPurpose";
     private const string Target = "20261206110000_TomatoOnlyCatalog";
     private static readonly string[] TomatoOnlyDiseases =
     [
@@ -130,17 +130,21 @@ public class TomatoOnlyCatalogMigrationTests
         await postgres.StartAsync();
         await using var db = NewContext(postgres);
         await db.GetService<IMigrator>().MigrateAsync(Before);
-        var admin = new User { Email = "admin@example.test", FullName = "Catalog admin", Role = "Admin" };
+        var adminId = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO users (id, full_name, email, role, created_at)
+            VALUES ({adminId}, 'Catalog admin', 'admin@example.test', 'Admin', now());
+            """);
         // A dataset disease an admin attached to a hand-made plant is custom data, as is a lone custom disease.
         var rust = await db.Diseases.SingleAsync(d => d.Name == "Gi_sat");
         var customUse = new PlantDisease { Plant = new Plant { Name = "Custom_plant" }, DiseaseId = rust.Id };
-        db.AddRange(admin, customUse, new Disease { Name = "Custom_disease" });
+        db.AddRange(customUse, new Disease { Name = "Custom_disease" });
         await db.SaveChangesAsync();
         var coffeeId = await db.Plants.Where(p => p.Name == "Ca_phe").Select(p => p.Id).SingleAsync();
         // Deleting a plant in the admin catalog removes its pairs but keeps every disease.
         await new CatalogDeletionService(db, new ImageUploadJournal(db, new ConfigurationBuilder().Build()),
             new ServiceCollection().BuildServiceProvider(), NullLogger<CatalogDeletionService>.Instance)
-            .DeleteAsync("plants", coffeeId, admin.Id);
+            .DeleteAsync("plants", coffeeId, adminId);
         db.ChangeTracker.Clear();
         (await db.Diseases.AnyAsync(d => d.Name == "Dom_chay_phoma" && !db.PlantDiseases.Any(p => p.DiseaseId == d.Id)))
             .Should().BeTrue("the earlier deletion leaves the coffee-only disease without a pair");
