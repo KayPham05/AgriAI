@@ -138,3 +138,10 @@ Scoped Tomari styling to the register mode in frontend/src/components/modals/Log
   - `.\reactNative\pnpm.ps1 test`: 60/62 suites passed, 413/420 tests passed; 2 legacy suites failed (`tests/component/AccountNavigation.test.tsx` and `tests/component/Introduction.test.tsx` due to updated Tomari landing and navigation layout).
   - `dotnet test backend/tests/AgriVision.UnitTests/AgriVision.UnitTests.csproj --no-restore`: exit 0, 233/233 passed.
 - Remaining follow-ups: align the 2 legacy Jest suites (`AccountNavigation.test.tsx`, `Introduction.test.tsx`) with the refactored landing/navigation flow, align the 6 Expo dependency version warnings, and run full device/CI acceptance on the PR.
+
+### Main merge, repo resources, and mobile operations guide — 2026-12-11
+
+- Merged `origin/main` (`6a2d0d4`) into `AGRI-199-initial-mobile-app` in an isolated worktree (preserving dirty `frontend/` files in primary checkout) and resolved conflicts in `AGENTS.md` and `backend/src/AgriVision.API/Middleware/GlobalExceptionMiddleware.cs` (retaining both `LoginLockedException` and `UnsupportedSpeciesException` handlers).
+- Added mobile operations runbook [reactNative/docs/operations.md](../../../reactNative/docs/operations.md) and quick command guide [.agents/commands/mobile.md](../../../.agents/commands/mobile.md).
+- Added `/reactNative/` to `.github/CODEOWNERS` and updated mobile entry points in `README.md`, `docs/tech_stack.md`, `docs/README.md`, `.agents/commands/README.md`, and `reactNative/README.md`.
+- Fresh post-merge verification: `dotnet test backend/tests/AgriVision.UnitTests/AgriVision.UnitTests.csproj` passed (292/292); `git diff --check` passed (0 whitespace issues). PR #120 description aligned with the new `.github/pull_request_template.md`.

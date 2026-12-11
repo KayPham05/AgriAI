@@ -83,7 +83,7 @@ $adbTool = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 
 Đổi các cổng cho khớp tiến trình đang chạy. `EXPO_PUBLIC_API_URL=http://127.0.0.1:5080` trên điện thoại chỉ đến được backend máy tính khi mapping 5080 tồn tại. Việc Expo còn mở hoặc ảnh minh họa vẫn hiện không chứng minh API còn kết nối. Khi mất mapping, nối lại rồi bấm **Thử lại** trên màn lỗi.
 
-Guest/User, một ảnh/lượt, không admin. Xác minh email đăng ký/self-delete phụ thuộc contract/backend, không làm giả trong scaffold. Xem [architecture](docs/architecture.md), [development](docs/development.md).
+Guest/User, một ảnh/lượt, không admin. Xác minh email đăng ký/self-delete phụ thuộc contract/backend, không làm giả trong scaffold. Xem [architecture](docs/architecture.md), [development](docs/development.md) và [tài liệu vận hành](docs/operations.md).
 
 ## Kiểm tra cách ly runtime
 
