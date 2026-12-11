@@ -2,6 +2,7 @@ using System.Net;
 using System.Globalization;
 using AgriVision.Application.Common.Interfaces.Authentication;
 using System.Text.Json;
+using AgriVision.Application.Common;
 using AgriVision.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -38,6 +39,8 @@ public class GlobalExceptionMiddleware
 
         var statusCode = exception switch
         {
+            UnsupportedSpeciesException => HttpStatusCode.UnprocessableEntity,
+            InvalidAiResponseException => HttpStatusCode.BadGateway,
             DbUpdateException { InnerException: PostgresException { SqlState: "23505", ConstraintName: "ix_plants_name" or "ix_diseases_name" } } => HttpStatusCode.BadRequest,
             AiServiceException aiServiceException => aiServiceException.StatusCode,
             ImageStorageException => HttpStatusCode.ServiceUnavailable,
@@ -57,6 +60,10 @@ public class GlobalExceptionMiddleware
             context.Response.Headers.RetryAfter = locked.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
             response = new { StatusCode = (int)statusCode, Message = locked.Message,
                 Code = "LOGIN_LOCKED", RetryAfterSeconds = locked.RetryAfterSeconds };
+        }
+        else if (exception is UnsupportedSpeciesException)
+        {
+            response = new { StatusCode = (int)statusCode, Message = exception.Message, Code = UnsupportedSpeciesException.Code };
         }
         else if (exception is FluentValidation.ValidationException valEx)
         {

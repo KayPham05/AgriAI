@@ -21,6 +21,74 @@ namespace AgriVision.ApiTests.Controllers;
 public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<AgriVisionFactory>
 {
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task OutsideSpeciesInSuccessfulAiResponse_Returns502WithoutSideEffects(bool authenticated, bool secondary)
+    {
+        var predictor = new PredictDouble
+        {
+            Run = _ => Task.FromResult(secondary
+                ? new AiPredictionResult(0, "Ca_chua___Chay_la_som", .7f, [new(0, "Ca_chua___Chay_la_som", .7f), new(10, "Ca_phe___Dom_chay_phoma", .2f)])
+                : new AiPredictionResult(10, "Ca_phe___Dom_chay_phoma", .8f, [new(10, "Ca_phe___Dom_chay_phoma", .8f)]))
+        };
+        var storage = new StorageDouble();
+        using var app = App(predictor, storage);
+        using var client = app.CreateClient();
+        if (authenticated) await ApiTestClient.Register(client);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var before = await db.Predictions.CountAsync();
+        var imageCount = await db.PredictionImages.CountAsync();
+        var pendingCount = await db.PendingImageUploads.CountAsync();
+        using var form = Image();
+        using var response = await client.PostAsync("/api/predictions", form);
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        var error = await ApiTestClient.Json(response);
+        error.GetProperty("statusCode").GetInt32().Should().Be(502);
+        error.TryGetProperty("code", out _).Should().BeFalse();
+        error.TryGetProperty("guestToken", out _).Should().BeFalse();
+        storage.Uploads.Should().Be(0);
+        (await db.Predictions.CountAsync()).Should().Be(before);
+        (await db.PredictionImages.CountAsync()).Should().Be(imageCount);
+        (await db.PendingImageUploads.CountAsync()).Should().Be(pendingCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OutsideLegacyGuestSave_Returns422BeforeBindingOwner(bool secondary)
+    {
+        var storage = new StorageDouble();
+        using var app = App(new PredictDouble(), storage);
+        using var client = app.CreateClient();
+        using var form = Image();
+        using var response = await client.PostAsync("/api/predictions", form);
+        response.EnsureSuccessStatusCode();
+        var guest = (await response.Content.ReadFromJsonAsync<PredictionResultDto>())!;
+        var outside = guest.PredictedPlantDisease with { ClassIndex = 10, ClassName = "Ca_phe___Dom_chay_phoma" };
+        var legacyResult = secondary
+            ? guest with { PredictionDetails = [new(10, outside.ClassName!, .2, outside)] }
+            : guest with { PredictedPlantDisease = outside };
+        using var scope = app.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IGuestPredictionStore>();
+        var legacy = store.Store(legacyResult, [1, 2], "guest.jpg");
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var before = await db.Predictions.CountAsync();
+        var pendingCount = await db.PendingImageUploads.CountAsync();
+        await ApiTestClient.Register(client);
+        using var saved = await client.PostAsJsonAsync("/api/predictions/guest/save", new SaveGuestPredictionRequest(legacy.GuestToken!));
+        saved.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await ApiTestClient.Json(saved)).GetProperty("code").GetString().Should().Be("UNSUPPORTED_SPECIES");
+        store.Find(legacy.GuestToken!)!.OwnerId.Should().BeNull();
+        store.Find(legacy.GuestToken!)!.IsSaved.Should().BeFalse();
+        storage.Uploads.Should().Be(0);
+        (await db.Predictions.CountAsync()).Should().Be(before);
+        (await db.PendingImageUploads.CountAsync()).Should().Be(pendingCount);
+    }
+
+    [Theory]
     [InlineData("missing")]
     [InlineData("empty")]
     [InlineData("extension")]
@@ -133,11 +201,17 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         (await image.Content.ReadAsByteArrayAsync()).Should().Equal(bytes);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    [Trait("ApiCase", "predictions.dependency_failure_no_persistence")]
-    public async Task FailedAiOrStorage_DoesNotCreateHistoryOrOrphanObject(bool storageFails)
+    [Fact]
+    [Trait("ApiCase", "predictions.ai_failure_no_persistence")]
+    public Task FailedAi_DoesNotCreateHistoryOrOrphanObject() =>
+        AssertFailedPredictionDoesNotPersist(storageFails: false);
+
+    [Fact]
+    [Trait("ApiCase", "predictions.storage_failure_no_persistence")]
+    public Task FailedStorage_DoesNotCreateHistoryOrOrphanObject() =>
+        AssertFailedPredictionDoesNotPersist(storageFails: true);
+
+    private async Task AssertFailedPredictionDoesNotPersist(bool storageFails)
     {
         var predictor = new PredictDouble();
         if (!storageFails) predictor.Run = _ => throw new AiServiceException("Synthetic AI outage", HttpStatusCode.ServiceUnavailable);
@@ -148,13 +222,20 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         using var form = Image();
         using var response = await client.PostAsync("/api/predictions", form);
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
-        (await ApiTestClient.Json(response)).GetProperty("statusCode").GetInt32().Should().Be(503);
+        response.Headers.Location.Should().BeNull();
+        var failure = await ApiTestClient.Json(response);
+        failure.GetProperty("statusCode").GetInt32().Should().Be(503);
+        failure.GetProperty("message").GetString().Should().Be(storageFails ? "Synthetic storage outage" : "Synthetic AI outage");
         using var history = await client.GetAsync("/api/predictions");
-        (await ApiTestClient.Json(history)).GetProperty("totalCount").GetInt32().Should().Be(0);
+        history.StatusCode.Should().Be(HttpStatusCode.OK);
+        var historyBody = await ApiTestClient.Json(history);
+        historyBody.GetProperty("totalCount").GetInt32().Should().Be(0);
+        historyBody.GetProperty("items").GetArrayLength().Should().Be(0);
         storage.Objects.Should().BeEmpty();
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         (await db.Predictions.CountAsync(x => x.UserId == user.User.Id)).Should().Be(0);
+        (await db.PredictionImages.AnyAsync(image => image.Prediction.UserId == user.User.Id)).Should().BeFalse();
         // A failed upload may have reached storage despite a lost ACK; the durable
         // intent must remain for reconciliation rather than pretending it succeeded.
         (await db.PendingImageUploads.CountAsync(x => x.UserId == user.User.Id)).Should().Be(storageFails ? 1 : 0);
@@ -169,11 +250,14 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         using var client = app.CreateClient();
         await ApiTestClient.Register(client);
         var result = await Create(client);
+        using var before = await client.GetAsync(result.ImagePath);
+        before.StatusCode.Should().Be(HttpStatusCode.OK);
         storage.Missing = true;
         using var image = await client.GetAsync(result.ImagePath);
         image.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var detail = await client.GetAsync($"/api/predictions/{result.Id}");
         detail.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ApiTestClient.Json(detail)).GetProperty("id").GetGuid().Should().Be(result.Id);
     }
 
     [Fact]
@@ -184,6 +268,8 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         using var client = app.CreateClient();
         await ApiTestClient.Register(client);
         var result = await Create(client);
+        using var before = await client.GetAsync(result.ImagePath);
+        before.StatusCode.Should().Be(HttpStatusCode.OK);
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -192,6 +278,7 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         using var image = await client.GetAsync(result.ImagePath);
         image.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var history = await client.GetAsync("/api/predictions");
+        history.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ApiTestClient.Json(history)).GetProperty("items").EnumerateArray().Should().Contain(x => x.GetProperty("id").GetGuid() == result.Id);
     }
 
@@ -240,17 +327,31 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
     }
 
     [Theory]
-    [InlineData("pageNumber=0")]
-    [InlineData("pageSize=-1")]
-    [InlineData("fromDate=2026-12-31&toDate=2026-01-01")]
-    [InlineData("plantId=not-a-guid")]
+    [InlineData("pageNumber=0", "Page number and page size must be positive.")]
+    [InlineData("pageSize=-1", "Page number and page size must be positive.")]
+    [InlineData("fromDate=2026-12-31&toDate=2026-01-01", "Từ ngày không được lớn hơn đến ngày.")]
+    [InlineData("plantId=not-a-guid", null)]
     [Trait("ApiCase", "predictions.history_invalid_filter")]
-    public async Task InvalidHistoryFilter_ReturnsBadRequest(string query)
+    public async Task InvalidHistoryFilter_ReturnsBadRequest(string query, string? expectedMessage)
     {
         using var client = factory.CreateClient();
         await ApiTestClient.Register(client);
         using var response = await client.GetAsync($"/api/predictions?{query}");
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await ApiTestClient.Json(response);
+        if (expectedMessage is null)
+        {
+            response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+            body.GetProperty("status").GetInt32().Should().Be(400);
+            body.GetProperty("errors").EnumerateObject().Should().ContainSingle(error =>
+                error.Name.Equals("plantId", StringComparison.OrdinalIgnoreCase));
+        }
+        else
+        {
+            response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+            body.GetProperty("statusCode").GetInt32().Should().Be(400);
+            body.GetProperty("message").GetString().Should().Be(expectedMessage);
+        }
     }
 
     [Fact]
@@ -278,25 +379,88 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
     }
 
     [Fact]
+    [Trait("ApiCase", "predictions.delete_retry_preserves_history")]
+    public async Task Delete_WhenStorageFailsRetainsHistoryAndAllowsRetry()
+    {
+        var storage = new StorageDouble { FailDelete = true };
+        using var app = App(new PredictDouble(), storage);
+        using var owner = app.CreateClient();
+        await ApiTestClient.Register(owner);
+        var prediction = await Create(owner);
+        var imageId = prediction.Images.Should().ContainSingle().Which.Id;
+        var detailPath = $"/api/predictions/{prediction.Id}";
+        var imageKey = storage.Objects.Keys.Should().ContainSingle().Which;
+        var originalBytes = storage.Objects[imageKey];
+
+        using var rejected = await owner.DeleteAsync(detailPath);
+        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ApiTestClient.Json(rejected)).GetProperty("message").GetString()
+            .Should().Be("Image deletion failed; the history record has been retained.");
+        using var detail = await owner.GetAsync(detailPath);
+        detail.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ApiTestClient.Json(detail)).GetProperty("id").GetGuid().Should().Be(prediction.Id);
+        using var image = await owner.GetAsync(prediction.ImagePath);
+        image.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await image.Content.ReadAsByteArrayAsync()).Should().Equal(originalBytes);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Predictions.AnyAsync(item => item.Id == prediction.Id)).Should().BeTrue();
+        var metadata = await db.PredictionImages.AsNoTracking().SingleAsync(item => item.Id == imageId);
+        metadata.DeletedAt.Should().BeNull();
+        metadata.ImagePublicId.Should().Be(imageKey);
+        storage.Objects.Should().ContainKey(imageKey);
+        storage.DeleteRequests.Should().Equal(imageKey);
+
+        storage.FailDelete = false;
+        using var retry = await owner.DeleteAsync(detailPath);
+        retry.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var removedDetail = await owner.GetAsync(detailPath);
+        using var removedImage = await owner.GetAsync(prediction.ImagePath);
+        removedDetail.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        removedImage.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await db.Predictions.AnyAsync(item => item.Id == prediction.Id)).Should().BeFalse();
+        (await db.PredictionImages.AnyAsync(item => item.Id == imageId)).Should().BeFalse();
+        storage.DeleteRequests.Should().Equal(imageKey, imageKey);
+        storage.Objects.Should().BeEmpty();
+    }
+
+    [Fact]
     [Trait("ApiCase", "predictions.rate_same_user_sessions")]
     public async Task UploadBudget_IsSharedAcrossSessionsButIndependentAcrossUsers()
     {
-        using var app = App(new PredictDouble(), new StorageDouble(), "TrafficLimits:PredictionRequestsPerMinute", "1");
+        var predictor = new PredictDouble();
+        var storage = new StorageDouble();
+        using var app = App(predictor, storage, "TrafficLimits:PredictionRequestsPerMinute", "1");
         using var first = app.CreateClient();
         using var secondSession = app.CreateClient();
         using var other = app.CreateClient();
         var user = await ApiTestClient.Register(first);
-        await ApiTestClient.Register(other);
+        var otherUser = await ApiTestClient.Register(other);
         using var login = await secondSession.PostAsJsonAsync("/api/auth/login", new LoginRequest(user.User.Email, ApiTestClient.Password));
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         secondSession.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await login.Content.ReadFromJsonAsync<AuthResponse>())!.Token);
-        await Create(first);
+        var firstPrediction = await Create(first);
         using var form = Image();
         using var limited = await secondSession.PostAsync("/api/predictions", form);
         limited.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         limited.Headers.RetryAfter.Should().NotBeNull();
-        (await ApiTestClient.Json(limited)).GetProperty("message").GetString().Should().NotBeNullOrWhiteSpace();
-        await Create(other);
+        limited.Headers.RetryAfter!.Delta.Should().BeGreaterThan(TimeSpan.Zero);
+        limited.Headers.Location.Should().BeNull();
+        (await ApiTestClient.Json(limited)).GetProperty("message").GetString()
+            .Should().Be("Too many requests. Please try again later.");
+        var otherPrediction = await Create(other);
+        predictor.Calls.Should().Be(2);
+        storage.Uploads.Should().Be(2);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Predictions.Where(p => p.UserId == user.User.Id).Select(p => p.Id).ToArrayAsync())
+            .Should().Equal(firstPrediction.Id);
+        (await db.Predictions.Where(p => p.UserId == otherUser.User.Id).Select(p => p.Id).ToArrayAsync())
+            .Should().Equal(otherPrediction.Id);
+        (await db.PredictionImages.Where(i => i.PredictionId == firstPrediction.Id).Select(i => i.Id).ToArrayAsync())
+            .Should().Equal(firstPrediction.Images.Single().Id);
+        (await db.PredictionImages.Where(i => i.PredictionId == otherPrediction.Id).Select(i => i.Id).ToArrayAsync())
+            .Should().Equal(otherPrediction.Images.Single().Id);
     }
 
     [Fact]
@@ -305,12 +469,23 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
     {
         using var app = App(new PredictDouble(), new StorageDouble(), "TrafficLimits:AuthRequestsPerMinute", "1");
         using var client = app.CreateClient();
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var sessionCount = await db.UserSessions.CountAsync();
         using var first = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest($"missing-{Guid.NewGuid():N}@example.test", ApiTestClient.Password));
         first.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        var firstError = await ApiTestClient.Json(first);
+        firstError.GetProperty("statusCode").GetInt32().Should().Be(401);
+        firstError.GetProperty("message").GetString().Should().Be("Invalid email or password.");
+        firstError.TryGetProperty("token", out _).Should().BeFalse();
         using var second = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("missing@example.test", ApiTestClient.Password));
         second.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         second.Headers.RetryAfter.Should().NotBeNull();
-        (await ApiTestClient.Json(second)).GetProperty("message").GetString().Should().NotBeNullOrWhiteSpace();
+        second.Headers.RetryAfter!.Delta.Should().BeGreaterThan(TimeSpan.Zero);
+        var rejection = await ApiTestClient.Json(second);
+        rejection.GetProperty("message").GetString().Should().Be("Too many requests. Please try again later.");
+        rejection.TryGetProperty("token", out _).Should().BeFalse();
+        (await db.UserSessions.CountAsync()).Should().Be(sessionCount);
     }
 
     private WebApplicationFactory<Program> App(PredictDouble predictor, StorageDouble storage, string? setting = null, string? value = null)
@@ -345,6 +520,8 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         using var form = Image();
         using var response = await client.PostAsync("/api/predictions", form);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<PredictionResultDto>())!;
+        var prediction = (await response.Content.ReadFromJsonAsync<PredictionResultDto>())!;
+        response.Headers.Location!.AbsolutePath.Should().BeEquivalentTo($"/api/predictions/{prediction.Id}");
+        return prediction;
     }
 }

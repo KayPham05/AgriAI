@@ -20,9 +20,9 @@ services:
     build: ./ai
     environment:
       AGRIVISION_DATASET_VERSION: ${AGRIVISION_DATASET_VERSION:-v1.4}
-      AGRIVISION_MODEL_VERSION: ${AGRIVISION_MODEL_VERSION:-convnext-tiny-v1.4}
-      AGRIVISION_PLANT_CHECKPOINT: /app/ai/models/checkpoints/plant/best_convnext_tiny.pth
-      AGRIVISION_DISEASE_CHECKPOINT: /app/ai/models/checkpoints/disease/best_convnext_tiny.pth
+      AGRIVISION_MODEL_VERSION: ${AGRIVISION_MODEL_VERSION:-dinov2-base-kd}
+      AGRIVISION_DINOV2_BASE_KD_DIR: /app/ai/models/checkpoints/dino_base_kd
+      AGRIVISION_GSMOCNN_V8_DIR: /app/ai/models/checkpoints/gsmocnn-v8
     ports:
       - "127.0.0.1:${AI_HOST_PORT:-8000}:8000"
     volumes:
@@ -51,6 +51,7 @@ services:
       R2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
       Smtp__Host: ${MAIL_HOSTNAME:-}
       Smtp__Port: "587"
+      Smtp__EnableSsl: ${SMTP_ENABLE_SSL:-true}
       Smtp__TimeoutSeconds: ${MAIL_TIMEOUT_SECONDS:-30}
       Smtp__Sender: ${MAIL_SENDER:-}
       Smtp__Password: ${MAIL_PASSWORD:-}

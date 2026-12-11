@@ -46,14 +46,22 @@ public class CatalogDeletionTests(AgriVisionFactory factory) : IClassFixture<Agr
         db.Medicines.Add(medicine);
         await db.SaveChangesAsync();
         var id = kind == "plants" ? pair.PlantId : pair.DiseaseId;
+        var route = $"/api/admin/catalog/{kind}/{id}";
 
         using var guest = factory.CreateClient();
-        (await guest.DeleteAsync($"/api/admin/catalog/{kind}/{id}")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        using var guestDelete = await guest.DeleteAsync(route);
+        guestDelete.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        guestDelete.Headers.WwwAuthenticate.Should().ContainSingle().Which.Scheme.Should().Be("Bearer");
+        (await guestDelete.Content.ReadAsStringAsync()).Should().BeEmpty();
         using var member = factory.CreateClient();
         await ApiTestClient.Register(member);
-        (await member.DeleteAsync($"/api/admin/catalog/{kind}/{id}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        using var response = await admin.DeleteAsync($"/api/admin/catalog/{kind}/{id}");
+        using var memberDelete = await member.DeleteAsync(route);
+        memberDelete.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await memberDelete.Content.ReadAsStringAsync()).Should().BeEmpty();
+        (await db.PlantDiseases.AnyAsync(item => item.Id == pair.Id)).Should().BeTrue();
+        using var response = await admin.DeleteAsync(route);
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
         db.ChangeTracker.Clear();
         (await db.PlantDiseases.AnyAsync(p => p.Id == pair.Id)).Should().BeFalse();
         (await db.MedicineUses.AnyAsync(u => u.PlantDiseaseId == pair.Id)).Should().BeFalse();
@@ -65,6 +73,9 @@ public class CatalogDeletionTests(AgriVisionFactory factory) : IClassFixture<Agr
         (await db.KnowledgeDocuments.AnyAsync(d => d.Id == document.Id)).Should().BeTrue();
         (await db.KnowledgeDocumentPlantDiseases.AnyAsync(l => l.PlantDiseaseId == pair.Id)).Should().BeFalse();
         (await db.PredictionDetails.CountAsync(p => p.PredictionId == prediction.Id)).Should().Be(1);
+        var action = $"DeleteCatalog_{kind}_{id:D}";
+        var audit = await db.AdminAuditLogs.SingleAsync(item => item.Action == action);
+        audit.ActorUserId.Should().Be(userId);
         if (kind == "plants")
         {
             (await db.Plants.AnyAsync(p => p.Id == id)).Should().BeFalse();
@@ -97,12 +108,19 @@ public class CatalogDeletionTests(AgriVisionFactory factory) : IClassFixture<Agr
         medicine.Uses.Add(new MedicineUse { PlantDisease = pair, LabelDirections = "Directions" });
         db.Medicines.Add(medicine);
         await db.SaveChangesAsync();
-        (await admin.DeleteAsync($"/api/admin/catalog/medicines/{medicine.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var route = $"/api/admin/catalog/medicines/{medicine.Id}";
+        using var deleted = await admin.DeleteAsync(route);
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await deleted.Content.ReadAsStringAsync()).Should().BeEmpty();
         (await db.Medicines.AnyAsync(m => m.Id == medicine.Id)).Should().BeFalse();
         (await db.MedicineUses.AnyAsync(u => u.MedicineId == medicine.Id)).Should().BeFalse();
         (await db.PlantDiseases.AnyAsync(p => p.Id == pair.Id)).Should().BeTrue();
-        (await admin.DeleteAsync($"/api/admin/catalog/medicines/{medicine.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await admin.DeleteAsync($"/api/admin/catalog/unknown/{medicine.Id}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var missing = await admin.DeleteAsync(route);
+        missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ApiTestClient.Json(missing)).GetProperty("message").GetString().Should().Be("Không tìm thấy thuốc.");
+        using var invalid = await admin.DeleteAsync($"/api/admin/catalog/unknown/{medicine.Id}");
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ApiTestClient.Json(invalid)).GetProperty("message").GetString().Should().Be("Loại danh mục không hợp lệ.");
     }
 
 }

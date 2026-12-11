@@ -55,19 +55,34 @@ $jwtRng.Dispose()
 | `FRONTEND_HOST_PORT` | Cổng web trên máy, mặc định `3000`. |
 | `AI_HOST_PORT` | Cổng AI trên loopback của máy, mặc định `8000`; backend luôn gọi `ai-service:8000`. |
 | `AI_TIMEOUT_SECONDS` | Timeout gọi dự đoán, mặc định `15` giây. |
-| `CLOUDINARY_*` | Tùy chọn; bỏ trống để dùng lưu ảnh local trong volume `uploads`. |
+| `R2_SERVICE_URL`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Kho ảnh Cloudflare R2 private, theo [hướng dẫn R2](../reports/AGRI-129/r2_storage.md). Backend không còn Cloudinary hay lưu ảnh local; thiếu cấu hình R2 thì API dự đoán trả `503`, kể cả luồng khách. Không commit credential. |
 
 Không commit `.env`. Các lệnh kiểm tra bên dưới dùng cổng mặc định; nếu đổi cổng,
 thay URL tương ứng.
 
 ## 3. Khởi động web, API, PostgreSQL và AI
 
-Chuẩn bị hai checkpoint dataset v1.4 trước khi chạy stack:
+Tải artifact mặc định **DINOv2-Base KD** vào `ai/models/checkpoints/dino_base_kd/` trước khi chạy
+stack: `dinov2_base_kd.pth`, `dinov2_base_kd_summary.json`. Script dưới đây tải đúng
+revision đã khóa trên Hugging Face (`FOEHT/dinov2_base_kd`) và kiểm SHA-256. Trong PowerShell, gọi `bash.exe`
+của Git; lệnh `bash` trơn thường trỏ tới WSL và lỗi `execvpe(/bin/bash) failed` nếu
+chưa cài distro:
 
-- `ai/models/checkpoints/plant/best_convnext_tiny.pth`
-- `ai/models/checkpoints/disease/best_convnext_tiny.pth`
+```powershell
+& "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_dinov2_base_kd.sh
+```
 
-AI chạy CPU, checkpoint được mount read-only. Nếu thiếu hoặc nạp checkpoint lỗi,
+Trong Git Bash, Linux hoặc macOS: `bash .github/scripts/download_dinov2_base_kd.sh`.
+
+> **Rollback về GSMOCNN v8 (tùy chọn):** Đặt `AGRIVISION_MODEL_VERSION=gsmocnn-v8` trong `.env` và tải 3 artifact (`gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json`) vào `ai/models/checkpoints/gsmocnn-v8/`:
+> ```powershell
+> & "$(Split-Path (Split-Path (Get-Command git).Source))\bin\bash.exe" .github/scripts/download_gsmocnn_v8.sh
+> ```
+> Trong Git Bash, Linux hoặc macOS: `bash .github/scripts/download_gsmocnn_v8.sh`.
+
+AI chạy CPU, checkpoint được mount read-only; mặc định service chạy `AGRIVISION_MODEL_VERSION=dinov2-base-kd` (đọc từ `AGRIVISION_DINOV2_BASE_KD_DIR`) và hỗ trợ rollback sang `gsmocnn-v8` (`AGRIVISION_GSMOCNN_V8_DIR`). Model chỉ chẩn đoán lá cà chua; ảnh cây khác trả
+`422 UNSUPPORTED_SPECIES`. Checkpoint ConvNeXt cũ trong `plant/` và `disease/` không
+còn được stack dùng. Nếu thiếu hoặc nạp checkpoint của model đang chọn bị lỗi,
 AI không healthy và backend chưa khởi động. Giữ `ai/models/` ngoài Git và loại khỏi
 build context bằng `ai/.dockerignore`. Compose dùng context `ai/` và mount
 `ai/models/checkpoints/` read-only vào container.
@@ -90,8 +105,9 @@ không mở HTTP server. Backend startup chỉ kiểm tra migration còn thiếu
 thì thoát và hướng dẫn chạy `--migrate`. Backend chờ DB và AI healthy; frontend
 chờ backend healthy.
 API chạy ở `Production`; migration không seed tài khoản hoặc danh mục demo cũ.
-Migration `DatasetV14Catalog` nhập danh mục 59 lớp v1.4 cho database mới; không
-cần import SQL riêng. Ở `Development`, lệnh migration chỉ tạo tài khoản demo
+Migration `DatasetV14Catalog` nhập danh mục 59 lớp v1.4, rồi `TomatoOnlyCatalog`
+(một chiều) thu gọn còn 10 cặp cà chua khớp DINOv2-Base KD / GSMOCNN v8; không cần import SQL riêng
+và không chạy lại SQL import v1.4 sau migration này. Ở `Development`, lệnh migration chỉ tạo tài khoản demo
 khi có đủ cấu hình mật khẩu.
 Sao lưu database đang có trước migration mới; xem [quy trình chi tiết](database_migrations.md).
 
@@ -136,9 +152,9 @@ model thật để xác nhận inference. Khi AI không khả dụng, endpoint d
 ## 5. Chạy Docker smoke với AI thật
 
 Compose CI bổ sung migration job cho database thử nghiệm; AI vẫn dùng image
-CPU và hai checkpoint thật như Compose chính. Chuẩn bị checkpoint ở bước 3
-trước khi chạy smoke local. GitHub Actions tải gói RAR từ nguồn Drive trong
-workflow, kiểm tra SHA-256 của archive và hai checkpoint rồi mới khởi động.
+CPU và checkpoint thật như Compose chính. Chuẩn bị checkpoint mặc định ở bước 3
+trước khi chạy smoke local. GitHub Actions tải checkpoint DINOv2-Base KD từ Hugging
+Face trong workflow (`.github/scripts/download_dinov2_base_kd.sh`), kiểm tra SHA-256 rồi mới khởi động.
 
 Nếu stack ở bước 3 đang chạy, dừng stack đó trước để giải phóng cổng:
 
@@ -158,17 +174,23 @@ Invoke-RestMethod http://localhost:5080/api/health/deps
 ```
 
 Cả hai endpoint health cần trả `Healthy`, trang web trả HTTP `200`. Kiểm tra
-inference thật bằng ảnh PNG có sẵn trong repository:
+inference thật bằng ảnh có sẵn trong repository (ảnh lá cà chua trả `200`, ảnh lá
+lúa trả `422` với `UNSUPPORTED_SPECIES`):
 
 ```powershell
-curl.exe --fail --max-time 60 --form 'file=@frontend/public/images/rice-leaf-cutout.png;type=image/png' http://localhost:8000/predict
+curl.exe --fail --max-time 60 --form 'file=@frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg;type=image/jpeg' http://localhost:8000/predict
+curl.exe --max-time 60 --form 'file=@frontend/src/assets/banner-leaves/rice-leaf-cutout.png;type=image/png' http://localhost:8000/predict
 ```
 
-Workflow CI kiểm tra compound label thuộc mapping 59 lớp, confidence trong
-`[0,1]` và ba nhóm cây dự đoán. Ảnh này chỉ kiểm tra model chạy và hợp đồng HTTP;
+Workflow CI kiểm tra nhãn thuộc 10 lớp cà chua (`0–9`), confidence
+trong `[0,1]`, một nhóm cây `Ca_chua`, và ca ảnh lá lúa bị từ chối qua cả FastAPI
+lẫn Next.js proxy. Ảnh này chỉ kiểm tra model chạy và hợp đồng HTTP;
 không phải dữ liệu test để đánh giá độ chính xác hoặc nghiệm thu E2E.
 
-Nguồn artifact CI là [gói model trên Google Drive](https://drive.usercontent.google.com/download?id=1G7xkhJE-ZXVIXHoBn11wbSZayQk1Cm6V&export=download&authuser=0&confirm=t).
+Từ AGRI-222, CI tải checkpoint mặc định DINOv2-Base KD từ Hugging Face (`FOEHT/dinov2_base_kd`) theo revision đã khóa và kiểm SHA-256 (xem [hướng dẫn setup DINOv2-Base KD](dinov2_base_kd_setup_guide.md)); GSMOCNN v8 (`AGRI-200`, [plan v8](../plans/AGRI-200-gsmocnn-v8-plan.md)) được giữ để rollback qua `AGRIVISION_MODEL_VERSION=gsmocnn-v8`. Phần dưới
+đây là quy trình artifact ConvNeXt-Tiny cũ, giữ cho thí nghiệm và rollback.
+
+Nguồn artifact ConvNeXt trước đây là [gói model trên Google Drive](https://drive.usercontent.google.com/download?id=1G7xkhJE-ZXVIXHoBn11wbSZayQk1Cm6V&export=download&authuser=0&confirm=t).
 Gói RAR có prefix `ai/checkpoints/`; workflow giải nén riêng checkpoint và mapping
 vào `ai/models/checkpoints/`, không đưa báo cáo training vào image.
 
@@ -180,8 +202,9 @@ Kiểm tra artifact local ngày 2026-10-09:
 | Plant checkpoint | `d071c13d14ef573430b38674647e5ebfce0b5d3f4bd7099d7e815549073178ea` |
 | Disease checkpoint | `d21d8d6efd3c66e36ce166bfdb03bf0f017a0452ee07508df82e49ca42d429b9` |
 
-Archive tải được và hai checkpoint giải nén khớp bản local. Mapping gồm 10 cây,
-44 nhãn bệnh và 59 cặp cây–bệnh v1.4. Sau khi khởi động lại Docker Desktop,
+Archive tải được và hai checkpoint giải nén khớp bản local. Mapping ConvNeXt gồm
+10 cây, 44 nhãn bệnh và 59 cặp cây–bệnh v1.4 (dùng cho thí nghiệm; catalog dataset
+trong DB hiện chỉ còn 10 cặp cà chua). Sau khi khởi động lại Docker Desktop,
 ba image đã build thành công. Stack thử riêng đã chạy inference thật qua CLI,
 FastAPI, backend và upload từ Chromium; ảnh và lịch sử được lưu/đọc/xóa trong
 database thử. Thiếu checkpoint hoặc dừng AI trả 503, không fallback mock.
@@ -217,6 +240,11 @@ powershell -NoProfile -File .agents/commands/verify_database.ps1
 # Dọn ảnh hết hạn, giữ lịch sử và snapshot; lịch chạy tự động chưa cấu hình
 docker compose run --rm --no-deps backend --expire-images
 
+# Nạp thuốc và kiến thức cà chua đã được duyệt: dry-run trước (không ghi gì), rồi bỏ --dry-run để ghi thật.
+# Cần đã chạy --migrate. Hướng dẫn duyệt và mã băm: database/content/README.md
+# Quy trình đầy đủ cho DB chính: docs/docker_database_guide.md mục 5
+docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend --import-catalog-content /app/content/tomato_catalog_content.json --dry-run
+
 # Xem log gần nhất
 docker compose logs --tail 100 backend frontend postgres
 
@@ -234,7 +262,7 @@ docker compose down
 docker compose up -d postgres
 ```
 
-`postgres_data` giữ DB, `uploads` giữ ảnh local. Không thêm `-v` vào `down` nếu
+`postgres_data` giữ DB; ảnh nằm trên R2, không nằm trong volume của stack. Không thêm `-v` vào `down` nếu
 cần giữ dữ liệu: tùy chọn đó xóa cả volume của stack. Chạy riêng PostgreSQL
 vẫn cần `.env` hợp lệ vì Compose đọc cấu hình toàn stack.
 

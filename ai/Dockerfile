@@ -6,8 +6,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     AGRIVISION_DATASET_VERSION=v1.4 \
-    AGRIVISION_PLANT_CHECKPOINT=/app/ai/models/checkpoints/plant/best_convnext_tiny.pth \
-    AGRIVISION_DISEASE_CHECKPOINT=/app/ai/models/checkpoints/disease/best_convnext_tiny.pth
+    AGRIVISION_MODEL_VERSION=dinov2-base-kd \
+    AGRIVISION_DINOV2_BASE_KD_DIR=/app/ai/models/checkpoints/dino_base_kd \
+    AGRIVISION_GSMOCNN_V8_DIR=/app/ai/models/checkpoints/gsmocnn-v8
 
 COPY requirements.txt /app/ai/requirements.txt
 RUN python -m pip install --upgrade pip \

@@ -111,6 +111,22 @@ describe('guest prediction API transport', () => {
     expect(saved.diagnosis.plant).toBe('Cà chua');
   });
 
+  it('keeps the rejection code when an old guest result is outside the tomato scope', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ statusCode: 422, message: 'Chỉ cà chua', code: 'UNSUPPORTED_SPECIES' }),
+          { status: 422, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+    await expect(saveGuestPrediction('guest-secret', 'owner-jwt')).rejects.toMatchObject({
+      message: 'Chỉ cà chua',
+      code: 'UNSUPPORTED_SPECIES',
+    });
+  });
+
   it('keeps the preview token out of the URL and disables caching', async () => {
     const fetchMock = vi
       .fn()
@@ -198,6 +214,84 @@ describe('createPrediction', () => {
       { className: 'Tomato___healthy', plant: 'Cà chua', label: 'Khỏe mạnh', confidence: 0.6 },
       { className: 'Potato___healthy', plant: 'Cà chua', label: 'Khỏe mạnh', confidence: 0.3 },
     ]);
+  });
+
+  it.each([
+    ['catalog metadata, no Vietnamese name', 'Healthy', null, true],
+    ['catalog metadata, renamed display label', 'Healthy', 'Lá bình thường', true],
+    ['catalog metadata over a misleading label', 'Disease', 'Khỏe mạnh', false],
+    ['older snapshot without metadata', undefined, null, true],
+  ])('decides a healthy leaf from %s', (_case, conditionType, vietnameseName, expected) => {
+    const pair = {
+      ...successfulResponse.predictedPlantDisease,
+      className: 'Ca_chua___Khoe_manh',
+      classIndex: 4,
+      disease: {
+        ...successfulResponse.predictedPlantDisease.disease,
+        name: 'Khoe_manh',
+        vietnameseName,
+        conditionType,
+      },
+    };
+    const diagnosis = mapPredictionResult({
+      ...successfulResponse,
+      predictedPlantDisease: pair,
+      predictionDetails: [
+        { classIndex: 4, className: 'Ca_chua___Khoe_manh', confidence: 0.94, plantDisease: pair },
+      ],
+    } as never);
+
+    expect(diagnosis.isHealthy).toBe(expected);
+    expect(diagnosis.top_predictions[0].isHealthy).toBe(expected);
+    // Without Top-K rows the single fallback entry follows the same decision.
+    const withoutDetails = mapPredictionResult({
+      ...successfulResponse,
+      predictedPlantDisease: pair,
+      predictionDetails: [],
+    } as never);
+    expect(withoutDetails.top_predictions[0].isHealthy).toBe(expected);
+  });
+
+  it('maps recommended medicines and the plant id, and ignores malformed or missing items', () => {
+    const medicine = {
+      medicineId: 'm1',
+      plantDiseaseId: 'pd1',
+      productName: 'Thuốc A',
+      activeIngredient: 'Hoạt chất A',
+      targetUse: 'Mốc sương',
+      sourceUrl: 'https://example.test/a',
+      safetyWarning: 'Đọc kỹ nhãn.',
+      labelReference: 'Thông tư 75/2025',
+      labelDirections: 'Theo nhãn.',
+      updatedAt: '2026-12-07T00:00:00Z',
+    };
+    const diagnosis = mapPredictionResult({
+      ...successfulResponse,
+      recommendedMedicines: [
+        medicine,
+        { ...medicine, productName: 42 },
+        // Items without both ids would share the React key "-", so they are dropped too.
+        { ...medicine, medicineId: undefined },
+        { ...medicine, plantDiseaseId: '' },
+        { ...medicine, medicineId: 7 },
+        null,
+        'x',
+      ],
+    } as never);
+    expect(diagnosis.plantId).toBe(successfulResponse.predictedPlantDisease.plant.id);
+    expect(diagnosis.recommendedMedicines).toEqual([
+      expect.objectContaining({
+        medicineId: 'm1',
+        plantDiseaseId: 'pd1',
+        productName: 'Thuốc A',
+        labelDirections: 'Theo nhãn.',
+      }),
+    ]);
+    expect(mapPredictionResult(successfulResponse as never).recommendedMedicines).toEqual([]);
+    expect(
+      mapPredictionResult({ ...successfulResponse, recommendedMedicines: 'none' } as never)
+        .recommendedMedicines,
+    ).toEqual([]);
   });
 
   it('uploads the image with the backend field name and maps a successful response', async () => {
@@ -422,6 +516,16 @@ describe('prediction history requests', () => {
             confidence: 0.8,
             createdAt: '2026-09-27T10:00:00Z',
           },
+          {
+            id: 'two',
+            imagePath: '/leaf.jpg',
+            plantName: 'Ca_chua',
+            plantVietnameseName: 'Cà chua',
+            diseaseName: 'Khoe_manh',
+            diseaseVietnameseName: 'Lá bình thường',
+            confidence: 0.9,
+            createdAt: '2026-09-27T10:00:00Z',
+          },
         ],
       }),
     });
@@ -437,7 +541,10 @@ describe('prediction history requests', () => {
       plant: 'Cà chua',
       prediction: 'Cháy lá sớm',
       confidence: 0.8,
+      isHealthy: false,
     });
+    // History has no condition type, so the canonical disease name marks a healthy leaf whatever its label.
+    expect(items[1]).toMatchObject({ prediction: 'Lá bình thường', isHealthy: true });
   });
 
   it('surfaces backend errors when loading a prediction', async () => {

@@ -12,11 +12,17 @@ namespace AgriVision.ApiTests.Controllers;
 
 public class AdminContractTests(AgriVisionFactory factory) : IClassFixture<AgriVisionFactory>
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    [Trait("ApiCase", "admin.authorization")]
-    public async Task AllAdminRoutes_RejectGuestAndOrdinaryUser(bool authenticated)
+    [Fact]
+    [Trait("ApiCase", "admin.authorization.guest")]
+    public Task AllAdminRoutes_RejectGuest() =>
+        AssertAdminRoutesReject(authenticated: false);
+
+    [Fact]
+    [Trait("ApiCase", "admin.authorization.user")]
+    public Task AllAdminRoutes_RejectOrdinaryUser() =>
+        AssertAdminRoutesReject(authenticated: true);
+
+    private async Task AssertAdminRoutesReject(bool authenticated)
     {
         using var client = factory.CreateClient();
         if (authenticated) await ApiTestClient.Register(client);
@@ -107,13 +113,22 @@ public class AdminContractTests(AgriVisionFactory factory) : IClassFixture<AgriV
     {
         using var admin = factory.CreateClient();
         await ApiTestClient.Admin(admin, factory);
-        var url = $"/api/admin/users/{Guid.NewGuid()}";
+        var missingId = Guid.NewGuid();
+        var url = $"/api/admin/users/{missingId}";
         using var detail = await admin.GetAsync(url);
         using var status = await admin.PutAsJsonAsync($"{url}/status", new { isActive = false });
         using var role = await admin.PutAsJsonAsync($"{url}/role", new { role = "Admin" });
-        detail.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        status.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        role.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        foreach (var response in new[] { detail, status, role })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            var body = await ApiTestClient.Json(response);
+            body.GetProperty("statusCode").GetInt32().Should().Be(404);
+            body.GetProperty("message").GetString().Should().Be($"User with ID '{missingId}' not found.");
+        }
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Users.AnyAsync(item => item.Id == missingId)).Should().BeFalse();
+        (await db.AdminAuditLogs.AnyAsync(item => item.TargetUserId == missingId)).Should().BeFalse();
     }
 
     [Theory]
@@ -129,10 +144,17 @@ public class AdminContractTests(AgriVisionFactory factory) : IClassFixture<AgriV
         var user = await ApiTestClient.Register(target);
         using var response = await admin.PutAsJsonAsync($"/api/admin/users/{user.User.Id}/role", new { role });
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ApiTestClient.Json(response)).GetProperty("message").GetString()
+            .Should().Be("Vai trò không hợp lệ. Chỉ chấp nhận 'User' hoặc 'Admin'.");
         using var detail = await admin.GetAsync($"/api/admin/users/{user.User.Id}");
+        detail.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ApiTestClient.Json(detail)).GetProperty("role").GetString().Should().Be("User");
         using var me = await target.GetAsync("/api/auth/me");
         me.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ApiTestClient.Json(me)).GetProperty("role").GetString().Should().Be("User");
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.AdminAuditLogs.AnyAsync(item => item.TargetUserId == user.User.Id)).Should().BeFalse();
     }
 
     [Fact]
@@ -169,11 +191,17 @@ public class AdminContractTests(AgriVisionFactory factory) : IClassFixture<AgriV
         (await scope.ServiceProvider.GetRequiredService<AppDbContext>().AdminAuditLogs.CountAsync(x => x.TargetUserId == user.User.Id)).Should().Be(0);
     }
 
-    [Theory]
-    [InlineData("status", "DeactivateUser")]
-    [InlineData("role", "ChangeRoleTo_Admin")]
-    [Trait("ApiCase", "admin.change_revokes_and_audits")]
-    public async Task StatusOrRoleChange_RevokesTargetSessionsAndBothAuditAliasesShowActorAndTarget(string operation, string action)
+    [Fact]
+    [Trait("ApiCase", "admin.deactivate_revokes_and_audits")]
+    public Task Deactivation_RevokesTargetSessionAndAppearsInBothAuditAliases() =>
+        AssertSessionRevocationAndAudit("status", "DeactivateUser");
+
+    [Fact]
+    [Trait("ApiCase", "admin.role_change_revokes_and_audits")]
+    public Task RoleChange_RevokesTargetSessionAndAppearsInBothAuditAliases() =>
+        AssertSessionRevocationAndAudit("role", "ChangeRoleTo_Admin");
+
+    private async Task AssertSessionRevocationAndAudit(string operation, string action)
     {
         using var admin = factory.CreateClient();
         var actor = await ApiTestClient.Admin(admin, factory);
@@ -183,21 +211,44 @@ public class AdminContractTests(AgriVisionFactory factory) : IClassFixture<AgriV
         using var change = await admin.PutAsJsonAsync($"/api/admin/users/{user.User.Id}/{operation}", request);
         change.StatusCode.Should().Be(HttpStatusCode.OK);
         var changed = await ApiTestClient.Json(change);
+        changed.GetProperty("id").GetGuid().Should().Be(user.User.Id);
         if (operation == "status") changed.GetProperty("isActive").GetBoolean().Should().BeFalse();
         else changed.GetProperty("role").GetString().Should().Be("Admin");
         using var me = await target.GetAsync("/api/auth/me");
         me.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        me.Headers.WwwAuthenticate.Should().ContainSingle().Which.Scheme.Should().Be("Bearer");
+        if (operation == "status")
+        {
+            me.Headers.CacheControl!.NoStore.Should().BeTrue();
+            (await ApiTestClient.Json(me)).GetProperty("code").GetString().Should().Be("account_locked");
+        }
+        else
+        {
+            (await me.Content.ReadAsStringAsync()).Should().BeEmpty();
+        }
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var revokedSession = await db.UserSessions.SingleAsync(item => item.UserId == user.User.Id);
+        revokedSession.RevokedAt.Should().NotBeNull();
         using var fresh = factory.CreateClient();
         using var freshLogin = await fresh.PostAsJsonAsync("/api/auth/login", new LoginRequest(user.User.Email, ApiTestClient.Password));
         freshLogin.StatusCode.Should().Be(operation == "status" ? HttpStatusCode.Unauthorized : HttpStatusCode.OK);
         if (operation == "role")
         {
             var freshBody = await ApiTestClient.Json(freshLogin);
-            fresh.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", freshBody.GetProperty("token").GetString());
+            var freshToken = freshBody.GetProperty("token").GetString();
+            freshToken.Should().NotBeNullOrWhiteSpace();
+            freshBody.GetProperty("user").GetProperty("role").GetString().Should().Be("Admin");
+            fresh.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", freshToken);
             using var access = await fresh.GetAsync("/api/admin/users");
             access.StatusCode.Should().Be(HttpStatusCode.OK);
         }
+        else
+        {
+            (await ApiTestClient.Json(freshLogin)).GetProperty("message").GetString().Should().Be("Tài khoản đã bị vô hiệu hóa.");
+        }
         using var persisted = await admin.GetAsync($"/api/admin/users/{user.User.Id}");
+        persisted.StatusCode.Should().Be(HttpStatusCode.OK);
         var saved = await ApiTestClient.Json(persisted);
         saved.GetProperty(operation == "status" ? "isActive" : "role").ToString().Should().Be(changed.GetProperty(operation == "status" ? "isActive" : "role").ToString());
         Guid? auditId = null;

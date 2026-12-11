@@ -1,13 +1,18 @@
+import hashlib
 import io
+import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import torch
 from fastapi.testclient import TestClient
 from PIL import Image
 
 from ai.configs.plant_disease_mapping import get_plant_to_diseases
 from ai.service.app import create_app
+from ai.service.gsmocnn_v8 import ARTIFACT_SHA256, EXPECTED_ENSEMBLE
 
 
 def make_image() -> bytes:
@@ -23,47 +28,8 @@ def make_webp_image() -> bytes:
 
 
 class FakePredictor:
-    def predict_image(self, image_path, top_k=3):
-        return {
-            "plant": "Ca_chua",
-            "plant_confidence": 91.74,
-            "disease": "Chay_la_som",
-            "disease_confidence": 73.79,
-            "top_plant_predictions": [
-                {"plant": "Ca_chua", "disease": "", "confidence": 91.74}
-            ],
-            "top_disease_predictions": [
-                {"plant": "", "disease": "Chay_la_som", "confidence": 73.79}
-            ],
-        }
-
-
-class ThreePlantPredictor(FakePredictor):
-    def predict_image(self, image_path, top_k=3):
-        result = super().predict_image(image_path, top_k)
-        groups = []
-        for plant, confidence in (("Ca_chua", 80.0), ("Ot", 15.0), ("Ca_phe", 5.0)):
-            diseases = [
-                {"disease": label, "confidence": score}
-                for label, score in zip(
-                    sorted(get_plant_to_diseases("v1.4")[plant])[:3],
-                    (60.0, 30.0, 10.0),
-                )
-            ]
-            groups.append({"plant": plant, "confidence": confidence, "diseases": diseases})
-        result.update(
-            plant=groups[0]["plant"],
-            plant_confidence=groups[0]["confidence"],
-            disease=groups[0]["diseases"][0]["disease"],
-            disease_confidence=groups[0]["diseases"][0]["confidence"],
-            top_plant_predictions=[
-                {"plant": group["plant"], "confidence": group["confidence"]}
-                for group in groups
-            ],
-            top_disease_predictions=groups[0]["diseases"],
-            plant_disease_predictions=groups,
-        )
-        return result
+    def predict_image(self, image_path):
+        return torch.tensor([0.7379, 0.1, 0.0795, *([0.0] * 7), 0.0826])
 
 
 class InferenceServiceTests(unittest.TestCase):
@@ -73,6 +39,7 @@ class InferenceServiceTests(unittest.TestCase):
                 "/predict", files={"file": ("leaf.webp", make_webp_image(), "image/webp")}
             )
         self.assertEqual(response.status_code, 200, response.text)
+
     def test_upload_at_byte_limit_is_accepted_but_one_more_byte_is_rejected(self):
         image = make_image()
         at_limit = image + b"\0" * (15 * 1024 * 1024 - len(image))
@@ -100,7 +67,7 @@ class InferenceServiceTests(unittest.TestCase):
         existed_during_inference = []
 
         class FailingModel:
-            def predict_image(self, path, top_k=3):
+            def predict_image(self, path):
                 paths.append(Path(path))
                 existed_during_inference.append(Path(path).is_file())
                 raise RuntimeError("private checkpoint detail")
@@ -115,27 +82,48 @@ class InferenceServiceTests(unittest.TestCase):
         self.assertEqual(existed_during_inference, [True])
         self.assertFalse(paths[0].exists())
 
-    def test_both_apis_include_three_plants_with_three_diseases_each(self):
-        with TestClient(create_app(lambda **_kwargs: ThreePlantPredictor())) as client:
-            backend_response = client.post(
+    def test_both_apis_reject_outside_winner_before_filtering_tomato_classes(self):
+        class OutsideWinner:
+            def predict_image(self, image_path):
+                return torch.tensor([0.4, *([0.0] * 9), 0.6])
+
+        with TestClient(create_app(lambda **_kwargs: OutsideWinner())) as client:
+            for route, field in (("/predict", "file"), ("/v1/predictions", "image")):
+                with self.subTest(route=route):
+                    response = client.post(
+                        route, files={field: ("leaf.jpg", make_image(), "image/jpeg")}
+                    )
+                    self.assertEqual(response.status_code, 422, response.text)
+                    self.assertEqual(response.json()["error"]["code"], "UNSUPPORTED_SPECIES")
+
+    def test_both_apis_exclude_outside_runner_up_without_changing_confidence(self):
+        class OutsideRunnerUp:
+            def predict_image(self, image_path):
+                return torch.tensor([0.41, 0.1, 0.09, 0.05, *([0.0] * 6), 0.35])
+
+        with TestClient(create_app(lambda **_kwargs: OutsideRunnerUp())) as client:
+            backend = client.post(
                 "/predict", files={"file": ("leaf.jpg", make_image(), "image/jpeg")}
             )
-            model_response = client.post(
+            versioned = client.post(
                 "/v1/predictions",
                 files={"image": ("leaf.jpg", make_image(), "image/jpeg")},
+                data={"topK": "4"},
             )
-
-        self.assertEqual(backend_response.status_code, 200)
-        self.assertEqual(model_response.status_code, 200)
-        backend = backend_response.json()
-        groups = backend["plant_predictions"]
-        self.assertEqual([group["plant"] for group in groups], ["Ca_chua", "Ot", "Ca_phe"])
-        self.assertEqual([len(group["diseases"]) for group in groups], [3, 3, 3])
-        self.assertEqual(backend["top_k"], groups[0]["diseases"])
-        self.assertEqual(backend["class_name"], groups[0]["diseases"][0]["class_name"])
-        model_groups = model_response.json()["topPlantPredictions"]
-        self.assertEqual([len(group["diseases"]) for group in model_groups], [3, 3, 3])
-        self.assertEqual([group["label"] for group in model_groups], ["Ca_chua", "Ot", "Ca_phe"])
+        self.assertEqual(backend.status_code, 200, backend.text)
+        self.assertEqual(versioned.status_code, 200, versioned.text)
+        body = backend.json()
+        self.assertEqual([item["class_index"] for item in body["top_k"]], [0, 1, 2])
+        self.assertEqual(body["confidence"], 0.41)
+        self.assertEqual(len(body["plant_predictions"]), 1)
+        self.assertEqual(body["plant_predictions"][0]["diseases"], body["top_k"])
+        self.assertEqual(body["plant_predictions"][0]["confidence"], 0.65)
+        public = versioned.json()
+        self.assertEqual(public["plant"], {"label": "Ca_chua", "confidence": 65.0})
+        self.assertEqual(public["disease"], {"label": "Chay_la_som", "confidence": 41.0})
+        self.assertEqual(len(public["topPlantPredictions"]), 1)
+        self.assertEqual(len(public["topDiseasePredictions"]), 4)
+        self.assertEqual(public["topPlantPredictions"][0]["diseases"], public["topDiseasePredictions"])
 
     def test_backend_contract_uses_compound_label_and_unit_confidence(self):
         labels = sorted(
@@ -154,34 +142,12 @@ class InferenceServiceTests(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.json(),
-            {
-                "class_index": labels.index(expected_label),
-                "class_name": expected_label,
-                "confidence": 0.7379,
-                "top_k": [
-                    {
-                        "class_index": labels.index(expected_label),
-                        "class_name": expected_label,
-                        "confidence": 0.7379,
-                    }
-                ],
-                "plant_predictions": [
-                    {
-                        "plant": "Ca_chua",
-                        "confidence": 0.9174,
-                        "diseases": [
-                            {
-                                "class_index": labels.index(expected_label),
-                                "class_name": expected_label,
-                                "confidence": 0.7379,
-                            }
-                        ],
-                    }
-                ],
-            },
-        )
+        body = response.json()
+        self.assertEqual(body["class_index"], labels.index(expected_label))
+        self.assertEqual(body["class_name"], expected_label)
+        self.assertEqual(body["confidence"], 0.7379)
+        self.assertEqual(len(body["top_k"]), 3)
+        self.assertEqual(body["plant_predictions"][0]["confidence"], 0.9174)
 
     def test_backend_health_and_predict_require_loaded_model(self):
         def load_model(**_kwargs):
@@ -197,19 +163,14 @@ class InferenceServiceTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["error"]["code"], "MODEL_UNAVAILABLE")
 
-    def test_backend_contract_rejects_unknown_compound_label(self):
-        class UnknownDiseasePredictor(FakePredictor):
-            def predict_image(self, image_path, top_k=3):
-                result = super().predict_image(image_path, top_k)
-                result["top_disease_predictions"] = [
-                    {"disease": "Unknown", "confidence": 99.0}
-                ]
-                return result
+    def test_backend_contract_rejects_invalid_probability_vector(self):
+        class InvalidVector:
+            def predict_image(self, image_path):
+                return torch.full((11,), float("nan"))
 
-        with TestClient(create_app(lambda **_kwargs: UnknownDiseasePredictor())) as client:
+        with TestClient(create_app(lambda **_kwargs: InvalidVector())) as client:
             response = client.post(
-                "/predict",
-                files={"file": ("leaf.jpg", make_image(), "image/jpeg")},
+                "/predict", files={"file": ("leaf.jpg", make_image(), "image/jpeg")}
             )
 
         self.assertEqual(response.status_code, 500)
@@ -238,7 +199,7 @@ class InferenceServiceTests(unittest.TestCase):
         self.assertEqual(body["plant"], {"label": "Ca_chua", "confidence": 91.74})
         self.assertEqual(body["disease"], {"label": "Chay_la_som", "confidence": 73.79})
         self.assertEqual(body["topPlantPredictions"][0]["label"], "Ca_chua")
-        self.assertEqual(body["topDiseasePredictions"][0]["label"], "Chay_la_som")
+        self.assertEqual(body["topDiseasePredictions"], [{"label": "Chay_la_som", "confidence": 73.79}])
         self.assertGreaterEqual(body["processingTimeMs"], 0)
 
     def test_unavailable_model_reports_not_ready(self):
@@ -256,6 +217,49 @@ class InferenceServiceTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["error"]["code"], "MODEL_UNAVAILABLE")
         self.assertNotIn("private checkpoint path", response.text)
+
+    def test_missing_or_corrupt_second_checkpoint_keeps_default_factory_not_ready(self):
+        manifest = json.dumps(EXPECTED_ENSEMBLE).encode("utf-8")
+        first_checkpoint = b"valid first checkpoint fixture"
+        first_state = {"model_state": {"weight": torch.ones(1)}}
+        checksums = {
+            "ensemble.json": hashlib.sha256(manifest).hexdigest(),
+            "gsmo.pth": hashlib.sha256(first_checkpoint).hexdigest(),
+        }
+
+        for second_checkpoint in (None, b"invalid second checkpoint fixture"):
+            with self.subTest(second_checkpoint=second_checkpoint), tempfile.TemporaryDirectory() as directory:
+                artifact_dir = Path(directory)
+                (artifact_dir / "ensemble.json").write_bytes(manifest)
+                (artifact_dir / "gsmo.pth").write_bytes(first_checkpoint)
+                if second_checkpoint is not None:
+                    (artifact_dir / "pmjdm_inspired.pth").write_bytes(second_checkpoint)
+
+                with (
+                    patch.dict(
+                        "os.environ",
+                        {
+                            "AGRIVISION_MODEL_VERSION": "gsmocnn-v8",
+                            "AGRIVISION_GSMOCNN_V8_DIR": directory,
+                        },
+                    ),
+                    patch.dict(ARTIFACT_SHA256, checksums),
+                    patch("ai.service.gsmocnn_v8.GsmoV8Net") as first_model,
+                    patch("ai.service.gsmocnn_v8.PmjdmV8Net"),
+                    patch("ai.service.gsmocnn_v8.torch.load", return_value=first_state) as load,
+                    self.assertLogs("ai.service.app", level="ERROR"),
+                    TestClient(create_app()) as client,
+                ):
+                    self.assertEqual(client.get("/health/live").status_code, 200)
+                    for route in ("/health", "/health/ready"):
+                        response = client.get(route)
+                        self.assertEqual(response.status_code, 503)
+                        self.assertEqual(response.json()["error"]["code"], "MODEL_UNAVAILABLE")
+                    first_model.return_value.load_state_dict.assert_called_once_with(
+                        first_state["model_state"], strict=True
+                    )
+                    load.assert_called_once()
+                    self.assertEqual(load.call_args.kwargs, {"map_location": "cpu", "weights_only": True})
 
     def test_rejects_non_image_and_oversized_upload(self):
         with TestClient(create_app(lambda **_kwargs: FakePredictor())) as client:
@@ -278,11 +282,11 @@ class InferenceServiceTests(unittest.TestCase):
         image_existed_during_prediction = False
 
         class TrackingPredictor(FakePredictor):
-            def predict_image(self, path, top_k=3):
+            def predict_image(self, path):
                 nonlocal image_path, image_existed_during_prediction
                 image_path = Path(path)
                 image_existed_during_prediction = image_path.is_file()
-                return super().predict_image(path, top_k)
+                return super().predict_image(path)
 
         with TestClient(create_app(lambda **_kwargs: TrackingPredictor())) as client:
             response = client.post(
@@ -297,7 +301,7 @@ class InferenceServiceTests(unittest.TestCase):
 
     def test_hides_internal_inference_error(self):
         class BrokenPredictor:
-            def predict_image(self, _path, top_k=3):
+            def predict_image(self, _path):
                 raise RuntimeError("private model detail")
 
         with TestClient(create_app(lambda **_kwargs: BrokenPredictor())) as client:

@@ -4,6 +4,7 @@
 > **Môi trường:** Docker container `postgres:16-alpine` (dịch vụ `postgres`)
 > **Nhánh Git:** `AGRI-127-database-improvement`
 > **ORM Framework:** Entity Framework Core 9.0.2 (.NET 9)
+> **Cập nhật catalog 2026-12-06:** migration một chiều `20261206110000_TomatoOnlyCatalog` (AGRI-200) đã xóa 9 cây dataset không phải cà chua; trên DB chính catalog chỉ còn `Ca_chua` (10 cặp, index 0–9); cây có tên khác 9 tên dataset (ví dụ do admin thêm) được giữ cùng các cặp của nó. Số dòng catalog bên dưới là của DB chính sau migration; các số liệu khác vẫn là ảnh chụp ngày 17/10/2026. Mapping 59 lớp v1.4 chỉ còn dùng cho thí nghiệm ConvNeXt-Tiny.
 
 ---
 
@@ -30,9 +31,11 @@ Toàn bộ schema hiện tại được đồng bộ tự động qua 5 migratio
 |---|---|---|---|
 | 1 | `20260925161222_InitialCreate` | 9.0.2 | Tạo baseline sơ khai gồm các bảng người dùng, cây trồng, bệnh và chẩn đoán. |
 | 2 | `20261006161042_ConfirmedRequirementsSchema` | 9.0.2 | Hoàn thiện 9 bảng nghiệp vụ: thêm quản lý ảnh đa góc độ (`prediction_images`), top-K xác suất (`prediction_details`), định danh OAuth (`user_identities`), token xác thực (`user_action_tokens`), và snapshot JSONB cho kết quả chẩn đoán. |
-| 3 | `20261007032722_DatasetV14Catalog` | 9.0.2 | Nạp dữ liệu hạt giống chuẩn v1.4: 10 cây trồng, 44 tình trạng bệnh, 59 lớp nhận diện (indices 0–58). |
+| 3 | `20261007032722_DatasetV14Catalog` | 9.0.2 | Nạp dữ liệu hạt giống chuẩn v1.4: 10 cây trồng, 44 tình trạng bệnh, 59 lớp nhận diện (indices 0–58). Từ 2026-12-06 bị `TomatoOnlyCatalog` thu gọn còn 10 cặp cà chua. |
 | 4 | `20261017084014_DatabaseImprovement` | 9.0.2 | Mở rộng theo phạm vi AGRI-127 (US-01 đến US-10): thêm hồ sơ nông trại (`agricultural_profiles`), phiên đăng nhập (`user_sessions`), nhật ký quản trị (`admin_audit_logs`), danh mục thuốc BVTV (`medicines`, `medicine_uses`), tài liệu tri thức (`knowledge_documents`, `knowledge_document_plant_diseases`), và cờ `users.is_active`. |
 | 5 | `20261017084202_OptionalAgriculturalProfiles` | 9.0.2 | Điều chỉnh `predictions.agricultural_profile_id` thành `nullable` để hỗ trợ chẩn đoán linh hoạt không bắt buộc chọn hồ sơ nông nghiệp. |
+
+Bảng trên là lịch sử tại ngày 17/10/2026. Các migration sau đó nằm trong [thư mục Migrations](../../backend/src/AgriVision.Infrastructure/Persistence/Migrations/); mới nhất là `20261206110000_TomatoOnlyCatalog` (một chiều, `Down` không dùng được; quay lại phải restore bản sao lưu trước migration). Xem [hướng dẫn migration](database_migrations.md).
 
 ---
 
@@ -41,9 +44,9 @@ Toàn bộ schema hiện tại được đồng bộ tự động qua 5 migratio
 | Tên bảng | Nhóm chức năng | Số dòng hiện tại | Trạng thái dữ liệu |
 |---|---|:---:|---|
 | `__EFMigrationsHistory` | Hệ thống / EF Core | 5 | Lưu 5 mốc migration đã chạy. |
-| `plants` | Danh mục nông nghiệp | **10** | Dữ liệu gốc 10 loại cây trồng (Cà chua, Cà phê, Cam, Chè, Lúa, Ngô, Nho, Ớt, Sầu riêng, Xoài). |
-| `diseases` | Danh mục nông nghiệp | **44** | Dữ liệu gốc 44 bệnh lý / tình trạng (bao gồm cả trạng thái Khỏe mạnh). |
-| `plant_diseases` | Danh mục nông nghiệp / AI | **59** | 59 cặp Cây - Bệnh (class index 0 đến 58) khớp hoàn toàn với model ConvNeXt-Tiny v1.4. |
+| `plants` | Danh mục nông nghiệp | **1** | Từ 2026-12-06 chỉ còn `Ca_chua` (17/10: 10 cây dataset v1.4). |
+| `diseases` | Danh mục nông nghiệp | **10** | 10 tình trạng của cà chua, gồm `Khoe_manh` và `Dom_vi_khuan` (17/10: 44). |
+| `plant_diseases` | Danh mục nông nghiệp / AI | **10** | 10 cặp cà chua (class index 0 đến 9) khớp nhãn DINOv2-Base KD / GSMOCNN v8 (17/10: 59 cặp v1.4 khớp ConvNeXt-Tiny). |
 | `users` | Người dùng & Xác thực | 0 | Chưa có tài khoản production (được tạo qua API/seed dev). |
 | `user_sessions` | Người dùng & Xác thực | 0 | Phiên làm việc/đăng nhập của người dùng. |
 | `user_identities` | Người dùng & Xác thực | 0 | Liên kết đăng nhập bên thứ 3 (Google, Apple...). |
@@ -99,13 +102,13 @@ Toàn bộ schema hiện tại được đồng bộ tự động qua 5 migratio
   - Check `ck_diseases_condition_type`: `condition_type IN ('Unknown', 'Healthy', 'NutrientDeficiency', 'Disease')`
 
 #### 3. Bảng `plant_diseases` (Cây - Bệnh & Class Mapping Model)
-*Ánh xạ giữa loài cây và bệnh cụ thể, đồng thời là cầu nối trực tiếp tới 59 lớp phân loại của mô hình AI.*
+*Ánh xạ giữa loài cây và bệnh cụ thể, đồng thời là cầu nối tới các lớp cà chua `0–9` của DINOv2-Base KD / GSMOCNN v8 (trước `TomatoOnlyCatalog`: 59 lớp ConvNeXt-Tiny v1.4).*
 - **Các cột:**
   - `id` (`uuid`, PK, NOT NULL)
   - `plant_id` (`uuid`, FK -> `plants.id`, RESTRICT, NOT NULL)
   - `disease_id` (`uuid`, FK -> `diseases.id`, RESTRICT, NOT NULL)
   - `class_name` (`varchar(255)`, NOT NULL): Tên nhãn lớp mô hình (vd: `Ca_chua___Dom_la`).
-  - `class_index` (`int`, NOT NULL): Số thứ tự lớp từ 0 đến 58.
+  - `class_index` (`int`, NOT NULL): Số thứ tự lớp; catalog hiện tại dùng 0 đến 9 (v1.4 gốc: 0 đến 58).
   - `is_active` (`boolean`, NOT NULL, default `true`)
 - **Chỉ mục & Ràng buộc:**
   - `PK_plant_diseases` (UNIQUE btree trên `id`)

@@ -20,7 +20,8 @@
       "auth.malformed_body",
       "existing.AuthControllerTests.RegisterAndLogin_ShouldSucceed_WhenValidDataProvided",
       "existing.AuthImprovementTests.Scenario7_RegisterAtomic_Success_ShouldCreateExactlyOneUserAndSession",
-      "existing.SecurityAuthorizationTests.Registration_ShouldIgnoreInjectedRole_AndNeverExposePasswordHash"
+      "existing.SecurityAuthorizationTests.Registration_ShouldIgnoreInjectedRole_AndNeverExposePasswordHash",
+      "existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive"
     ]
   },
   {
@@ -34,7 +35,22 @@
       "existing.SecurityAuthorizationTests.Login_ShouldRejectWrongPasswordAndUnknownAccount_WithSamePublicError",
       "existing.AuthImprovementTests.Scenario5_Race_PasswordChangeBeforeLogin_ShouldRejectLoginWithOldPassword",
       "existing.AuthImprovementTests.Scenario6_Race_LoginBeforePasswordChange_ShouldRevokeNewlyIssuedToken",
-      "auth.rate_limit"
+      "auth.rate_limit",
+      "existing.AuthControllerTests.RegisterAndLogin_ShouldSucceed_WhenValidDataProvided",
+      "auth.two_factor.lifecycle",
+      "auth.password_reset",
+      "auth.password_reset.negative",
+      "admin.deactivate_revokes_and_audits",
+      "admin.role_change_revokes_and_audits",
+      "predictions.rate_same_user_sessions",
+      "profiles.foreign_admin",
+      "predictions.guest.save_rate_limit",
+      "existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive",
+      "existing.AuthImprovementTests.Scenario4_ChangePassword_ShouldRevokeAllExistingSessions_AndRequireNewPassword",
+      "users.password.missing_challenge_fields",
+      "users.password.wrong_code",
+      "admin.logout_all.revokes_target",
+      "existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
     ]
   },
   {
@@ -48,7 +64,25 @@
       "existing.SecurityAuthorizationTests.SessionRevocation_AfterLogout_ShouldRejectSubsequentRequestsWithSameToken",
       "existing.SecurityAuthorizationTests.SessionRevocation_AfterUserDeactivation_ShouldRejectSubsequentRequests",
       "existing.SecurityAuthorizationTests.SessionRevocation_AfterRoleChange_ShouldRejectSubsequentRequests",
-      "existing.AuthImprovementTests.Scenario2_SessionScope_ShouldRejectInvalidOrCrossUserSid"
+      "existing.AuthImprovementTests.Scenario2_SessionScope_ShouldRejectInvalidOrCrossUserSid",
+      "existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints",
+      "auth.two_factor.lifecycle",
+      "auth.password_reset.revokes_sessions",
+      "admin.deactivate_revokes_and_audits",
+      "admin.role_change_revokes_and_audits",
+      "admin.invalid_role",
+      "existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive",
+      "existing.AuthImprovementTests.Scenario4_ChangePassword_ShouldRevokeAllExistingSessions_AndRequireNewPassword",
+      "existing.AuthImprovementTests.Scenario6_Race_LoginBeforePasswordChange_ShouldRevokeNewlyIssuedToken",
+      "users.password.missing_challenge_fields",
+      "users.password.wrong_code",
+      "admin.logout_all.revokes_target",
+      "admin.logout_all.guest",
+      "admin.logout_all.self",
+      "admin.logout_all.missing_target",
+      "admin.logout_all.ordinary_user",
+      "admin.logout_all.other_admin",
+      "existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
     ]
   },
   {
@@ -57,7 +91,8 @@
     "cases": [
       "existing.AuthImprovementTests.Scenario1_MultiDeviceLogout_ShouldRevokeOnlyCurrentSession_AndKeepOtherSessionActive",
       "existing.AuthImprovementTests.Scenario3_ConcurrentLogout_ShouldNotCorruptOrThrow_AndEndInRevokedState",
-      "auth.revocation_ahead_clock"
+      "auth.revocation_ahead_clock",
+      "existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
     ]
   },
   {
@@ -65,7 +100,9 @@
     "route": "/api/users/profile",
     "cases": [
       "users.profile.contract",
-      "existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints"
+      "users.profile.name_boundary",
+      "users.profile.guest_denied",
+      "users.profile.account_isolation"
     ]
   },
   {
@@ -74,7 +111,9 @@
     "cases": [
       "users.profile.contract",
       "users.profile.name_boundary",
-      "existing.SecurityAuthorizationTests.UpdateProfile_ShouldRejectNameExceeding60Characters"
+      "existing.SecurityAuthorizationTests.UpdateProfile_ShouldRejectNameExceeding60Characters",
+      "users.profile.guest_denied",
+      "users.profile.account_isolation"
     ]
   },
   {
@@ -84,7 +123,11 @@
       "users.password.invalid",
       "users.password.minimum",
       "existing.AuthImprovementTests.Scenario4_ChangePassword_ShouldRevokeAllExistingSessions_AndRequireNewPassword",
-      "auth.revocation_ahead_clock"
+      "auth.revocation_ahead_clock",
+      "existing.AuthImprovementTests.Scenario5_Race_PasswordChangeBeforeLogin_ShouldRejectLoginWithOldPassword",
+      "existing.AuthImprovementTests.Scenario6_Race_LoginBeforePasswordChange_ShouldRevokeNewlyIssuedToken",
+      "users.password.missing_challenge_fields",
+      "users.password.wrong_code"
     ]
   },
   {
@@ -117,7 +160,9 @@
       "catalog.plant_duplicate",
       "existing.SecurityAuthorizationTests.AdminCatalogWrite_ShouldWork_WithTokenIssuedAfterRoleAssignment",
       "catalog.optional_field_boundaries",
-      "knowledge.catalog_visibility"
+      "knowledge.catalog_visibility",
+      "existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints",
+      "existing.SecurityAuthorizationTests.ProtectedEndpoints_ShouldRejectInvalidBearer"
     ]
   },
   {
@@ -172,7 +217,8 @@
       "existing.SecurityAuthorizationTests.CatalogWrites_ShouldRejectGuestAndRegularUser",
       "catalog.disease_duplicate",
       "catalog.optional_field_boundaries",
-      "knowledge.catalog_visibility"
+      "knowledge.catalog_visibility",
+      "existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints"
     ]
   },
   {
@@ -203,28 +249,35 @@
     "method": "GET",
     "route": "/api/admin/users",
     "cases": [
-      "admin.authorization",
+      "admin.authorization.guest",
+      "admin.authorization.user",
       "admin.list_filters_paging",
-      "admin.invalid_paging"
+      "admin.invalid_paging",
+      "admin.role_change_revokes_and_audits"
     ]
   },
   {
     "method": "GET",
     "route": "/api/admin/users/{id:guid}",
     "cases": [
-      "admin.authorization",
+      "admin.authorization.guest",
+      "admin.authorization.user",
       "admin.detail",
-      "admin.missing_user"
+      "admin.missing_user",
+      "admin.invalid_role",
+      "admin.deactivate_revokes_and_audits",
+      "admin.role_change_revokes_and_audits"
     ]
   },
   {
     "method": "PUT",
     "route": "/api/admin/users/{id:guid}/status",
     "cases": [
-      "admin.authorization",
+      "admin.authorization.guest",
+      "admin.authorization.user",
       "admin.self_protection",
       "admin.noop",
-      "admin.change_revokes_and_audits",
+      "admin.deactivate_revokes_and_audits",
       "admin.reactivate",
       "admin.missing_user"
     ]
@@ -233,11 +286,12 @@
     "method": "PUT",
     "route": "/api/admin/users/{id:guid}/role",
     "cases": [
-      "admin.authorization",
+      "admin.authorization.guest",
+      "admin.authorization.user",
       "admin.invalid_role",
       "admin.self_protection",
       "admin.noop",
-      "admin.change_revokes_and_audits",
+      "admin.role_change_revokes_and_audits",
       "admin.missing_user"
     ]
   },
@@ -245,20 +299,24 @@
     "method": "GET",
     "route": "/api/admin/users/audit-logs",
     "cases": [
-      "admin.authorization",
+      "admin.authorization.guest",
+      "admin.authorization.user",
       "admin.invalid_paging",
       "admin.noop",
-      "admin.change_revokes_and_audits"
+      "admin.deactivate_revokes_and_audits",
+      "admin.role_change_revokes_and_audits"
     ]
   },
   {
     "method": "GET",
     "route": "/api/admin/audit-logs",
     "cases": [
-      "admin.authorization",
+      "admin.authorization.guest",
+      "admin.authorization.user",
       "admin.invalid_paging",
       "admin.noop",
-      "admin.change_revokes_and_audits"
+      "admin.deactivate_revokes_and_audits",
+      "admin.role_change_revokes_and_audits"
     ]
   },
   {
@@ -266,7 +324,10 @@
     "route": "/api/agricultural-profiles",
     "cases": [
       "existing.AgriculturalProfilesControllerTests.Owner_CanCreateListReadUpdateAndDeleteProfile",
-      "existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles"
+      "existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles",
+      "profiles.foreign_user",
+      "profiles.foreign_admin",
+      "existing.AgriculturalProfilesControllerTests.NameBoundary_Allows150CharactersAndRejects151"
     ]
   },
   {
@@ -275,7 +336,9 @@
     "cases": [
       "existing.AgriculturalProfilesControllerTests.Owner_CanCreateListReadUpdateAndDeleteProfile",
       "existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles",
-      "existing.AgriculturalProfilesControllerTests.OtherUserOrAdmin_CannotReadChangeOrDeleteProfile"
+      "profiles.foreign_user",
+      "profiles.foreign_admin",
+      "existing.AgriculturalProfilesControllerTests.NameBoundary_Allows150CharactersAndRejects151"
     ]
   },
   {
@@ -294,7 +357,8 @@
     "cases": [
       "existing.AgriculturalProfilesControllerTests.Owner_CanCreateListReadUpdateAndDeleteProfile",
       "existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles",
-      "existing.AgriculturalProfilesControllerTests.OtherUserOrAdmin_CannotReadChangeOrDeleteProfile",
+      "profiles.foreign_user",
+      "profiles.foreign_admin",
       "existing.AgriculturalProfilesControllerTests.CreateAndUpdate_RejectEmptyNames",
       "existing.AgriculturalProfilesControllerTests.NameBoundary_Allows150CharactersAndRejects151",
       "history.profile_lifecycle"
@@ -306,7 +370,8 @@
     "cases": [
       "existing.AgriculturalProfilesControllerTests.Owner_CanCreateListReadUpdateAndDeleteProfile",
       "existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles",
-      "existing.AgriculturalProfilesControllerTests.OtherUserOrAdmin_CannotReadChangeOrDeleteProfile",
+      "profiles.foreign_user",
+      "profiles.foreign_admin",
       "history.profile_lifecycle",
       "history.profile_deleted_during_upload"
     ]
@@ -320,7 +385,8 @@
       "existing.GuestPredictionsControllerTests.Prediction_ShouldRejectInvalidCredentials_InsteadOfRunningAsGuest",
       "existing.GuestPredictionsControllerTests.GuestPrediction_ShouldReturnFullResult_WithoutStorageOrChangesToUserHistory",
       "existing.GuestPredictionsControllerTests.InvalidGuestUpload_ShouldFailBeforeInferenceOrStorage",
-      "existing.GuestPredictionsControllerTests.GuestAiFailure_ShouldNotReturnSuccessOrPersistData",
+      "predictions.guest.ai_unavailable",
+      "predictions.guest.ai_bad_gateway",
       "existing.GuestPredictionsControllerTests.GuestMappingMismatch_ShouldNotPersistData",
       "existing.PredictionsControllerTests.CreatePrediction_ShouldReturnCreatedAndPersistPrediction_WhenImageIsValid",
       "existing.PredictionsControllerTests.GuestPrediction_ShouldNotCreatePersonalHistory",
@@ -335,7 +401,8 @@
       "predictions.invalid_multipart",
       "predictions.multipart_section_limit",
       "predictions.image_formats_contract",
-      "predictions.dependency_failure_no_persistence",
+      "predictions.ai_failure_no_persistence",
+      "predictions.storage_failure_no_persistence",
       "predictions.rate_same_user_sessions",
       "predictions.unexpected_error_redaction",
       "predictions.exact_upload_limit",
@@ -349,7 +416,12 @@
       "history.profile_lifecycle",
       "history.invalid_profile",
       "history.unavailable_profile",
-      "history.profile_deleted_during_upload"
+      "history.profile_deleted_during_upload",
+      "predictions.guest.save_rate_limit",
+      "existing.SecurityAuthorizationTests.History_ShouldIsolateAccounts_AndRejectForeignOrGuestDeletion",
+      "existing.PredictionsControllerTests.PrivateImage_RequiresOwnerAndLiveImage_AndDisablesCaching",
+      "predictions.guest.saved_delete_replay",
+      "existing.StorageSecurityTests.DownloadBudget_IsPerOwner_AndLogoutRevokesOnlyCurrentSession"
     ]
   },
   {
@@ -368,7 +440,12 @@
       "history.guest_no_persistence",
       "history.atomic_rollback",
       "history.profile_lifecycle",
-      "history.profile_deleted_during_upload"
+      "history.profile_deleted_during_upload",
+      "existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints",
+      "predictions.ai_failure_no_persistence",
+      "predictions.storage_failure_no_persistence",
+      "predictions.deleted_image",
+      "existing.SecurityAuthorizationTests.ProtectedEndpoints_ShouldRejectInvalidBearer"
     ]
   },
   {
@@ -384,7 +461,12 @@
       "history.stable_pagination",
       "history.snapshot_expiry",
       "history.guest_no_persistence",
-      "history.profile_lifecycle"
+      "history.profile_lifecycle",
+      "existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints",
+      "existing.SecurityAuthorizationTests.History_ShouldIsolateAccounts_AndRejectForeignOrGuestDeletion",
+      "catalog.permanent-delete",
+      "predictions.guest.save_rate_limit",
+      "predictions.delete_retry_preserves_history"
     ]
   },
   {
@@ -392,7 +474,11 @@
     "route": "/api/predictions/{id:guid}",
     "cases": [
       "existing.SecurityAuthorizationTests.History_ShouldIsolateAccounts_AndRejectForeignOrGuestDeletion",
-      "predictions.admin_delete_without_read"
+      "predictions.admin_delete_without_read",
+      "existing.GuestPredictionsControllerTests.Guest_ShouldNotAccessPersonalOrAdminEndpoints",
+      "existing.SecurityAuthorizationTests.ProtectedEndpoints_ShouldRejectInvalidBearer",
+      "predictions.guest.saved_delete_replay",
+      "predictions.delete_retry_preserves_history"
     ]
   },
   {
@@ -404,7 +490,8 @@
       "predictions.image_formats_contract",
       "predictions.missing_object",
       "predictions.deleted_image",
-      "predictions.admin_delete_without_read"
+      "predictions.admin_delete_without_read",
+      "predictions.delete_retry_preserves_history"
     ]
   },
   {
@@ -412,7 +499,11 @@
     "route": "/api/health",
     "cases": [
       "existing.HealthControllerTests.GetHealth_ShouldReportDatabaseReady_WithoutAiService",
-      "health.database.unavailable"
+      "health.database.unavailable",
+      "health.dependencies.healthy",
+      "health.dependencies.http_failure",
+      "health.dependencies.transport_failure",
+      "health.dependencies.independent_from_database"
     ]
   },
   {
@@ -420,7 +511,10 @@
     "route": "/api/health/deps",
     "cases": [
       "existing.HealthControllerTests.GetDependencies_ShouldReportUnavailableAi",
-      "health.dependencies.states"
+      "health.dependencies.healthy",
+      "health.dependencies.http_failure",
+      "health.dependencies.transport_failure",
+      "health.dependencies.independent_from_database"
     ]
   },
   {
@@ -453,7 +547,8 @@
     "cases": [
       "knowledge.lifecycle",
       "knowledge.authorization",
-      "knowledge.validation"
+      "knowledge.validation",
+      "knowledge.medicine.hidden_from_public"
     ]
   },
   {
@@ -463,7 +558,8 @@
       "knowledge.medicine_optional_target",
       "knowledge.lifecycle",
       "knowledge.authorization",
-      "knowledge.validation"
+      "knowledge.validation",
+      "knowledge.medicine.public_detail"
     ]
   },
   {
@@ -480,7 +576,8 @@
     "route": "/api/admin/medicines/{id:guid}/publication",
     "cases": [
       "knowledge.lifecycle",
-      "knowledge.authorization"
+      "knowledge.authorization",
+      "knowledge.medicine.public_detail"
     ]
   },
   {
@@ -488,7 +585,8 @@
     "route": "/api/admin/medicines/{id:guid}",
     "cases": [
       "knowledge.lifecycle",
-      "knowledge.authorization"
+      "knowledge.authorization",
+      "knowledge.medicine.hidden_from_public"
     ]
   },
   {
@@ -497,7 +595,11 @@
     "cases": [
       "knowledge.classification",
       "knowledge.lifecycle",
-      "knowledge.validation"
+      "knowledge.validation",
+      "knowledge.medicine.combined_filters",
+      "knowledge.medicine.public_detail",
+      "knowledge.medicine.hidden_from_public",
+      "knowledge.medicine.public_paging"
     ]
   },
   {
@@ -505,14 +607,16 @@
     "route": "/api/medicines/{id:guid}",
     "cases": [
       "knowledge.classification",
-      "knowledge.lifecycle"
+      "knowledge.lifecycle",
+      "knowledge.medicine.public_detail",
+      "knowledge.medicine.hidden_from_public"
     ]
   },
   {
     "method": "GET",
     "route": "/api/admin/knowledge-documents",
     "cases": [
-      "knowledge.lifecycle",
+      "knowledge.document_lifecycle",
       "knowledge.authorization"
     ]
   },
@@ -520,25 +624,28 @@
     "method": "GET",
     "route": "/api/admin/knowledge-documents/{id:guid}",
     "cases": [
-      "knowledge.lifecycle",
+      "knowledge.document_lifecycle",
       "knowledge.authorization",
-      "knowledge.validation"
+      "knowledge.validation",
+      "knowledge.document.public_active_links",
+      "knowledge.document_links"
     ]
   },
   {
     "method": "POST",
     "route": "/api/admin/knowledge-documents",
     "cases": [
-      "knowledge.lifecycle",
+      "knowledge.document_lifecycle",
       "knowledge.authorization",
-      "knowledge.validation"
+      "knowledge.validation",
+      "knowledge.document.public_active_links"
     ]
   },
   {
     "method": "PUT",
     "route": "/api/admin/knowledge-documents/{id:guid}",
     "cases": [
-      "knowledge.lifecycle",
+      "knowledge.document_lifecycle",
       "knowledge.authorization",
       "knowledge.document_links",
       "knowledge.document_atomicity"
@@ -548,15 +655,16 @@
     "method": "PUT",
     "route": "/api/admin/knowledge-documents/{id:guid}/publication",
     "cases": [
-      "knowledge.lifecycle",
-      "knowledge.authorization"
+      "knowledge.document_lifecycle",
+      "knowledge.authorization",
+      "knowledge.document.public_active_links"
     ]
   },
   {
     "method": "DELETE",
     "route": "/api/admin/knowledge-documents/{id:guid}",
     "cases": [
-      "knowledge.lifecycle",
+      "knowledge.document_lifecycle",
       "knowledge.authorization"
     ]
   },
@@ -564,15 +672,18 @@
     "method": "GET",
     "route": "/api/knowledge-documents",
     "cases": [
-      "knowledge.lifecycle",
-      "knowledge.validation"
+      "knowledge.document_lifecycle",
+      "knowledge.validation",
+      "knowledge.document.public_active_links"
     ]
   },
   {
     "method": "GET",
     "route": "/api/knowledge-documents/{id:guid}",
     "cases": [
-      "knowledge.lifecycle"
+      "knowledge.document_lifecycle",
+      "knowledge.document_links",
+      "knowledge.document.public_active_links"
     ]
   },
   {
@@ -582,7 +693,8 @@
       "knowledge.classification",
       "knowledge.authorization",
       "knowledge.relations",
-      "knowledge.label_edit"
+      "knowledge.label_edit",
+      "knowledge.medicine.public_detail"
     ]
   },
   {
@@ -620,7 +732,8 @@
     "method": "PUT",
     "route": "/api/admin/plant-diseases/{id:guid}/availability",
     "cases": [
-      "knowledge.pair_availability"
+      "knowledge.pair_availability",
+      "knowledge.document.public_active_links"
     ]
   },
   {
@@ -680,7 +793,13 @@
     "cases": [
       "admin.workspace.lifecycle",
       "admin.workspace.authorization",
-      "admin.workspace.validation"
+      "admin.workspace.validation",
+      "admin.logout_all.revokes_target",
+      "admin.logout_all.guest",
+      "admin.logout_all.self",
+      "admin.logout_all.missing_target",
+      "admin.logout_all.ordinary_user",
+      "admin.logout_all.other_admin"
     ]
   },
   {
@@ -744,7 +863,9 @@
       "catalog.images.lifecycle",
       "catalog.images.validation",
       "catalog.images.size-boundary",
-      "catalog.images.missing-record"
+      "catalog.images.missing-record",
+      "catalog.permanent-delete.image_cleanup",
+      "catalog.permanent-delete.image_cleanup_retry"
     ]
   },
   {
@@ -760,7 +881,9 @@
     "route": "/api/admin/catalog/{kind}/{id:guid}",
     "cases": [
       "catalog.permanent-delete",
-      "catalog.permanent-delete.medicine"
+      "catalog.permanent-delete.medicine",
+      "catalog.permanent-delete.image_cleanup",
+      "catalog.permanent-delete.image_cleanup_retry"
     ]
   },
   {
@@ -768,7 +891,10 @@
     "route": "/api/predictions/guest/save",
     "cases": [
       "predictions.guest.save_roundtrip",
-      "predictions.guest.save_invalid_token"
+      "predictions.guest.save_invalid_token",
+      "predictions.guest.save_unknown_token",
+      "predictions.guest.save_rate_limit",
+      "predictions.guest.saved_delete_replay"
     ]
   },
   {
@@ -784,7 +910,9 @@
     "route": "/api/auth/forgot-password",
     "cases": [
       "auth.password_reset",
-      "auth.password_reset.negative"
+      "auth.password_reset.negative",
+      "auth.password_reset.revokes_sessions",
+      "auth.password_reset.acceptance_privacy"
     ]
   },
   {
@@ -792,7 +920,8 @@
     "route": "/api/auth/reset-password",
     "cases": [
       "auth.password_reset",
-      "auth.password_reset.negative"
+      "auth.password_reset.negative",
+      "auth.password_reset.revokes_sessions"
     ]
   },
   {
@@ -803,17 +932,24 @@
   {
     "method": "POST",
     "route": "/api/auth/two-factor/setup/resend",
-    "cases": ["auth.two_factor.lifecycle", "auth.two_factor.resend"]
+    "cases": ["auth.two_factor.resend"]
   },
   {
     "method": "POST",
     "route": "/api/auth/two-factor/login/resend",
-    "cases": ["auth.two_factor.lifecycle", "auth.two_factor.resend"]
+    "cases": ["auth.two_factor.resend"]
   },
   {
     "method": "POST",
     "route": "/api/users/change-password/code",
-    "cases": ["users.password.verification"]
+    "cases": [
+      "users.password.verification",
+      "existing.AuthImprovementTests.Scenario4_ChangePassword_ShouldRevokeAllExistingSessions_AndRequireNewPassword",
+      "existing.AuthImprovementTests.Scenario5_Race_PasswordChangeBeforeLogin_ShouldRejectLoginWithOldPassword",
+      "existing.AuthImprovementTests.Scenario6_Race_LoginBeforePasswordChange_ShouldRevokeNewlyIssuedToken",
+      "users.password.missing_challenge_fields",
+      "users.password.wrong_code"
+    ]
   },
   {
     "method": "POST",

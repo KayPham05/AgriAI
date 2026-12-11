@@ -25,6 +25,7 @@ export interface DiseaseDto {
   symptoms: string | null;
   treatment: string | null;
   prevention: string | null;
+  conditionType?: string | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -106,6 +107,7 @@ export async function getPlants(signal?: AbortSignal): Promise<Plant[]> {
           conditions: [],
         }),
         backendId: record.id,
+        catalogKey: record.name,
         imageUrl:
           catalogImageSource(record.imageUrl) ??
           template?.imageUrl ??

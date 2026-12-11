@@ -1,0 +1,16 @@
+{
+  "api": "API-<AREA>-<NN> <METHOD> <route>",
+  "screen": "WEB-<AREA>-<NN> <ScreenName>",
+  "screen_e2e": "WEB-E2E-<AREA>",
+  "reserved_tabs": [
+    "Report",
+    "Report bug",
+    "Overview",
+    "Template",
+    "Template Mẫu",
+    "Manual E2E",
+    "_AgriVision Sync State",
+    "Bug List",
+    "Run History"
+  ]
+}

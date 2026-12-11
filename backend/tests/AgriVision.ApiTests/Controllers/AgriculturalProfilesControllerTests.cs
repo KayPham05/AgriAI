@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.DTOs.Auth;
 using AgriVision.Application.DTOs.Prediction;
 using AgriVision.Infrastructure.Persistence;
@@ -25,24 +26,30 @@ public class AgriculturalProfilesControllerTests : IClassFixture<AgriVisionFacto
     {
         using var owner = _factory.CreateClient();
         var userId = await RegisterAsync(owner);
-        var response = await owner.PostAsJsonAsync(ProfilesUrl,
+        using var response = await owner.PostAsJsonAsync(ProfilesUrl,
             new { name = "  Vườn nhà  ", description = "  Ghi chú canh tác  ", userId = Guid.NewGuid() });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var created = await response.Content.ReadFromJsonAsync<JsonElement>();
         var id = created.GetProperty("id").GetGuid();
-        response.Headers.Location!.ToString().Should().EndWith($"{ProfilesUrl}/{id}");
+        response.Headers.Location.Should().NotBeNull();
+        response.Headers.Location!.AbsolutePath.Should().Be($"{ProfilesUrl}/{id}");
         created.GetProperty("userId").GetGuid().Should().Be(userId);
         created.GetProperty("name").GetString().Should().Be("Vườn nhà");
         created.GetProperty("description").GetString().Should().Be("Ghi chú canh tác");
         created.GetProperty("predictionCount").GetInt32().Should().Be(0);
 
-        var list = await owner.GetFromJsonAsync<JsonElement[]>(ProfilesUrl);
+        using var listResponse = await owner.GetAsync(ProfilesUrl);
+        listResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var list = await listResponse.Content.ReadFromJsonAsync<JsonElement[]>();
         list.Should().ContainSingle();
         list![0].GetProperty("id").GetGuid().Should().Be(id);
-        var detail = await owner.GetFromJsonAsync<JsonElement>($"{ProfilesUrl}/{id}");
+        using var detailResponse = await owner.GetAsync(response.Headers.Location);
+        detailResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detail = await ApiTestClient.Json(detailResponse);
+        detail.GetProperty("id").GetGuid().Should().Be(id);
         detail.GetProperty("name").GetString().Should().Be("Vườn nhà");
 
-        var updated = await owner.PutAsJsonAsync($"{ProfilesUrl}/{id}",
+        using var updated = await owner.PutAsJsonAsync($"{ProfilesUrl}/{id}",
             new { name = " Vườn mới ", description = (string?)null, userId = Guid.NewGuid() });
         updated.StatusCode.Should().Be(HttpStatusCode.OK);
         var result = await updated.Content.ReadFromJsonAsync<JsonElement>();
@@ -51,35 +58,65 @@ public class AgriculturalProfilesControllerTests : IClassFixture<AgriVisionFacto
         result.GetProperty("userId").GetGuid().Should().Be(userId);
         result.GetProperty("updatedAt").GetDateTime().Should().BeOnOrAfter(created.GetProperty("createdAt").GetDateTime());
 
-        (await owner.DeleteAsync($"{ProfilesUrl}/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await owner.GetAsync($"{ProfilesUrl}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await owner.GetFromJsonAsync<JsonElement[]>(ProfilesUrl)).Should().BeEmpty();
+        using var readBack = await owner.GetAsync($"{ProfilesUrl}/{id}");
+        readBack.StatusCode.Should().Be(HttpStatusCode.OK);
+        var saved = await ApiTestClient.Json(readBack);
+        saved.GetProperty("name").GetString().Should().Be("Vườn mới");
+        saved.GetProperty("description").ValueKind.Should().Be(JsonValueKind.Null);
+        using var deleted = await owner.DeleteAsync($"{ProfilesUrl}/{id}");
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await deleted.Content.ReadAsStringAsync()).Should().BeEmpty();
+        using var missing = await owner.GetAsync($"{ProfilesUrl}/{id}");
+        await AssertMissingProfileAsync(missing);
+        using var afterDelete = await owner.GetAsync(ProfilesUrl);
+        afterDelete.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await afterDelete.Content.ReadFromJsonAsync<JsonElement[]>()).Should().BeEmpty();
     }
 
     [Trait("ApiCase", "existing.AgriculturalProfilesControllerTests.Guest_CannotManageProfiles")]
     [Theory]
-    [InlineData("GET")]
-    [InlineData("POST")]
-    [InlineData("PUT")]
-    [InlineData("DELETE")]
-    public async Task Guest_CannotManageProfiles(string method)
+    [InlineData("GET", false)]
+    [InlineData("GET", true)]
+    [InlineData("POST", false)]
+    [InlineData("PUT", true)]
+    [InlineData("DELETE", true)]
+    public async Task Guest_CannotManageProfiles(string method, bool hasId)
     {
         using var guest = _factory.CreateClient();
-        var url = method is "PUT" or "DELETE" ? $"{ProfilesUrl}/{Guid.NewGuid()}" : ProfilesUrl;
+        using var owner = _factory.CreateClient();
+        var ownerId = await RegisterAsync(owner);
+        var profileId = await CreateProfileAsync(owner);
+        var url = hasId ? $"{ProfilesUrl}/{profileId}" : ProfilesUrl;
+        var attemptedName = $"Guest profile {Guid.NewGuid():N}";
         using var request = new HttpRequestMessage(new HttpMethod(method), url);
-        if (method is "POST" or "PUT") request.Content = JsonContent.Create(new { name = "Vườn" });
-        (await guest.SendAsync(request)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        if (method is "POST" or "PUT") request.Content = JsonContent.Create(new { name = attemptedName });
+        using var response = await guest.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Headers.WwwAuthenticate.Should().ContainSingle().Which.Scheme.Should().Be("Bearer");
+        (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var stored = await db.AgriculturalProfiles.AsNoTracking().SingleAsync(item => item.UserId == ownerId);
+        stored.Id.Should().Be(profileId);
+        stored.Name.Should().Be("Vườn nhà");
+        (await db.AgriculturalProfiles.AnyAsync(item => item.Name == attemptedName)).Should().BeFalse();
     }
 
-    [Trait("ApiCase", "existing.AgriculturalProfilesControllerTests.OtherUserOrAdmin_CannotReadChangeOrDeleteProfile")]
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task OtherUserOrAdmin_CannotReadChangeOrDeleteProfile(bool isAdmin)
+    [Fact]
+    [Trait("ApiCase", "profiles.foreign_user")]
+    public Task OtherUser_CannotReadChangeOrDeleteProfile() =>
+        AssertForeignProfileAccessDenied(isAdmin: false);
+
+    [Fact]
+    [Trait("ApiCase", "profiles.foreign_admin")]
+    public Task OtherAdmin_CannotReadChangeOrDeleteProfile() =>
+        AssertForeignProfileAccessDenied(isAdmin: true);
+
+    private async Task AssertForeignProfileAccessDenied(bool isAdmin)
     {
         using var owner = _factory.CreateClient();
         using var other = _factory.CreateClient();
-        await RegisterAsync(owner);
+        var ownerId = await RegisterAsync(owner);
         var otherId = await RegisterAsync(other);
         if (isAdmin)
         {
@@ -89,19 +126,28 @@ public class AgriculturalProfilesControllerTests : IClassFixture<AgriVisionFacto
             user.Role = "Admin";
             await db.SaveChangesAsync();
             // Reissue a token with the role to exercise an actual Admin principal.
-            var login = await other.PostAsJsonAsync("/api/auth/login",
+            using var login = await other.PostAsJsonAsync("/api/auth/login",
                 new LoginRequest(user.Email, "Password123!"));
-            login.EnsureSuccessStatusCode();
+            login.StatusCode.Should().Be(HttpStatusCode.OK);
             var auth = (await login.Content.ReadFromJsonAsync<AuthResponse>())!;
+            auth.User.Role.Should().Be("Admin");
             other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);
         }
         var id = await CreateProfileAsync(owner);
-        (await other.GetFromJsonAsync<JsonElement[]>(ProfilesUrl)).Should().BeEmpty();
-        (await other.GetAsync($"{ProfilesUrl}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await other.PutAsJsonAsync($"{ProfilesUrl}/{id}", new { name = "Stolen" }))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await other.DeleteAsync($"{ProfilesUrl}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        var original = await owner.GetFromJsonAsync<JsonElement>($"{ProfilesUrl}/{id}");
+        using var list = await other.GetAsync(ProfilesUrl);
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await list.Content.ReadFromJsonAsync<JsonElement[]>()).Should().BeEmpty();
+        using var read = await other.GetAsync($"{ProfilesUrl}/{id}");
+        await AssertMissingProfileAsync(read);
+        using var change = await other.PutAsJsonAsync($"{ProfilesUrl}/{id}", new { name = "Stolen" });
+        await AssertMissingProfileAsync(change);
+        using var delete = await other.DeleteAsync($"{ProfilesUrl}/{id}");
+        await AssertMissingProfileAsync(delete);
+        using var readBack = await owner.GetAsync($"{ProfilesUrl}/{id}");
+        readBack.StatusCode.Should().Be(HttpStatusCode.OK);
+        var original = await ApiTestClient.Json(readBack);
+        original.GetProperty("id").GetGuid().Should().Be(id);
+        original.GetProperty("userId").GetGuid().Should().Be(ownerId);
         original.GetProperty("name").GetString().Should().Be("Vườn nhà");
     }
 
@@ -127,14 +173,36 @@ public class AgriculturalProfilesControllerTests : IClassFixture<AgriVisionFacto
     {
         using var owner = _factory.CreateClient();
         await RegisterAsync(owner);
-        var response = await owner.PostAsJsonAsync(ProfilesUrl, new { name = new string('a', 150) });
+        var allowed = new string('a', 150);
+        var tooLong = new string('a', 151);
+        using var response = await owner.PostAsJsonAsync(ProfilesUrl, new { name = allowed });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var profile = await response.Content.ReadFromJsonAsync<JsonElement>();
         var id = profile.GetProperty("id").GetGuid();
-        (await owner.PostAsJsonAsync(ProfilesUrl, new { name = new string('a', 151) }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await owner.PutAsJsonAsync($"{ProfilesUrl}/{id}", new { name = new string('a', 151) }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        profile.GetProperty("name").GetString().Should().Be(allowed);
+        response.Headers.Location.Should().NotBeNull();
+        response.Headers.Location!.AbsolutePath.Should().Be($"{ProfilesUrl}/{id}");
+        using var invalidCreate = await owner.PostAsJsonAsync(ProfilesUrl, new { name = tooLong });
+        using var invalidUpdate = await owner.PutAsJsonAsync($"{ProfilesUrl}/{id}", new { name = tooLong });
+        foreach (var invalid in new[] { invalidCreate, invalidUpdate })
+        {
+            invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ApiTestClient.Json(invalid)).GetProperty("message").GetString()
+                .Should().Be("Profile name must contain between 1 and 150 characters.");
+        }
+        using var detail = await owner.GetAsync(response.Headers.Location);
+        detail.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ApiTestClient.Json(detail)).GetProperty("name").GetString().Should().Be(allowed);
+        using var list = await owner.GetAsync(ProfilesUrl);
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+        var remaining = (await list.Content.ReadFromJsonAsync<JsonElement[]>()).Should().ContainSingle().Which;
+        remaining.GetProperty("id").GetGuid().Should().Be(id);
+    }
+
+    private static async Task AssertMissingProfileAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ApiTestClient.Json(response)).GetProperty("message").GetString().Should().Be("Agricultural profile not found.");
     }
 
     [Trait("ApiCase", "existing.AgriculturalProfilesControllerTests.Diagnosis_CanSelectOwnedProfile_AndDeletionPreservesHistorySnapshotAndImages")]

@@ -77,9 +77,8 @@ const content = {
     warning: true,
   },
   UNSUPPORTED_SPECIES: {
-    title: 'Giống cây chưa được hỗ trợ',
-    description:
-      'Ảnh nằm ngoài phạm vi cây đang được hệ thống hỗ trợ. Xem danh sách để chọn đúng loại cây trước khi phân tích lại.',
+    title: 'Chỉ hỗ trợ lá cà chua',
+    description: 'Hệ thống chỉ chẩn đoán lá cà chua. Vui lòng chọn ảnh lá cà chua rõ nét.',
     action: 'Chọn ảnh khác',
     Icon: Leaf,
     warning: true,
@@ -146,9 +145,11 @@ export function AnalysisIssueNotice({
         <div className="min-w-0">
           <h3 className="font-semibold leading-6">{item.title}</h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.description}</p>
-          {issue.detail && issue.detail !== item.description && (
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">{issue.detail}</p>
-          )}
+          {issue.detail &&
+            issue.detail !== item.description &&
+            issue.code !== 'UNSUPPORTED_SPECIES' && (
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{issue.detail}</p>
+            )}
         </div>
       </div>
       <div className="rounded-xl border border-border bg-surface p-4">

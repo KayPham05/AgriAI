@@ -37,6 +37,63 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         return id;
     }
 
+    [Fact]
+    [Trait("ApiCase", "catalog.permanent-delete.image_cleanup")]
+    public Task DeletePlant_RemovesItsImageAndCleanupJournal() =>
+        AssertPlantDeletionWithImage(storageFails: false);
+
+    [Fact]
+    [Trait("ApiCase", "catalog.permanent-delete.image_cleanup_retry")]
+    public Task DeletePlant_FailedObjectRemovalLeavesOneCleanupEntry() =>
+        AssertPlantDeletionWithImage(storageFails: true);
+
+    private async Task AssertPlantDeletionWithImage(bool storageFails)
+    {
+        var storage = new StorageDouble { FailDelete = storageFails };
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IImageStorage>();
+            services.AddSingleton<IImageStorage>(storage);
+        }));
+        using var admin = host.CreateClient();
+        var actor = await ApiTestClient.Admin(admin, factory);
+        var id = await AddRecord(host.Services, "plants");
+        using var image = FileBody(Png);
+        using var upload = await admin.PutAsync($"/api/catalog/plants/{id:D}/image", image);
+        upload.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var key = await db.Plants.Where(plant => plant.Id == id).Select(plant => plant.ImageKey).SingleAsync();
+        key.Should().NotBeNullOrWhiteSpace();
+        storage.Objects.Keys.Should().Equal(key!);
+        storage.Objects[key!].Should().Equal(Png);
+        (await db.PendingImageUploads.CountAsync(item => item.Key == key)).Should().Be(0);
+
+        (bool PlantExists, bool HasCleanupEntry)? stateAtDelete = null;
+        storage.BeforeDeleteAsync = async (deleteKey, ct) =>
+        {
+            await using var observerScope = host.Services.CreateAsyncScope();
+            var observer = observerScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            stateAtDelete = (
+                await observer.Plants.AnyAsync(plant => plant.Id == id, ct),
+                await observer.PendingImageUploads.AnyAsync(item => item.Key == deleteKey, ct));
+        };
+
+        using var response = await admin.DeleteAsync($"/api/admin/catalog/plants/{id:D}");
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
+        stateAtDelete.Should().Be((PlantExists: false, HasCleanupEntry: true),
+            "the catalog deletion and cleanup intent must be committed before the storage call");
+        (await db.Plants.AnyAsync(plant => plant.Id == id)).Should().BeFalse();
+        var action = $"DeleteCatalog_plants_{id:D}";
+        var audit = await db.AdminAuditLogs.Where(item => item.Action == action).ToListAsync();
+        audit.Should().ContainSingle().Which.ActorUserId.Should().Be(actor.User.Id);
+        storage.DeleteRequests.Should().Equal(key!);
+        storage.Objects.ContainsKey(key!).Should().Be(storageFails);
+        (await db.PendingImageUploads.CountAsync(item => item.Key == key)).Should().Be(storageFails ? 1 : 0);
+    }
+
     [Theory]
     [InlineData("plants")]
     [InlineData("diseases")]

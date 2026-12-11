@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.Common.Interfaces.Services;
 using AgriVision.Application.DTOs.Auth;
 using AgriVision.Infrastructure.Persistence;
@@ -19,6 +20,7 @@ namespace AgriVision.ApiTests.Controllers;
 public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<AgriVisionFactory>
 {
     [Fact]
+    [Trait("ApiCase", "knowledge.medicine.public_detail")]
     public async Task Medicine_ShouldPublishWithoutApproval_AndExposeSavedUsesPublicly()
     {
         using var admin = await CreateAccountAsync(true);
@@ -31,10 +33,17 @@ public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<A
         (await admin.PutAsJsonAsync($"{path}/uses/{pair.Id}",
             new { labelDirections = "Saved directions" }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
-        var published = await guest.GetFromJsonAsync<JsonElement>($"/api/medicines/{id}");
+        using var detail = await guest.GetAsync($"/api/medicines/{id}");
+        detail.StatusCode.Should().Be(HttpStatusCode.OK);
+        var published = await ApiTestClient.Json(detail);
+        published.GetProperty("id").GetGuid().Should().Be(id);
+        published.GetProperty("productName").GetString().Should().Be("Fixture entry");
         published.GetProperty("isApproved").GetBoolean().Should().BeFalse();
         published.GetProperty("uses").GetArrayLength().Should().Be(1);
-        published.GetProperty("uses")[0].GetProperty("isApproved").GetBoolean().Should().BeFalse();
+        var publishedUse = published.GetProperty("uses")[0];
+        publishedUse.GetProperty("isApproved").GetBoolean().Should().BeFalse();
+        publishedUse.GetProperty("plantDiseaseId").GetGuid().Should().Be(pair.Id);
+        publishedUse.GetProperty("labelDirections").GetString().Should().Be("Saved directions");
         var filtered = await guest.GetFromJsonAsync<JsonElement>($"/api/medicines?plantId={pair.PlantId}");
         filtered.GetProperty("items").EnumerateArray().Should().Contain(item => item.GetProperty("id").GetGuid() == id);
 
@@ -44,6 +53,7 @@ public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<A
             .StatusCode.Should().Be(HttpStatusCode.OK);
         var changed = await guest.GetFromJsonAsync<JsonElement>($"/api/medicines/{id}");
         changed.GetProperty("isPublic").GetBoolean().Should().BeTrue();
+        changed.GetProperty("id").GetGuid().Should().Be(id);
         changed.GetProperty("uses")[0].GetProperty("labelDirections").GetString()
             .Should().Be("Changed directions");
         (await admin.PutAsJsonAsync($"{path}/publication", new { isPublic = false, isActive = true }))
@@ -181,51 +191,96 @@ public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<A
     }
 
     [Fact]
+    [Trait("ApiCase", "knowledge.document_lifecycle")]
     public async Task DocumentLifecycle_ShouldRequireApproval_RevokeAfterEdit_AndSoftDelete()
     {
         using var admin = await CreateAccountAsync(true);
         using var guest = factory.CreateClient();
         var pair = await PairAsync();
-        var id = await CreateAsync(admin, "knowledge-documents", pair.Id);
-        (await guest.GetAsync($"/api/knowledge-documents/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        var draft = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/knowledge-documents/{id}");
-        var adminList = await admin.GetFromJsonAsync<JsonElement>("/api/admin/knowledge-documents?search=Fixture");
+        using var creation = await admin.PostAsJsonAsync("/api/admin/knowledge-documents", Payload("knowledge-documents", pair.Id));
+        creation.StatusCode.Should().Be(HttpStatusCode.Created);
+        var created = await ApiTestClient.Json(creation);
+        var id = created.GetProperty("id").GetGuid();
+        var adminRoute = $"/api/admin/knowledge-documents/{id}";
+        var publicRoute = $"/api/knowledge-documents/{id}";
+        creation.Headers.Location.Should().NotBeNull();
+        creation.Headers.Location!.AbsolutePath.Should().Be(adminRoute);
+        created.GetProperty("title").GetString().Should().Be("Fixture entry");
+        created.GetProperty("isPublic").GetBoolean().Should().BeFalse();
+        await AssertDocumentHiddenAsync(guest, publicRoute);
+        var draft = await GetOkJsonAsync(admin, creation.Headers.Location.ToString());
+        var adminList = await GetOkJsonAsync(admin, "/api/admin/knowledge-documents?search=Fixture");
         adminList.GetProperty("items").EnumerateArray().Should().Contain(item => item.GetProperty("id").GetGuid() == id);
         draft.GetProperty("isApproved").GetBoolean().Should().BeFalse();
 
-        using var invalidPublish = await admin.PutAsJsonAsync($"/api/admin/knowledge-documents/{id}/publication",
+        using var invalidPublish = await admin.PutAsJsonAsync($"{adminRoute}/publication",
             new { isApproved = false, isPublic = true, isActive = true });
         invalidPublish.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await PublishAsync(admin, "knowledge-documents", id);
+        (await ApiTestClient.Json(invalidPublish)).GetProperty("message").GetString()
+            .Should().Be("Only approved and active content can be public.");
+        await AssertDocumentHiddenAsync(guest, publicRoute);
+        await AssertPublishedDocumentAsync(admin, adminRoute, id);
 
-        var publicItem = await guest.GetFromJsonAsync<JsonElement>($"/api/knowledge-documents/{id}");
+        var publicItem = await GetOkJsonAsync(guest, publicRoute);
         publicItem.GetProperty("id").GetGuid().Should().Be(id);
-        using var update = await admin.PutAsJsonAsync($"/api/admin/knowledge-documents/{id}",
+        publicItem.GetProperty("plantDiseaseIds").EnumerateArray().Should().ContainSingle().Which.GetGuid().Should().Be(pair.Id);
+        using var update = await admin.PutAsJsonAsync(adminRoute,
             Payload("knowledge-documents", pair.Id, "Updated content"));
         update.StatusCode.Should().Be(HttpStatusCode.OK);
         var updateResult = await update.Content.ReadFromJsonAsync<JsonElement>();
         updateResult.GetProperty("isApproved").GetBoolean().Should().BeFalse();
         updateResult.GetProperty("isPublic").GetBoolean().Should().BeFalse();
-        (await guest.GetAsync($"/api/knowledge-documents/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        await PublishAsync(admin, "knowledge-documents", id);
-        var edited = await guest.GetFromJsonAsync<JsonElement>($"/api/knowledge-documents/{id}");
+        await AssertDocumentHiddenAsync(guest, publicRoute);
+        await AssertPublishedDocumentAsync(admin, adminRoute, id);
+        var edited = await GetOkJsonAsync(guest, publicRoute);
         edited.GetProperty("isApproved").GetBoolean().Should().BeTrue();
         edited.GetProperty("title").GetString().Should().Be("Updated content");
-        var filtered = await guest.GetFromJsonAsync<JsonElement>($"/api/knowledge-documents?plantId={pair.PlantId}&diseaseId={pair.DiseaseId}&search=Updated");
+        var filtered = await GetOkJsonAsync(guest, $"/api/knowledge-documents?plantId={pair.PlantId}&diseaseId={pair.DiseaseId}&search=Updated");
         filtered.GetProperty("items").EnumerateArray().Should().Contain(item => item.GetProperty("id").GetGuid() == id);
-        var wrongPair = await guest.GetFromJsonAsync<JsonElement>($"/api/knowledge-documents?plantId={Guid.NewGuid()}");
+        var wrongPair = await GetOkJsonAsync(guest, $"/api/knowledge-documents?plantId={Guid.NewGuid()}");
         wrongPair.GetProperty("totalCount").GetInt32().Should().Be(0);
 
-        (await admin.DeleteAsync($"/api/admin/knowledge-documents/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await guest.GetAsync($"/api/knowledge-documents/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        var hidden = await guest.GetFromJsonAsync<JsonElement>("/api/knowledge-documents?includeInactive=true&isApproved=false");
+        using var removed = await admin.DeleteAsync(adminRoute);
+        removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await removed.Content.ReadAsStringAsync()).Should().BeEmpty();
+        await AssertDocumentHiddenAsync(guest, publicRoute);
+        var hidden = await GetOkJsonAsync(guest, "/api/knowledge-documents?includeInactive=true&isApproved=false");
         hidden.GetProperty("items").EnumerateArray().Should().NotContain(item => item.GetProperty("id").GetGuid() == id);
-        var retained = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/knowledge-documents/{id}");
+        var retained = await GetOkJsonAsync(admin, adminRoute);
         retained.GetProperty("isActive").GetBoolean().Should().BeFalse();
         retained.GetProperty("isPublic").GetBoolean().Should().BeFalse();
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        (await db.KnowledgeDocuments.AnyAsync(d => d.Id == id)).Should().BeTrue();
+        var saved = await db.KnowledgeDocuments.SingleAsync(item => item.Id == id);
+        saved.IsActive.Should().BeFalse();
+        saved.IsPublic.Should().BeFalse();
+        saved.Title.Should().Be("Updated content");
+    }
+
+    private static async Task<JsonElement> GetOkJsonAsync(HttpClient client, string route)
+    {
+        using var response = await client.GetAsync(route);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, "GET {0} should return the requested representation", route);
+        return await ApiTestClient.Json(response);
+    }
+
+    private static async Task AssertDocumentHiddenAsync(HttpClient guest, string route)
+    {
+        using var response = await guest.GetAsync(route);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ApiTestClient.Json(response)).GetProperty("message").GetString().Should().Be("Knowledge document not found.");
+    }
+
+    private static async Task AssertPublishedDocumentAsync(HttpClient admin, string route, Guid id)
+    {
+        using var response = await admin.PutAsJsonAsync($"{route}/publication",
+            new { isApproved = true, isPublic = true, isActive = true });
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await ApiTestClient.Json(response);
+        body.GetProperty("id").GetGuid().Should().Be(id);
+        body.GetProperty("isApproved").GetBoolean().Should().BeTrue();
+        body.GetProperty("isPublic").GetBoolean().Should().BeTrue();
+        body.GetProperty("isActive").GetBoolean().Should().BeTrue();
     }
 
     [Theory]
@@ -488,14 +543,31 @@ public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<A
         var pair = await PairAsync();
         var id = await CreateAsync(admin, "knowledge-documents", pair.Id);
         await PublishAsync(admin, "knowledge-documents", id);
-        var response = await admin.PutAsJsonAsync($"/api/admin/knowledge-documents/{id}",
+        using var before = await guest.GetAsync($"/api/knowledge-documents/{id}");
+        before.StatusCode.Should().Be(HttpStatusCode.OK);
+        var original = await ApiTestClient.Json(before);
+        original.GetProperty("id").GetGuid().Should().Be(id);
+        original.GetProperty("plantDiseaseIds").EnumerateArray().Should().ContainSingle().Which.GetGuid().Should().Be(pair.Id);
+        var adminPath = $"/api/admin/knowledge-documents/{id}";
+        using var response = await admin.PutAsJsonAsync(adminPath,
             new { title = "Fixture entry", content = "Fixture article content", sourceUrl = "https://example.test/source", plantDiseaseIds = Array.Empty<Guid>() });
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var edited = await response.Content.ReadFromJsonAsync<JsonElement>();
-        edited.GetProperty("isApproved").GetBoolean().Should().BeFalse();
-        edited.GetProperty("isPublic").GetBoolean().Should().BeFalse();
-        edited.GetProperty("plantDiseaseIds").GetArrayLength().Should().Be(0);
-        (await guest.GetAsync($"/api/knowledge-documents/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        AssertWithdrawn(await ApiTestClient.Json(response));
+        using var after = await guest.GetAsync($"/api/knowledge-documents/{id}");
+        after.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var saved = await admin.GetAsync(adminPath);
+        saved.StatusCode.Should().Be(HttpStatusCode.OK);
+        AssertWithdrawn(await ApiTestClient.Json(saved));
+
+        void AssertWithdrawn(JsonElement document)
+        {
+            document.GetProperty("id").GetGuid().Should().Be(id);
+            document.GetProperty("isApproved").GetBoolean().Should().BeFalse();
+            document.GetProperty("isPublic").GetBoolean().Should().BeFalse();
+            document.GetProperty("plantDiseaseIds").GetArrayLength().Should().Be(0);
+            foreach (var field in new[] { "title", "content", "sourceUrl" })
+                document.GetProperty(field).GetString().Should().Be(original.GetProperty(field).GetString());
+        }
     }
 
     [Theory]
@@ -544,6 +616,87 @@ public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<A
     }
 
     [Fact]
+    [Trait("ApiCase", "knowledge.document.public_active_links")]
+    public async Task PublishedDocument_PublicDetailAndListFollowOnlyActivePairs()
+    {
+        using var admin = await CreateAccountAsync(true);
+        using var guest = factory.CreateClient();
+        var first = NewPair();
+        var second = NewPair();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.PlantDiseases.AddRange(first, second);
+            await db.SaveChangesAsync();
+        }
+        const string adminList = "/api/admin/knowledge-documents";
+        const string publicList = "/api/knowledge-documents";
+        var pairIds = new[] { first.Id, second.Id };
+        using var created = await admin.PostAsJsonAsync(adminList, new
+        {
+            title = "Coverage document",
+            content = "Synthetic test content",
+            sourceUrl = "https://example.test/source",
+            plantDiseaseIds = pairIds
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var documentId = (await ApiTestClient.Json(created)).GetProperty("id").GetGuid();
+        await PublishAsync(admin, "knowledge-documents", documentId);
+
+        await AssertDetail(guest, publicList, first.Id, second.Id);
+        await AssertList(first, visible: true);
+        await AssertList(second, visible: true);
+
+        await Deactivate(first);
+        await AssertDetail(guest, publicList, second.Id);
+        await AssertList(first, visible: false);
+        await AssertList(second, visible: true);
+
+        await Deactivate(second);
+        using var hidden = await guest.GetAsync($"{publicList}/{documentId}");
+        hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await AssertList(first, visible: false);
+        await AssertList(second, visible: false);
+        var internalDocument = await AssertDetail(admin, adminList, pairIds);
+        internalDocument.GetProperty("isActive").GetBoolean().Should().BeTrue();
+        internalDocument.GetProperty("isApproved").GetBoolean().Should().BeTrue();
+        internalDocument.GetProperty("isPublic").GetBoolean().Should().BeTrue();
+
+        async Task<JsonElement> AssertDetail(HttpClient client, string path, params Guid[] expectedPairs)
+        {
+            using var response = await client.GetAsync($"{path}/{documentId}");
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var document = await ApiTestClient.Json(response);
+            document.GetProperty("id").GetGuid().Should().Be(documentId);
+            document.GetProperty("plantDiseaseIds").EnumerateArray().Select(id => id.GetGuid()).Should().BeEquivalentTo(expectedPairs);
+            return document;
+        }
+
+        async Task AssertList(AgriVision.Domain.Entities.PlantDisease pair, bool visible)
+        {
+            using var response = await guest.GetAsync($"{publicList}?plantId={pair.PlantId}&diseaseId={pair.DiseaseId}");
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var result = await ApiTestClient.Json(response);
+            result.GetProperty("totalCount").GetInt32().Should().Be(visible ? 1 : 0);
+            result.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid())
+                .Should().Equal(visible ? [documentId] : []);
+        }
+
+        async Task Deactivate(AgriVision.Domain.Entities.PlantDisease pair)
+        {
+            using var response = await admin.PutAsJsonAsync($"/api/admin/plant-diseases/{pair.Id}/availability", new { isActive = false });
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await ApiTestClient.Json(response)).GetProperty("isActive").GetBoolean().Should().BeFalse();
+        }
+
+        static AgriVision.Domain.Entities.PlantDisease NewPair() => new()
+        {
+            Plant = new() { Name = $"Knowledge plant {Guid.NewGuid():N}" },
+            Disease = new() { Name = $"Knowledge disease {Guid.NewGuid():N}", ConditionType = "Disease" }
+        };
+    }
+
+    [Fact]
     [Trait("ApiCase", "knowledge.document_atomicity")]
     public async Task DocumentUpdate_ShouldRejectInvalidLinksWithoutPartiallySavingContent()
     {
@@ -558,6 +711,64 @@ public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<A
             var saved = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/knowledge-documents/{id}");
             saved.GetProperty("title").GetString().Should().Be("Fixture entry");
             saved.GetProperty("plantDiseaseIds").EnumerateArray().Select(p => p.GetGuid()).Should().Equal(pair.Id);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, "Ca_chua___Chay_la_som", 0.95f, "Disease", 1)]
+    [InlineData(0, "Ca_chua___Chay_la_som", 0.8f, "Disease", 0)]
+    [InlineData(4, "Ca_chua___Khoe_manh", 0.95f, "Healthy", 0)]
+    [InlineData(8, "Ca_chua___Virus_kham_la", 0.95f, "Disease", 0)]
+    public async Task ImportedTomatoContent_IsRecommendedOnlyAboveThresholdForDiseaseClassesWithMedicines(
+        int classIndex, string className, float confidence, string condition, int expected)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        string originalCondition;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Medicines.ExecuteUpdateAsync(s => s.SetProperty(m => m.IsPublic, false));
+            var disease = await db.PlantDiseases.Where(p => p.ClassIndex == classIndex).Select(p => p.Disease).SingleAsync();
+            originalCondition = disease.ConditionType;
+            await db.Diseases.Where(d => d.Id == disease.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.ConditionType, condition));
+        }
+        try
+        {
+            // The importer never creates medicines for ToMV or Healthy; only class 0 receives one here.
+            var path = CatalogContentTestData.WriteApproved(CatalogContentTestData.Content(suffix, CatalogContentTestData.ChayLaSom, 0, "Doc ky nhan san pham."));
+            (await CatalogContentTestData.RunAsync(factory.Services, path)).Code.Should().Be(0);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var pair0 = await db.PlantDiseases.Where(p => p.ClassIndex == 0).Select(p => p.DiseaseId).SingleAsync();
+                await db.Diseases.Where(d => d.Id == pair0).ExecuteUpdateAsync(s => s.SetProperty(d => d.ConditionType, "Disease"));
+            }
+
+            using var application = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPlantDiseasePredictor>();
+                services.AddSingleton<IPlantDiseasePredictor>(new FixedClassPredictor(classIndex, className, confidence));
+            }));
+            using var user = application.CreateClient();
+            await AuthorizeAsync(user, false);
+            using var upload = ImageRequest();
+            var response = await user.PostAsync("/api/predictions", upload);
+            response.StatusCode.Should().Be(HttpStatusCode.Created);
+            var recommendations = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("recommendedMedicines");
+            recommendations.GetArrayLength().Should().Be(expected);
+            if (expected == 1)
+            {
+                recommendations[0].GetProperty("productName").GetString().Should().Be(CatalogContentTestData.ProductName(suffix));
+                recommendations[0].GetProperty("labelDirections").GetString().Should().Be("Doc ky nhan san pham.");
+            }
+        }
+        finally
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Medicines.Where(m => m.ProductName == CatalogContentTestData.ProductName(suffix)).ExecuteDeleteAsync();
+            await db.KnowledgeDocuments.Where(d => d.Title == CatalogContentTestData.DocumentTitle(suffix)).ExecuteDeleteAsync();
+            await db.Diseases.Where(d => d.PlantDiseases.Any(p => p.ClassIndex == classIndex)).ExecuteUpdateAsync(s => s.SetProperty(d => d.ConditionType, originalCondition));
         }
     }
 
@@ -648,5 +859,12 @@ public class KnowledgeMedicineTests(AgriVisionFactory factory) : IClassFixture<A
         public Task<AiPredictionResult> PredictAsync(Stream stream, string fileName, CancellationToken cancellationToken = default) =>
             Task.FromResult(new AiPredictionResult(0, "Ca_chua___Chay_la_som", confidence,
                 [new AiPredictionTopKItem(0, "Ca_chua___Chay_la_som", confidence)]));
+    }
+
+    private sealed class FixedClassPredictor(int index, string className, float confidence) : IPlantDiseasePredictor
+    {
+        public Task<AiPredictionResult> PredictAsync(IFormFile file, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<AiPredictionResult> PredictAsync(Stream stream, string fileName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new AiPredictionResult(index, className, confidence, [new AiPredictionTopKItem(index, className, confidence)]));
     }
 }

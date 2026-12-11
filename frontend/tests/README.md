@@ -7,8 +7,17 @@ Custom 404: `python tests/browser/not_found.py` against localhost3000 checks act
 status/noindex, five viewports,44px recovery actions, nested unknown URLs and home/back
 navigation. Component coverage lives in `component/app/RouteFallbacks.test.tsx`.
 
+Playwright Test (E2E-* UI cases): the 40 stubbed browser journeys live in `e2e/*.spec.ts`
+and run against the production build (`E2E_BASE_URL`, default `http://127.0.0.1:3000`).
+Install the browser once with `pnpm exec playwright install chromium`, then use
+`pnpm test:e2e`, `pnpm test:e2e:ui`, `pnpm test:e2e:headed` or `pnpm test:e2e:report`.
+Each test title equals the registry `selector` and carries `@E2E-<ID>` and `@P0|@P1|@P2` tags;
+the custom reporter `e2e/support/agrivision-json-reporter.ts` writes the JSON consumed by
+`tools/testcase-workflow/` when `PLAYWRIGHT_JSON_REPORT` is set. Vitest ignores `*.spec.ts`.
+
 ```text
 tests/
+├── e2e/                  # Playwright Test specs, ApiStub and fixtures (support/)
 ├── browser/home/         # Optional Python Playwright checks against local production UI
 ├── browser/auth/         # Optional auth-dialog media playback checks
 ├── browser/diagnosis/    # Diagnosis stepper/result layout and controlled API states

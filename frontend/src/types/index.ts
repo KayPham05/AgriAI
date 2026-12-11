@@ -63,6 +63,18 @@ export interface SeverityInfo {
   scaleRange: [number, number, number]; // e.g. [15, 35, 75]
 }
 
+export interface RecommendedMedicine {
+  medicineId: string;
+  plantDiseaseId: string;
+  productName: string;
+  activeIngredient: string;
+  targetUse: string;
+  sourceUrl: string;
+  safetyWarning: string;
+  labelReference: string;
+  labelDirections: string;
+}
+
 export interface DiagnosisResult {
   id: string;
   isDemo?: boolean;
@@ -70,7 +82,9 @@ export interface DiagnosisResult {
   plant: string;
   scientificName?: string;
   prediction: string;
+  plantId?: string;
   diseaseId?: string;
+  recommendedMedicines?: RecommendedMedicine[];
   confidence: number; // 0 to 1
   confidenceCategory:
     | 'Độ tin cậy cao'
@@ -106,6 +120,8 @@ export interface DiseaseSummary {
 export interface Plant {
   id: string;
   backendId?: string;
+  /** Stable backend catalog key, e.g. `Ca_chua`. */
+  catalogKey?: string;
   name: string;
   scientificName: string;
   category:

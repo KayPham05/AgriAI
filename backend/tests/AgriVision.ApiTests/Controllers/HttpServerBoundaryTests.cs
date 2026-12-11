@@ -1,10 +1,14 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.Common.Interfaces.Services;
+using AgriVision.Application.DTOs.Prediction;
+using AgriVision.Infrastructure.Persistence;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -77,7 +81,12 @@ public class HttpServerBoundaryTests
             var responses = await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(30));
             foreach (var response in responses)
             {
-                using (response) response.StatusCode.Should().Be(HttpStatusCode.GatewayTimeout);
+                using (response)
+                {
+                    response.StatusCode.Should().Be(HttpStatusCode.GatewayTimeout);
+                    response.Headers.Location.Should().BeNull();
+                    (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
+                }
             }
             await canceled.Task.WaitAsync(TimeSpan.FromSeconds(10));
         }
@@ -98,9 +107,25 @@ public class HttpServerBoundaryTests
         try
         {
             foreach (var response in await Task.WhenAll(probing))
-                using (response) response.StatusCode.Should().Be(HttpStatusCode.OK);
+            {
+                using (response)
+                {
+                    response.StatusCode.Should().Be(HttpStatusCode.OK);
+                    response.Headers.Location.Should().BeNull();
+                    var result = (await response.Content.ReadFromJsonAsync<PredictionResultDto>())!;
+                    result.GuestToken.Should().HaveLength(64);
+                    result.Images.Should().BeEmpty();
+                }
+            }
         }
         finally { foreach (var form in probes) form.Dispose(); }
+
+        stopped.Should().Be(8);
+        probeCount.Should().Be(8);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Predictions.AnyAsync()).Should().BeFalse();
+        (await db.PredictionImages.AnyAsync()).Should().BeFalse();
     }
 
     private static MultipartFormDataContent Image()

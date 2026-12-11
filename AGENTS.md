@@ -1,52 +1,45 @@
 # AgriVision AI
 
-Repository-wide guidance. Explicit user instructions take precedence.
+Repository-wide guidance. Explicit user instructions take precedence; report any necessary deviation from repository rules.
 
-## Project and current state
+## Project and runtime
 
-- Stack: Next.js → ASP.NET Core Web API (.NET 9) → PostgreSQL; FastAPI serves ConvNeXt-Tiny classification. Preserve this scope and the agreed dataset v1.4, labels, splits and metric semantics.
-- AGRI-79 database integration was verified locally on 2026-10-07: backend image reads/writes `agrivision_db`; 33 unit and 13 PostgreSQL integration tests passed. See the [task log](docs/task-logs/AGRI-79/AGRI-79-database-migrations.md).
-- Run migrations separately with `--migrate`; HTTP startup only checks schema. Preserve migration history and DB volumes. `--expire-images` deletes expired images while retaining history; no scheduler is configured.
-- FastAPI source exists; real checkpoint inference across CLI–HTTP–API–web is not yet accepted. AI/storage fakes and health checks are separate from real inference. Cloudinary private access is also pending.
+- The Next.js 16 App Router frontend uses React 19 and `output: 'standalone'`. When starting `server.js` locally, copy `.next/static` and `public` into `.next/standalone/`. Use the Node and pnpm versions pinned in [`frontend/package.json`](frontend/package.json).
+- Next.js proxies `/api/*` to the ASP.NET Core Web API (.NET 9) → PostgreSQL 16; FastAPI serves the DINOv2-Base KD tomato classifier by default (`ai/service/dinov2_base_kd.py`, `AGRIVISION_MODEL_VERSION=dinov2-base-kd`, rollback to `gsmocnn-v8` via `AGRIVISION_MODEL_VERSION=gsmocnn-v8`; out-of-scope images return `422 UNSUPPORTED_SPECIES`; the ConvNeXt-Tiny train/evaluate/CLI code remains for experiments and rollback). Since migration `TomatoOnlyCatalog`, the dataset `v1.4` catalog in the database holds tomato only (10 classes; plants whose names differ from the nine dataset names are kept); dataset `v1.4`, its 59-class mapping, splits, preprocessing, and metric semantics are still preserved for ConvNeXt-Tiny experiments.
+- Apply migrations separately with `--migrate` before starting HTTP, which checks for pending schema changes. Preserve migration history and database volumes. Back up existing data before applying migrations. See the [Docker and database guide](docs/docker_database_guide.md).
+- Private image storage uses Cloudflare R2 (`R2ImageStorage.cs`). Signed-in prediction images expire after 30 days. The explicit `--expire-images` command removes expired R2 objects and retains prediction history. Schedule it separately if needed. Guest prediction images are held temporarily in memory (`GuestPredictionStore.cs`) with a one-hour TTL. See the [Cloudflare R2 guide](docs/reports/AGRI-129/r2_storage.md).
+- CI `compose-smoke` verifies real DINOv2-Base KD inference (asserting `modelVersion == "dinov2-base-kd"`) across FastAPI–Backend–Next.js, while Live System E2E verifies end-to-end tomato diagnosis flows (rollback `gsmocnn-v8`); automated backend integration tests exclude `Category!=RealCheckpoint&Category!=RealR2` unless real credentials/checkpoints are intentionally run.
 
-## Work and verification
+## Work, rules, and verification
 
-- Inspect the current branch, Git status and relevant source before editing. Preserve unrelated work and make the smallest complete change; reuse existing code and dependencies.
-- Read relevant [project rules](.agents/rules/project_rules.md), [directory rules](.agents/rules/directory_structure.md) and applicable skills. Use `coding-standards` for code changes and `git-commit` for requested commits.
-- Follow the root [testing standard](TESTING.md) when planning, writing, running or reviewing tests. Keep behavior coverage, fixture isolation, meaningful assertions and actual execution evidence aligned with that standard.
-- Use `rg` for searches. Batch independent reads; keep edits and dependent operations sequential. Ask only for missing decisions that affect scope; continue work already authorized.
-- Use the [command guides](.agents/commands/README.md). Backend integration requires Docker. Run relevant checks and report passed, unrun or blocked results; local results do not establish GitHub Actions success.
-- Branch coverage target: 80% per component; current CI floors: backend 70%, frontend 65%, Python 40%. See the [current gate report](docs/reports/AGRI-127/README.md) and [historical coverage report](docs/reports/AGRI-75/ci_branch_coverage.md).
-- Keep secrets, datasets, checkpoints, uploads, backups and generated artifacts out of Git. Keep User Story drafts/interview notes local as specified in `.gitignore`; keep migrations, tests and task logs tracked.
-- For every request or task associated with a confirmed Jira key, create or reuse a directory named exactly after that key in the relevant documentation location: `docs/reports/AGRI-XXX/` for technical evidence and `docs/task-logs/AGRI-XXX/` for task logs. Keep related documents together; do not invent Jira keys, owners, reviewers or results.
-- Keep every task-log `.md` short and focused on the main changes, actual verification, and remaining work. Link detailed evidence instead of copying command output or lengthy narratives. Never create `docs/task-logs/<JIRA-KEY>/README.md` (for example, `docs/task-logs/AGRI-129/README.md`), or any other README file inside task-log directories. These task-log rules take precedence over older path/template instructions in project and directory rules; the technical-report README requirement remains unchanged.
+- Inspect branch, Git status, and relevant source before editing. Read [project rules](.agents/rules/project_rules.md), [directory rules](.agents/rules/directory_structure.md), [testcase workflow rules](.agents/rules/testcase_workflow_rules.md) (when working on `tools/testcase-workflow/` or testcase registries), `.agents/skills/README.md`, and complete `SKILL.md` files before acting (skill defaults never override repo rules or `DESIGN.md`). Choose skills with the "Skill sets by task" table in that README; for a `SKILL.md` over about 300 lines read its overview and the relevant sections rather than skipping it. Read `verification-before-completion` before claiming completion, writing to a non-isolated database, or proposing a commit. Run requested Codex reviews through `codex:rescue`, read-only by default.
+- Use `coding-standards` for code changes and `git-commit` only when staging or committing is explicitly requested. Make the smallest complete change, preserve unrelated work, prefer readable typed code, and reuse existing modules/dependencies.
+- Use `rg` (or `Select-String` on Windows) for searches. Batch independent reads; keep edits and dependent operations sequential. Ask only for missing decisions that affect scope; continue work already authorized.
+- Backend integration and API route parity require Docker. Use `Category!=RealCheckpoint&Category!=RealR2` for the ordinary backend integration suite. Run real checkpoint and R2 tests explicitly with their dependencies configured. Follow [TESTING.md](TESTING.md) and the [command guides](.agents/commands/README.md).
+- The branch coverage target is 80% per component. [CI](.github/workflows/ci.yml) floors are 70% backend, 65% frontend, and 40% Python. `compose-smoke` checks real FastAPI inference and proxy health. The [Testcase workflow](.github/workflows/testcase-workflow.yml) runs live API health and guest prediction checks alongside .NET, Vitest, and Playwright checks. Report exact passed, unrun, or blocked scopes and identify the run and SHA for any GitHub Actions evidence.
+- Keep automated E2E and Manual E2E documentation, test sources, configurations, and IDs strictly disjoint (`overlap = 0`). Playwright browser UI tests use API stubs. Run real-system `LIVE-*` journeys separately from the automated testcase registry.
 
-## Git and delivery
+## Testcase workflow and Google Sheets
 
-- Commit, push, rewrite history or perform destructive Git operations only when requested. Inspect staged paths and diff before committing; exclude User Story drafts and unrelated work.
-- Branch: `AGRI-XXX-<short-description>`. Commit: `<type>(<optional-scope>): AGRI-XXX <imperative description>`; one logical change per commit. Use the actual task key, not an unrelated key from branch history.
-- PRs follow the project template and require the relevant reviewer; no self-approval. Default base/target is `main`, unless the user directs otherwise.
-- Include a task log before/with PR creation and before Jira Done. Summarize changes, verification and remaining limits concisely, using Vietnamese for conversation and English for this guide.
-## Conventions
+- Use the allowlisted `tools/testcase-workflow/config/cases/` registries. Keep stable IDs, update the matching runner group and source evidence together, and preserve API manifest and selector parity. Read the [testcase workflow rules](.agents/rules/testcase_workflow_rules.md) for the exact edit and verification scope.
+- API results map to `Report bug` and Screen results map to `Report`. `Manual E2E` is protected. The former Viewpoint workbook is historical. Run `python tools/testcase-workflow/workflow.py sync --dry-run` to review registry changes locally.
+- Live Sheets writes require explicit authorization, `sync --sheets` (or `run-history --write` for `Run History`), `AGRIVISION_WRITE_SHEETS=true`, and authorized credentials. Keep Service Account key files Git-ignored. CI `sheets-sync` publishes testcase rows only for the current `main` revision after `testcase-gate` and the write opt-in. The separate `Testcase run history` workflow (`workflow_run`, environment `testcase-sheets`) appends one `Run History` row per workbook for PR and `main` runs only when the repository variable `AGRIVISION_WRITE_RUN_HISTORY` is `true`; otherwise it only prints the rows. Keep local live sync and CI `sheets-sync` from running concurrently to stay within Sheets quotas.
 
-- Follow `.agents/rules/project_rules.md` for naming, Jira, commits, pull requests, reviewers, and task reports.
-- Use `snake_case.py` for Python, `EXP-XXX` for experiments, `v<major>.<minor>` for datasets, and `convnext-tiny-v<major>.<minor>` for models.
-- Prefer readable, typed, minimal code; reuse existing modules before adding abstractions or dependencies.
-- Preserve agreed labels, dataset splits, versions, experiment IDs, and metric semantics.
+## Documentation, Jira, and task logs
 
-## Important rules
+- Keep secrets, datasets, checkpoints, uploads, backups, generated artifacts, `state.json`, and User Story drafts/interview notes out of Git per `.gitignore`; keep migrations, tests, and task logs tracked. Never invent Jira keys, owners, reviewers, branches, metrics, or experiment results.
+- For every confirmed Jira key, keep `docs/reports/AGRI-XXX/README.md` short and simple (status, key metrics/tables, source paths — avoid long prose and do not create extra detail `.md` files unless genuinely needed) and use `docs/task-logs/AGRI-XXX/` for task logs. Never create `README.md` (or any README file) inside `docs/task-logs/<JIRA-KEY>/`.
+- Before handing off changes, opening a PR, or moving Jira to `Done`, update the technical report and task log per `.agents/rules/project_rules.md` (§4): refresh only the top 4–5 line status block, append a chronological `### [YYYY-MM-DD HH:MM +07:00] <Title>` entry (`Changed`, `Verified`, `Remaining`) without deleting or rewriting past entries, link detailed evidence instead of pasting long outputs, and never present an earlier test run as fresh evidence.
 
-- Read every relevant file in `.agents/rules/` and the complete `SKILL.md` of each matching skill before acting.
-- Before using installed third-party skills, read `.agents/skills/README.md` for project-specific usage boundaries. Skill defaults do not authorize actions outside the user's request or override repository rules and `DESIGN.md`.
-- Always use `coding-standards` for code changes; use `git-commit` only when staging or committing is explicitly requested.
-- Make the smallest complete change, preserve unrelated work, and run the smallest relevant verification.
-- Before handing off any repository change, update the technical report and task log for the Jira key verified from the current branch, including changes, affected paths, actual checks and remaining work. Follow the ongoing-record rules in `.agents/rules/project_rules.md`; preserve historical entries and never present an earlier test run as fresh evidence.
-- Do not invent Jira keys, owners, reviewers, branches, metrics, or experiment results.
-- Do not commit, push, rewrite history, or perform destructive Git operations unless explicitly requested.
-- Explicit user instructions take precedence; report any necessary deviation from repository rules.
+## Git, conventions, and delivery
+
+- Follow `.agents/rules/project_rules.md` for naming (`snake_case.py`, `EXP-XXX`, `v<major>.<minor>`, `convnext-tiny-v<major>.<minor>`), Jira, commits, PR template, and required domain reviewer (`main` base/target, no self-approval).
+- Commit, push, rewrite history, or perform destructive Git operations only when explicitly requested. Inspect staged paths and diff first; exclude User Story drafts and unrelated work.
+- Branch: `AGRI-XXX-<short-description>`. Commit: `<type>(<optional-scope>): AGRI-XXX <imperative description>` (one logical change per commit, enforced by CI `commitlint`); use the actual branch Jira key.
+- Use Vietnamese for conversation and English for this guide.
 
 ## Mobile workspace and branch base
 
 - Mobile base branch is `AGRI-199-initial-mobile-app`, created from main for AGRI-199. Start subsequent mobile task branches from this branch and target mobile integration PRs here unless the user directs otherwise. This mobile-specific instruction overrides the generic main-base/target rule for mobile work.
-- All mobile source, dependencies, assets, config, tests and developer docs belong in reactNative/. Mandatory Jira reports/task logs stay in the root documentation locations. Follow reactNative/AGENTS.md.
-- Do not switch to or change main for routine mobile tasks; preserve dirty work and use a separate worktree when checkout would overwrite it. No commit or push without a user request.
+- All mobile source, dependencies, assets, config, tests and developer docs belong in `reactNative/`. Mandatory Jira reports/task logs stay in the root documentation locations. Follow `reactNative/AGENTS.md`.
+- Do not switch to or change `main` for routine mobile tasks; preserve dirty work and use a separate worktree when checkout would overwrite it. No commit or push without a user request.

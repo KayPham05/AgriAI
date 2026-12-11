@@ -26,7 +26,9 @@ import {
   isInputIssue,
   type DiagnosisIssue,
 } from '@/features/diagnosis/diagnosisIssues';
-import sampleLeaf from '@/assets/Bệnh lá/cà chua/Cháy lá sớm  đốm vòng.jpg';
+import sampleLeaf from '@/assets/diagnosis/ca_chua_chay_la_som.jpg';
+import { DIAGNOSIS_SCOPE_NOTICE } from '@/features/diagnosis/diagnosisScope';
+import { formatImageSize } from '@/features/diagnosis/formatImageSize';
 import {
   createPrediction,
   readGuestPredictionImage,
@@ -73,6 +75,7 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
 }) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [analysisPreviewUrl, setAnalysisPreviewUrl] = useState<string | null>(null);
   const [resolution, setResolution] = useState('');
   const [status, setStatus] = useState<PredictionStatus>('idle');
   const [progress, setProgress] = useState(0);
@@ -152,6 +155,17 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
         if (!active) return;
         setSavingGuest(false);
         setGuestSaveRequested(false);
+        if (getRequestIssue(error).code === 'UNSUPPORTED_SPECIES') {
+          // An old guest result outside the tomato scope can never be saved; drop it instead of retrying.
+          clearGuestPredictionDraft();
+          setPrediction(null);
+          setIssue({ code: 'UNSUPPORTED_SPECIES' });
+          setStatus('error');
+          setGuestMessage(
+            'Kết quả tạm này không thể lưu vì hệ thống chỉ chẩn đoán lá cà chua. Vui lòng phân tích lại bằng ảnh lá cà chua.',
+          );
+          return;
+        }
         writeGuestPredictionDraft(prediction);
         setGuestMessage(
           error instanceof Error ? error.message : 'Chưa lưu được kết quả. Vui lòng thử lại.',
@@ -253,6 +267,7 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
     previewRef.current = null;
     setSelectedFile(null);
     setPreviewUrl(null);
+    setAnalysisPreviewUrl(null);
     setResolution('');
     setPrediction(null);
     setShowSaveProfile(false);
@@ -355,6 +370,7 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
     )
       return;
     clearGuestPredictionDraft();
+    setAnalysisPreviewUrl(previewUrl);
     setGuestSaveRequested(false);
     setGuestMessage('');
     const controller = new AbortController();
@@ -427,7 +443,6 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
       <Input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
         className="sr-only size-px!"
         aria-label="Chọn ảnh lá cây"
         disabled={busy || isPreparing}
@@ -472,7 +487,7 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
             <div>
               <h2 className="font-semibold">Ảnh cần phân tích</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                JPG, PNG hoặc WEBP · tối đa 15 MB
+                {DIAGNOSIS_SCOPE_NOTICE} JPG, PNG hoặc WEBP · tối đa 15 MB
               </p>
             </div>
             {previewUrl && (
@@ -499,7 +514,7 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
                 <AnalysisIssueNotice issue={inputIssue} onChooseImage={chooseImage} />
               </div>
             )}
-            {previewUrl ? (
+            {previewUrl && !prediction ? (
               <div>
                 <PrivateImage
                   unoptimized
@@ -513,12 +528,11 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
                 <p className="mt-4 break-all text-sm font-medium">{selectedFile?.name}</p>
                 {isSample && (
                   <p className="mt-2 text-sm text-warning">
-                    Ảnh mẫu minh họa từ cẩm nang. Kết quả chỉ được tạo sau khi bạn nhấn Phân tích
-                    ngay.
+                    Ảnh mẫu lá cà chua. Kết quả chỉ được tạo sau khi bạn nhấn Phân tích ngay.
                   </p>
                 )}
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {resolution} · {((selectedFile?.size ?? 0) / 1024 / 1024).toFixed(1)} MB
+                  {resolution} · {formatImageSize(selectedFile?.size ?? 0)}
                 </p>
               </div>
             ) : (
@@ -652,6 +666,8 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
             onShowSupported={embedded ? undefined : () => setShowSupported(true)}
             onViewComparison={() => setShowComparison(true)}
             onRetry={selectedFile ? analyze : undefined}
+            previewUrl={previewUrl ?? analysisPreviewUrl}
+            previewAlt={`Ảnh xem trước: ${selectedFile?.name ?? 'lá cây'}`}
           />
         </div>
       </div>
@@ -660,8 +676,7 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
           <DialogHeader>
             <DialogTitle>Cây trồng đang được hỗ trợ</DialogTitle>
             <DialogDescription>
-              Danh sách cây đang hoạt động từ hệ thống. Các cây chỉ có trong cẩm nang tham khảo
-              không được đưa vào danh sách này.
+              {DIAGNOSIS_SCOPE_NOTICE} Các cây khác vẫn có trong cẩm nang để tra cứu.
             </DialogDescription>
           </DialogHeader>
           {supportedPlants.length > 0 ? (

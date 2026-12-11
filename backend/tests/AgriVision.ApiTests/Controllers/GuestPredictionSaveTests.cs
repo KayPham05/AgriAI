@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.Common.Interfaces.Services;
 using AgriVision.Application.DTOs.Auth;
 using AgriVision.Application.DTOs.Prediction;
@@ -80,12 +81,134 @@ public partial class GuestPredictionsControllerTests
         stolen.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    [Trait("ApiCase", "predictions.guest.save_rate_limit")]
+    public async Task GuestSave_EnforcesImageRateLimitWithoutPersistingRejectedPrediction()
+    {
+        var predictor = new RecordingPredictor();
+        var storage = new StorageDouble();
+        using var application = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("TrafficLimits:ImageRequestsPerMinute", "1");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPlantDiseasePredictor>();
+                services.RemoveAll<IImageStorage>();
+                services.AddSingleton<IPlantDiseasePredictor>(predictor);
+                services.AddSingleton<IImageStorage>(storage);
+            });
+        });
+        using var guest = application.CreateClient();
+        var first = await CreateGuestPredictionAsync(guest);
+        var second = await CreateGuestPredictionAsync(guest);
+        second.Id.Should().NotBe(first.Id);
+        second.GuestToken.Should().NotBe(first.GuestToken);
+
+        using var owner = application.CreateClient();
+        var account = await ApiTestClient.Register(owner);
+        owner.DefaultRequestHeaders.Authorization = null;
+        using var login = await owner.PostAsJsonAsync("/api/auth/login", new LoginRequest(account.User.Email, ApiTestClient.Password));
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var session = (await login.Content.ReadFromJsonAsync<AuthResponse>())!;
+        session.User.Id.Should().Be(account.User.Id);
+        owner.DefaultRequestHeaders.Authorization = new("Bearer", session.Token);
+
+        using var savedResponse = await owner.PostAsJsonAsync("/api/predictions/guest/save", new SaveGuestPredictionRequest(first.GuestToken!));
+        using var rejected = await owner.PostAsJsonAsync("/api/predictions/guest/save", new SaveGuestPredictionRequest(second.GuestToken!));
+
+        savedResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        savedResponse.Headers.Location!.AbsolutePath.Should().BeEquivalentTo($"/api/predictions/{first.Id}");
+        var saved = (await savedResponse.Content.ReadFromJsonAsync<PredictionResultDto>())!;
+        saved.Id.Should().Be(first.Id);
+        saved.PredictionDetails.Should().BeEquivalentTo(first.PredictionDetails);
+        saved.HasHistoricalSnapshot.Should().BeTrue();
+        saved.GuestToken.Should().BeNull();
+        var savedImage = saved.Images.Should().ContainSingle().Which;
+        rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        rejected.Headers.RetryAfter.Should().NotBeNull();
+        rejected.Headers.RetryAfter!.Delta.Should().BeGreaterThan(TimeSpan.Zero);
+        rejected.Headers.Location.Should().BeNull();
+        (await ApiTestClient.Json(rejected)).GetProperty("message").GetString()
+            .Should().Be("Too many requests. Please try again later.");
+
+        using var read = await owner.GetAsync(savedResponse.Headers.Location);
+        read.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await read.Content.ReadFromJsonAsync<PredictionResultDto>())!.Id.Should().Be(first.Id);
+        predictor.Calls.Should().Be(2);
+        storage.Uploads.Should().Be(1);
+        storage.Objects.Values.Should().ContainSingle().Which.Should().Equal(0xFF, 0xD8, 0xFF, 0xE0, 0x01);
+        await using var scope = application.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Predictions.Where(p => p.UserId == account.User.Id).Select(p => p.Id).ToArrayAsync())
+            .Should().Equal(first.Id);
+        (await db.Predictions.AnyAsync(p => p.Id == second.Id)).Should().BeFalse();
+        (await db.PredictionImages.Where(i => i.PredictionId == first.Id).Select(i => i.Id).ToArrayAsync())
+            .Should().Equal(savedImage.Id);
+        (await db.PredictionImages.AnyAsync(i => i.PredictionId == second.Id)).Should().BeFalse();
+        (await db.PendingImageUploads.AnyAsync(i => i.UserId == account.User.Id)).Should().BeFalse();
+    }
+
+    private static async Task<PredictionResultDto> CreateGuestPredictionAsync(HttpClient guest)
+    {
+        using var image = CreateImageRequest();
+        using var response = await guest.PostAsync("/api/predictions", image);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var prediction = (await response.Content.ReadFromJsonAsync<PredictionResultDto>())!;
+        prediction.GuestToken.Should().HaveLength(64);
+        prediction.Images.Should().BeEmpty();
+        return prediction;
+    }
+
+    [Fact]
+    [Trait("ApiCase", "predictions.guest.saved_delete_replay")]
+    public async Task GuestSave_DeletedPredictionCannotBeResurrectedByReplay()
+    {
+        var predictor = new RecordingPredictor();
+        var storage = new StorageDouble();
+        using var app = CreateGuestApplication(predictor, storage);
+        using var guest = app.CreateClient();
+        var prediction = await CreateGuestPredictionAsync(guest);
+        using var owner = app.CreateClient();
+        var account = await ApiTestClient.Register(owner);
+        var guestSave = new SaveGuestPredictionRequest(prediction.GuestToken!);
+
+        using var created = await owner.PostAsJsonAsync("/api/predictions/guest/save", guestSave);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var path = $"/api/predictions/{prediction.Id}";
+        created.Headers.Location!.AbsolutePath.Should().BeEquivalentTo(path);
+        var saved = (await created.Content.ReadFromJsonAsync<PredictionResultDto>())!;
+        saved.Id.Should().Be(prediction.Id);
+        var imageId = saved.Images.Should().ContainSingle().Which.Id;
+        storage.Objects.Should().ContainSingle();
+
+        using var deleted = await owner.DeleteAsync(created.Headers.Location);
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var replay = await owner.PostAsJsonAsync("/api/predictions/guest/save", guestSave);
+        replay.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        predictor.Calls.Should().Be(1);
+        storage.Uploads.Should().Be(1);
+        storage.Objects.Should().BeEmpty();
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Predictions.AnyAsync(item => item.Id == prediction.Id || item.UserId == account.User.Id)).Should().BeFalse();
+        (await db.PredictionImages.AnyAsync(item => item.PredictionId == prediction.Id || item.Id == imageId)).Should().BeFalse();
+        (await db.PendingImageUploads.AnyAsync(item => item.UserId == account.User.Id)).Should().BeFalse();
+    }
+
+    [Fact]
+    [Trait("ApiCase", "predictions.guest.save_unknown_token")]
+    public Task GuestSave_RejectsUnknownToken() =>
+        AssertGuestSaveRejected("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", HttpStatusCode.NotFound);
+
     [Theory]
-    [InlineData("", HttpStatusCode.BadRequest)]
-    [InlineData("short", HttpStatusCode.BadRequest)]
-    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", HttpStatusCode.NotFound)]
+    [InlineData("")]
+    [InlineData("short")]
     [Trait("ApiCase", "predictions.guest.save_invalid_token")]
-    public async Task GuestSave_RejectsMalformedOrMissingTokens(string token, HttpStatusCode expected)
+    public Task GuestSave_RejectsMalformedToken(string token) =>
+        AssertGuestSaveRejected(token, HttpStatusCode.BadRequest);
+
+    private async Task AssertGuestSaveRejected(string token, HttpStatusCode expected)
     {
         using var client = _factory.CreateClient();
         using var registration = await client.PostAsJsonAsync("/api/auth/register",

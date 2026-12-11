@@ -1,5 +1,5 @@
 import { sessionFetch, reportSessionIssue } from './sessionFetch';
-import type { DiagnosisResult, TopPrediction } from '../types';
+import type { DiagnosisResult, RecommendedMedicine, TopPrediction } from '../types';
 import type { DiseaseDto, PlantDto } from './catalogApi';
 import {
   isDiagnosisIssueCode,
@@ -53,6 +53,7 @@ interface PredictionResultDto {
   createdAt: string;
   guestToken?: string | null;
   guestExpiresAt?: string | null;
+  recommendedMedicines?: unknown;
 }
 
 interface PredictionHistoryDto {
@@ -97,7 +98,19 @@ const predictionUrl = `${configuredBaseUrl}/api/predictions`;
 
 function isHealthyLabel(label: string): boolean {
   const normalized = label.toLocaleLowerCase('vi');
-  return normalized.includes('healthy') || normalized.includes('khỏe');
+  return (
+    normalized.includes('healthy') ||
+    normalized.includes('khỏe') ||
+    normalized.includes('khoe_manh')
+  );
+}
+
+// The catalog's condition type decides, since display names can be edited or left empty.
+// Older snapshots without it fall back to the canonical class and disease names.
+function isHealthyPair(pair: PlantDiseaseDto | null, className: string, label: string): boolean {
+  const condition = pair?.disease.conditionType;
+  if (condition && condition !== 'Unknown') return condition === 'Healthy';
+  return [className, pair?.disease.name ?? '', label].some(isHealthyLabel);
 }
 
 function getConfidenceCategory(confidence: number): DiagnosisResult['confidenceCategory'] {
@@ -120,13 +133,14 @@ function mapTopPredictions(
   details: PredictionDetailDto[],
   fallbackLabel: string,
   fallbackConfidence: number,
+  fallbackIsHealthy: boolean,
 ): TopPrediction[] {
   if (details.length === 0) {
     return [
       {
         label: fallbackLabel,
         confidence: fallbackConfidence,
-        isHealthy: isHealthyLabel(fallbackLabel),
+        isHealthy: fallbackIsHealthy,
       },
     ];
   }
@@ -141,8 +155,46 @@ function mapTopPredictions(
       plant,
       label,
       confidence: detail.confidence,
-      isHealthy: isHealthyLabel(label),
+      isHealthy: isHealthyPair(detail.plantDisease, detail.className, label),
     };
+  });
+}
+
+const medicineTextFields = [
+  'productName',
+  'activeIngredient',
+  'targetUse',
+  'sourceUrl',
+  'safetyWarning',
+  'labelReference',
+  'labelDirections',
+] as const;
+
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === 'string' && value !== '';
+
+// A malformed medicine item must never break the result screen.
+export function mapRecommendedMedicines(value: unknown): RecommendedMedicine[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item): RecommendedMedicine[] => {
+    if (!item || typeof item !== 'object') return [];
+    const record = item as Record<string, unknown>;
+    if (medicineTextFields.some((field) => typeof record[field] !== 'string')) return [];
+    // The ids form the list key, so an item without both would collide with another.
+    if (!isNonEmptyString(record.medicineId) || !isNonEmptyString(record.plantDiseaseId)) return [];
+    return [
+      {
+        medicineId: record.medicineId,
+        plantDiseaseId: record.plantDiseaseId,
+        productName: record.productName as string,
+        activeIngredient: record.activeIngredient as string,
+        targetUse: record.targetUse as string,
+        sourceUrl: record.sourceUrl as string,
+        safetyWarning: record.safetyWarning as string,
+        labelReference: record.labelReference as string,
+        labelDirections: record.labelDirections as string,
+      },
+    ];
   });
 }
 
@@ -151,6 +203,11 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
   const disease = dto.predictedPlantDisease.disease;
   const plantLabel = plant.vietnameseName ?? plant.name;
   const diseaseLabel = disease.vietnameseName ?? disease.name;
+  const isHealthy = isHealthyPair(
+    dto.predictedPlantDisease,
+    dto.predictedPlantDisease.className,
+    diseaseLabel,
+  );
 
   return {
     id: dto.id,
@@ -158,14 +215,21 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
     plant: plantLabel,
     scientificName: plant.scientificName ?? undefined,
     prediction: diseaseLabel,
+    plantId: plant.id,
     diseaseId: disease.id,
+    recommendedMedicines: mapRecommendedMedicines(dto.recommendedMedicines),
     confidence: dto.confidence,
     confidenceCategory: getConfidenceCategory(dto.confidence),
-    top_predictions: mapTopPredictions(dto.predictionDetails, diseaseLabel, dto.confidence),
+    top_predictions: mapTopPredictions(
+      dto.predictionDetails,
+      diseaseLabel,
+      dto.confidence,
+      isHealthy,
+    ),
     originalImageUrl: dto.imagePath,
     gradcam_url: '',
     severity: null,
-    isHealthy: isHealthyLabel(disease.name) || isHealthyLabel(diseaseLabel),
+    isHealthy,
     modelVersion: 'convnext-tiny-backend',
   };
 }
@@ -216,7 +280,7 @@ async function authenticatedRequest<T>(
     headers: { Authorization: `Bearer ${token}`, ...init?.headers },
   });
   const body = (await response.json().catch(() => null)) as unknown;
-  if (!response.ok) throw new Error(getBackendError(body, response.status));
+  if (!response.ok) throw getPredictionError(body, response.status);
   return body as T;
 }
 

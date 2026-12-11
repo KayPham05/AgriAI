@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -7,6 +7,8 @@ import {
   type PredictionResponse,
 } from '@/services/predictionApi';
 import { MAX_IMAGE_BYTES } from '@/utils/imageFileValidation';
+import { writeGuestPredictionDraft } from '@/features/diagnosis/guestPredictionDraft';
+import { AuthContext } from '@/providers/AppContexts';
 import { DiagnosePage } from '@/views/DiagnosePage';
 import { successfulPrediction } from '../../helpers/prediction';
 
@@ -42,6 +44,62 @@ async function uploadValidImage(fileInput: HTMLInputElement, fileName = 'leaf.jp
 }
 
 describe('DiagnosePage prediction flow', () => {
+  it('loads the protected preview after saving a guest result to the account', async () => {
+    const imagePath =
+      '/api/predictions/11111111-1111-1111-1111-111111111111/images/22222222-2222-2222-2222-222222222222';
+    const guestResult = {
+      ...successfulPrediction,
+      dto: { ...successfulPrediction.dto, guestToken: 'fixture-guest' },
+    };
+    writeGuestPredictionDraft(guestResult, true);
+    const request = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ ...successfulPrediction.dto, imagePath }),
+      blob: async () => new Blob(['image'], { type: 'image/png' }),
+    }));
+    vi.stubGlobal('fetch', request);
+    render(
+      <AuthContext
+        value={{
+          session: {
+            token: 'jwt-token',
+            user: {
+              id: 'user',
+              fullName: 'User',
+              email: 'user@test.example',
+              role: 'User',
+              createdAt: '',
+            },
+          },
+          profile: { name: 'User' } as never,
+          openAuthentication: vi.fn(),
+          logout: vi.fn(),
+          updateProfile: vi.fn(),
+          updateAccount: vi.fn(),
+        }}
+      >
+        <DiagnosePage authToken="jwt-token" onPredictionCreated={vi.fn()} />
+      </AuthContext>,
+    );
+
+    expect(await screen.findByText('Đã lưu kết quả vào lịch sử tài khoản.')).toBeVisible();
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        imagePath,
+        expect.objectContaining({
+          headers: { Authorization: 'Bearer jwt-token' },
+        }),
+      ),
+    );
+    const result = within(screen.getByRole('region', { name: 'Kết quả phân tích' }));
+    await waitFor(() =>
+      expect(result.getByRole('img', { name: /Ảnh xem trước/i })).toHaveAttribute(
+        'src',
+        'blob:leaf-preview',
+      ),
+    );
+  });
+
   it.each(['garden', 'foreign'])(
     'accepts only an owned profile from the diagnosis link (%s)',
     async (profileId) => {
@@ -101,7 +159,7 @@ describe('DiagnosePage prediction flow', () => {
     renderDiagnosePage();
     await userEvent.click(screen.getByRole('button', { name: 'Chọn mẫu thử' }));
     expect(await screen.findByRole('img', { name: 'Ảnh xem trước: anh-la-mau.jpg' })).toBeVisible();
-    expect(screen.getByText(/Ảnh mẫu minh họa từ cẩm nang/)).toBeVisible();
+    expect(screen.getByText(/Ảnh mẫu lá cà chua/)).toBeVisible();
     expect(createPrediction).not.toHaveBeenCalled();
   });
 
@@ -145,9 +203,45 @@ describe('DiagnosePage prediction flow', () => {
     await uploadValidImage(fileInput);
     await userEvent.click(screen.getByRole('button', { name: 'Phân tích ngay' }));
     expect(await screen.findByRole('heading', { name: 'Bề mặt lá bị che khuất' })).toBeVisible();
-    expect(screen.getByRole('img', { name: 'Ảnh xem trước: leaf.jpg' })).toBeVisible();
+    const previews = await screen.findAllByRole('img', { name: 'Ảnh xem trước: leaf.jpg' });
+    expect(previews.length).toBeGreaterThan(0);
+    expect(previews[0]).toBeVisible();
     expect(screen.getByText('CẦN KIỂM TRA')).toBeVisible();
     expect(screen.queryByText('ĐÃ HOÀN TẤT')).toBeNull();
+  });
+
+  it.each([false, true])(
+    'tells the user only tomato leaves are diagnosed (embedded: %s)',
+    async (embedded) => {
+      vi.mocked(createPrediction).mockRejectedValue(
+        new PredictionApiError(
+          'Hệ thống hiện chỉ chẩn đoán lá cà chua. Vui lòng gửi ảnh lá cà chua rõ nét.',
+          'UNSUPPORTED_SPECIES',
+        ),
+      );
+      render(<DiagnosePage embedded={embedded} onPredictionCreated={vi.fn()} />);
+      expect(screen.getByText(/Hiện chỉ hỗ trợ chẩn đoán lá cà chua\./)).toBeVisible();
+      await uploadValidImage(screen.getByLabelText(/Chọn ảnh lá cây/i) as HTMLInputElement);
+      await userEvent.click(screen.getByRole('button', { name: 'Phân tích ngay' }));
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        'Hệ thống chỉ chẩn đoán lá cà chua. Vui lòng chọn ảnh lá cà chua rõ nét.',
+      );
+      expect(alert).not.toHaveTextContent('Vui lòng gửi ảnh');
+      expect(screen.getByRole('button', { name: 'Chọn mẫu thử' })).toBeVisible();
+    },
+  );
+
+  it('keeps service failures retryable', async () => {
+    vi.mocked(createPrediction)
+      .mockRejectedValueOnce(new PredictionApiError('Backend trả về lỗi 503.'))
+      .mockResolvedValueOnce(successfulPrediction);
+    const { fileInput } = renderDiagnosePage();
+    await uploadValidImage(fileInput);
+    await userEvent.click(screen.getByRole('button', { name: 'Phân tích ngay' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Phân tích lại ngay' }));
+    await waitFor(() => expect(createPrediction).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('ĐÃ HOÀN TẤT')).toBeVisible();
   });
 
   it('gates low confidence results and only reveals a provisional comparison on request', async () => {

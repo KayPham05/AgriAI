@@ -24,6 +24,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Check changed patch whitespace
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$BASE_SHA" = "$HEAD_SHA" ]; then
+            git diff --check HEAD^ HEAD
+          else
+            git diff --check "$BASE_SHA...$HEAD_SHA"
+          fi
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: package.json
@@ -65,28 +75,38 @@ jobs:
   compose-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v7
-      - name: Download and verify real inference checkpoints
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install Newman
+        run: npm install --global newman@6.2.3
+      - name: Check Newman
+        run: newman --version
+      - name: Check Postman generator parity
         run: |
-          set -euo pipefail
-          mkdir -p .cache/compose ai/models
-          curl --fail --location --silent --show-error --max-time 300 \
-            'https://drive.usercontent.google.com/download?id=1G7xkhJE-ZXVIXHoBn11wbSZayQk1Cm6V&export=download&authuser=0&confirm=t' \
-            --output .cache/ai-model.rar
-          echo 'a55ee86d1f57a44c93a3a0b09f91cd6493490c4edf0c88c3d9b300d0bb171e72  .cache/ai-model.rar' | sha256sum --check
-          sudo apt-get update
-          sudo apt-get install --yes libarchive-tools
-          bsdtar -xf .cache/ai-model.rar -C ai/models --strip-components 1 \
-            ai/checkpoints/plant/best_convnext_tiny.pth ai/checkpoints/plant/class_to_idx.json \
-            ai/checkpoints/disease/best_convnext_tiny.pth ai/checkpoints/disease/class_to_idx.json
-          echo 'd071c13d14ef573430b38674647e5ebfce0b5d3f4bd7099d7e815549073178ea  ai/models/checkpoints/plant/best_convnext_tiny.pth' | sha256sum --check
-          echo 'd21d8d6efd3c66e36ce166bfdb03bf0f017a0452ee07508df82e49ca42d429b9  ai/models/checkpoints/disease/best_convnext_tiny.pth' | sha256sum --check
+          pwsh -NoProfile -File postman/Build-AgriVision-ApiCollection.ps1 -OutputPath /tmp/generated-postman-collection.json
+          node -e 'const fs=require("node:fs"),a=require("node:assert/strict"); a.deepStrictEqual(JSON.parse(fs.readFileSync("postman/AgriVision-API.postman_collection.json","utf8")), JSON.parse(fs.readFileSync("/tmp/generated-postman-collection.json","utf8"))); console.log("Generator parity OK");'
+      - name: Validate Postman collection and environment
+        run: node postman/validate_collection.cjs
+      - name: Test Postman failure and recovery flows (localhost mock)
+        run: NODE_PATH="$(npm root --global)" node --test postman/tests/*.test.cjs
+      - name: Download and verify DINOv2-Base KD checkpoint
+        run: bash .github/scripts/download_dinov2_base_kd.sh
       - name: Build containers and verify real AI inference
         env:
           COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
           COMPOSE_PROJECT_NAME: ci-${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_HOST_PORT: '55432'
+          # Guest diagnosis never uploads, but the backend refuses predictions without R2 settings.
+          R2_SERVICE_URL: https://ci-test.r2.cloudflarestorage.com
+          R2_BUCKET_NAME: agriai-ci-smoke
+          R2_ACCESS_KEY_ID: ci-smoke-access
+          R2_SECRET_ACCESS_KEY: ci-smoke-secret
         run: |
           set -euo pipefail
           POSTGRES_PASSWORD="$(openssl rand -hex 24)"
@@ -107,24 +127,105 @@ jobs:
           python3 -c 'import json,sys; h=json.load(sys.stdin); assert h["status"] == "Healthy" and h["checks"]["database"] == "Healthy", h' < .cache/compose/api-health.json
           curl --fail --silent --show-error --max-time 15 http://127.0.0.1:5080/api/health/deps > .cache/compose/ai-health.json
           python3 -c 'import json,sys; assert json.load(sys.stdin)["checks"]["aiService"] == "Healthy"' < .cache/compose/ai-health.json
+          mkdir -p .cache/postman
+          CI_ADMIN_EMAIL="ci-admin-$(openssl rand -hex 6)@example.com"
+          CI_ADMIN_PASSWORD="CiAdmin!$(openssl rand -hex 8)"
+          CI_USER_PASSWORD="CiUser!$(openssl rand -hex 8)"
+          CI_NEW_PASSWORD="CiNew!$(openssl rand -hex 8)"
+          CI_RESET_PASSWORD="CiReset!$(openssl rand -hex 8)"
+          curl --fail --silent --show-error --max-time 15 \
+            -H "Content-Type: application/json" \
+            -d "{\"fullName\":\"CI Smoke Admin\",\"email\":\"${CI_ADMIN_EMAIL}\",\"password\":\"${CI_ADMIN_PASSWORD}\"}" \
+            http://127.0.0.1:5080/api/auth/register > /dev/null
+          docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
+            psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 \
+            -c "UPDATE users SET role = 'Admin' WHERE email = '${CI_ADMIN_EMAIL}';"
+          newman run postman/AgriVision-API.postman_collection.json \
+            -e postman/AgriVision-Local.postman_environment.json \
+            --folder "00 - Health" \
+            --folder "01 - Auth (Sequential Session Setup)" \
+            --folder "02 - Users (Profile)" \
+            --folder "03 - Catalog Setup & Read" \
+            --folder "04 - Admin Catalog Links, Medicines & Knowledge" \
+            --folder "05 - Knowledge & Medicines (Public)" \
+            --folder "06 - Agricultural Profiles" \
+            --folder "07 - Guest Predictions & History" \
+            --folder "08 - Admin Workspace & User Notifications" \
+            --folder "10 - Cleanup & Teardown" \
+            --env-var base_url=http://127.0.0.1:5080 \
+            --env-var admin_email="$CI_ADMIN_EMAIL" \
+            --env-var admin_password="$CI_ADMIN_PASSWORD" \
+            --env-var login_password="$CI_USER_PASSWORD" \
+            --env-var new_password="$CI_NEW_PASSWORD" \
+            --env-var reset_password="$CI_RESET_PASSWORD" \
+            --iteration-count 2 --delay-request 400 \
+            --reporters cli,junit \
+            --reporter-junit-export .cache/postman/results.xml
+          docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
+            psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A \
+            -c "SELECT (SELECT count(*) FROM plants), (SELECT count(*) FROM diseases), (SELECT count(*) FROM plant_diseases), (SELECT count(*) FROM medicines), (SELECT count(*) FROM agricultural_profiles), (SELECT count(*) FROM predictions), (SELECT count(*) FROM knowledge_documents WHERE is_active OR is_public), (SELECT count(*) FROM users WHERE is_active);" \
+            | tee .cache/postman/db-post-teardown.txt
+          test "$(cat .cache/postman/db-post-teardown.txt)" = "1|10|10|0|0|0|0|1"
+          active_sessions=$(docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A -c "SELECT count(*) FROM user_sessions WHERE revoked_at IS NULL AND expires_at > now();")
+          test "$active_sessions" = "0"
+          # Recover a DB-seeded image-free prediction, then rerun core in the recovered environment.
+          NODE_PATH="$(npm root --global)" \
+            POSTMAN_BASE_URL=http://127.0.0.1:5080 \
+            POSTMAN_ADMIN_EMAIL="$CI_ADMIN_EMAIL" POSTMAN_ADMIN_PASSWORD="$CI_ADMIN_PASSWORD" \
+            POSTMAN_USER_PASSWORD="$CI_USER_PASSWORD" POSTMAN_RECOVERY_SEED_DB=true \
+            node postman/scripts/verify-recovery.cjs | tee .cache/postman/recovery.txt
+          docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
+            psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A \
+            -c "SELECT (SELECT count(*) FROM plants), (SELECT count(*) FROM diseases), (SELECT count(*) FROM plant_diseases), (SELECT count(*) FROM medicines), (SELECT count(*) FROM agricultural_profiles), (SELECT count(*) FROM predictions), (SELECT count(*) FROM knowledge_documents WHERE is_active OR is_public), (SELECT count(*) FROM users WHERE is_active);" \
+            | tee .cache/postman/db-post-recovery.txt
+          test "$(cat .cache/postman/db-post-recovery.txt)" = "1|10|10|0|0|0|0|1"
+          active_sessions=$(docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres psql -X -w -U agrivision_user -d agrivision_db -v ON_ERROR_STOP=1 -t -A -c "SELECT count(*) FROM user_sessions WHERE revoked_at IS NULL AND expires_at > now();")
+          test "$active_sessions" = "0"
+          tomato='frontend/src/assets/diagnosis/ca_chua_chay_la_som.jpg'
+          outside='frontend/src/assets/banner-leaves/rice-leaf-cutout.png'
           curl --fail --silent --show-error --max-time 60 \
-            --form 'file=@frontend/src/assets/banner-leaves/rice-leaf-cutout.png;type=image/png' \
+            --form "file=@${tomato};type=image/jpeg" \
             http://127.0.0.1:8000/predict > .cache/compose/ai-prediction.json
-          docker compose cp .cache/compose/ai-prediction.json ai-service:/tmp/ai-prediction.json
+          curl --fail --silent --show-error --max-time 60 \
+            --form "image=@${tomato};type=image/jpeg" \
+            http://127.0.0.1:8000/v1/predictions > .cache/compose/ai-v1-prediction.json
+          test "$(curl --silent --show-error --max-time 60 -o .cache/compose/ai-rejection.json -w '%{http_code}' \
+            --form "file=@${outside};type=image/png" http://127.0.0.1:8000/predict)" = 422
+          # The Next.js proxy must carry the same accept/reject contract through the backend.
+          test "$(curl --silent --show-error --max-time 120 -o .cache/compose/proxy-prediction.json -w '%{http_code}' \
+            --form "file=@${tomato};type=image/jpeg" http://127.0.0.1:3000/api/predictions)" = 200
+          test "$(curl --silent --show-error --max-time 120 -o .cache/compose/proxy-rejection.json -w '%{http_code}' \
+            --form "file=@${outside};type=image/png" http://127.0.0.1:3000/api/predictions)" = 422
+          for file in ai-prediction ai-v1-prediction ai-rejection proxy-prediction proxy-rejection; do
+            docker compose cp ".cache/compose/${file}.json" "ai-service:/tmp/${file}.json"
+          done
           docker compose exec -T ai-service python - <<'PY'
           import json
-          from ai.configs.plant_disease_mapping import get_plant_to_diseases
-          labels = sorted(f"{plant}___{disease}" for plant, diseases in get_plant_to_diseases("v1.4").items() for disease in diseases)
-          with open("/tmp/ai-prediction.json", encoding="utf-8") as source:
-              prediction = json.load(source)
-          assert len(labels) == 59
+          from ai.service.dinov2_base_kd import MODEL_VERSION
+          from ai.service.gsmocnn_v8 import CLASS_NAMES, OUTSIDE_INDEX
+          def load(name):
+              with open(f"/tmp/{name}.json", encoding="utf-8") as source:
+                  return json.load(source)
+          tomato = CLASS_NAMES[:OUTSIDE_INDEX]
+          prediction = load("ai-prediction")
+          assert prediction["class_name"] == "Ca_chua___Chay_la_som", prediction
+          v1_prediction = load("ai-v1-prediction")
+          assert v1_prediction["modelVersion"] == MODEL_VERSION, v1_prediction
+          assert v1_prediction["plant"]["label"] == "Ca_chua", v1_prediction
+          assert v1_prediction["disease"]["label"] == "Chay_la_som", v1_prediction
           assert 1 <= len(prediction["top_k"]) <= 3
-          assert len(prediction["plant_predictions"]) == 3
-          for item in [prediction, *prediction["top_k"], *[disease for group in prediction["plant_predictions"] for disease in group["diseases"]]]:
-              assert 0 <= item["class_index"] < len(labels), item
-              assert item["class_name"] == labels[item["class_index"]], item
+          assert [group["plant"] for group in prediction["plant_predictions"]] == ["Ca_chua"], prediction
+          for item in [prediction, *prediction["top_k"], *prediction["plant_predictions"][0]["diseases"]]:
+              assert 0 <= item["class_index"] < OUTSIDE_INDEX, item
+              assert item["class_name"] == tomato[item["class_index"]], item
               assert 0 <= item["confidence"] <= 1, item
           assert prediction["class_name"] == prediction["top_k"][0]["class_name"]
+          assert load("ai-rejection")["error"]["code"] == "UNSUPPORTED_SPECIES"
+          proxied = load("proxy-prediction")
+          assert proxied["predictedPlantDisease"]["className"] == prediction["class_name"], proxied
+          assert proxied["guestToken"], "guest prediction must return a guest token"
+          rejected = load("proxy-rejection")
+          assert rejected["statusCode"] == 422 and rejected["code"] == "UNSUPPORTED_SPECIES", rejected
           PY
           test "$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' http://127.0.0.1:5080/api/predictions/11111111-1111-1111-1111-111111111111/images/22222222-2222-2222-2222-222222222222)" = 401
           test "$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' http://127.0.0.1:5080/uploads/predictions/missing.jpg)" = 404
@@ -136,11 +237,24 @@ jobs:
           grep -q 'AgriAI' .cache/compose/frontend.html
           curl --fail --silent --show-error --max-time 15 http://127.0.0.1:3000/api/health > .cache/compose/proxy-health.json
           python3 -c 'import json,sys; assert json.load(sys.stdin)["status"] == "Healthy"' < .cache/compose/proxy-health.json
+      - name: Publish Newman test results
+        if: >-
+          ${{ !cancelled() &&
+              hashFiles('.cache/postman/results.xml') != '' &&
+              (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: dorny/test-reporter@v3
+        with:
+          name: Postman API tests
+          path: .cache/postman/results.xml
+          reporter: java-junit
+          fail-on-error: true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: compose-smoke-results
-          path: .cache/compose/
+          path: |
+            .cache/compose/
+            .cache/postman/
           retention-days: 14
 
   python-tests:
@@ -179,6 +293,53 @@ jobs:
           path: .cache/coverage/python/
           retention-days: 14
 
+  ai-checkpoint-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v3
+        id: changes
+        if: ${{ github.event_name != 'workflow_dispatch' }}
+        with:
+          filters: |
+            ai:
+              - 'ai/**'
+              - '.github/scripts/download_dinov2_base_kd.sh'
+              - '.github/scripts/download_dinov2_smoke_fixtures.sh'
+              - '.github/scripts/download_gsmocnn_v8.sh'
+      - name: Skip when AI files and checkpoint scripts are unchanged
+        if: ${{ github.event_name != 'workflow_dispatch' && steps.changes.outputs.ai != 'true' }}
+        run: echo "No AI or checkpoint download changes detected; skipping real-checkpoint suite."
+      - uses: actions/setup-python@v7
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.ai == 'true' }}
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ai/requirements_ci.txt
+      - name: Install CPU test dependencies
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.ai == 'true' }}
+        run: |
+          python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r ai/requirements_ci.txt
+      - name: Download and verify DINOv2-Base KD checkpoint
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.ai == 'true' }}
+        run: bash .github/scripts/download_dinov2_base_kd.sh
+      - name: Download and verify private DINOv2 smoke fixtures
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.ai == 'true' }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: bash .github/scripts/download_dinov2_smoke_fixtures.sh
+      - name: Run DINOv2-Base KD real-checkpoint suite (60 fixtures + Top-3 + extreme ratios)
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.ai == 'true' }}
+        run: python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v
+
   backend-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -195,16 +356,37 @@ jobs:
       - name: Run unit tests with coverage
         id: unit
         run: dotnet test backend/tests/AgriVision.UnitTests/AgriVision.UnitTests.csproj --no-build --no-restore --settings backend/coverage.runsettings --collect:"XPlat Code Coverage" --logger "trx;LogFileName=unit.trx" --results-directory .cache/coverage/backend/unit --verbosity quiet
+      - name: Run API tests with coverage
+        id: api
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-build --no-restore --settings backend/coverage.runsettings --collect:"XPlat Code Coverage" --logger "trx;LogFileName=api.trx" --logger "console;verbosity=detailed" --results-directory .cache/coverage/backend/api --verbosity normal
+      - name: Stage API TRX with CI checkout provenance
+        id: api-evidence
+        continue-on-error: true
+        if: >-
+          ${{ !cancelled() && github.event_name != 'workflow_dispatch' &&
+              (steps.api.outcome == 'success' || steps.api.outcome == 'failure') &&
+              hashFiles('.cache/coverage/backend/api/api.trx') != '' }}
+        env:
+          API_OUTCOME: ${{ steps.api.outcome }}
+        run: >-
+          python3 tools/testcase-workflow/tcworkflow/runners/ci_api_artifact.py stage
+          .cache/coverage/backend/api/api.trx .cache/ci-api-trx "$API_OUTCOME"
+      - name: Upload API TRX for testcase mapping
+        if: ${{ !cancelled() && steps.api-evidence.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: testcase-api-${{ github.sha }}-a${{ github.run_attempt }}
+          path: .cache/ci-api-trx/
+          if-no-files-found: error
+          retention-days: 14
       - name: Run PostgreSQL and adapter integration tests with coverage
         id: integration
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           docker info --format '{{.ServerVersion}}'
           dotnet test backend/tests/AgriVision.IntegrationTests/AgriVision.IntegrationTests.csproj --no-build --no-restore --filter 'Category!=RealCheckpoint&Category!=RealR2' --settings backend/coverage.runsettings --collect:"XPlat Code Coverage" --logger "trx;LogFileName=integration.trx" --results-directory .cache/coverage/backend/integration --verbosity quiet
-      - name: Run API tests with coverage
-        id: api
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-build --no-restore --settings backend/coverage.runsettings --collect:"XPlat Code Coverage" --logger "trx;LogFileName=api.trx" --logger "console;verbosity=detailed" --results-directory .cache/coverage/backend/api --verbosity normal
       - name: Verify suites and merge backend coverage
         if: ${{ !cancelled() && steps.unit.outcome == 'success' && steps.integration.outcome == 'success' && steps.api.outcome == 'success' }}
         run: |
@@ -265,7 +447,7 @@ jobs:
 
   ci-gate:
     if: always()
-    needs: [commitlint, secret-scan, compose-smoke, python-tests, backend-tests, frontend]
+    needs: [commitlint, secret-scan, compose-smoke, python-tests, ai-checkpoint-tests, backend-tests, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

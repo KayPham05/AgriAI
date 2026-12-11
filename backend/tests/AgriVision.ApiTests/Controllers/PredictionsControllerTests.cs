@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.Common.Interfaces.Services;
 using AgriVision.Infrastructure.Services;
 using Microsoft.AspNetCore.TestHost;
@@ -80,11 +81,19 @@ public class PredictionsControllerTests : IClassFixture<AgriVisionFactory>
         await LoginAsync(owner);
         await LoginAsync(foreign);
         using var request = CreateImageRequest("leaf.jpg", "image/jpeg");
-        var prediction = await (await owner.PostAsync("/api/predictions", request)).Content.ReadFromJsonAsync<PredictionResultDto>();
+        using var created = await owner.PostAsync("/api/predictions", request);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var prediction = await created.Content.ReadFromJsonAsync<PredictionResultDto>();
         var url = prediction!.ImagePath;
-        (await guest.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await foreign.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        var image = await owner.GetAsync(url);
+        url.Should().Be($"/api/predictions/{prediction.Id}/images/{prediction.Images.Single().Id}");
+        using var guestImage = await guest.GetAsync(url);
+        guestImage.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        guestImage.Headers.WwwAuthenticate.Should().ContainSingle().Which.Scheme.Should().Be("Bearer");
+        (await guestImage.Content.ReadAsStringAsync()).Should().BeEmpty();
+        using var foreignImage = await foreign.GetAsync(url);
+        foreignImage.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ApiTestClient.Json(foreignImage)).GetProperty("status").GetInt32().Should().Be(404);
+        using var image = await owner.GetAsync(url);
         image.StatusCode.Should().Be(HttpStatusCode.OK);
         image.Content.Headers.ContentType!.MediaType.Should().Be("image/jpeg");
         (await image.Content.ReadAsByteArrayAsync()).Should().Equal(1, 2, 3);
@@ -96,8 +105,13 @@ public class PredictionsControllerTests : IClassFixture<AgriVisionFactory>
         stored.UploadedAt = DateTime.UtcNow.AddDays(-31);
         stored.ExpiresAt = stored.UploadedAt.AddDays(30);
         await db.SaveChangesAsync();
-        (await owner.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await guest.GetAsync("/uploads/predictions/leaf.jpg")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var expiredImage = await owner.GetAsync(url);
+        expiredImage.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ApiTestClient.Json(expiredImage)).GetProperty("status").GetInt32().Should().Be(404);
+        (await db.Predictions.AnyAsync(item => item.Id == prediction.Id)).Should().BeTrue();
+        (await db.PredictionImages.AnyAsync(item => item.Id == stored.Id && item.DeletedAt == null)).Should().BeTrue();
+        using var legacyPath = await guest.GetAsync("/uploads/predictions/leaf.jpg");
+        legacyPath.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
     [Trait("ApiCase", "existing.PredictionsControllerTests.GuestPrediction_ShouldNotCreatePersonalHistory")]
     [Fact]
@@ -187,12 +201,13 @@ public class PredictionsControllerTests : IClassFixture<AgriVisionFactory>
         using var request = CreateImageRequest("leaf.txt", "text/plain");
 
         // Act
-        var response = await _client.PostAsync("/api/predictions", request);
+        using var response = await _client.PostAsync("/api/predictions", request);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var responseBody = await response.Content.ReadAsStringAsync();
-        responseBody.Should().Contain("Invalid file extension");
+        var error = await ApiTestClient.Json(response);
+        error.GetProperty("statusCode").GetInt32().Should().Be(400);
+        error.GetProperty("message").GetString().Should().StartWith("Invalid file extension '.txt'.");
     }
 
     [Trait("ApiCase", "existing.PredictionsControllerTests.CreatePrediction_ShouldReturn503_WhenAiIsUnavailable")]

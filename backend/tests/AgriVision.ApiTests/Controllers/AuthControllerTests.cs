@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
+using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.DTOs.Auth;
 using AgriVision.Infrastructure.Persistence;
 using AgriVision.TestSupport;
@@ -31,43 +32,73 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
     {
         var email = $"reset_{Guid.NewGuid():N}@example.com";
         await RegisterAsync(email);
-        var request = await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+        using var request = await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
         request.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await request.Content.ReadAsStringAsync()).Should().BeEmpty();
         var message = _inbox.Read(email, "Mã đặt lại mật khẩu AgriAI").Should().ContainSingle().Which;
         var code = Regex.Match(message, @"\b[0-9]{8}\b").Value;
 
-        var verify = await _client.PostAsJsonAsync("/api/auth/reset-password/verify", new { code });
+        using var verify = await _client.PostAsJsonAsync("/api/auth/reset-password/verify", new { code });
         verify.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await verify.Content.ReadAsStringAsync()).Should().BeEmpty();
 
-        var response = await _client.PostAsJsonAsync("/api/auth/reset-password", new { code, password = "NewPassword123!" });
+        using var response = await _client.PostAsJsonAsync("/api/auth/reset-password", new { code, password = "NewPassword123!" });
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var replay = await _client.PostAsJsonAsync("/api/auth/reset-password", new { code, password = "OtherPassword123!" });
-        replay.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var oldLogin = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "Password123!"));
+        (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
+        using var replay = await _client.PostAsJsonAsync("/api/auth/reset-password", new { code, password = "OtherPassword123!" });
+        await AssertInvalidPasswordResetCodeAsync(replay);
+        using var oldLogin = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "Password123!"));
         oldLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        var newLogin = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "NewPassword123!"));
+        (await ApiTestClient.Json(oldLogin)).GetProperty("message").GetString().Should().Be("Invalid email or password.");
+        using var newLogin = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "NewPassword123!"));
         newLogin.StatusCode.Should().Be(HttpStatusCode.OK);
+        var auth = await newLogin.Content.ReadFromJsonAsync<AuthResponse>();
+        auth.Should().NotBeNull();
+        auth!.Token.Should().NotBeNullOrWhiteSpace();
+        auth.User.Email.Should().Be(email);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var token = await db.UserActionTokens.SingleAsync(item => item.UserId == auth.User.Id && item.Purpose == "PasswordReset");
+        token.ConsumedAt.Should().NotBeNull();
     }
 
     [Fact]
+    [Trait("ApiCase", "auth.password_reset.revokes_sessions")]
     public async Task ResetPassword_ShouldRevokeExistingSessions()
     {
         var email = $"reset_session_{Guid.NewGuid():N}@example.com";
         var session = await RegisterAsync(email);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
-        var request = await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+        using var before = await _client.GetAsync("/api/auth/me");
+        before.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ApiTestClient.Json(before)).GetProperty("id").GetGuid().Should().Be(session.User.Id);
+        using var request = await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
         request.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await request.Content.ReadAsStringAsync()).Should().BeEmpty();
         var message = _inbox.Read(email, "Mã đặt lại mật khẩu AgriAI").Should().ContainSingle().Which;
         var code = Regex.Match(message, @"\b[0-9]{8}\b").Value;
 
-        var response = await _client.PostAsJsonAsync("/api/auth/reset-password", new
+        using var response = await _client.PostAsJsonAsync("/api/auth/reset-password", new
         {
             code,
             password = "NewPassword123!"
         });
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await _client.GetAsync("/api/auth/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
+        using var revoked = await _client.GetAsync("/api/auth/me");
+        revoked.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        revoked.Headers.WwwAuthenticate.Should().ContainSingle().Which.Scheme.Should().Be("Bearer");
+        revoked.Headers.CacheControl.Should().NotBeNull();
+        revoked.Headers.CacheControl!.NoStore.Should().BeTrue();
+        var error = await ApiTestClient.Json(revoked);
+        error.GetProperty("code").GetString().Should().NotBeNullOrWhiteSpace();
+        error.GetProperty("message").GetString().Should().NotBeNullOrWhiteSpace();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var stored = await db.UserSessions.SingleAsync(item => item.UserId == session.User.Id);
+        stored.RevokedAt.Should().NotBeNull();
+        stored.RevocationReason.Should().Be("password_reset");
     }
 
     [Fact]
@@ -76,14 +107,17 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
     {
         var email = $"reset_negative_{Guid.NewGuid():N}@example.com";
         await RegisterAsync(email);
-        (await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email }))
-            .StatusCode.Should().Be(HttpStatusCode.Accepted);
+        using var request = await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+        request.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await request.Content.ReadAsStringAsync()).Should().BeEmpty();
         var message = _inbox.Read(email, "Mã đặt lại mật khẩu AgriAI").Should().ContainSingle().Which;
         var code = Regex.Match(message, @"\b[0-9]{8}\b").Value;
         var wrongCode = (code[0] == '0' ? '1' : '0') + code[1..];
 
-        (await _client.PostAsJsonAsync("/api/auth/reset-password/verify", new { code = wrongCode }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var wrongVerification = await _client.PostAsJsonAsync("/api/auth/reset-password/verify", new { code = wrongCode });
+        await AssertInvalidPasswordResetCodeAsync(wrongVerification);
+        using var wrongReset = await _client.PostAsJsonAsync("/api/auth/reset-password", new { code = wrongCode, password = "NewPassword123!" });
+        await AssertInvalidPasswordResetCodeAsync(wrongReset);
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -94,10 +128,24 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
                     .SetProperty(item => item.CreatedAt, expiredAt.AddMinutes(-1))
                     .SetProperty(item => item.ExpiresAt, expiredAt));
         }
-        (await _client.PostAsJsonAsync("/api/auth/reset-password/verify", new { code }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await _client.PostAsJsonAsync("/api/auth/reset-password", new { code, password = "NewPassword123!" }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var expiredVerification = await _client.PostAsJsonAsync("/api/auth/reset-password/verify", new { code });
+        await AssertInvalidPasswordResetCodeAsync(expiredVerification);
+        using var expiredReset = await _client.PostAsJsonAsync("/api/auth/reset-password", new { code, password = "NewPassword123!" });
+        await AssertInvalidPasswordResetCodeAsync(expiredReset);
+        using var login = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "Password123!"));
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var auth = (await login.Content.ReadFromJsonAsync<AuthResponse>())!;
+        auth.User.Email.Should().Be(email);
+        await using var checkScope = _factory.Services.CreateAsyncScope();
+        var checkDb = checkScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var token = await checkDb.UserActionTokens.SingleAsync(item => item.UserId == auth.User.Id && item.Purpose == "PasswordReset");
+        token.ConsumedAt.Should().BeNull();
+    }
+
+    private static async Task AssertInvalidPasswordResetCodeAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ApiTestClient.Json(response)).GetProperty("message").GetString().Should().Be("Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
     }
 
     [Fact]
@@ -122,21 +170,36 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
 
         var login = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "Password123!"));
         login.StatusCode.Should().Be(HttpStatusCode.Accepted);
-        (await login.Content.ReadAsStringAsync()).Should().NotContain("\"token\"");
+        var challenge = await ApiTestClient.Json(login);
+        var challengeId = challenge.GetProperty("challengeId").GetGuid();
+        challengeId.Should().NotBeEmpty();
+        challenge.TryGetProperty("token", out _).Should().BeFalse();
         _inbox.Read(email, "Thông báo đăng nhập AgriAI").Should().BeEmpty();
-        var challenge = await login.Content.ReadFromJsonAsync<Challenge>();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var sessions = db.UserSessions.Where(item => item.UserId == session.User.Id);
+        (await sessions.CountAsync()).Should().Be(1);
         var code = ReadTwoFactorCode(email, "Mã đăng nhập AgriAI");
 
-        var verify = await _client.PostAsJsonAsync("/api/auth/two-factor/login", new { challenge!.ChallengeId, code });
+        var verify = await _client.PostAsJsonAsync("/api/auth/two-factor/login", new { challengeId, code });
         verify.StatusCode.Should().Be(HttpStatusCode.OK);
         var sessionAfterLogin = (await verify.Content.ReadFromJsonAsync<AuthResponse>())!;
-        sessionAfterLogin.Token.Should().NotBeNullOrEmpty();
+        sessionAfterLogin.Token.Should().NotBeNullOrWhiteSpace().And.NotBe(session.Token);
+        sessionAfterLogin.User.Id.Should().Be(session.User.Id);
+        sessionAfterLogin.User.Email.Should().Be(email);
+        (await sessions.CountAsync()).Should().Be(2);
         _inbox.Read(email, "Thông báo đăng nhập AgriAI").Should().ContainSingle();
-        var replay = await _client.PostAsJsonAsync("/api/auth/two-factor/login", new { challenge.ChallengeId, code });
+        var replay = await _client.PostAsJsonAsync("/api/auth/two-factor/login", new { challengeId, code });
         replay.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ApiTestClient.Json(replay)).GetProperty("message").GetString()
+            .Should().Be("Mã xác minh không hợp lệ hoặc đã hết hạn.");
+        (await sessions.CountAsync()).Should().Be(2);
+        _inbox.Read(email, "Thông báo đăng nhập AgriAI").Should().ContainSingle();
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", sessionAfterLogin.Token);
-        (await _client.GetAsync("/api/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var me = await _client.GetAsync("/api/auth/me");
+        me.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ApiTestClient.Json(me)).GetProperty("id").GetGuid().Should().Be(session.User.Id);
         var disable = await _client.PostAsync("/api/auth/two-factor/setup?enabled=false", null);
         disable.StatusCode.Should().Be(HttpStatusCode.OK);
         var disableChallenge = (await disable.Content.ReadFromJsonAsync<Challenge>())!;
@@ -149,6 +212,9 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
 
         var loginWithoutTwoFactor = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "Password123!"));
         loginWithoutTwoFactor.StatusCode.Should().Be(HttpStatusCode.OK);
+        var regularSession = (await loginWithoutTwoFactor.Content.ReadFromJsonAsync<AuthResponse>())!;
+        regularSession.Token.Should().NotBeNullOrWhiteSpace();
+        regularSession.User.Id.Should().Be(session.User.Id);
     }
 
     private async Task<AuthResponse> RegisterAsync(string email)
@@ -229,12 +295,26 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
     }
 
     [Fact]
+    [Trait("ApiCase", "auth.password_reset.acceptance_privacy")]
     public async Task ForgotPassword_ShouldAcceptUnknownEmail()
     {
-        var response = await _client.PostAsJsonAsync("/api/auth/forgot-password",
-            new { email = $"unknown_{Guid.NewGuid()}@example.com" });
-
-        response.StatusCode.Should().Be(HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
+        var known = $"registered_{Guid.NewGuid():N}@example.test";
+        var unknown = $"unknown_{Guid.NewGuid():N}@example.test";
+        var account = await RegisterAsync(known);
+        foreach (var email in new[] { known, unknown })
+        {
+            using var response = await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+            response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+            (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
+        }
+        const string subject = "Mã đặt lại mật khẩu AgriAI";
+        _inbox.Read(known, subject).Should().ContainSingle();
+        _inbox.Read(unknown, subject).Should().BeEmpty();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var tokens = await db.UserActionTokens.Where(item => item.UserId == account.User.Id && item.Purpose == "PasswordReset")
+            .ToListAsync();
+        tokens.Should().ContainSingle().Which.ConsumedAt.Should().BeNull();
     }
 
     [Fact]
@@ -293,8 +373,12 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var loginResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>();
         loginResult.Should().NotBeNull();
-        loginResult!.Token.Should().NotBeNullOrEmpty();
+        loginResult!.Token.Should().NotBeNullOrWhiteSpace().And.NotBe(registerResult.Token);
+        loginResult.User.Id.Should().Be(registerResult.User.Id);
         loginResult.User.Email.Should().Be(email);
         _inbox.Read(email, "Thông báo đăng nhập AgriAI").Should().ContainSingle();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.UserSessions.CountAsync(item => item.UserId == loginResult.User.Id && item.RevokedAt == null)).Should().Be(2);
     }
 }

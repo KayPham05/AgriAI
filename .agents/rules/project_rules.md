@@ -100,6 +100,7 @@ feat(ai): AGRI-24 added and fixed... # combines work and does not use imperative
 - Every commit **MUST** be atomic and contain one logical change.
 - Use imperative mood and keep the subject under 72 characters when practical.
 - Use either English or Vietnamese consistently within a commit.
+- **MUST NOT** commit hand-off files (e.g. `HANDOFF.md`); keep them local and untracked.
 
 ---
 
@@ -118,12 +119,43 @@ feat(ai): AGRI-24 added and fixed... # combines work and does not use imperative
 ## Jira Issue
 AGRI-XXX
 
+## Loại thay đổi
+<!-- Tick every type that applies. Ticking Bug fix requires the `bug` label and a complete Bug section. -->
+- [ ] Bug fix
+- [ ] Feature
+- [ ] Refactor
+- [ ] Documentation
+- [ ] Test
+- [ ] CI / tooling
+- [ ] Experiment
+- [ ] Chore
+
 ## Summary
 [Briefly explain the purpose of the pull request]
 
 ## Changes
 - Add module X to ai/
 - Update API endpoint Y
+
+## Bug
+<!-- Fill every subsection when Bug fix is ticked; delete this section otherwise. -->
+### Jira
+<!-- Existing Jira Bug key, for example AGRI-123. Never invent a key. -->
+
+### Root cause
+<!-- What caused the bug, with file:line when known. -->
+
+### Fix
+<!-- How this pull request fixes it. -->
+
+### Regression test IDs
+<!-- Testcase IDs or test names that failed before the fix and pass after it. -->
+
+### Evidence before fix
+<!-- Failing CI run, Run History row or reproduction steps. -->
+
+### Evidence after fix
+<!-- Passing CI run or retest result. -->
 
 ## Testing
 - [x] Unit tests for module X pass
@@ -144,6 +176,12 @@ AGRI-XXX
 
 Omit the AI experiment section only when it does not apply.
 
+The same template lives in `.github/pull_request_template.md`; change both together.
+
+- Tick at least one option under `## Loại thay đổi`. Tick `Bug fix` only when the pull request fixes a bug; a feature pull request that contains `fix` commits keeps its own type.
+- A pull request that ticks `Bug fix` or whose title starts with `fix:`, `fix(scope):`, `fix!:` or `fix(scope)!:` **MUST** carry the `bug` label and fill every `## Bug` subsection, with an existing Jira Bug key under `### Jira`. A `bug` label without `Bug fix` also fails. On other pull requests, delete the `## Bug` section; reviewers check this, the workflow does not.
+- The `Bug fix PR` workflow (`.github/scripts/check_bug_pr.py`) enforces this on every open, edit, push and label change. It checks only the `AGRI-<number>` format; the reviewer confirms on Jira that the key is a real Bug. The check runs the pull request's own copy of the script, so reviewers inspect changes under `.github/` closely.
+
 ### 3.3. Review Ownership
 
 | Pull Request Scope | Reviewer |
@@ -154,44 +192,51 @@ Omit the AI experiment section only when it does not apply.
 
 ---
 
-## 4. Task Completion Report
+## 4. Ongoing Task Log & Completion Report
 
-Before or together with pull request creation, every member **MUST** add a short report at:
+Before or together with pull request creation, every member **MUST** maintain a concise task log inside a directory named after the Jira key (never create `README.md` inside `docs/task-logs/AGRI-XXX/`):
 
 ```text
-docs/task-logs/AGRI-XXX-<member>.md
+docs/task-logs/AGRI-XXX/AGRI-XXX-<short-topic-or-member>.md
 ```
 
-Example: `docs/task-logs/AGRI-24-vinh.md`.
+Example: `docs/task-logs/AGRI-24/AGRI-24-vinh.md` or `docs/task-logs/AGRI-145/AGRI-145-testcase-workflow.md`.
 
-### Task Report Template
+### 4.1. Ongoing-Record Rules (Append-Only & Timestamped)
+
+- **Keep `docs/reports/AGRI-XXX/README.md` short and simple:** Write only concise status, key results/tables, and relevant links/source paths (short bullets or a compact table per update). Avoid long prose or raw logs, and do **not** spawn extra `.md` files unnecessarily.
+- **Top status block (max 4–5 lines, refreshable):** Keep `Owner`, `Branch`, `Report` link (`docs/reports/AGRI-XXX/README.md`), `Status` (`In Progress` | `Ready for PR` | `Done`), `Pull request`, and a one-line `Next / Blocker` at the top so readers see current state immediately. Only this summary header may be updated in place.
+- **Append-only `## Log` (strictly chronological):** Write entries top-to-bottom from oldest to newest. **Never delete, squash, or rewrite past log entries** when adding a new update. Append a new entry at the bottom of `## Log`; if a prior entry needs correction, note the correction in a new timestamped entry (only broken links or file-path typos may be patched in place).
+- **Mandatory date + hour timestamp:** Heading each entry **MUST** use local time with hours and minutes:
+  `### [YYYY-MM-DD HH:MM +07:00] <Short action title>`
+  (for example `### [2026-11-18 13:35 +07:00] Clean Sheets and verify full local suite`), so multiple updates on the same day stay distinct.
+- **Short visual structure (`3–5` lines per entry):** Keep each entry to at most three bullets (`Changed`, `Verified`, `Remaining`). Never paste raw terminal output or long narratives; state exact checked counts/scopes (and any `Unrun`/`Blocked` scope) and link detailed evidence in `docs/reports/AGRI-XXX/README.md`.
+
+### 4.2. Task Log Template
 
 ```markdown
 # AGRI-XXX - <task-name>
 
-- **Owner:**
-- **Completion date:**
-- **Branch:**
-- **Pull request:**
+- **Owner:** <name> | **Branch:** `AGRI-XXX-<short-description>` | **Pull request:** <link or pending>
+- **Report:** [README.md](../../reports/AGRI-XXX/README.md) | **Status:** In Progress
+- **Next / Blocker:** <1 concise line or None>
 
-## 1. Completed Work
-[Summarize the completed work in three to five lines]
+---
 
-## 2. Main Changes
-- ...
-- ...
+## Log (append-only; do not edit or delete past entries)
 
-## 3. Results and Verification
-[For code, record actual checks. For AI, record the experiment ID and measured metrics]
+### [YYYY-MM-DD HH:MM +07:00] <Short milestone or batch title>
+- **Changed:** `<path1>`, `<path2>` - <1 concise summary sentence>.
+- **Verified:** `<command or scope>` passed (`X/Y`); Unrun/Blocked: `<scope or None>`.
+- **Remaining:** <next concrete step or None>.
 
-## 4. Issues or Blockers
-[Record difficulties, blockers, or reviewer notes]
-
-## 5. Remaining Work or Follow-up
-[Record unfinished work or a concrete follow-up]
+### [YYYY-MM-DD HH:MM +07:00] <Next update title>
+- **Changed:** <what changed in this follow-up>.
+- **Verified:** <fresh checks run after this change>.
+- **Remaining:** <updated remaining work or None>.
 ```
 
-The report is required before moving the Jira issue to `Done`.
+The task log **MUST** be updated with the latest run/check before opening or updating a pull request and before moving the Jira issue to `Done`.
 
 ---
 
@@ -199,7 +244,7 @@ The report is required before moving the Jira issue to `Done`.
 
 - [ ] Branch matches `AGRI-XXX-<short-description>`.
 - [ ] Every atomic commit matches `<type>(<optional-scope>): AGRI-XXX <short-description>`.
-- [ ] The task report exists under `docs/task-logs/`.
+- [ ] The task report exists inside `docs/task-logs/AGRI-XXX/` (without a `README.md`).
 - [ ] The pull request uses the template and its title contains the Jira key.
 - [ ] The correct domain reviewer is assigned.
 - [ ] The diff contains no secret or credential.

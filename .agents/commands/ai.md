@@ -7,6 +7,9 @@ Run from repository root in a Python environment with the existing dependencies:
 $env:PYTHONPATH = (Get-Location).Path
 python -m unittest discover -s ai/tests/unit -t . -p "test_*.py"
 python -m unittest discover -s ai/tests/integration -t . -p "test_*.py"
+python -m unittest ai.tests.unit.<module>.<TestClass>.<test_method> -v
+python -m unittest ai.tests.unit.training.test_evaluation_support.EvaluationSupportTests.test_flags_only_classes_below_minimum_support -v
+python -m unittest ai.tests.integration.<module>.<TestClass>.<test_method> -v
 ~~~
 
 Unit tests use synthetic data. HTTP integration tests use fake models; they do not

@@ -66,10 +66,13 @@ public class AgriVisionFactory : WebApplicationFactory<Program>, IAsyncLifetime
             using var sp = services.BuildServiceProvider();
             using var scope = sp.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.Database.Migrate();
+            MigrateDatabase(db);
             DbInitializer.SeedAsync(scope.ServiceProvider).GetAwaiter().GetResult();
         });
     }
+
+    // A fixture may stop at an earlier migration, add data, then finish migrating before the API starts.
+    protected virtual void MigrateDatabase(AppDbContext db) => db.Database.Migrate();
 
     public sealed class TestInbox : IAccountEmailSender
     {

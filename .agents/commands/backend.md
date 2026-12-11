@@ -31,6 +31,22 @@ dotnet test backend/tests/AgriVision.UnitTests/AgriVision.UnitTests.csproj --no-
 dotnet test backend/tests/AgriVision.IntegrationTests/AgriVision.IntegrationTests.csproj --no-restore --filter 'Category!=RealCheckpoint&Category!=RealR2'
 ~~~
 
+Run a single backend Unit, Integration, or API test:
+
+~~~powershell
+dotnet test backend/tests/AgriVision.UnitTests/AgriVision.UnitTests.csproj --no-restore --filter "FullyQualifiedName~<ClassOrMethodName>"
+dotnet test backend/tests/AgriVision.IntegrationTests/AgriVision.IntegrationTests.csproj --no-restore --filter "Category!=RealCheckpoint&Category!=RealR2&FullyQualifiedName~<ClassOrMethodName>"
+dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-restore --filter "FullyQualifiedName~<ClassOrMethodName>"
+dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-restore --filter "ApiCase=<key>"
+~~~
+
+For an exact API contract case, use its trait value, or use the registered ID when you need testcase evidence:
+
+~~~powershell
+dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --no-restore --filter 'ApiCase=health.dependencies.http_failure'
+python tools/testcase-workflow/workflow.py run-case API-HEALTH-05
+~~~
+
 Or run all three ordinary suites with TRX output:
 
 ~~~powershell

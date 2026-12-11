@@ -17,7 +17,15 @@ using Microsoft.OpenApi.Models;
 var migrateOnly = args.SequenceEqual(new[] { "--migrate" });
 var expireImagesOnly = args.SequenceEqual(new[] { "--expire-images" });
 var migrateCatalogImagesOnly = args.SequenceEqual(new[] { "--migrate-catalog-images" });
-var builder = WebApplication.CreateBuilder(migrateOnly || expireImagesOnly || migrateCatalogImagesOnly ? Array.Empty<string>() : args);
+var importCatalogContent = args.Length > 0 && args[0] == CatalogContentImport.Command;
+CatalogContentImportOptions? importOptions = null;
+if (importCatalogContent && !CatalogContentImport.TryParseArguments(args, out importOptions, out var importSyntaxError))
+{
+    Console.Error.WriteLine(importSyntaxError);
+    Environment.ExitCode = 2;
+    return;
+}
+var builder = WebApplication.CreateBuilder(migrateOnly || expireImagesOnly || migrateCatalogImagesOnly || importCatalogContent ? Array.Empty<string>() : args);
 
 // The Windows Event Log provider can require elevated permissions and must not
 // turn ordinary application warnings into request failures during local runs.
@@ -62,7 +70,8 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins(configuredOrigins)
               .AllowAnyMethod()
-              .AllowAnyHeader();
+              .AllowAnyHeader()
+              .WithExposedHeaders("Retry-After");
     });
 });
 
@@ -210,6 +219,13 @@ if (migrateOnly)
 if (migrateCatalogImagesOnly)
 {
     Environment.ExitCode = await CatalogImageMigration.RunAsync(app.Services);
+    await app.DisposeAsync();
+    return;
+}
+
+if (importCatalogContent)
+{
+    Environment.ExitCode = await CatalogContentImport.RunAsync(app.Services, importOptions!, Console.Out, Console.Error);
     await app.DisposeAsync();
     return;
 }
