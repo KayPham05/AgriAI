@@ -122,3 +122,24 @@ it.each(['home', 'account'])('supports main-tab gestures from the standalone %s 
   });
   expect(onTabSwipe).toHaveBeenCalledWith('next');
 });
+
+it('supports right swipe from content area on detail routes like prediction/[id] with dynamic canGoBack', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  const create = jest.spyOn(PanResponder, 'create');
+  const onBack = jest.fn();
+  const canGoBack = jest.fn(() => true);
+  await render(
+    <RouteBackGesture routeName="prediction/[id]" canGoBack={canGoBack} onBack={onBack}>
+      <Text>Prediction detail</Text>
+    </RouteBackGesture>,
+  );
+  // canGoBack must not be called synchronously during render.
+  expect(canGoBack).not.toHaveBeenCalled();
+  const handlers = create.mock.calls[0][0];
+  const midSwipe = sample({ x0: 160, dx: 100, vx: 0.3, numberActiveTouches: 1 });
+  expect(handlers.onMoveShouldSetPanResponder?.(event, midSwipe)).toBe(true);
+  expect(handlers.onMoveShouldSetPanResponderCapture?.(event, midSwipe)).toBe(false);
+  await act(() => handlers.onPanResponderGrant?.(event, midSwipe));
+  await act(() => handlers.onPanResponderRelease?.(event, { ...midSwipe, numberActiveTouches: 0 }));
+  expect(onBack).toHaveBeenCalledTimes(1);
+});

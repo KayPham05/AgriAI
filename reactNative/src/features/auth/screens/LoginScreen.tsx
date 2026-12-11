@@ -6,7 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
-import { ActionButton } from '@/components/ui/ActionButton';
+import { TomatoPillButton } from '@/components/ui/TomatoPillButton';
 import { useNavigationSwipe } from '@/components/navigation/SwipeNavigation';
 import type { PasswordRecoveryActions } from '@/features/auth/screens/PasswordRecoverySteps';
 import { ForgotPasswordScreen } from '@/features/auth/screens/ForgotPasswordScreen';
@@ -17,6 +17,9 @@ import type {
   LoginCredentials, LoginError, LoginFieldErrors, LoginResult, PasswordResetRequestResult, RegistrationCredentials,
 } from '@/features/auth/submitLogin';
 import { theme } from '@/theme/tokens';
+import { tomatoGlass } from '@/theme/tomatoGlass';
+
+const tg = tomatoGlass.colors;
 
 const errorText: Record<LoginError, string> = {
   credentials: 'Email hoặc mật khẩu không đúng, hoặc tài khoản không còn hoạt động.',
@@ -499,7 +502,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                             ? ` Thử lại sau ${Math.ceil(retryAfterSeconds / 60)} phút.` : ''}</Text>
                       </View>
                     )}
-                    <ActionButton label={registering ? 'Tạo tài khoản' : 'Đăng nhập'} onPress={() => void submit()} busy={pending} />
+                    <TomatoPillButton label={registering ? 'Tạo tài khoản' : 'Đăng nhập'} onPress={() => void submit()} busy={pending} />
                   </Animated.View>
                 </>
               )}
@@ -512,53 +515,53 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.background },
+  screen: { flex: 1, backgroundColor: tg.authCanvas },
   loginOptions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: theme.spacing.control },
   rememberRow: {
     flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm,
     minHeight: theme.layout.touchMin, maxWidth: '100%',
   },
   rememberBox: {
-    width: theme.shell.iconSize, height: theme.shell.iconSize, borderWidth: 1, borderColor: theme.colors.controlOutline,
-    borderRadius: theme.spacing.xs, alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+    width: 21, height: 21, borderWidth: 1, borderColor: tg.inputBorder, backgroundColor: tg.card,
+    borderRadius: 4, alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
-  rememberChecked: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
-  rememberTick: { ...theme.typography.label, color: theme.colors.onPrimary, includeFontPadding: false },
-  rememberLabel: { ...theme.typography.bodyStrong, color: theme.colors.text, flexShrink: 1 },
-  scrollContent: { flexGrow: 1, padding: theme.spacing.gutter },
+  rememberChecked: { borderColor: tg.crimson, backgroundColor: tg.crimson },
+  rememberTick: { fontSize: 13, fontWeight: '700', color: tg.onCrimson, includeFontPadding: false },
+  rememberLabel: { ...theme.typography.bodyStrong, color: tg.inkWarm, flexShrink: 1 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
   form: { width: '100%', maxWidth: theme.login.formMaxWidth, alignSelf: 'center', gap: theme.spacing.sm },
   panel: {
     gap: theme.spacing.md, padding: theme.spacing.gutter,
-    backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.card,
+    backgroundColor: tg.card, borderColor: tg.cardBorder, borderWidth: 1, borderRadius: 18,
   },
-  header: { gap: theme.spacing.sm },
-  mark: { width: theme.layout.touchMin, height: theme.layout.touchMin },
-  heading: { ...theme.login.header, color: theme.colors.text },
-  message: { ...theme.typography.body, color: theme.colors.textMuted },
+  header: { gap: theme.spacing.xs + 2 },
+  mark: { width: 38, height: 38 },
+  heading: { fontSize: 28, lineHeight: 34, fontWeight: '700', color: tg.inkWarm },
+  message: { fontSize: 16, lineHeight: 23, color: tg.mutedWarm },
   tabs: {
-    flexDirection: 'row', padding: theme.spacing.xs, gap: theme.spacing.xs,
-    borderRadius: theme.radius.input, backgroundColor: theme.colors.surfaceMuted,
+    flexDirection: 'row', padding: 4, gap: 4,
+    borderRadius: 13, backgroundColor: tg.tabRail,
   },
   tab: {
-    flex: 1, minHeight: theme.layout.touchMin, justifyContent: 'center', alignItems: 'center',
-    padding: theme.spacing.sm, borderRadius: theme.radius.input,
+    flex: 1, minHeight: 42, justifyContent: 'center', alignItems: 'center',
+    paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10,
   },
-  selectedTab: { backgroundColor: theme.colors.surface },
-  tabLabel: { ...theme.typography.label, color: theme.colors.textMuted, textAlign: 'center' },
-  selectedTabLabel: { color: theme.colors.primary },
+  selectedTab: { backgroundColor: tg.card },
+  tabLabel: { fontSize: 16, lineHeight: 20, fontWeight: '600', color: tg.mutedWarm, textAlign: 'center' },
+  selectedTabLabel: { color: tg.crimson },
   fields: { gap: theme.spacing.md },
-  field: { gap: theme.spacing.sm },
-  label: { ...theme.typography.label, color: theme.colors.text },
+  field: { gap: 6 },
+  label: { fontSize: 16, lineHeight: 20, fontWeight: '600', color: tg.ink },
   outline: {
     flexDirection: 'row', alignItems: 'center', paddingEnd: theme.spacing.xs,
-    minHeight: theme.login.fieldMinHeight, backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.input, borderWidth: 1, borderColor: theme.colors.textMuted,
+    minHeight: 50, backgroundColor: tg.card,
+    borderRadius: 12, borderWidth: 1, borderColor: tg.inputBorder,
   },
-  focused: { borderColor: theme.colors.primary },
+  focused: { borderColor: tg.crimson, borderWidth: 1.5 },
   invalid: { borderColor: theme.colors.error },
   input: {
-    ...theme.typography.body, color: theme.colors.text, flex: 1,
-    paddingStart: theme.spacing.control, paddingEnd: theme.spacing.xs, paddingVertical: theme.spacing.control,
+    fontSize: 16, lineHeight: 22, color: tg.ink, flex: 1,
+    paddingStart: 12, paddingEnd: theme.spacing.xs, paddingVertical: 12,
   },
   iconButton: {
     width: theme.layout.touchMin, height: theme.layout.touchMin,
@@ -568,30 +571,29 @@ const styles = StyleSheet.create({
     width: theme.layout.touchMin, height: theme.layout.touchMin, alignSelf: 'flex-start',
     alignItems: 'center', justifyContent: 'center',
   },
-  icon: { width: theme.login.iconSize, height: theme.login.iconSize, flexShrink: 0 },
+  icon: { width: theme.login.iconSize, height: theme.login.iconSize, flexShrink: 0, tintColor: tg.ink },
   fieldError: { ...theme.login.caption, color: theme.colors.error },
   notice: {
     flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control, padding: theme.spacing.control,
-    borderRadius: theme.radius.input, borderWidth: 1, borderColor: theme.colors.error,
-    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: 12, borderWidth: 1, borderColor: theme.colors.error,
+    backgroundColor: tg.errorBg,
   },
-  noticeText: { ...theme.typography.body, flex: 1, color: theme.colors.text },
+  noticeText: { ...theme.typography.body, flex: 1, color: tg.inkWarm },
   recoveryButton: { minHeight: theme.layout.touchMin, maxWidth: '100%', justifyContent: 'center', marginLeft: 'auto' },
-  recoveryLabel: { ...theme.typography.label, color: theme.colors.primary, textDecorationLine: 'underline', textAlign: 'right' },
+  recoveryLabel: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: tg.crimson, textDecorationLine: 'underline', textAlign: 'right' },
   captchaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.control },
   captchaChallenge: {
     flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm,
-    borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.input,
-    paddingStart: theme.spacing.control, backgroundColor: theme.colors.secondary,
+    borderRadius: 12, paddingStart: 12, backgroundColor: tg.tabRail,
   },
-  captchaCode: { ...theme.typography.subtitle, letterSpacing: theme.login.captchaLetterSpacing, color: theme.colors.primary },
-  captchaRefresh: { minWidth: theme.layout.touchMin, minHeight: theme.layout.touchMin, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.control },
-  captchaRefreshIcon: { fontSize: theme.login.iconSize, color: theme.colors.primary },
-  captchaPressed: { backgroundColor: theme.colors.surfaceMuted, borderRadius: theme.radius.input },
+  captchaCode: { fontSize: 20, lineHeight: 24, fontWeight: '700', letterSpacing: 2, color: tg.crimson },
+  captchaRefresh: { minWidth: theme.layout.touchMin, minHeight: theme.layout.touchMin, alignItems: 'center', justifyContent: 'center', padding: 10 },
+  captchaRefreshIcon: { fontSize: 21, color: tg.crimson },
+  captchaPressed: { opacity: 0.75, borderRadius: 12 },
   captchaInput: {
-    ...theme.typography.body, color: theme.colors.text, flexGrow: 1,
-    minWidth: theme.login.captchaInputMinWidth, minHeight: theme.login.fieldMinHeight,
-    borderWidth: 1, borderColor: theme.colors.textMuted, borderRadius: theme.radius.input,
-    backgroundColor: theme.colors.surface, padding: theme.spacing.control,
+    fontSize: 16, lineHeight: 22, color: tg.ink, flexGrow: 1,
+    minWidth: theme.login.captchaInputMinWidth, minHeight: 54,
+    borderWidth: 1, borderColor: tg.inputBorder, borderRadius: 12,
+    backgroundColor: tg.card, paddingHorizontal: 14, paddingVertical: 12,
   },
 });

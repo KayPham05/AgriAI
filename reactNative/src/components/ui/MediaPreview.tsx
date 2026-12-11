@@ -8,6 +8,7 @@ export type MediaPreviewStatus = 'ready' | 'loading' | 'error' | 'expired';
 
 export interface MediaPreviewProps {
   status?: MediaPreviewStatus;
+  resultBanner?: boolean;
   uri?: string;
   source?: ImageSourcePropType;
   accessibilityLabel?: string;
@@ -20,6 +21,7 @@ export interface MediaPreviewProps {
 /** Single-image 4:3 contain preview with honest loading, failed, and expired placeholders. */
 export function MediaPreview({
   status = 'ready',
+  resultBanner = false,
   uri,
   source,
   accessibilityLabel = 'Ảnh lá cây đã chọn',
@@ -42,7 +44,7 @@ export function MediaPreview({
 
   return (
     <View style={styles.container}>
-      <View style={styles.frame}>
+      <View style={[styles.frame, resultBanner && showImage && styles.banner]}>
         {showImage && imageSource ? (
           <Image
             key={imageKey ?? 'static'}
@@ -50,7 +52,7 @@ export function MediaPreview({
             accessible
             accessibilityRole="image"
             accessibilityLabel={accessibilityLabel}
-            resizeMode="contain"
+            resizeMode={resultBanner ? 'cover' : 'contain'}
             onError={() => setFailedUri(imageKey)}
             style={styles.image}
           />
@@ -104,6 +106,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  banner: { aspectRatio: 358 / 176, borderWidth: 0 },
   image: {
     width: '100%',
     height: '100%',

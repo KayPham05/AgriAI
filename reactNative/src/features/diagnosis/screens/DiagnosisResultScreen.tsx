@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
   type LayoutRectangle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ActionButton } from '@/components/ui/ActionButton';
+import { TomatoPillButton } from '@/components/ui/TomatoPillButton';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { MediaPreview } from '@/components/ui/MediaPreview';
 import { ProfilePickerSheet } from '@/components/ui/ProfilePickerSheet';
-import { formatConfidencePercent, ResultConfidence, ResultSummary } from '@/components/ui/ResultSummary';
+import { formatConfidencePercent } from '@/components/ui/ResultSummary';
 import { StatePanel } from '@/components/ui/StatePanel';
 import type { SaveGuestPredictionResult } from '@/features/diagnosis/saveGuestPrediction';
 import {
@@ -17,7 +17,13 @@ import {
 } from '@/features/diagnosis/submitPrediction';
 import type { MutationResult } from '@/features/history/predictionDetailApi';
 import type { AgriculturalProfileItem } from '@/features/profiles/fetchAgriculturalProfiles';
+import { ResultDisclosure } from '@/features/diagnosis/screens/ResultDisclosure';
+import { DiagnosisResultCard } from './DiagnosisResultCard';
+import { getSymptomPreview, ResultSymptomPreview, symptomRevealDuration } from './ResultSymptomPreview';
 import { theme } from '@/theme/tokens';
+import { tomatoGlass } from '@/theme/tomatoGlass';
+
+const tg = tomatoGlass.colors;
 
 export interface DiagnosisResultScreenProps {
   embedded?: boolean;
@@ -31,7 +37,6 @@ export interface DiagnosisResultScreenProps {
   onLoginToSave?: () => void;
   onSaveGuest?: (guestToken: string) => Promise<SaveGuestPredictionResult>;
   onOpenHistory?: () => void;
-  onOpenCatalogCondition?: () => void;
   onBack: () => void;
 }
 
@@ -42,8 +47,9 @@ function isGuestExpired(expiresAt?: string | null): boolean {
 }
 
 const trialResult = theme.diagnosis.trialResult;
-const revealOrder = { diagnosis: 0, symptoms: 1, confidence: 2, actions: 3 };
-const revealEnd = trialResult.photoMoveDuration + revealOrder.actions * trialResult.revealStep + trialResult.revealDuration;
+const summaryStart = trialResult.photoMoveDuration;
+const symptomStart = summaryStart + trialResult.revealDuration;
+const typingStart = symptomStart + trialResult.revealStep;
 
 /** S14 diagnosis result screen with Top-K, medicine policy (raw confidence > 0.8), and Guest save flow. */
 export function DiagnosisResultScreen({
@@ -58,7 +64,6 @@ export function DiagnosisResultScreen({
   onLoginToSave,
   onSaveGuest,
   onOpenHistory,
-  onOpenCatalogCondition,
   onBack,
 }: DiagnosisResultScreenProps) {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'expired' | 'error'>('idle');
@@ -75,6 +80,12 @@ export function DiagnosisResultScreen({
   const photoOrigin = animateResult ? trialPresentation.photoOrigin : null;
   const waitingForPhoto = Boolean(photoOrigin && !photoTarget);
   const resultId = result?.id;
+  const pd = resolvePlantDiseaseInfo(result?.predictedPlantDisease);
+  const symptom = pd.symptoms;
+  const preview = getSymptomPreview(symptom);
+  const detailsStart = preview ? typingStart + symptomRevealDuration : symptomStart;
+  const actionsStart = detailsStart + trialResult.revealStep;
+  const revealEnd = actionsStart + trialResult.revealDuration;
 
   useEffect(() => {
     if (!waitingForPhoto) return;
@@ -92,7 +103,7 @@ export function DiagnosisResultScreen({
     });
     animation.start();
     return () => animation.stop();
-  }, [animateResult, resultId, reveal, waitingForPhoto]);
+  }, [animateResult, resultId, reveal, revealEnd, waitingForPhoto]);
 
   function measureResultPhoto() {
     if (!waitingForPhoto) return;
@@ -118,9 +129,8 @@ export function DiagnosisResultScreen({
     };
   }
 
-  function revealStyle(stage: number) {
+  function revealStyle(start: number) {
     if (!animateResult) return undefined;
-    const start = trialResult.photoMoveDuration + stage * trialResult.revealStep;
     const inputRange = [start, start + trialResult.revealDuration];
     return {
       opacity: reveal.interpolate({ inputRange, outputRange: [0, 1], extrapolate: 'clamp' }),
@@ -146,7 +156,6 @@ export function DiagnosisResultScreen({
     );
   }
 
-  const pd = resolvePlantDiseaseInfo(result.predictedPlantDisease);
   const plantName = pd.plantName;
   const diseaseName = pd.diseaseName;
   const lowConfidenceWarning = result.confidence <= 0.8 || Boolean(result.warning);
@@ -206,20 +215,29 @@ export function DiagnosisResultScreen({
   }
 
   const resultActions = (
-    <Animated.View style={[styles.actions, revealStyle(revealOrder.actions)]}>
-      {showTrialLogin && <ActionButton label="Đăng nhập để lưu" variant="secondary" onPress={onLoginToSave} />}
-      <ActionButton label="Chẩn đoán mới" variant={trialPresentation ? 'primary' : 'secondary'}
+    <Animated.View style={[styles.actions, revealStyle(actionsStart)]}>
+      {showTrialLogin && <TomatoPillButton tone="result" label="Đăng nhập để lưu" variant="secondary" onPress={onLoginToSave} />}
+      <TomatoPillButton tone="result" label="Chẩn đoán mới" icon={require('../../../../assets/shell/camera.png')} variant="primary"
         onPress={() => requestExit(onNewDiagnosis)} />
     </Animated.View>
   );
 
   return (
     <SafeAreaView testID={trialPresentation ? 'trial-result-inline' : undefined}
-      edges={embedded ? ['bottom'] : ['top', 'bottom']} style={styles.screen}>
+      edges={embedded ? ['top'] : ['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel={embedded ? 'Đóng kết quả' : 'Quay lại'}
-          onPress={() => requestExit(onBack)} style={styles.backBtn}>
-          <Text style={styles.backText}>{embedded ? 'Đóng' : '← Quay lại'}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={embedded ? 'Đóng kết quả' : 'Quay lại'}
+          hitSlop={8}
+          onPress={() => requestExit(onBack)}
+          style={({ pressed }) => [embedded ? styles.closeBtn : styles.backBtn, pressed && styles.backPressed]}
+        >
+          {embedded ? (
+            <Text style={styles.backText}>Đóng</Text>
+          ) : (
+            <Image source={require('../../../../assets/login/back.png')} accessible={false} style={styles.backIcon} />
+          )}
         </Pressable>
         <Text accessibilityRole="header" style={styles.headerTitle}>{trialPresentation ? 'Kết quả quét' : 'Kết quả'}</Text>
       </View>
@@ -227,122 +245,120 @@ export function DiagnosisResultScreen({
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
           <View ref={resultPhoto} collapsable={false} onLayout={measureResultPhoto}
-            style={trialPresentation && [styles.trialPhoto, {
-              width: (Math.min(width, theme.layout.compactWidth) - theme.spacing.gutter * 2) * trialResult.photoScale,
+            style={[styles.resultPhoto, {
+              width: Math.min(width - theme.spacing.md * 2, theme.layout.contentMaxWidth),
             }]}>
             <Animated.View style={photoMotionStyle()}>
-              <MediaPreview status={localImageUri ? 'ready' : 'error'} uri={localImageUri}
+              <MediaPreview resultBanner status={localImageUri ? 'ready' : 'error'} uri={localImageUri}
                 accessibilityLabel={`Ảnh kết quả: ${diseaseName}`} />
             </Animated.View>
           </View>
 
-          {trialPresentation ? (
-            <>
-              <Animated.View style={[styles.trialSection, revealStyle(revealOrder.diagnosis)]}>
-                <Text style={styles.caption}>{plantName ? `Tình trạng dự đoán · ${plantName}` : 'Tình trạng dự đoán'}</Text>
-                <Text accessibilityRole="header" style={styles.trialTitle}>{diseaseName || 'Chưa xác định tình trạng'}</Text>
-              </Animated.View>
-              {pd.symptoms && (
-                <Animated.View style={[styles.trialSection, revealStyle(revealOrder.symptoms)]}>
-                  <Text accessibilityRole="header" style={styles.trialSectionTitle}>Dấu hiệu trên lá</Text>
-                  <Text style={styles.bodyText}>{pd.symptoms}</Text>
-                </Animated.View>
-              )}
-              <Animated.View style={revealStyle(revealOrder.confidence)}>
-                <ResultConfidence inline confidence={result.confidence} lowConfidenceWarning={lowConfidenceWarning}
-                  informationPending={result.informationPending} />
-              </Animated.View>
-            </>
-          ) : (
-            <ResultSummary plantName={plantName} conditionName={diseaseName} confidence={result.confidence}
+          <Animated.View style={revealStyle(summaryStart)}>
+            <DiagnosisResultCard plantName={plantName} diseaseName={diseaseName} confidence={result.confidence}
               lowConfidenceWarning={lowConfidenceWarning} informationPending={result.informationPending} />
+          </Animated.View>
+          {preview && (
+            <Animated.View style={revealStyle(symptomStart)}>
+              <ResultSymptomPreview key={result.id + preview} text={preview}
+                clock={animateResult ? reveal : undefined} start={typingStart} />
+            </Animated.View>
           )}
 
-          {onOpenCatalogCondition && <ActionButton label="Xem chi tiết tình trạng" variant="secondary" onPress={onOpenCatalogCondition} />}
+          <Animated.View style={[styles.details, revealStyle(detailsStart)]}>
+            {pd.description && (
+              <ResultDisclosure title="Tổng quan">
+                <Text style={styles.bodyText}>{pd.description}</Text>
+              </ResultDisclosure>
+            )}
+            {symptom && symptom !== preview && (
+              <ResultDisclosure title="Xem đầy đủ dấu hiệu">
+                <Text style={styles.bodyText}>{symptom}</Text>
+              </ResultDisclosure>
+            )}
+            {pd.careInstructions && (
+              <ResultDisclosure title="Hướng chăm sóc">
+                <Text style={styles.bodyText}>{pd.careInstructions}</Text>
+              </ResultDisclosure>
+            )}
+            {pd.prevention && (
+              <ResultDisclosure title="Phòng ngừa">
+                <Text style={styles.bodyText}>{pd.prevention}</Text>
+              </ResultDisclosure>
+            )}
 
-          {result.predictionDetails.length > 0 && (
-            <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>Top-K nhận diện</Text>
-              {result.predictionDetails.map((detail, idx) => {
-                const detailInfo = resolvePlantDiseaseInfo(detail.plantDisease);
-                const label = detailInfo.diseaseName || detail.className;
-                return (
-                  <Text key={`${detail.classIndex}-${idx}`} style={styles.bodyText}>
-                    {`${idx + 1}. ${label} (${formatConfidencePercent(detail.confidence)})`}
-                  </Text>
-                );
-              })}
-            </View>
-          )}
+            {result.predictionDetails.length > 0 && (
+              <ResultDisclosure title="Các khả năng khác">
+                {result.predictionDetails.map((detail, idx) => {
+                  const detailInfo = resolvePlantDiseaseInfo(detail.plantDisease);
+                  const label = detailInfo.diseaseName || detail.className;
+                  return (
+                    <Text key={`${detail.classIndex}-${idx}`} style={styles.bodyText}>
+                      {`${idx + 1}. ${label} (${formatConfidencePercent(detail.confidence)})`}
+                    </Text>
+                  );
+                })}
+              </ResultDisclosure>
+            )}
 
-          {(pd.description || (!trialPresentation && pd.symptoms) || pd.careInstructions || pd.prevention) && (
-            <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>Thông tin & Hướng chăm sóc</Text>
-              {pd.description && <Text style={styles.bodyText}>{pd.description}</Text>}
-              {!trialPresentation && pd.symptoms && <Text style={styles.bodyText}>{`Triệu chứng: ${pd.symptoms}`}</Text>}
-              {pd.careInstructions && <Text style={styles.bodyText}>{`Chăm sóc: ${pd.careInstructions}`}</Text>}
-              {pd.prevention && <Text style={styles.bodyText}>{`Phòng ngừa: ${pd.prevention}`}</Text>}
-            </View>
-          )}
+            {allowMedicines && (
+              <ResultDisclosure title="Thuốc tham khảo">
+                {result.recommendedMedicines.map((item, idx) => {
+                  const med = resolveMedicineInfo(item, idx);
+                  return (
+                    <View key={med.key} style={styles.medItem}>
+                      <Text style={styles.medName}>{med.name}</Text>
+                      {med.activeIngredient && <Text style={styles.caption}>{`Hoạt chất: ${med.activeIngredient}`}</Text>}
+                      {med.usageInstructions && <Text style={styles.bodyText}>{med.usageInstructions}</Text>}
+                      {med.warnings && <Text style={styles.caption}>{`Lưu ý: ${med.warnings}`}</Text>}
+                      {med.source && <Text style={styles.caption}>{`Nguồn: ${med.source}`}</Text>}
+                    </View>
+                  );
+                })}
+              </ResultDisclosure>
+            )}
 
-          {allowMedicines && (
-            <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>Thuốc tham khảo</Text>
-              {result.recommendedMedicines.map((item, idx) => {
-                const med = resolveMedicineInfo(item, idx);
-                return (
-                  <View key={med.key} style={styles.medItem}>
-                    <Text style={styles.medName}>{med.name}</Text>
-                    {med.activeIngredient && <Text style={styles.caption}>{`Hoạt chất: ${med.activeIngredient}`}</Text>}
-                    {med.usageInstructions && <Text style={styles.bodyText}>{med.usageInstructions}</Text>}
-                    {med.warnings && <Text style={styles.caption}>{`Lưu ý: ${med.warnings}`}</Text>}
-                    {med.source && <Text style={styles.caption}>{`Nguồn: ${med.source}`}</Text>}
-                  </View>
-                );
-              })}
-            </View>
-          )}
-
-          {result.guestToken && !showTrialLogin && (
-            <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>Lưu kết quả lượt khách</Text>
-              {guestExpired ? (
-                <StatePanel
-                  kind="error"
-                  title="Kết quả khách đã hết hạn lưu"
-                  message="Kết quả khách này đã hết thời hạn lưu vào tài khoản."
-                  actionLabel="Chẩn đoán lại"
-                  onAction={onNewDiagnosis}
-                />
-              ) : saveStatus === 'saved' ? (
-                <StatePanel
-                  kind="empty"
-                  title="Đã lưu vào lịch sử"
-                  message="Kết quả đã được lưu vào tài khoản của bạn."
-                  actionLabel={onOpenHistory ? 'Xem lịch sử' : undefined}
-                  onAction={onOpenHistory}
-                />
-              ) : isAuthenticated ? (
-                <>
-                  <Text style={styles.bodyText}>Lưu kết quả này vào lịch sử tài khoản mà không cần phân tích lại.</Text>
-                  {saveStatus === 'error' && (
-                    <Text accessibilityRole="alert" style={styles.errorText}>Chưa thể lưu kết quả lúc này. Vui lòng thử lại.</Text>
-                  )}
-                  <ActionButton
-                    label="Lưu kết quả"
-                    busy={saveStatus === 'saving'}
-                    onPress={() => void handleSaveGuest()}
+            {result.guestToken && !showTrialLogin && (
+              <View style={styles.card}>
+                <Text accessibilityRole="header" style={styles.cardTitle}>Lưu kết quả lượt khách</Text>
+                {guestExpired ? (
+                  <StatePanel
+                    kind="error"
+                    title="Kết quả khách đã hết hạn lưu"
+                    message="Kết quả khách này đã hết thời hạn lưu vào tài khoản."
+                    actionLabel="Chẩn đoán lại"
+                    onAction={onNewDiagnosis}
                   />
-                </>
-              ) : (
-                <>
-                  <Text style={styles.bodyText}>Đăng nhập để lưu kết quả này vào lịch sử của bạn.</Text>
-                  <ActionButton label="Đăng nhập để lưu" onPress={onLoginToSave} />
-                </>
-              )}
-            </View>
-          )}
+                ) : saveStatus === 'saved' ? (
+                  <StatePanel
+                    kind="empty"
+                    title="Đã lưu vào lịch sử"
+                    message="Kết quả đã được lưu vào tài khoản của bạn."
+                    actionLabel={onOpenHistory ? 'Xem lịch sử' : undefined}
+                    onAction={onOpenHistory}
+                  />
+                ) : isAuthenticated ? (
+                  <>
+                    <Text style={styles.bodyText}>Lưu kết quả này vào lịch sử tài khoản mà không cần phân tích lại.</Text>
+                    {saveStatus === 'error' && (
+                      <Text accessibilityRole="alert" style={styles.errorText}>Chưa thể lưu kết quả lúc này. Vui lòng thử lại.</Text>
+                    )}
+                    <TomatoPillButton tone="result"
+                      label="Lưu kết quả"
+                      busy={saveStatus === 'saving'}
+                      onPress={() => void handleSaveGuest()}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.bodyText}>Đăng nhập để lưu kết quả này vào lịch sử của bạn.</Text>
+                    <TomatoPillButton tone="result" label="Đăng nhập để lưu" variant="secondary" onPress={onLoginToSave} />
+                  </>
+                )}
+              </View>
+            )}
 
+          </Animated.View>
           {!pinTrialActions && resultActions}
         </View>
       </ScrollView>
@@ -376,21 +392,25 @@ export function DiagnosisResultScreen({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.background },
+  screen: { flex: 1, backgroundColor: tg.canvas },
   header: {
-    flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control,
-    paddingHorizontal: theme.spacing.gutter, paddingVertical: theme.spacing.sm,
+    flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm,
   },
-  backBtn: { minHeight: theme.layout.touchMin, justifyContent: 'center' },
+  backBtn: {
+    width: 40, height: 44, marginLeft: -8, borderRadius: theme.radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  closeBtn: { minHeight: theme.layout.touchMin, justifyContent: 'center', paddingRight: theme.spacing.xs },
+  backPressed: { opacity: 0.7 },
+  backIcon: { width: 24, height: 24, tintColor: theme.colors.text },
   backText: { ...theme.typography.label, color: theme.colors.text },
-  headerTitle: { ...theme.typography.subtitle, color: theme.colors.text, flexShrink: 1 },
-  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.gutter, paddingBottom: theme.spacing.xl },
+  headerTitle: { ...theme.typography.subtitle, fontSize: 20, lineHeight: 26, color: theme.colors.text, flexShrink: 1 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xl },
   content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.md },
-  trialTitle: { ...theme.typography.headerTitle, color: theme.colors.text },
-  trialPhoto: { alignSelf: 'center', zIndex: 1 },
+  resultPhoto: { alignSelf: 'center', zIndex: 1 },
+  details: { gap: theme.spacing.sm },
   measuringPhoto: { opacity: 0 },
-  trialSection: { gap: theme.spacing.xs },
-  trialSectionTitle: { ...theme.typography.bodyStrong, color: theme.colors.text },
   trialFooter: { paddingHorizontal: theme.spacing.gutter, paddingVertical: theme.spacing.sm },
   actions: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.sm },
   body: { flex: 1, padding: theme.spacing.gutter, justifyContent: 'center' },

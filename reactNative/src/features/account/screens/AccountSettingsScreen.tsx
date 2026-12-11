@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { TomatoPillButton } from '@/components/ui/TomatoPillButton';
 import { useNavigationSwipe } from '@/components/navigation/SwipeNavigation';
 import { DeleteAccountPreview } from '@/features/account/screens/DeleteAccountPreview';
 import {
@@ -10,6 +11,9 @@ import {
   type AccountDependencies, type AccountProfile, type SettingsFailure,
 } from '@/features/account/accountApi';
 import { theme } from '@/theme/tokens';
+import { tomatoGlass } from '@/theme/tomatoGlass';
+
+const tg = tomatoGlass.colors;
 
 export type AccountSection = 'edit' | 'security' | 'password' | 'two-factor' | 'delete';
 export type AvatarSelection = {size:number;type:string;body:FormData};
@@ -68,7 +72,7 @@ function Page({section,onBack,children,footer}: {section:AccountSection;onBack:(
     </View>
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS==='ios'?'padding':undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
-        <View style={styles.content}>{children}</View>
+        <View style={[styles.content, section==='password' && styles.passwordCard]}>{children}</View>
       </ScrollView>
       {footer&&<View style={styles.footer}><View style={styles.footerContent}>{footer}</View></View>}
     </KeyboardAvoidingView>
@@ -246,36 +250,41 @@ export function AccountSettingsScreen({section,userId,dependencies,selectAvatar,
     </>}
     {((section==='password'&&!resetRequired)||(section==='two-factor'&&enabled!==null&&!verified))&&<>
       {section==='two-factor'&&<Text style={styles.body}>Nhập mã email để xác nhận {desired?'bật':'tắt'} 2FA. Quay lại sẽ hủy thao tác trên thiết bị và giữ nguyên trạng thái máy chủ.</Text>}
-      {!challenge?<ActionButton label="Gửi mã xác minh" onPress={()=>void issue()} busy={challengeBusy}/>:<>
+      {!challenge?(section==='password'?<TomatoPillButton label="Gửi mã xác minh" onPress={()=>void issue()} busy={challengeBusy}/>:<ActionButton label="Gửi mã xác minh" onPress={()=>void issue()} busy={challengeBusy}/>):<>
         <Field label="Mã xác minh 8 số" value={code} onChange={value=>setCode(value.replace(/[^0-9]/g,'').slice(0,8))} code disabled={challengeBusy}/>
-        <ActionButton label={section==='password'?'Đổi mật khẩu':`Xác nhận ${desired?'bật':'tắt'} 2FA`} onPress={code.length===8?()=>void verify():undefined} busy={challengeBusy}/>
-        <ActionButton label="Gửi lại mã" variant="secondary" onPress={()=>void issue(true)} busy={challengeBusy}/>
+        {section==='password'
+          ?<TomatoPillButton label="Đổi mật khẩu" onPress={code.length===8?()=>void verify():undefined} busy={challengeBusy}/>
+          :<ActionButton label={`Xác nhận ${desired?'bật':'tắt'} 2FA`} onPress={code.length===8?()=>void verify():undefined} busy={challengeBusy}/>}
+        {section==='password'
+          ?<TomatoPillButton label="Gửi lại mã" variant="secondary" onPress={()=>void issue(true)} busy={challengeBusy}/>
+          :<ActionButton label="Gửi lại mã" variant="secondary" onPress={()=>void issue(true)} busy={challengeBusy}/>}
       </>}
-      <ActionButton label="Hủy" variant="ghost" onPress={onBack}/>
+      {section==='password'?<TomatoPillButton label="Hủy" variant="secondary" onPress={onBack}/>:<ActionButton label="Hủy" variant="ghost" onPress={onBack}/>}
     </>}
-    {resetRequired&&<ActionButton label="Kết thúc phiên và đăng nhập lại" onPress={()=>void finishPassword()}/>}
+    {resetRequired&&<TomatoPillButton label="Kết thúc phiên và đăng nhập lại" onPress={()=>void finishPassword()}/>}
     {section==='delete'&&<DeleteAccountPreview/>}
   </Page>;
 }
 
 const styles=StyleSheet.create({
-  flex:{flex:1},page:{flex:1,backgroundColor:theme.colors.background},
+  flex:{flex:1},page:{flex:1,backgroundColor:tg.authCanvas},
   header:{flexDirection:'row',alignItems:'center',paddingHorizontal:theme.spacing.gutter,paddingBottom:theme.spacing.sm,gap:theme.spacing.sm},
   back:{minWidth:theme.layout.touchMin,minHeight:theme.layout.touchMin,justifyContent:'center',alignItems:'center'},
-  icon:{width:theme.login.iconSize,height:theme.login.iconSize,resizeMode:'contain'},
-  title:{...theme.login.header,color:theme.colors.text,flexShrink:1},
-  scroll:{flexGrow:1,paddingHorizontal:theme.spacing.gutter,paddingTop:theme.spacing.control,paddingBottom:theme.spacing.lg},
-  content:{width:'100%',maxWidth:theme.layout.contentMaxWidth,alignSelf:'center',gap:theme.spacing.lg},
-  footer:{backgroundColor:theme.colors.surface,borderTopWidth:StyleSheet.hairlineWidth,borderColor:theme.colors.border,paddingHorizontal:theme.spacing.gutter,paddingVertical:theme.spacing.control},
+  icon:{width:theme.login.iconSize,height:theme.login.iconSize,resizeMode:'contain',tintColor:tg.ink},
+  title:{fontSize:26,lineHeight:32,fontWeight:'700',color:tg.inkWarm,flexShrink:1},
+  scroll:{flexGrow:1,paddingHorizontal:theme.spacing.md,paddingTop:theme.spacing.control,paddingBottom:theme.spacing.lg},
+  content:{width:'100%',maxWidth:theme.layout.contentMaxWidth,alignSelf:'center',gap:theme.spacing.md},
+  passwordCard:{backgroundColor:tg.card,borderColor:tg.cardBorder,borderWidth:1,borderRadius:18,padding:theme.spacing.gutter},
+  footer:{backgroundColor:tg.card,borderTopWidth:StyleSheet.hairlineWidth,borderColor:tg.cardBorder,paddingHorizontal:theme.spacing.gutter,paddingVertical:theme.spacing.control},
   footerContent:{width:'100%',maxWidth:theme.layout.contentMaxWidth,alignSelf:'center'},
-  body:{...theme.typography.body,color:theme.colors.text},caption:{...theme.login.caption,color:theme.colors.textMuted},
-  subtitle:{...theme.typography.subtitle,color:theme.colors.text},label:{...theme.typography.label,color:theme.colors.text},
-  error:{...theme.typography.body,color:theme.colors.error},field:{gap:theme.spacing.sm},
-  inputRow:{flexDirection:'row',alignItems:'center',minHeight:theme.login.fieldMinHeight,borderWidth:1,borderColor:theme.colors.textMuted,borderRadius:theme.radius.input,backgroundColor:theme.colors.surface},
-  focused:{borderColor:theme.colors.focus},input:{...theme.typography.body,color:theme.colors.text,flex:1,minWidth:0,padding:theme.spacing.control,minHeight:theme.login.fieldMinHeight},
+  body:{...theme.typography.body,color:tg.mutedWarm},caption:{...theme.login.caption,color:tg.mutedWarm},
+  subtitle:{...theme.typography.subtitle,color:tg.inkWarm},label:{fontSize:16,lineHeight:20,fontWeight:'600',color:tg.ink},
+  error:{...theme.typography.body,color:theme.colors.error},field:{gap:6},
+  inputRow:{flexDirection:'row',alignItems:'center',minHeight:50,borderWidth:1,borderColor:tg.inputBorder,borderRadius:12,backgroundColor:tg.card},
+  focused:{borderColor:tg.crimson,borderWidth:1.5},input:{fontSize:16,lineHeight:22,color:tg.ink,flex:1,minWidth:0,padding:12,minHeight:50},
   eye:{minWidth:theme.layout.touchMin,minHeight:theme.layout.touchMin,alignItems:'center',justifyContent:'center'},
-  readonly:{backgroundColor:theme.colors.surfaceMuted,borderWidth:1,borderColor:theme.colors.textMuted,borderRadius:theme.radius.input,padding:theme.spacing.control,minHeight:theme.login.fieldMinHeight},
+  readonly:{backgroundColor:tg.tabRail,borderWidth:1,borderColor:tg.inputBorder,borderRadius:12,padding:12,minHeight:50},
   avatarRow:{flexDirection:'row',alignItems:'center',gap:theme.spacing.control},avatarActions:{flex:1,minWidth:0,gap:theme.spacing.xs},
   avatar:{width:theme.account.editAvatarSize,height:theme.account.editAvatarSize,borderRadius:theme.radius.pill},
-  initials:{width:theme.account.editAvatarSize,minHeight:theme.account.editAvatarSize,borderRadius:theme.radius.pill,backgroundColor:theme.colors.secondary,alignItems:'center',justifyContent:'center'},
+  initials:{width:theme.account.editAvatarSize,minHeight:theme.account.editAvatarSize,borderRadius:theme.radius.pill,backgroundColor:tg.tabRail,alignItems:'center',justifyContent:'center'},
 });

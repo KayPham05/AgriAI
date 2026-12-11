@@ -1,5 +1,6 @@
 import { Button as GluestackButton, ButtonSpinner, ButtonText } from '@/components/ui/button';
 import { theme } from '@/theme/tokens';
+import { tomatoGlass } from '@/theme/tomatoGlass';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 
@@ -32,9 +33,8 @@ export function ActionButton({
   const isLoading = busy || loading;
   const disabled = disabledProp || isLoading || !onPress;
   const indicatorColor =
-    variant === 'primary' || variant === 'destructive'
-      ? theme.colors.onPrimary
-      : theme.colors.primary;
+    variant === 'primary' ? tomatoGlass.colors.actionOnPrimary
+      : variant === 'destructive' ? theme.colors.onPrimary : tomatoGlass.colors.actionInk;
 
   return (
     <GluestackButton

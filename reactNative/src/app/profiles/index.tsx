@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useStartupSession } from '@/features/auth/StartupSession';
 import { fetchAgriculturalProfiles, type AgriculturalProfileItem } from '@/features/profiles/fetchAgriculturalProfiles';
 import { AgriculturalProfilesScreen } from '@/features/profiles/screens/AgriculturalProfilesScreen';
+import { useRealtimeVersion } from '@/features/realtime/RealtimeEventsProvider';
 import { sessionToken } from '@/lib/storage/sessionToken';
 
 function ProfilesListBody({ userId }: { userId: string }) {
@@ -12,6 +13,8 @@ function ProfilesListBody({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [reloadTick, setReloadTick] = useState(0);
+  const profilesVersion = useRealtimeVersion('profiles');
+  const predictionsVersion = useRealtimeVersion('predictions');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -32,7 +35,7 @@ function ProfilesListBody({ userId }: { userId: string }) {
       }
     });
     return () => controller.abort();
-  }, [userId, reloadTick]);
+  }, [userId, reloadTick, profilesVersion, predictionsVersion]);
 
   return (
     <AgriculturalProfilesScreen

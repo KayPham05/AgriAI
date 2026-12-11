@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ui/ActionButton';
@@ -128,12 +128,35 @@ export function AgriculturalProfileDetailScreen({
                     return (
                       <Fragment key={item.id}>
                         {idx > 0 && <View style={styles.separator} />}
-                        <ListRow
-                          title={title}
-                          subtitle={sub}
-                          icon={require('../../../../assets/shell/sprout.png')}
-                          onPress={onSelectPrediction ? () => onSelectPrediction(item.id) : undefined}
-                        />
+                        {item.imageUri && !item.isImageExpired ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={title}
+                            disabled={!onSelectPrediction}
+                            onPress={onSelectPrediction ? () => onSelectPrediction(item.id) : undefined}
+                            style={({ pressed }) => [styles.historyRow, pressed && styles.pressed]}
+                          >
+                            <Image
+                              testID={`profile-history-thumb-${item.id}`}
+                              source={{ uri: item.imageUri }}
+                              accessible={false}
+                              style={styles.historyThumb}
+                              resizeMode="cover"
+                            />
+                            <View style={styles.historyCopy}>
+                              <Text style={styles.historyTitle} numberOfLines={1}>{title}</Text>
+                              <Text style={styles.historySub} numberOfLines={1}>{sub}</Text>
+                            </View>
+                            <Text accessible={false} style={styles.chevron}>›</Text>
+                          </Pressable>
+                        ) : (
+                          <ListRow
+                            title={title}
+                            subtitle={sub}
+                            icon={require('../../../../assets/shell/sprout.png')}
+                            onPress={onSelectPrediction ? () => onSelectPrediction(item.id) : undefined}
+                          />
+                        )}
                       </Fragment>
                     );
                   })}
@@ -201,5 +224,23 @@ const styles = StyleSheet.create({
   count: { ...theme.typography.label, color: theme.colors.primary },
   sectionTitle: { ...theme.typography.subtitle, color: theme.colors.text },
   list: { width: '100%' },
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.control,
+    paddingVertical: theme.spacing.control,
+    minHeight: theme.shell.rowMinHeight,
+  },
+  historyThumb: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    backgroundColor: theme.colors.surfaceMuted,
+  },
+  historyCopy: { flex: 1, gap: 2 },
+  historyTitle: { ...theme.typography.bodyStrong, color: theme.colors.text },
+  historySub: { ...theme.typography.caption, color: theme.colors.textMuted },
+  chevron: { fontSize: 22, color: theme.colors.textMuted, paddingLeft: 4 },
+  pressed: { opacity: 0.78 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
 });

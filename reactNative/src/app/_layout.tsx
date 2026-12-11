@@ -1,6 +1,6 @@
 import '../../global.css';
 
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useState } from 'react';
@@ -8,11 +8,14 @@ import { useState } from 'react';
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
+import { PredictionDeletionProvider } from '@/features/history/PredictionDeletion';
 import { SessionFarewell } from '@/features/auth/screens/SessionFarewell';
 import { DiagnosisDraftProvider } from '@/features/diagnosis/diagnosisDraft';
 import { TabsSwipeLockProvider } from '@/features/notifications/TabsSwipeLockContext';
+import { RealtimeEventsProvider } from '@/features/realtime/RealtimeEventsProvider';
 import { theme } from '@/theme/tokens';
-import { RouteBackGesture } from '@/components/navigation/SwipeNavigation';
+import { InteractiveStack } from '@/components/navigation/InteractiveStack';
+import { SwipeNavigationView } from '@/components/navigation/SwipeNavigation';
 import { standaloneTabTarget } from '@/components/navigation/gesturePolicy';
 
 function SessionStack() {
@@ -20,44 +23,53 @@ function SessionStack() {
   const signedIn = session.status === 'user';
 
   return (
-    <Stack screenLayout={({ children, navigation, route }) => (
-      <RouteBackGesture routeName={route.name} canGoBack={navigation.canGoBack()} onBack={() => navigation.goBack()}
-        onTabSwipe={(direction) => {
-          const target = standaloneTabTarget(route.name, direction);
-          if (target) router.navigate(target);
-        }}>
-        {children}
-      </RouteBackGesture>
-    )} screenOptions={{
-      headerShown: false,
-      gestureEnabled: true,
-      contentStyle: { backgroundColor: theme.colors.background },
-    }}>
-      <Stack.Protected guard={isStartupWelcomePending || !signedIn} redirectTo="/(tabs)/home">
-        <Stack.Screen name="index" />
-      </Stack.Protected>
-      <Stack.Protected guard={session.status === 'guest'} redirectTo={signedIn ? '/(tabs)/home' : '/'}>
-        <Stack.Screen name="login" options={{ gestureEnabled: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={session.status === 'guest' || signedIn} redirectTo="/">
-        <Stack.Screen name="account" />
-        <Stack.Screen name="account-deletion" options={{ gestureEnabled: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={signedIn} redirectTo="/">
-        <Stack.Screen name="home" />
-        <Stack.Screen name="account-settings" options={{ gestureEnabled: false }} />
-      </Stack.Protected>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="diagnosis/preview" />
-      <Stack.Screen name="diagnosis/analyzing" options={{ gestureEnabled: false }} />
-      <Stack.Screen name="diagnosis/result" />
-      <Stack.Screen name="prediction/[id]" />
-      <Stack.Screen name="profiles/index" />
-      <Stack.Screen name="profiles/editor" />
-      <Stack.Screen name="profiles/[id]" />
-      <Stack.Screen name="notifications" />
-      <Stack.Screen name="gallery" />
-    </Stack>
+    <InteractiveStack
+      screenLayout={({ children, route }) => (
+        route.name === 'home' || route.name === 'account'
+          ? (
+            <SwipeNavigationView
+              mode="tab"
+              onSwipe={(direction) => {
+                const target = standaloneTabTarget(route.name, direction);
+                if (target) router.navigate(target);
+              }}
+            >
+              {children}
+            </SwipeNavigationView>
+          )
+          : children
+      )}
+      screenOptions={{
+        headerShown: false,
+        gestureEnabled: true,
+        contentStyle: { backgroundColor: theme.colors.background },
+      }}
+    >
+      <InteractiveStack.Protected guard={isStartupWelcomePending || !signedIn} redirectTo="/(tabs)/home">
+        <InteractiveStack.Screen name="index" />
+      </InteractiveStack.Protected>
+      <InteractiveStack.Protected guard={session.status === 'guest'} redirectTo={signedIn ? '/(tabs)/home' : '/'}>
+        <InteractiveStack.Screen name="login" options={{ gestureEnabled: false }} />
+      </InteractiveStack.Protected>
+      <InteractiveStack.Protected guard={session.status === 'guest' || signedIn} redirectTo="/">
+        <InteractiveStack.Screen name="account" />
+        <InteractiveStack.Screen name="account-deletion" options={{ gestureEnabled: false }} />
+      </InteractiveStack.Protected>
+      <InteractiveStack.Protected guard={signedIn} redirectTo="/">
+        <InteractiveStack.Screen name="home" />
+        <InteractiveStack.Screen name="account-settings" options={{ gestureEnabled: false }} />
+      </InteractiveStack.Protected>
+      <InteractiveStack.Screen name="(tabs)" />
+      <InteractiveStack.Screen name="diagnosis/preview" />
+      <InteractiveStack.Screen name="diagnosis/analyzing" options={{ gestureEnabled: false }} />
+      <InteractiveStack.Screen name="diagnosis/result" />
+      <InteractiveStack.Screen name="prediction/[id]" />
+      <InteractiveStack.Screen name="profiles/index" />
+      <InteractiveStack.Screen name="profiles/editor" />
+      <InteractiveStack.Screen name="profiles/[id]" />
+      <InteractiveStack.Screen name="notifications" />
+      <InteractiveStack.Screen name="gallery" />
+    </InteractiveStack>
   );
 }
 
@@ -71,7 +83,7 @@ function SessionExperience() {
     // before the next owner can render the previous owner's data.
     setScope({ owner, generation: scope.generation + (scope.owner === null ? 0 : 1) });
   }
-  return <DiagnosisDraftProvider key={scope.generation}><SessionStack /></DiagnosisDraftProvider>;
+  return <DiagnosisDraftProvider key={scope.generation}><PredictionDeletionProvider key={owner}><SessionStack /></PredictionDeletionProvider></DiagnosisDraftProvider>;
 }
 
 export default function RootLayout() {
@@ -81,8 +93,10 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <TabsSwipeLockProvider>
           <StartupSessionProvider>
-            <SessionExperience />
-            <SessionFarewell />
+            <RealtimeEventsProvider>
+              <SessionExperience />
+              <SessionFarewell />
+            </RealtimeEventsProvider>
           </StartupSessionProvider>
         </TabsSwipeLockProvider>
       </SafeAreaProvider>

@@ -13,6 +13,9 @@ export interface HistoryListItem {
   confidence: number;
   createdAt: string;
   isImageExpired: boolean;
+  agriculturalProfileId?: string | null;
+  imageId?: string;
+  imageUri?: string;
 }
 
 export type FetchHistoryListResult =
@@ -91,15 +94,31 @@ function parseHistoryItem(raw: unknown): HistoryListItem | null {
   const isImageExpired =
     images.length > 0 &&
     images.every((img) => img && typeof img === 'object' && (img as Record<string, unknown>).isExpired === true);
+  const activeImage = images.find(
+    (img): img is Record<string, unknown> =>
+      Boolean(img)
+      && typeof img === 'object'
+      && !(img as Record<string, unknown>).isExpired
+      && typeof (img as Record<string, unknown>).id === 'string'
+      && ((img as Record<string, unknown>).id as string).trim().length > 0,
+  );
 
-  return {
+  const agriculturalProfileId =
+    typeof r.agriculturalProfileId === 'string' && r.agriculturalProfileId.trim().length > 0
+      ? r.agriculturalProfileId.trim()
+      : null;
+
+  const item: HistoryListItem = {
     id: r.id.trim(),
     plantName: pickName(r.plantVietnameseName, r.plantName),
     diseaseName: pickName(r.diseaseVietnameseName, r.diseaseName, 'Kết quả chẩn đoán'),
     confidence: typeof r.confidence === 'number' && Number.isFinite(r.confidence) ? r.confidence : 0,
     createdAt: typeof r.createdAt === 'string' ? r.createdAt : '',
     isImageExpired,
+    agriculturalProfileId,
   };
+  if (activeImage) item.imageId = (activeImage.id as string).trim();
+  return item;
 }
 
 /** Fetches paginated prediction history for an authenticated User (GET /api/predictions). */

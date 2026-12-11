@@ -7,6 +7,7 @@ import { useStartupSession } from '@/features/auth/StartupSession';
 import { fetchGardenWeather, type HomeWeatherState } from '@/features/home/fetchGardenWeather';
 import { fetchRecentPredictions } from '@/features/home/fetchRecentPredictions';
 import { HomeScreen, type HomeHistoryState } from '@/features/home/screens/HomeScreen';
+import { fetchAuthorizedPredictionImage } from '@/features/history/predictionDetailApi';
 import { NotificationShortcutPopover } from '@/features/notifications/components/NotificationShortcutPopover';
 import {
   loadNotifications,
@@ -15,6 +16,7 @@ import {
   type NotificationItem,
 } from '@/features/notifications/notificationApi';
 import { useTabsSwipeLock } from '@/features/notifications/TabsSwipeLockContext';
+import { useRealtimeVersion } from '@/features/realtime/RealtimeEventsProvider';
 import { sessionToken } from '@/lib/storage/sessionToken';
 
 export default function HomeTabRoute() {
@@ -26,6 +28,8 @@ export default function HomeTabRoute() {
   const [retryTick, setRetryTick] = useState(0);
   const [weather, setWeather] = useState<HomeWeatherState>({ status: 'loading' });
   const [weatherTick, setWeatherTick] = useState(0);
+  const predictionsVersion = useRealtimeVersion('predictions');
+  const notificationsVersion = useRealtimeVersion('notifications');
 
   const [notifOwner, setNotifOwner] = useState<string | null>(userId);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -80,11 +84,42 @@ export default function HomeTabRoute() {
       signal: controller.signal,
     }).then((result) => {
       if (controller.signal.aborted || result.kind === 'cancelled') return;
-      if (result.kind === 'loaded') setHistory({ status: 'loaded', items: result.items });
-      else setHistory({ status: 'error' });
+      if (result.kind !== 'loaded') {
+        setHistory({ status: 'error' });
+        return;
+      }
+      setHistory({ status: 'loaded', items: result.items });
+      const withImages = result.items.filter((item): item is typeof item & { imageId: string } => Boolean(item.imageId));
+      if (withImages.length === 0) return;
+      void Promise.all(
+        withImages.map(async (item) => {
+          const uri = await fetchAuthorizedPredictionImage(item.id, item.imageId, {
+            readToken: sessionToken.readToken,
+            request: fetch,
+            apiOrigin: process.env.EXPO_PUBLIC_API_URL,
+            allowHttp: __DEV__,
+            signal: controller.signal,
+          });
+          return [item.id, uri] as const;
+        }),
+      ).then((entries) => {
+        if (controller.signal.aborted) return;
+        const uriById = new Map(entries.filter((entry): entry is readonly [string, string] => Boolean(entry[1])));
+        if (uriById.size === 0) return;
+        setHistory((current) => {
+          if (current.status !== 'loaded') return current;
+          return {
+            status: 'loaded',
+            items: current.items.map((item) => {
+              const imageUri = uriById.get(item.id);
+              return imageUri ? { ...item, imageUri } : item;
+            }),
+          };
+        });
+      });
     });
     return () => controller.abort();
-  }, [isUser, retryTick]);
+  }, [isUser, retryTick, predictionsVersion]);
 
   const handleAuthFailure = useCallback(
     async (failure: AccountFailure) => {
@@ -125,6 +160,11 @@ export default function HomeTabRoute() {
   }, [isUser, handleAuthFailure]);
 
   useFocusEffect(loadLatestNotifications);
+
+  useEffect(() => {
+    if (!isUser || notificationsVersion === 0) return;
+    return loadLatestNotifications();
+  }, [isUser, notificationsVersion, loadLatestNotifications]);
 
   const unreadCount = isUser ? notifItems.filter((item) => !item.readAt).length : 0;
 

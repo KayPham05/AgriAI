@@ -1,6 +1,8 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { Animated } from 'react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 
 import { saveGuestPrediction } from '@/features/diagnosis/saveGuestPrediction';
+import { ResultSymptomPreview } from '@/features/diagnosis/screens/ResultSymptomPreview';
 import { DiagnosisResultScreen } from '@/features/diagnosis/screens/DiagnosisResultScreen';
 import type { PredictionResult } from '@/features/diagnosis/submitPrediction';
 
@@ -34,12 +36,10 @@ const baseResult: PredictionResult = {
 };
 
 describe('S14 DiagnosisResult (AGRI-171)', () => {
-  it('opens the condition reference when the route supplies a matching catalog entry', async () => {
-    const openCatalog = jest.fn();
+  it('does not render the removed catalog condition detail button', async () => {
     await render(<DiagnosisResultScreen result={baseResult} isAuthenticated={false}
-      onNewDiagnosis={jest.fn()} onBack={jest.fn()} onOpenCatalogCondition={openCatalog} />);
-    await userEvent.setup().press(screen.getByRole('button', { name: 'Xem chi tiết tình trạng' }));
-    expect(openCatalog).toHaveBeenCalledTimes(1);
+      onNewDiagnosis={jest.fn()} onBack={jest.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Xem chi tiết tình trạng' })).toBeNull();
   });
   it('S14-T1: formats 0.75 as 75,0%, displays warning, and hides medicines when <= 0.80', async () => {
     await render(
@@ -55,7 +55,24 @@ describe('S14 DiagnosisResult (AGRI-171)', () => {
 
     expect(screen.getByText('75,0%')).toBeVisible();
     expect(screen.getByRole('alert')).toBeVisible();
-    expect(screen.queryByText('Thuốc không nên hiện khi <= 80%')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Thuốc tham khảo' })).toBeNull();
+  });
+
+  it('opens and closes diagnosis details without hiding the summary', async () => {
+    await render(<DiagnosisResultScreen result={baseResult} isAuthenticated={false}
+      onNewDiagnosis={jest.fn()} onBack={jest.fn()} />);
+
+    const user = userEvent.setup();
+    const care = () => screen.getByRole('button', { name: 'Hướng chăm sóc' });
+    const advice = 'Tỉa lá bệnh và giữ ruộng thông thoáng.';
+    expect(screen.queryByText(advice)).toBeNull();
+    await user.press(care());
+    expect(care()).toHaveProp('accessibilityState', { expanded: true });
+    expect(screen.getByText(advice)).toBeVisible();
+    expect(screen.getByText('75,0%')).toBeVisible();
+    await user.press(care());
+    expect(care()).toHaveProp('accessibilityState', { expanded: false });
+    expect(screen.queryByText(advice)).toBeNull();
   });
 
   it('S14-T2: saves guest prediction via POST /api/predictions/guest/save without re-inference', async () => {
@@ -158,4 +175,16 @@ describe('S14 DiagnosisResult (AGRI-171)', () => {
     expect(onAssignProfile).toHaveBeenCalledWith('prof-1');
     expect(onBack).toHaveBeenCalledTimes(1);
   });
+});
+
+
+it('reveals the symptom preview progressively on the result timeline', async () => {
+  const clock = new Animated.Value(0);
+  await render(<ResultSymptomPreview text="Lá có đốm." clock={clock} start={100} />);
+  expect(screen.queryByText('Lá có')).toBeNull();
+  await act(() => { clock.setValue(700); });
+  expect(screen.getByText('Lá có')).toBeVisible();
+  await act(() => { clock.setValue(1300); });
+  expect(screen.queryByText('Lá có')).toBeNull();
+  expect(screen.getByLabelText('Lá có đốm.')).toBeVisible();
 });

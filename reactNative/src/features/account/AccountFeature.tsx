@@ -5,15 +5,22 @@ import { loadAccount, type AccountResult } from '@/features/account/accountApi';
 import { loadAccountOverview, type AccountOverview } from '@/features/account/loadAccountOverview';
 import { AccountScreen } from '@/features/account/screens/AccountScreen';
 import { useStartupSession } from '@/features/auth/StartupSession';
+import { useRealtimeVersion } from '@/features/realtime/RealtimeEventsProvider';
 import { sessionToken } from '@/lib/storage/sessionToken';
 
 function MemberAccount({userId,embedded}:{userId:string;embedded:boolean}) {
   const router=useRouter();
   const {clearSession,signOut,isEndingSession,signOutError}=useStartupSession();
+  const accountVersion = useRealtimeVersion('account');
+  const predictionsVersion = useRealtimeVersion('predictions');
+  const profilesVersion = useRealtimeVersion('profiles');
   const [state,setState]=useState<AccountResult|{kind:'loading'}>({kind:'loading'});
   const [overview, setOverview] = useState<AccountOverview>();
   const activeRequest=useRef<AbortController|null>(null);
   const refresh=useCallback(()=>{
+    void accountVersion;
+    void predictionsVersion;
+    void profilesVersion;
     activeRequest.current?.abort();
     const controller=new AbortController();
     activeRequest.current=controller;
@@ -39,7 +46,7 @@ function MemberAccount({userId,embedded}:{userId:string;embedded:boolean}) {
         }
       });
     return ()=>activeRequest.current?.abort();
-  },[userId,clearSession,router]);
+  },[userId,clearSession,router,accountVersion,predictionsVersion,profilesVersion]);
   useFocusEffect(refresh);
   const logout=async()=>{if(await signOut())router.replace('/');};
   return <AccountScreen guest={false} state={state} overview={overview} notice={null} onRetry={()=>{refresh();}}

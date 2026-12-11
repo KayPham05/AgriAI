@@ -1,6 +1,6 @@
 export type SwipeSample = { x0: number; dx: number; dy: number; vx: number; numberActiveTouches: number };
 export type SwipeDirection = 'previous' | 'next';
-export type SwipeMode = 'back' | 'tab';
+export type SwipeMode = 'back' | 'content-back' | 'tab';
 
 export function standaloneTabTarget(routeName: string, direction: SwipeDirection): '/(tabs)/catalog' | '/(tabs)/history' | null {
   if (routeName === 'home' && direction === 'next') return '/(tabs)/catalog';
@@ -12,7 +12,9 @@ export function swipeDirection(sample: SwipeSample, mode: SwipeMode, phase: 'cla
   const { x0, dx, dy, vx, numberActiveTouches } = sample;
   if (numberActiveTouches > 1 || (phase === 'claim' && numberActiveTouches !== 1)) return null;
   if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.8) return null;
-  if (mode === 'back' ? x0 < 0 || x0 > 24 || dx <= 0 : x0 <= 24) return null;
+  if (mode === 'back' && (x0 < 0 || x0 > 24 || dx <= 0)) return null;
+  if (mode === 'content-back' && (x0 < 0 || dx <= 0)) return null;
+  if (mode === 'tab' && x0 <= 24) return null;
   if (phase === 'release' && Math.abs(dx) < 72 && !(Math.abs(dx) >= 32 && Math.sign(vx) === Math.sign(dx) && Math.abs(vx) >= 0.45)) return null;
   return dx > 0 ? 'previous' : 'next';
 }

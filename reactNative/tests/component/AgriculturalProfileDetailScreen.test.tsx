@@ -87,4 +87,26 @@ describe('S19 AgriculturalProfileDetail (AGRI-176)', () => {
     expect(screen.getByRole('header', { name: 'Không tìm thấy hồ sơ' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Về danh sách hồ sơ' })).toBeVisible();
   });
+
+  it('renders the real prediction image thumbnail for profile history items when available', async () => {
+    await render(
+      <AgriculturalProfileDetailScreen
+        profile={{ id: 'prof-19', name: 'Vườn cà chua', description: null, predictionCount: 1, createdAt: '', updatedAt: '' }}
+        historyItems={[
+          {
+            id: 'pred-img-1',
+            plantName: 'Cà chua',
+            diseaseName: 'Mốc sương',
+            confidence: 0.95,
+            createdAt: '2026-12-09T00:00:00Z',
+            isImageExpired: false,
+            imageUri: 'data:image/jpeg;base64,ZmFrZQ==',
+          },
+        ]}
+        onBack={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('profile-history-thumb-pred-img-1')).toHaveProp('source', { uri: 'data:image/jpeg;base64,ZmFrZQ==' });
+  });
 });

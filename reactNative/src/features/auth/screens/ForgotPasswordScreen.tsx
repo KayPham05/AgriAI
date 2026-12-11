@@ -3,12 +3,15 @@ import { Animated, BackHandler, Image, Keyboard, KeyboardAvoidingView, Platform,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
-import { ActionButton } from '@/components/ui/ActionButton';
+import { TomatoPillButton } from '@/components/ui/TomatoPillButton';
 import { useNavigationSwipe } from '@/components/navigation/SwipeNavigation';
 import { PasswordRecoverySteps, type PasswordRecoveryActions } from '@/features/auth/screens/PasswordRecoverySteps';
 import { useAuthMotion } from '@/features/auth/screens/useAuthMotion';
 import type { LoginError, LoginFieldErrors, PasswordResetRequestResult } from '@/features/auth/submitLogin';
 import { theme } from '@/theme/tokens';
+import { tomatoGlass } from '@/theme/tomatoGlass';
+
+const tg = tomatoGlass.colors;
 
 type Props = {
   initialEmail?: string;
@@ -88,7 +91,7 @@ export function ForgotPasswordScreen({ initialEmail = '', onBack, onRequestReset
                 <View style={styles.fields}>
                   <Text accessibilityLiveRegion="polite" style={styles.body}>{'Nếu email khớp với tài khoản hợp lệ, bạn sẽ nhận được mã đặt lại mật khẩu. Kiểm tra cả thư rác.'}</Text>
                   <Text selectable style={styles.email}>{acceptedEmail}</Text>
-                  <ActionButton label="Thay đổi email" variant="secondary" onPress={() => { setEmail(acceptedEmail); setAcceptedEmail(undefined); }} />
+                  <TomatoPillButton label="Thay đổi email" variant="secondary" onPress={() => { setEmail(acceptedEmail); setAcceptedEmail(undefined); }} />
                 </View>
               ) : (
                 <Animated.View style={[styles.fields, fieldsStyle]}>
@@ -118,10 +121,10 @@ export function ForgotPasswordScreen({ initialEmail = '', onBack, onRequestReset
                     </Text>
                   </View>
                   {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{errors[error] ?? serviceError}</Text>}
-                  <ActionButton label="Gửi mã" busy={pending} onPress={() => void submit()} />
+                  <TomatoPillButton label="Gửi mã" busy={pending} onPress={() => void submit()} />
                 </Animated.View>
               )}
-              <ActionButton label="Quay lại đăng nhập" variant="secondary" onPress={back} />
+              <TomatoPillButton label="Quay lại đăng nhập" variant="secondary" onPress={back} />
             </Animated.View>
           </View>
         </ScrollView>
@@ -131,26 +134,30 @@ export function ForgotPasswordScreen({ initialEmail = '', onBack, onRequestReset
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.background },
-  content: { flexGrow: 1, padding: theme.spacing.gutter },
+  screen: { flex: 1, backgroundColor: tg.authCanvas },
+  content: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
   form: { width: '100%', maxWidth: theme.login.formMaxWidth, alignSelf: 'center', gap: theme.spacing.sm },
-  panel: { gap: theme.spacing.md, padding: theme.spacing.gutter, backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.card },
+  panel: {
+    gap: theme.spacing.md, padding: theme.spacing.gutter, backgroundColor: tg.card,
+    borderColor: tg.cardBorder, borderWidth: 1, borderRadius: 18,
+  },
   backButton: { width: theme.layout.touchMin, height: theme.layout.touchMin, alignItems: 'center', justifyContent: 'center' },
-  icon: { width: theme.login.iconSize, height: theme.login.iconSize },
-  mark: { width: theme.layout.touchMin, height: theme.layout.touchMin },
-  title: { ...theme.login.header, color: theme.colors.text },
-  body: { ...theme.typography.body, color: theme.colors.textMuted },
-  email: { ...theme.typography.bodyStrong, color: theme.colors.text },
+  icon: { width: theme.login.iconSize, height: theme.login.iconSize, tintColor: tg.ink },
+  mark: { width: 38, height: 38 },
+  title: { fontSize: 28, lineHeight: 34, fontWeight: '700', color: tg.inkWarm },
+  body: { fontSize: 16, lineHeight: 23, color: tg.mutedWarm },
+  email: { ...theme.typography.bodyStrong, color: tg.inkWarm },
   fields: { gap: theme.spacing.md },
-  field: { gap: theme.spacing.sm },
-  label: { ...theme.typography.label, color: theme.colors.text },
-  input: { ...theme.typography.body, color: theme.colors.text, backgroundColor: theme.colors.surface,
-    minHeight: theme.login.fieldMinHeight, padding: theme.spacing.control, borderWidth: 1,
-    borderColor: theme.colors.textMuted, borderRadius: theme.radius.input },
-  focused: { borderColor: theme.colors.focus, borderWidth: 2 },
-  disabledInput: { backgroundColor: theme.colors.surfaceMuted },
+  field: { gap: 6 },
+  label: { fontSize: 16, lineHeight: 20, fontWeight: '600', color: tg.ink },
+  input: {
+    fontSize: 16, lineHeight: 22, color: tg.ink, backgroundColor: tg.card,
+    minHeight: 50, paddingHorizontal: 12, paddingVertical: 12, borderWidth: 1,
+    borderColor: tg.inputBorder, borderRadius: 12,
+  },
+  focused: { borderColor: tg.crimson, borderWidth: 1.5 },
+  disabledInput: { backgroundColor: tg.tabRail },
   invalid: { borderColor: theme.colors.error },
-  helper: { ...theme.login.caption, color: theme.colors.textMuted },
+  helper: { fontSize: 14, lineHeight: 19, color: tg.mutedWarm },
   error: { ...theme.login.caption, color: theme.colors.error },
 });

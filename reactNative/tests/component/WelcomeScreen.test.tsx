@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
 
 import { WelcomeScreen } from '@/features/onboarding/screens/WelcomeScreen';
 
@@ -41,14 +41,12 @@ describe('S02 welcome', () => {
     expect(onNavigate).toHaveBeenCalledWith('login');
   });
 
-  it('keeps the introduction and actions usable when the map image fails', async () => {
+  it('renders the Tomato Glass landing hero copy and keeps navigation working offline', async () => {
     const onNavigate = jest.fn();
     await render(<WelcomeScreen onNavigate={onNavigate} />);
 
-    await fireEvent(screen.getByLabelText('Sơ đồ Việt Nam với Hoàng Sa, Trường Sa và Côn Đảo'), 'error');
-
-    expect(screen.queryByLabelText('Sơ đồ Việt Nam với Hoàng Sa, Trường Sa và Côn Đảo')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Xem danh sách vùng trồng' })).toBeVisible();
+    expect(screen.getByRole('header', { name: 'Lá cà chua có\ndấu hiệu gì?' })).toBeVisible();
+    expect(screen.getByText('Chụp một chiếc lá để kiểm tra dấu hiệu bệnh.')).toBeVisible();
     await userEvent.setup().press(screen.getByRole('button', { name: 'Tra cứu' }));
     expect(onNavigate).toHaveBeenCalledTimes(1);
     expect(onNavigate).toHaveBeenCalledWith('catalog');

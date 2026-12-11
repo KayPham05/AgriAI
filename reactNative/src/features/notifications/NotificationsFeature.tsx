@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { StatePanel } from '@/components/ui/StatePanel';
 import type { AccountFailure } from '@/features/account/accountApi';
 import { useStartupSession } from '@/features/auth/StartupSession';
+import { useRealtimeVersion } from '@/features/realtime/RealtimeEventsProvider';
 import { SupportScreen } from '@/features/support/SupportScreen';
 import { sessionToken } from '@/lib/storage/sessionToken';
 import {
@@ -22,6 +23,7 @@ function MemberNotifications({
   initialOpenId?: string;
 }) {
   const { clearSession } = useStartupSession();
+  const notificationsVersion = useRealtimeVersion('notifications');
   const [state, setState] = useState<InboxState>({ kind: 'loading' });
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -52,6 +54,7 @@ function MemberNotifications({
   );
 
   const refresh = useCallback(() => {
+    void notificationsVersion;
     loading.current?.abort();
     const controller = new AbortController();
     loading.current = controller;
@@ -81,7 +84,7 @@ function MemberNotifications({
       loading.current?.abort();
       mutation.current?.abort();
     };
-  }, [page, expire]);
+  }, [page, expire, notificationsVersion]);
 
   useFocusEffect(refresh);
 

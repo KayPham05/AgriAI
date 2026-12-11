@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type RefObject, type ComponentRef } from 'react';
 import { Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ActionButton } from '@/components/ui/ActionButton';
+import { TomatoPillButton } from '@/components/ui/TomatoPillButton';
 import type { NewPasswordValues, PasswordResetRequestResult, RecoveryError, ResetPasswordResult, VerifyPasswordResetResult } from '@/features/auth/submitLogin';
 import { theme } from '@/theme/tokens';
+import { tomatoGlass } from '@/theme/tomatoGlass';
+
+const tg = tomatoGlass.colors;
 export type PasswordRecoveryActions = {
     verify: (code: string, signal: AbortSignal) => Promise<VerifyPasswordResetResult>;
     reset: (values: NewPasswordValues, signal: AbortSignal) => Promise<ResetPasswordResult>;
@@ -110,9 +113,9 @@ export function PasswordRecoverySteps({ email, actions, onResend, onChangeEmail,
           <TextInput accessibilityLabel="Mã đặt lại mật khẩu" accessibilityHint={error === 'invalid-code' ? invalidCode : 'Nhập mã 8 số trong email.'} autoComplete="one-time-code" keyboardType="number-pad" returnKeyType="done" value={code} placeholder="Nhập mã 8 số" placeholderTextColor={theme.colors.textMuted} editable={!pending} onChangeText={value => { setCode(value.replace(/[^0-9]/g, '').slice(0, 8)); setError(undefined); }} onFocus={() => setFocused('code')} onBlur={() => setFocused(undefined)} onSubmitEditing={() => void run('verify')} style={[styles.input, styles.code, focused === 'code' && styles.focused, error === 'invalid-code' && styles.invalid]}/>
           <Text style={styles.helper}>Có thể dán hoặc tự điền mã từ thiết bị.</Text>
         </View>
-        <ActionButton label="Xác minh mã" busy={pending === 'verify'} onPress={!pending && code.length === 8 ? () => void run('verify') : undefined}/>
-        <ActionButton label="Gửi lại mã" variant="secondary" busy={pending === 'resend'} onPress={!pending ? () => void run('resend') : undefined}/>
-        <ActionButton label="Thay đổi email" variant="secondary" onPress={!pending ? () => { setCode(''); clearPasswords(); onChangeEmail(); } : undefined}/>
+        <TomatoPillButton label="Xác minh mã" busy={pending === 'verify'} onPress={!pending && code.length === 8 ? () => void run('verify') : undefined}/>
+        <TomatoPillButton label="Gửi lại mã" variant="secondary" busy={pending === 'resend'} onPress={!pending ? () => void run('resend') : undefined}/>
+        <TomatoPillButton label="Thay đổi email" variant="secondary" onPress={!pending ? () => { setCode(''); clearPasswords(); onChangeEmail(); } : undefined}/>
         {resent && <Text accessibilityLiveRegion="polite" style={styles.body}>Yêu cầu gửi mã mới đã được tiếp nhận. Vui lòng kiểm tra email.</Text>}
       </>}
       {step === 'password' && <>
@@ -135,22 +138,22 @@ export function PasswordRecoverySteps({ email, actions, onResend, onChangeEmail,
             {message && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{message}</Text>}
           </View>;
             })}
-        <ActionButton label="Đổi mật khẩu" busy={pending === 'reset'} onPress={!pending ? () => void run('reset') : undefined}/>
-        <ActionButton label="Quay lại nhập mã" variant="secondary" onPress={!pending ? returnToCode : undefined}/>
+        <TomatoPillButton label="Đổi mật khẩu" busy={pending === 'reset'} onPress={!pending ? () => void run('reset') : undefined}/>
+        <TomatoPillButton label="Quay lại nhập mã" variant="secondary" onPress={!pending ? returnToCode : undefined}/>
       </>}
       {step === 'done' && <Text accessibilityLiveRegion="polite" style={styles.body}>Mật khẩu đã được cập nhật. Bạn có thể quay lại đăng nhập bằng mật khẩu mới.</Text>}
       {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{errors[error] ?? 'Chưa thể xử lý yêu cầu. Vui lòng thử lại.'}</Text>}
     </View>);
 }
 const styles = StyleSheet.create({
-    form: { gap: theme.spacing.md }, field: { gap: theme.spacing.sm },
-    heading: { ...theme.login.header, color: theme.colors.text }, body: { ...theme.typography.body, color: theme.colors.textMuted },
-    email: { ...theme.typography.bodyStrong, color: theme.colors.text }, label: { ...theme.typography.label, color: theme.colors.text },
-    helper: { ...theme.login.caption, color: theme.colors.textMuted }, error: { ...theme.login.caption, color: theme.colors.error },
-    input: { ...theme.typography.body, color: theme.colors.text, minHeight: theme.login.fieldMinHeight, borderWidth: 1, borderColor: theme.colors.textMuted, borderRadius: theme.radius.input, padding: theme.spacing.control, backgroundColor: theme.colors.surface },
-    code: { ...theme.typography.subtitle }, focused: { borderColor: theme.colors.focus, borderWidth: 2 }, invalid: { borderColor: theme.colors.error },
-    passwordRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.textMuted, borderRadius: theme.radius.input, minHeight: theme.login.fieldMinHeight },
-    passwordInput: { ...theme.typography.body, color: theme.colors.text, flex: 1, padding: theme.spacing.control },
+    form: { gap: theme.spacing.md }, field: { gap: 6 },
+    heading: { fontSize: 28, lineHeight: 34, fontWeight: '700', color: tg.inkWarm }, body: { fontSize: 16, lineHeight: 23, color: tg.mutedWarm },
+    email: { ...theme.typography.bodyStrong, color: tg.inkWarm }, label: { fontSize: 16, lineHeight: 20, fontWeight: '600', color: tg.ink },
+    helper: { fontSize: 14, lineHeight: 19, color: tg.mutedWarm }, error: { ...theme.login.caption, color: theme.colors.error },
+    input: { fontSize: 16, lineHeight: 22, color: tg.ink, minHeight: 50, borderWidth: 1, borderColor: tg.inputBorder, borderRadius: 12, padding: 12, backgroundColor: tg.card },
+    code: { ...theme.typography.subtitle }, focused: { borderColor: tg.crimson, borderWidth: 1.5 }, invalid: { borderColor: theme.colors.error },
+    passwordRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: tg.inputBorder, borderRadius: 12, minHeight: 50, backgroundColor: tg.card },
+    passwordInput: { fontSize: 16, lineHeight: 22, color: tg.ink, flex: 1, padding: 12 },
     iconButton: { width: theme.layout.touchMin, height: theme.layout.touchMin, alignItems: 'center', justifyContent: 'center' },
-    icon: { width: theme.login.iconSize, height: theme.login.iconSize },
+    icon: { width: theme.login.iconSize, height: theme.login.iconSize, tintColor: tg.ink },
 });

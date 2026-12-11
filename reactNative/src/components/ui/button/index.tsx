@@ -7,8 +7,8 @@ const buttonStyle = tva({
   base: 'min-h-12 px-6 py-3 rounded-full flex-row items-center justify-center gap-2 border',
   variants: {
     variant: {
-      solid: 'bg-primary border-primary active:opacity-90',
-      secondary: 'bg-secondary border-secondary active:bg-muted',
+      solid: 'bg-action border-action active:bg-action-pressed',
+      secondary: 'bg-action-tint border-action-border active:bg-muted',
       outline: 'bg-transparent border-border active:bg-muted',
       ghost: 'bg-transparent border-border active:bg-muted',
       destructive: 'bg-destructive border-destructive active:opacity-85',
@@ -33,12 +33,12 @@ const buttonTextStyle = tva({
   base: 'text-base font-semibold text-center',
   parentVariants: {
     variant: {
-      solid: 'text-primary-foreground',
-      secondary: 'text-secondary-foreground',
-      outline: 'text-primary',
-      ghost: 'text-primary',
+      solid: 'text-action-ink',
+      secondary: 'text-action',
+      outline: 'text-action',
+      ghost: 'text-action',
       destructive: 'text-primary-foreground',
-      link: 'text-primary',
+      link: 'text-action',
     },
     isDisabled: {
       true: 'text-muted-foreground',

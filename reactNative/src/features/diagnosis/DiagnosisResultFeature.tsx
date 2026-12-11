@@ -3,24 +3,20 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useStartupSession } from '@/features/auth/StartupSession';
-import { resolveLocalCondition } from '@/features/catalog/localCatalog';
 import { useDiagnosisDraft } from '@/features/diagnosis/diagnosisDraft';
 import { saveGuestPrediction } from '@/features/diagnosis/saveGuestPrediction';
 import { DiagnosisResultScreen, type DiagnosisResultScreenProps } from '@/features/diagnosis/screens/DiagnosisResultScreen';
-import { resolvePlantDiseaseInfo } from '@/features/diagnosis/submitPrediction';
 import { assignPredictionProfile } from '@/features/history/predictionDetailApi';
 import { fetchAgriculturalProfiles, type AgriculturalProfileItem } from '@/features/profiles/fetchAgriculturalProfiles';
 import { sessionToken } from '@/lib/storage/sessionToken';
 
 export function DiagnosisResultFeature({
-  onReturnToScanner, trialPresentation,
-}: Pick<DiagnosisResultScreenProps, 'trialPresentation'> & { onReturnToScanner?: () => void } = {}) {
+  embedded, onReturnToScanner, trialPresentation,
+}: Pick<DiagnosisResultScreenProps, 'embedded' | 'trialPresentation'> & { onReturnToScanner?: () => void } = {}) {
   const { session } = useStartupSession();
   const isUser = session.status === 'user';
   const { draft, entry, lastResult, setLastResult, clearDraft } = useDiagnosisDraft();
   const [profiles, setProfiles] = useState<AgriculturalProfileItem[]>([]);
-  const { plantName, diseaseName } = resolvePlantDiseaseInfo(lastResult?.predictedPlantDisease);
-  const catalogConditionId = resolveLocalCondition(plantName, diseaseName, lastResult?.predictedPlantDisease?.className);
 
   const deps = useCallback(
     (signal?: AbortSignal) => ({
@@ -45,7 +41,7 @@ export function DiagnosisResultFeature({
   return (
     <DiagnosisResultScreen
       result={lastResult}
-      embedded={Boolean(onReturnToScanner) && !trialPresentation}
+      embedded={embedded ?? (Boolean(onReturnToScanner) && !trialPresentation)}
       trialPresentation={trialPresentation}
       localImageUri={draft?.uri}
       isAuthenticated={isUser}
@@ -77,7 +73,6 @@ export function DiagnosisResultFeature({
         })
       }
       onOpenHistory={() => router.replace('/(tabs)/history')}
-      onOpenCatalogCondition={catalogConditionId ? () => router.push({ pathname: '/catalog/diseases/[id]', params: { id: catalogConditionId } }) : undefined}
       onBack={onReturnToScanner ?? (() => router.back())}
     />
   );

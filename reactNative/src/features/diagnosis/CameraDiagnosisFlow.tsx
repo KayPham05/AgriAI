@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  AccessibilityInfo, Animated, BackHandler, Easing, Image, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View,
+  AccessibilityInfo, Animated, BackHandler, Easing, Image, ScrollView, StyleSheet, Text, useWindowDimensions, View,
   type LayoutRectangle,
 } from 'react-native';
 
-import { ActionButton } from '@/components/ui/ActionButton';
+import { TomatoPillButton } from '@/components/ui/TomatoPillButton';
 import { StatePanel } from '@/components/ui/StatePanel';
 import { useStartupSession } from '@/features/auth/StartupSession';
 import { DiagnosisResultFeature } from '@/features/diagnosis/DiagnosisResultFeature';
@@ -15,6 +15,9 @@ import { requestDiagnosis } from '@/features/diagnosis/requestDiagnosis';
 import { TrialCameraScreen } from '@/features/diagnosis/screens/TrialCameraScreen';
 import { validateLeafImage } from '@/features/diagnosis/validateLeafImage';
 import { theme } from '@/theme/tokens';
+import { tomatoGlass } from '@/theme/tomatoGlass';
+
+const tg = tomatoGlass.colors;
 
 type ScanStep =
   | { kind: 'checking' | 'review' | 'submitting'; image: SelectedLeafImage }
@@ -29,7 +32,6 @@ const stepTitle = {
   error: 'Ảnh đã chọn',
 };
 
-const thumbnailSize = 80;
 const scan = theme.diagnosis.scanner;
 
 function waitForPhotoSweep(remainingMs: number, signal: AbortSignal) {
@@ -57,7 +59,7 @@ export function CameraDiagnosisFlow({ entry, onBack, embedded = false }: {
   const [motionEnabled, setMotionEnabled] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const trialPhotoOrigin = useRef<LayoutRectangle | null>(null);
-  const trialComplete = entry === 'trial' && step?.kind === 'complete';
+  const scanComplete = step?.kind === 'complete';
 
   useEffect(() => {
     let active = true;
@@ -89,7 +91,7 @@ export function CameraDiagnosisFlow({ entry, onBack, embedded = false }: {
   }
 
   async function analyze(image: SelectedLeafImage, controller: AbortController) {
-    const finishSweepAt = entry === 'trial' && motionEnabled ? Date.now() + scan.photoSweepDuration : 0;
+    const finishSweepAt = motionEnabled ? Date.now() + scan.photoSweepDuration : 0;
     setStep({ kind: 'submitting', image });
     const fallback = { kind: 'error', reason: 'service' } as const;
     const outcome = await requestDiagnosis(image, session.status === 'user', null, controller.signal).catch(() => fallback);
@@ -152,81 +154,52 @@ export function CameraDiagnosisFlow({ entry, onBack, embedded = false }: {
   }
 
   useEffect(() => {
-    if (!trialComplete) return;
+    if (!scanComplete) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       resetScan();
       return true;
     });
     return () => subscription.remove();
-  }, [trialComplete, resetScan]);
+  }, [scanComplete, resetScan]);
 
-  if (trialComplete) {
-    return <DiagnosisResultFeature onReturnToScanner={resetScan}
+  if (scanComplete) {
+    return <DiagnosisResultFeature embedded={embedded} onReturnToScanner={resetScan}
       trialPresentation={{ motionEnabled, photoOrigin: step.photoOrigin }} />;
   }
 
   return (
-    <>
-      <TrialCameraScreen
-        embedded={embedded}
-        onBack={step ? resetScan : onBack}
-        onCaptured={(image) => { void inspect(image, 'camera'); }}
-        onGallerySelected={(image) => { void inspect(image, 'library'); }}
-        analysisPanel={step ? (
-          <ScanWorkPanel step={step} centeredPhoto={entry === 'trial'} motionEnabled={motionEnabled}
-            onPhotoPosition={(position) => { trialPhotoOrigin.current = position; }}
-            onConfirm={() => void confirmPhoto()} onRetake={resetScan} />
-        ) : undefined}
-      />
-      {step?.kind === 'complete' && (
-        <Modal transparent visible animationType={motionEnabled ? 'slide' : 'none'} onRequestClose={resetScan}>
-          <View style={styles.backdrop}>
-            <View testID="scan-result-sheet" style={styles.sheet} accessibilityViewIsModal>
-              <View style={styles.sheetHandle} accessibilityElementsHidden importantForAccessibility="no" />
-              <DiagnosisResultFeature onReturnToScanner={resetScan} />
-            </View>
-          </View>
-        </Modal>
-      )}
-    </>
+    <TrialCameraScreen
+      embedded={embedded}
+      onBack={step ? resetScan : onBack}
+      onCaptured={(image) => { void inspect(image, 'camera'); }}
+      onGallerySelected={(image) => { void inspect(image, 'library'); }}
+      analysisPanel={step ? (
+        <ScanWorkPanel step={step} motionEnabled={motionEnabled}
+          onPhotoPosition={(position) => { trialPhotoOrigin.current = position; }}
+          onConfirm={() => void confirmPhoto()} onRetake={resetScan} />
+      ) : undefined}
+    />
   );
 }
 
-function ScanWorkPanel({ step, centeredPhoto, motionEnabled, onConfirm, onRetake, onPhotoPosition }: {
+function ScanWorkPanel({ step, motionEnabled, onConfirm, onRetake, onPhotoPosition }: {
   step: ScanStep;
-  centeredPhoto: boolean;
   motionEnabled: boolean;
   onConfirm: () => void;
   onRetake: () => void;
   onPhotoPosition: (position: LayoutRectangle) => void;
 }) {
   const { width } = useWindowDimensions();
-  const [entry] = useState(() => new Animated.Value(motionEnabled ? 0 : 1));
   const [dots] = useState(() => new Animated.Value(0));
   const [sweep] = useState(() => new Animated.Value(0));
   const trialPhoto = useRef<ComponentRef<typeof View>>(null);
   const submitting = step.kind === 'submitting';
-  const showSweep = centeredPhoto && submitting && motionEnabled;
+  const showSweep = submitting && motionEnabled;
   const laneWidth = Math.min(width, theme.layout.compactWidth);
-  const thumbnailOffset = Math.max(0, (laneWidth - theme.spacing.gutter * 2 - thumbnailSize) / 2);
-  const initialScale = Math.max(1, (laneWidth - theme.spacing.gutter * 2 - theme.spacing.lg) / thumbnailSize);
   const photoHeight = Math.min(
     (laneWidth - theme.spacing.gutter * 2) / theme.diagnosis.captureAspectRatio,
     theme.diagnosis.captureMaxHeight,
   );
-
-  useEffect(() => {
-    if (centeredPhoto) return;
-    if (!motionEnabled) {
-      entry.setValue(1);
-      return;
-    }
-    const animation = Animated.timing(entry, {
-      toValue: 1, duration: 410, easing: Easing.out(Easing.cubic), useNativeDriver: true,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [centeredPhoto, entry, motionEnabled]);
 
   useEffect(() => {
     if (!submitting || !motionEnabled) return;
@@ -249,42 +222,30 @@ function ScanWorkPanel({ step, centeredPhoto, motionEnabled, onConfirm, onRetake
 
   return (
     <ScrollView contentContainerStyle={styles.panel}>
-      <View style={centeredPhoto ? styles.trialStatus : styles.statusCard}>
-        {centeredPhoto ? (
-          <View ref={trialPhoto} collapsable={false} testID="trial-analysis-photo"
-            onLayout={() => trialPhoto.current?.measureInWindow((x, y, width, height) => {
-              if (width > 0 && height > 0) onPhotoPosition({ x, y, width, height });
-            })}
-            style={[styles.trialPhoto, { height: photoHeight }]}>
-            <Image source={{ uri: step.image.uri }} accessible accessibilityLabel="Ảnh lá đã chọn"
-              resizeMode="contain" style={styles.photoImage} />
-            {showSweep && (
-              <Animated.View testID="trial-photo-sweep" pointerEvents="none"
-                accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-                style={[styles.photoSweep, {
-                  opacity: sweep.interpolate({ inputRange: [0, 0.12, 0.8, 1], outputRange: [0, 1, 1, 0] }),
-                  transform: [{ translateY: sweep.interpolate({
-                    inputRange: [0, 1], outputRange: [0, Math.max(0, photoHeight - scan.bandHeight)],
-                  }) }],
-                }]}>
-                <View style={styles.sweepLine} />
-              </Animated.View>
-            )}
-          </View>
-        ) : (
-          <Animated.View style={{ transform: [
-            { translateX: entry.interpolate({ inputRange: [0, 1], outputRange: [thumbnailOffset, 0] }) },
-            { scale: entry.interpolate({ inputRange: [0, 1], outputRange: [initialScale, 1] }) },
-          ] }}>
-            <Image source={{ uri: step.image.uri }} accessible accessibilityLabel="Ảnh lá đã chọn"
-              resizeMode="contain" style={styles.thumbnail} />
-          </Animated.View>
-        )}
-        <Animated.View style={centeredPhoto ? styles.trialCopy : [styles.statusCopy, {
-          opacity: entry.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
-        }]}>
-          <View style={[styles.statusLine, centeredPhoto && styles.trialLine]} accessibilityLiveRegion="polite">
-            <Text style={[styles.statusTitle, centeredPhoto && styles.centeredText]}>{stepTitle[step.kind]}</Text>
+      <View style={styles.trialStatus}>
+        <View ref={trialPhoto} collapsable={false} testID="trial-analysis-photo"
+          onLayout={() => trialPhoto.current?.measureInWindow((x, y, width, height) => {
+            if (width > 0 && height > 0) onPhotoPosition({ x, y, width, height });
+          })}
+          style={[styles.trialPhoto, { height: photoHeight }]}>
+          <Image source={{ uri: step.image.uri }} accessible accessibilityLabel="Ảnh lá đã chọn"
+            resizeMode="cover" style={styles.photoImage} />
+          {showSweep && (
+            <Animated.View testID="trial-photo-sweep" pointerEvents="none"
+              accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+              style={[styles.photoSweep, {
+                opacity: sweep.interpolate({ inputRange: [0, 0.1, 0.88, 1], outputRange: [0, 1, 1, 0] }),
+                transform: [{ translateY: sweep.interpolate({
+                  inputRange: [0, 1], outputRange: [-scan.bandHeight, photoHeight],
+                }) }],
+              }]}>
+              <View style={styles.sweepLine} />
+            </Animated.View>
+          )}
+        </View>
+        <View style={styles.trialCopy}>
+          <View style={[styles.statusLine, styles.trialLine]} accessibilityLiveRegion="polite">
+            <Text style={[styles.statusTitle, styles.centeredText]}>{stepTitle[step.kind]}</Text>
             {submitting && (
               <View style={styles.dots} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                 {[0, 1, 2].map((index) => (
@@ -296,14 +257,19 @@ function ScanWorkPanel({ step, centeredPhoto, motionEnabled, onConfirm, onRetake
               </View>
             )}
           </View>
+          {submitting && (
+            <Text style={[styles.statusHint, styles.centeredText]}>
+              Đang kiểm tra dấu hiệu trên lá.
+            </Text>
+          )}
           {step.kind === 'review' && (
-            <Text style={[styles.statusHint, centeredPhoto && styles.centeredText]}>
+            <Text style={[styles.statusHint, styles.centeredText]}>
               Xác nhận lá chiếm phần lớn ảnh và vùng nghi bệnh nhìn rõ.
             </Text>
           )}
-        </Animated.View>
+        </View>
       </View>
-      {step.kind === 'review' && <ActionButton label="Xác nhận và phân tích" onPress={onConfirm} />}
+      {step.kind === 'review' && <TomatoPillButton label="Xác nhận và phân tích" onPress={onConfirm} />}
       {step.kind === 'error' && (
         <StatePanel kind="error" title={step.title} message={step.message}
           actionLabel={step.retryable ? 'Thử lại' : 'Chụp lại'}
@@ -320,37 +286,23 @@ const styles = StyleSheet.create({
     flexGrow: 1, width: '100%', maxWidth: theme.layout.compactWidth, alignSelf: 'center', justifyContent: 'center',
     gap: theme.spacing.md, padding: theme.spacing.gutter,
   },
-  statusCard: {
-    flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control, padding: theme.spacing.control,
-    borderRadius: theme.radius.media, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border,
-  },
   trialStatus: { alignItems: 'center', gap: theme.spacing.lg },
   trialPhoto: {
-    width: '100%', overflow: 'hidden', backgroundColor: theme.colors.surfaceMuted, borderRadius: theme.radius.card,
+    width: '100%', overflow: 'hidden', backgroundColor: tg.gardenCard, borderRadius: 18,
+    shadowColor: tg.warmShadow, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 1, shadowRadius: 8, elevation: 3,
   },
   photoImage: { width: '100%', height: '100%' },
   photoSweep: {
     position: 'absolute', top: 0, left: 0, right: 0, height: scan.bandHeight,
-    justifyContent: 'flex-end', backgroundColor: scan.bandGlow,
+    justifyContent: 'flex-end', backgroundColor: tg.scanSweepTrail,
   },
-  sweepLine: { height: 2, backgroundColor: scan.bandCore },
-  thumbnail: { width: thumbnailSize, height: thumbnailSize, borderRadius: theme.radius.input, backgroundColor: theme.colors.surfaceMuted },
-  statusCopy: { flex: 1, gap: theme.spacing.xs },
+  sweepLine: { height: 2, backgroundColor: tg.scanSweepCore },
   trialCopy: { width: '100%', alignItems: 'center', gap: theme.spacing.xs },
   trialLine: { justifyContent: 'center' },
   centeredText: { textAlign: 'center' },
   statusLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline' },
-  statusTitle: { ...theme.typography.subtitle, flexShrink: 1, color: theme.colors.primary },
-  statusHint: { ...theme.typography.caption, color: theme.colors.textMuted },
+  statusTitle: { fontSize: 24, lineHeight: 30, fontWeight: '700', flexShrink: 1, color: tg.ink },
+  statusHint: { fontSize: 15, lineHeight: 22, color: tg.muted },
   dots: { flexDirection: 'row', marginLeft: theme.spacing.xs },
-  dot: { ...theme.typography.subtitle, color: theme.colors.primary },
-  backdrop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: theme.colors.scrim },
-  sheet: {
-    width: '100%', maxWidth: theme.layout.contentMaxWidth, height: '84%', backgroundColor: theme.colors.background,
-    borderTopLeftRadius: theme.radius.media, borderTopRightRadius: theme.radius.media, overflow: 'hidden',
-  },
-  sheetHandle: {
-    width: theme.spacing.xxl, height: theme.spacing.xs, alignSelf: 'center', marginTop: theme.spacing.sm,
-    borderRadius: theme.radius.pill, backgroundColor: theme.colors.border,
-  },
+  dot: { fontSize: 24, lineHeight: 30, fontWeight: '700', color: tg.ink },
 });

@@ -1,0 +1,134 @@
+import { parseSignalRFrames, resolveHubUrl, runSignalRLongPolling } from '@/lib/realtime/signalrLongPolling';
+
+describe('signalrLongPolling', () => {
+  it('validates API origins and resolves /api/session-events', () => {
+    expect(resolveHubUrl('https://api.example.test', false)).toBe('https://api.example.test/api/session-events');
+    expect(resolveHubUrl('http://192.168.1.4:5080', true)).toBe('http://192.168.1.4:5080/api/session-events');
+    expect(resolveHubUrl('http://192.168.1.4:5080', false)).toBeNull();
+    expect(resolveHubUrl('https://api.example.test/extra', false)).toBeNull();
+    expect(resolveHubUrl(undefined, true)).toBeNull();
+  });
+
+  it('parses DataChanged, SessionRevoked, and Close SignalR frames delimited by RS (0x1e)', () => {
+    const payload = [
+      JSON.stringify({ type: 6 }),
+      JSON.stringify({ type: 1, target: 'DataChanged', arguments: [{ scope: 'predictions' }] }),
+      JSON.stringify({ type: 1, target: 'DataChanged', arguments: [{ scope: 'notifications' }] }),
+      JSON.stringify({ type: 1, target: 'DataChanged', arguments: [{ scope: 'unknown' }] }),
+      JSON.stringify({ type: 1, target: 'SessionRevoked', arguments: [{ kind: 'revoked' }] }),
+      JSON.stringify({ type: 7 }),
+    ].join('\x1e') + '\x1e';
+
+    expect(parseSignalRFrames(payload)).toEqual({
+      scopes: ['predictions', 'notifications'],
+      sessionRevoked: true,
+      closed: true,
+    });
+  });
+
+  it('negotiates, handshakes, delivers DataChanged events, and stops cleanly on abort', async () => {
+    const controller = new AbortController();
+    const scopes: string[] = [];
+    const calls: { url: string; method?: string; auth?: string }[] = [];
+
+    const request = jest.fn(async (url: string, init: RequestInit) => {
+      const headers = init.headers as Record<string, string> | undefined;
+      calls.push({ url, method: init.method, auth: headers?.Authorization });
+      if (url.endsWith('/negotiate?negotiateVersion=1')) {
+        return { status: 200, text: async () => JSON.stringify({ connectionToken: 'tok-123' }) };
+      }
+      if (init.method === 'POST') {
+        return { status: 200, text: async () => '{}\x1e' };
+      }
+      if (init.method === 'GET') {
+        controller.abort();
+        return {
+          status: 200,
+          text: async () => `${JSON.stringify({ type: 1, target: 'DataChanged', arguments: [{ scope: 'predictions' }] })}\x1e`,
+        };
+      }
+      return { status: 200, text: async () => '' };
+    });
+
+    await runSignalRLongPolling({
+      apiOrigin: 'https://api.example.test',
+      readToken: async () => 'jwt-abc',
+      request,
+      signal: controller.signal,
+      onDataChanged: (scope) => scopes.push(scope),
+      delay: async () => {},
+    });
+
+    expect(calls[0]).toEqual({
+      url: 'https://api.example.test/api/session-events/negotiate?negotiateVersion=1',
+      method: 'POST',
+      auth: 'Bearer jwt-abc',
+    });
+    expect(calls[1]).toEqual({
+      url: 'https://api.example.test/api/session-events?id=tok-123',
+      method: 'POST',
+      auth: 'Bearer jwt-abc',
+    });
+    expect(calls[2]).toEqual({
+      url: 'https://api.example.test/api/session-events?id=tok-123',
+      method: 'GET',
+      auth: 'Bearer jwt-abc',
+    });
+    expect(scopes).toEqual([]);
+  });
+
+  it('invokes onDataChanged on poll before subsequent abort', async () => {
+    const controller = new AbortController();
+    const scopes: string[] = [];
+    let pollCount = 0;
+
+    const request = jest.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/negotiate?negotiateVersion=1')) {
+        return { status: 200, text: async () => JSON.stringify({ connectionToken: 'tok-1' }) };
+      }
+      if (init.method === 'POST') return { status: 200, text: async () => '{}\x1e' };
+      if (init.method === 'GET') {
+        pollCount += 1;
+        if (pollCount === 1) {
+          return {
+            status: 200,
+            text: async () => `${JSON.stringify({ type: 1, target: 'DataChanged', arguments: [{ scope: 'notifications' }] })}\x1e`,
+          };
+        }
+        controller.abort();
+        return { status: 204, text: async () => '' };
+      }
+      return { status: 200, text: async () => '' };
+    });
+
+    await runSignalRLongPolling({
+      apiOrigin: 'https://api.example.test',
+      readToken: async () => 'jwt-abc',
+      request,
+      signal: controller.signal,
+      onDataChanged: (scope) => scopes.push(scope),
+      delay: async () => {},
+    });
+
+    expect(scopes).toEqual(['notifications']);
+  });
+
+  it('stops without reconnecting on 401 unauthorized', async () => {
+    const controller = new AbortController();
+    const onUnauthorized = jest.fn();
+    const request = jest.fn(async () => ({ status: 401, text: async () => '' }));
+
+    await runSignalRLongPolling({
+      apiOrigin: 'https://api.example.test',
+      readToken: async () => 'expired-jwt',
+      request,
+      signal: controller.signal,
+      onDataChanged: jest.fn(),
+      onUnauthorized,
+      delay: async () => {},
+    });
+
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+});

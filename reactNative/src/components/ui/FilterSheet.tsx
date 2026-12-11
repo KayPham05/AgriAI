@@ -54,6 +54,7 @@ function FilterSheetContent({
     <View style={styles.backdrop}>
       <Pressable accessibilityRole="button" accessibilityLabel={cancelLabel} onPress={onCancel} style={styles.scrim} />
       <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        {selectionMode === 'multiple' && <View accessible={false} style={styles.handle} />}
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.title}>{title}</Text>
           <Pressable
@@ -143,6 +144,7 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.md,
     gap: theme.spacing.md,
   },
+  handle: { alignSelf: 'center', width: 48, height: 4, borderRadius: 2, backgroundColor: theme.colors.border },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

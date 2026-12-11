@@ -1,21 +1,14 @@
-import { Image, StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 
-import { ActionButton } from '@/components/ui/ActionButton';
-import { Badge, BadgeText } from '@/components/ui/badge';
-import { Box } from '@/components/ui/box';
-import { Card } from '@/components/ui/card';
-import { Heading } from '@/components/ui/heading';
-import { HStack } from '@/components/ui/hstack';
-import { Pressable } from '@/components/ui/pressable';
 import { formatConfidencePercent } from '@/components/ui/ResultSummary';
-import { SafeAreaView } from '@/components/ui/safe-area-view';
-import { ScrollView } from '@/components/ui/scroll-view';
 import { StatePanel } from '@/components/ui/StatePanel';
-import { Text } from '@/components/ui/text';
-import { VStack } from '@/components/ui/vstack';
 import type { HomeWeatherState } from '@/features/home/fetchGardenWeather';
 import type { RecentPredictionItem } from '@/features/home/fetchRecentPredictions';
 import { theme } from '@/theme/tokens';
+import { tomatoGlass } from '@/theme/tomatoGlass';
 
 export type HomeHistoryState =
   | { status: 'loading' }
@@ -39,7 +32,7 @@ export interface HomeScreenProps {
   onRefreshWeather?: () => void;
 }
 
-const LOW_CONFIDENCE_THRESHOLD = 0.8;
+const tg = tomatoGlass.colors;
 
 function formatDateLabel(raw: string): string {
   if (!raw) return 'Đã lưu';
@@ -50,47 +43,56 @@ function formatDateLabel(raw: string): string {
   return `${day}/${month}/${parsed.getFullYear()}`;
 }
 
-interface QuickActionCardProps {
-  badge: string;
-  badgeTone: 'muted' | 'secondary';
-  title: string;
-  subtitle: string;
-  onPress?: () => void;
-  accessibilityHint: string;
-}
+const TYPING_CHAR_MS = 24;
 
-function QuickActionCard({
-  badge,
-  badgeTone,
-  title,
-  subtitle,
-  onPress,
-  accessibilityHint,
-}: QuickActionCardProps) {
+function TypedReminder({ text }: { text: string }) {
+  const chars = Array.from(text);
+  const [motionEnabled, setMotionEnabled] = useState(true);
+  const [revealed, setRevealed] = useState(0);
+  const [trackedText, setTrackedText] = useState(text);
+
+  if (trackedText !== text) {
+    setTrackedText(text);
+    setRevealed(0);
+  }
+
+  useEffect(() => {
+    let active = true;
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (reduced) => {
+      setMotionEnabled(!reduced);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduced) => {
+        if (active) setMotionEnabled(!reduced);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!motionEnabled || revealed >= chars.length) return undefined;
+    const timer = setTimeout(() => {
+      setRevealed((prev) => Math.min(chars.length, prev + 1));
+    }, TYPING_CHAR_MS);
+    return () => clearTimeout(timer);
+  }, [chars.length, motionEnabled, revealed]);
+
+  const isTyping = motionEnabled && revealed < chars.length;
+  const visibleText = motionEnabled ? chars.slice(0, revealed).join('') : text;
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ disabled: !onPress }}
-      accessibilityHint={accessibilityHint}
-      disabled={!onPress}
-      onPress={onPress}
-      className={`flex-1 rounded-[18px] border border-border bg-card p-3.5 items-start gap-1.5 ${!onPress ? 'opacity-70' : 'active:bg-muted'}`}
-    >
-      <Badge action={badgeTone === 'secondary' ? 'success' : 'info'} variant="solid" size="sm">
-        <BadgeText>{badge}</BadgeText>
-      </Badge>
-      <Text size="md" bold className="text-foreground">
-        {title}
-      </Text>
-      <Text size="xs" className="text-muted-foreground">
-        {subtitle}
-      </Text>
-    </Pressable>
+    <Text accessibilityLabel={`Nhắc hôm nay: ${text}`} style={styles.reminderBody}>
+      <Text style={styles.reminderLabel}>Nhắc hôm nay: </Text>
+      {visibleText}
+      {isTyping ? <Text style={styles.typingCursor}>|</Text> : null}
+    </Text>
   );
 }
 
-/** S10 Home screen (Modern Light v2) supporting Guest and User variants without faking unavailable metrics. */
+/** S10 Home screen refactored to match Figma "Trang chủ · Android" (node 78:811). */
 export function HomeScreen({
   isAuthenticated,
   fullName,
@@ -107,24 +109,44 @@ export function HomeScreen({
   onRetryHistory,
   onRefreshWeather,
 }: HomeScreenProps) {
-  const greeting = isAuthenticated && fullName?.trim() ? `Chào ${fullName.trim()}` : 'Chào bạn';
+  const greeting = isAuthenticated && fullName?.trim() ? `Chào ${fullName.trim()}` : 'Vườn cà chua';
   const unavailableHint = 'Chức năng đang được chuẩn bị.';
   const recentItems = history.status === 'loaded' ? history.items.slice(0, 3) : [];
 
+  const weatherHeadline =
+    weather?.status === 'loaded'
+      ? `${weather.data.temperatureC}°C  ·  ${weather.data.weatherLabel}`
+      : weather?.status === 'loading'
+        ? 'Đang cập nhật…'
+        : '28°C  ·  Vườn nhà';
+
+  const weatherSubline =
+    weather?.status === 'loaded'
+      ? `Độ ẩm ${weather.data.humidityPercent}%  ·  ${weather.data.wateringBadge}`
+      : weather?.status === 'error'
+        ? 'Không tải được thời tiết'
+        : 'Theo dõi độ ẩm trước khi tưới';
+
+  const reminderMessage =
+    weather?.status === 'loaded'
+      ? weather.data.wateringReminder
+      : 'Kiểm tra độ ẩm đất trước khi tưới.';
+
   return (
-    <SafeAreaView edges={['top']}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
-        <Box className="w-full max-w-[640px] self-center px-5 pt-2 pb-28">
-          <VStack space="md">
-          <HStack space="md" className="items-center justify-between">
-            <VStack space="xs" className="flex-1">
-              <Text size="xs" bold className="text-primary">
-                Sổ tay vườn nhà
-              </Text>
-              <Heading size="xl" bold className="text-foreground">
-                {greeting}
-              </Heading>
-            </VStack>
+    <SafeAreaView edges={['top']} style={styles.screen}>
+      <StatusBar style="dark" />
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.container}>
+          <View style={styles.topBar}>
+            <View accessible accessibilityLabel="AgriAI" style={styles.brand}>
+              <Image
+                source={require('../../../../assets/agrivision-leaf-mark.png')}
+                accessible={false}
+                style={styles.brandLogo}
+                resizeMode="contain"
+              />
+              <Text accessible={false} style={styles.brandName}>AgriAI</Text>
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Thông báo"
@@ -138,166 +160,96 @@ export function HomeScreen({
               }
               disabled={!onNotifications}
               onPress={onNotifications}
-              className={`w-12 h-12 rounded-full bg-card border border-border items-center justify-center ${onNotifications ? 'active:bg-muted' : ''}`}
+              style={({ pressed }) => [styles.bellButton, pressed && styles.pressed]}
             >
               <Image
                 source={require('../../../../assets/shell/bell.png')}
                 accessible={false}
-                style={{ width: 22, height: 22, tintColor: theme.colors.primary }}
+                style={styles.bellIcon}
                 resizeMode="contain"
               />
               {unreadNotificationCount > 0 && (
-                <Box className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-destructive border-2 border-background items-center justify-center">
-                  <Text size="2xs" bold className="text-primary-foreground">
+                <View style={styles.unreadBadge}>
+                  <Text style={styles.unreadText}>
                     {unreadNotificationCount > 9 ? '9+' : String(unreadNotificationCount)}
                   </Text>
-                </Box>
+                </View>
               )}
             </Pressable>
-          </HStack>
+          </View>
 
-          <Box style={styles.heroCard}>
-            <Image
-              source={require('../../../../assets/welcome-rice-field.png')}
-              accessible
-              accessibilityRole="image"
-              accessibilityLabel="Cánh đồng lúa trong vườn nhà"
-              style={styles.heroImage}
-              resizeMode="cover"
-            />
-            <Box pointerEvents="none" style={styles.heroScrim} />
-            <Box style={styles.heroOverlay}>
-              <Badge action="info" variant="solid" size="sm" className="bg-accent">
-                <BadgeText className="text-primary-foreground">AI Chẩn đoán lá cây</BadgeText>
-              </Badge>
-              <Heading size="xl" className="text-primary-foreground">
-                Kiểm tra sức khỏe cây trồng
-              </Heading>
-              <Text size="xs" className="text-secondary">
-                Chụp một lá rõ nét để kiểm tra tình trạng cây.
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Chụp ảnh lá"
-                onPress={onDiagnose}
-                style={({ pressed }) => [styles.heroCta, pressed && styles.heroCtaPressed]}
-              >
-                <Text size="sm" bold className="text-primary">
-                  {'Chụp hoặc chọn ảnh lá →'}
+          <View style={styles.gardenCard}>
+            <View style={styles.gardenTopRow}>
+              <View style={styles.gardenCopy}>
+                <Text accessibilityRole="header" style={styles.gardenTitle} numberOfLines={1}>
+                  {greeting}
                 </Text>
-              </Pressable>
-            </Box>
-          </Box>
-
-          {weather && (
-            <Card variant="outline" size="md" className="rounded-[18px]">
-              {weather.status === 'loading' ? (
-                <HStack space="md" className="items-center justify-between">
-                  <VStack space="xs" className="flex-1">
-                    <Text size="sm" bold className="text-foreground">
-                      Thời tiết & Tưới nước
-                    </Text>
-                    <Text size="xs" className="text-muted-foreground">
-                      Đang cập nhật thời tiết vườn...
-                    </Text>
-                  </VStack>
-                  <Badge action="info" size="sm">
-                    <BadgeText>Đang tải</BadgeText>
-                  </Badge>
-                </HStack>
-              ) : weather.status === 'error' ? (
-                <HStack space="md" className="items-center justify-between">
-                  <VStack space="xs" className="flex-1">
-                    <Text size="sm" bold className="text-foreground">
-                      Nhắc nhở tưới nước
-                    </Text>
-                    <Text size="xs" className="text-muted-foreground">
-                      Không tải được thời tiết. Hãy kiểm tra độ ẩm đất trước khi tưới.
-                    </Text>
-                  </VStack>
-                  {onRefreshWeather && (
+                <Text style={styles.weatherPrimary} numberOfLines={1}>
+                  {weatherHeadline}
+                </Text>
+                <View style={styles.weatherMetaRow}>
+                  <Text style={styles.weatherSecondary} numberOfLines={1}>
+                    {weatherSubline}
+                  </Text>
+                  {weather?.status === 'error' && onRefreshWeather && (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel="Làm mới thời tiết"
                       onPress={onRefreshWeather}
-                      className="px-3 py-1.5 rounded-full bg-secondary active:bg-muted"
+                      style={({ pressed }) => [styles.retryChip, pressed && styles.pressed]}
                     >
-                      <Text size="xs" bold className="text-primary">
-                        Thử lại
-                      </Text>
+                      <Text style={styles.retryChipText}>Thử lại</Text>
                     </Pressable>
                   )}
-                </HStack>
-              ) : (
-                <VStack space="sm">
-                  <HStack space="md" className="items-center justify-between">
-                    <HStack space="sm" className="items-center flex-1">
-                      <Box className="w-11 h-11 rounded-xl bg-muted items-center justify-center">
-                        <Text accessible={false} size="lg">
-                          {weather.data.weatherLabel === 'Có mưa'
-                            ? '🌧️'
-                            : weather.data.weatherLabel === 'Có mây'
-                              ? '⛅'
-                              : '☀️'}
-                        </Text>
-                      </Box>
-                      <VStack className="flex-1">
-                        <Text size="md" bold className="text-foreground">
-                          {`${weather.data.temperatureC}°C · ${weather.data.weatherLabel}`}
-                        </Text>
-                        <Text size="xs" className="text-muted-foreground">
-                          {`Độ ẩm ${weather.data.humidityPercent}%`}
-                        </Text>
-                      </VStack>
-                    </HStack>
-                    <Badge action={weather.data.wateringTone} size="md">
-                      <BadgeText>{weather.data.wateringBadge}</BadgeText>
-                    </Badge>
-                  </HStack>
-                  <Text size="xs" className="text-muted-foreground">
-                    {weather.data.wateringReminder}
-                  </Text>
-                </VStack>
-              )}
-            </Card>
-          )}
+                </View>
+              </View>
+              <View style={styles.gardenPhotoWrap}>
+                <Image
+                  source={require('../../../../assets/catalog/crops/tomato.webp')}
+                  accessible
+                  accessibilityRole="image"
+                  accessibilityLabel="Chùm cà chua trong vườn"
+                  style={styles.gardenPhoto}
+                  resizeMode="cover"
+                />
+              </View>
+            </View>
+            <View style={styles.gardenReminder}>
+              <View style={styles.gardenReminderBar} />
+              <TypedReminder text={reminderMessage} />
+            </View>
+          </View>
 
-          <HStack space="md">
-            {isAuthenticated && (
-              <QuickActionCard
-                badge="Quản lý"
-                badgeTone="muted"
-                title="Hồ sơ nông nghiệp"
-                subtitle="Theo dõi vườn cây và mùa vụ"
-                onPress={onProfiles}
-                accessibilityHint={onProfiles ? 'Mở danh sách hồ sơ nông nghiệp.' : unavailableHint}
-              />
-            )}
-            <QuickActionCard
-              badge="4 danh mục"
-              badgeTone="secondary"
-              title="Tra cứu cây trồng"
-              subtitle="Cây trồng, bệnh hại & thuốc"
-              onPress={onCatalog}
-              accessibilityHint={onCatalog ? 'Mở danh mục tra cứu công khai.' : unavailableHint}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Chụp ảnh lá"
+            onPress={onDiagnose}
+            style={({ pressed }) => [styles.scanBanner, pressed && styles.scanBannerPressed]}
+          >
+            <Image
+              source={require('../../../../assets/shell/camera.png')}
+              accessible={false}
+              style={styles.scanIcon}
+              resizeMode="contain"
             />
-          </HStack>
+            <Text style={styles.scanTitle}>Chụp ảnh chẩn đoán</Text>
+          </Pressable>
 
           {isAuthenticated ? (
-            <VStack space="md">
-              <HStack className="items-center justify-between">
-                <Heading size="md" className="text-foreground">Chẩn đoán gần đây</Heading>
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>Lần chẩn đoán gần đây</Text>
                 {onHistory && (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Xem tất cả"
                     onPress={onHistory}
-                    className="min-h-12 justify-center px-1"
+                    style={({ pressed }) => [styles.seeAllButton, pressed && styles.pressed]}
                   >
-                    <Text size="sm" bold className="text-primary">{'Xem tất cả ›'}</Text>
+                    <Text style={styles.seeAllText}>{'Xem tất cả ›'}</Text>
                   </Pressable>
                 )}
-              </HStack>
+              </View>
 
               {history.status === 'loading' ? (
                 <StatePanel
@@ -320,12 +272,11 @@ export function HomeScreen({
                   message="Các lần chẩn đoán đã lưu sẽ hiển thị tại đây."
                 />
               ) : (
-                <VStack space="sm">
+                <View style={styles.recentList}>
                   {recentItems.map((item) => {
                     const title = item.plantName ? `${item.diseaseName} · ${item.plantName}` : item.diseaseName;
                     const dateLabel = formatDateLabel(item.createdAt);
                     const confidenceLabel = formatConfidencePercent(item.confidence);
-                    const isLowConfidence = item.confidence <= LOW_CONFIDENCE_THRESHOLD;
                     return (
                       <Pressable
                         key={item.id}
@@ -335,239 +286,297 @@ export function HomeScreen({
                         accessibilityHint={onSelectPrediction ? 'Mở chi tiết kết quả chẩn đoán.' : unavailableHint}
                         disabled={!onSelectPrediction}
                         onPress={onSelectPrediction ? () => onSelectPrediction(item.id) : undefined}
-                        className={`flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3 min-h-[68px] ${onSelectPrediction ? 'active:bg-muted' : ''}`}
+                        style={({ pressed }) => [styles.recentCard, pressed && styles.pressed]}
                       >
-                        <Box className="w-12 h-12 rounded-xl bg-muted items-center justify-center">
+                        {item.imageUri ? (
                           <Image
-                            source={require('../../../../assets/shell/sprout.png')}
+                            testID={`recent-thumb-${item.id}`}
+                            source={{ uri: item.imageUri }}
                             accessible={false}
-                            style={styles.thumbIcon}
-                            resizeMode="contain"
+                            style={styles.recentThumb}
+                            resizeMode="cover"
                           />
-                        </Box>
-                        <VStack space="xs" className="flex-1">
-                          <Text isTruncated size="md" bold className="text-foreground">
+                        ) : (
+                          <View style={[styles.recentThumb, styles.recentThumbPlaceholder]}>
+                            <Image
+                              source={require('../../../../assets/shell/sprout.png')}
+                              accessible={false}
+                              style={styles.recentThumbIcon}
+                              resizeMode="contain"
+                            />
+                          </View>
+                        )}
+                        <View style={styles.recentInfo}>
+                          <Text style={styles.recentMeta} numberOfLines={1}>
+                            {`${dateLabel} · ${confidenceLabel}`}
+                          </Text>
+                          <Text style={styles.recentTitle} numberOfLines={1}>
                             {title}
                           </Text>
-                          <Text size="xs" className="text-muted-foreground">
-                            {dateLabel}
-                          </Text>
-                        </VStack>
-                        <Badge action={isLowConfidence ? 'warning' : 'success'} variant="solid" size="md">
-                          <BadgeText>{confidenceLabel}</BadgeText>
-                        </Badge>
+                          <Text style={styles.recentLink}>Xem kết quả</Text>
+                        </View>
+                        <Text accessible={false} style={styles.recentChevron}>›</Text>
                       </Pressable>
                     );
                   })}
-                </VStack>
+                </View>
               )}
-            </VStack>
+            </View>
           ) : (
-            <Card variant="outline" size="md" className="rounded-2xl">
-              <VStack space="md">
-                <Heading size="md" className="text-foreground">
-                  Lưu kết quả của bạn
-                </Heading>
-                <Text size="md" className="text-muted-foreground">
-                  Đăng nhập để xem và lưu các lần chẩn đoán.
-                </Text>
-                <ActionButton
-                  label="Đăng nhập"
-                  onPress={onLogin}
-                  accessibilityHint={onLogin ? 'Mở màn hình đăng nhập.' : unavailableHint}
-                />
-              </VStack>
-            </Card>
+            <View style={styles.guestCard}>
+              <Text accessibilityRole="header" style={styles.guestTitle}>Lưu kết quả của bạn</Text>
+              <Text style={styles.guestBody}>Đăng nhập để xem và lưu các lần chẩn đoán.</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Đăng nhập"
+                accessibilityHint={onLogin ? 'Mở màn hình đăng nhập.' : unavailableHint}
+                accessibilityState={{ disabled: !onLogin }}
+                disabled={!onLogin}
+                onPress={onLogin}
+                style={({ pressed }) => [styles.guestCta, !onLogin && styles.disabled, pressed && styles.pressed]}
+              >
+                <Text style={styles.guestCtaLabel}>Đăng nhập</Text>
+              </Pressable>
+            </View>
           )}
-          </VStack>
-        </Box>
+
+          <View style={styles.tileRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tra cứu bệnh lá"
+              accessibilityHint={onCatalog ? 'Mở danh mục tra cứu công khai.' : unavailableHint}
+              accessibilityState={{ disabled: !onCatalog }}
+              disabled={!onCatalog}
+              onPress={onCatalog}
+              style={({ pressed }) => [styles.tile, styles.catalogTile, !onCatalog && styles.disabled, pressed && styles.pressed]}
+            >
+              <Image
+                source={require('../../../../assets/shell/tab-catalog.png')}
+                accessible={false}
+                style={styles.tileIcon}
+                resizeMode="contain"
+              />
+              <View style={styles.tileCopy}>
+                <Text style={styles.tileTitle}>Tra cứu bệnh lá</Text>
+                <Text style={styles.tileSubtitle}>Dấu hiệu thường gặp</Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isAuthenticated && onProfiles ? 'Hồ sơ nông nghiệp' : 'Cách chụp lá'}
+              accessibilityHint={
+                isAuthenticated && onProfiles
+                  ? 'Mở danh sách hồ sơ nông nghiệp.'
+                  : 'Mở màn hình quét lá để bắt đầu.'
+              }
+              onPress={isAuthenticated && onProfiles ? onProfiles : onDiagnose}
+              style={({ pressed }) => [styles.tile, styles.guideTile, pressed && styles.pressed]}
+            >
+              <Image
+                source={require('../../../../assets/shell/camera.png')}
+                accessible={false}
+                style={styles.tileIcon}
+                resizeMode="contain"
+              />
+              <View style={styles.tileCopy}>
+                <Text style={styles.tileTitle}>{isAuthenticated && onProfiles ? 'Hồ sơ vườn' : 'Cách chụp lá'}</Text>
+                <Text style={styles.tileSubtitle}>{isAuthenticated && onProfiles ? 'Theo dõi mùa vụ' : 'Mở khung quét AI'}</Text>
+              </View>
+            </Pressable>
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.background },
-  content: { paddingBottom: theme.spacing.xl, paddingTop: theme.spacing.xs },
+  screen: { flex: 1, backgroundColor: tg.canvas },
+  scroll: { flex: 1 },
+  scrollContent: { flexGrow: 1, paddingBottom: 28 },
   container: {
     width: '100%',
     maxWidth: theme.layout.contentMaxWidth,
     alignSelf: 'center',
-    paddingHorizontal: theme.spacing.gutter,
-    gap: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
+    paddingTop: theme.spacing.sm,
+    gap: 14,
   },
   topBar: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
     gap: theme.spacing.sm,
-    paddingTop: theme.spacing.xs,
   },
-  greetingBlock: { flex: 1, gap: 2 },
-  caption: { ...theme.typography.label, color: theme.colors.primary },
-  greeting: { ...theme.typography.title, color: theme.colors.text },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandLogo: { width: 32, height: 32 },
+  brandName: { fontSize: 25, lineHeight: 30, fontWeight: '700', color: tg.ink },
   bellButton: {
-    width: theme.layout.touchMin,
-    height: theme.layout.touchMin,
-    borderRadius: theme.radius.pill,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: tg.card,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
+    borderColor: tg.cardBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bellPressed: { backgroundColor: theme.colors.surfaceMuted },
-  bellGlyph: { fontSize: theme.typography.subtitle.fontSize, color: theme.colors.primary },
-  heroCard: {
-    width: '100%',
-    minHeight: 196,
-    borderRadius: 22,
-    overflow: 'hidden',
-    backgroundColor: theme.colors.primaryPressed,
-    justifyContent: 'flex-end',
-  },
-  heroImage: {
+  bellIcon: { width: 22, height: 22, tintColor: tg.inkWarm },
+  unreadBadge: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
-  },
-  heroScrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(15, 77, 44, 0.72)',
-  },
-  heroOverlay: {
-    padding: theme.spacing.md,
-    gap: theme.spacing.xs,
-    alignItems: 'flex-start',
-  },
-  heroPill: {
-    backgroundColor: theme.colors.accent,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: theme.radius.pill,
-  },
-  heroPillText: {
-    ...theme.typography.caption,
-    fontWeight: '700',
-    color: theme.colors.onPrimary,
-  },
-  heroTitle: {
-    ...theme.typography.section,
-    color: theme.colors.onPrimary,
-  },
-  heroDescription: {
-    ...theme.typography.caption,
-    color: theme.colors.secondary,
-  },
-  heroCta: {
-    marginTop: theme.spacing.xs,
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: 11,
-    borderRadius: 14,
-    minHeight: theme.layout.touchMin,
+    top: 4,
+    right: 4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: tg.crimson,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  heroCtaPressed: {
-    backgroundColor: theme.colors.secondary,
+  unreadText: { fontSize: 10, lineHeight: 12, fontWeight: '700', color: tg.onCrimson },
+  gardenCard: {
+    backgroundColor: tg.gardenCard,
+    borderRadius: 22,
+    paddingVertical: 14,
+    paddingLeft: 16,
+    paddingRight: 12,
+    gap: 12,
   },
-  heroCtaText: {
-    ...theme.typography.label,
-    fontWeight: '700',
-    color: theme.colors.primaryPressed,
-  },
-  bentoRow: {
+  gardenTopRow: {
     flexDirection: 'row',
-    gap: theme.spacing.control,
+    alignItems: 'center',
+    gap: 12,
   },
-  bentoCard: {
-    flex: 1,
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 14,
-    gap: 6,
-    alignItems: 'flex-start',
+  gardenCopy: { flex: 1, gap: 4 },
+  gardenTitle: { fontSize: 23, lineHeight: 28, fontWeight: '700', color: tg.inkHeading },
+  weatherPrimary: { fontSize: 18, lineHeight: 24, fontWeight: '600', color: tg.inkBody },
+  weatherMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  weatherSecondary: { fontSize: 13, lineHeight: 18, color: tg.mutedWarm, flexShrink: 1 },
+  gardenReminder: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(144, 100, 47, 0.16)',
+    paddingTop: 10,
+    paddingRight: 4,
+    gap: 8,
   },
-  bentoCardPressed: { backgroundColor: theme.colors.surfaceMuted },
-  bentoCardDisabled: { opacity: 0.72 },
-  bentoBadge: {
+  gardenReminderBar: {
+    width: 3,
+    alignSelf: 'stretch',
+    borderRadius: 2,
+    backgroundColor: tg.reminderBar,
+  },
+  reminderLabel: { fontWeight: '700', color: tg.reminderTitle },
+  reminderBody: { flex: 1, fontSize: 13, lineHeight: 19, color: tg.reminderText },
+  typingCursor: { color: tg.reminderBar, fontWeight: '700' },
+  retryChip: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: theme.radius.pill,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: tg.card,
+    borderWidth: 1,
+    borderColor: tg.cardBorder,
   },
-  bentoBadgeMuted: { backgroundColor: theme.colors.surfaceMuted },
-  bentoBadgeSecondary: { backgroundColor: theme.colors.secondary },
-  bentoBadgeText: { ...theme.typography.caption, fontWeight: '600' },
-  bentoBadgeTextMuted: { color: theme.colors.primary },
-  bentoBadgeTextSecondary: { color: theme.colors.onSecondary },
-  bentoTitle: { ...theme.typography.bodyStrong, color: theme.colors.text },
-  bentoSubtitle: { ...theme.typography.caption, color: theme.colors.textMuted },
-  recentSection: { gap: theme.spacing.control },
+  retryChipText: { fontSize: 12, fontWeight: '600', color: tg.crimson },
+  gardenPhotoWrap: {
+    width: 90,
+    height: 90,
+    borderRadius: 18,
+    transform: [{ rotate: '2deg' }],
+    shadowColor: tg.warmShadow,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 6,
+    elevation: 3,
+    overflow: 'hidden',
+  },
+  gardenPhoto: { width: '100%', height: '100%' },
+  scanBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 56,
+    backgroundColor: tg.actionBg,
+    borderRadius: 28,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    gap: 10,
+    shadowColor: tg.actionShadow,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.9,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  scanBannerPressed: { backgroundColor: tg.actionPressed, elevation: 1, shadowOpacity: 0.35 },
+  scanIcon: { width: 22, height: 22, tintColor: tg.actionOnPrimary },
+  scanTitle: { fontSize: 17, lineHeight: 22, fontWeight: '700', color: tg.actionOnPrimary },
+  section: { gap: 10 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionTitle: { ...theme.typography.subtitle, color: theme.colors.text },
-  seeAllButton: {
-    minHeight: theme.layout.touchMin,
-    justifyContent: 'center',
-    paddingHorizontal: theme.spacing.xs,
-  },
-  seeAllText: { ...theme.typography.label, color: theme.colors.primary },
+  sectionTitle: { fontSize: 20, lineHeight: 26, fontWeight: '700', color: tg.inkBody },
+  seeAllButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 },
+  seeAllText: { fontSize: 14, lineHeight: 18, fontWeight: '600', color: tg.crimsonLink },
   recentList: { gap: 10 },
   recentCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.control,
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 12,
-    minHeight: 68,
+    backgroundColor: tg.cardWhite,
+    borderRadius: 18,
+    padding: 10,
+    gap: 14,
+    shadowColor: tg.warmShadow,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  recentCardPressed: { backgroundColor: theme.colors.surfaceMuted },
-  thumbWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: theme.colors.surfaceMuted,
+  recentThumb: { width: 84, height: 80, borderRadius: 12, backgroundColor: tg.gardenCard },
+  recentThumbPlaceholder: { alignItems: 'center', justifyContent: 'center' },
+  recentThumbIcon: { width: 26, height: 26, tintColor: tg.mutedSoft },
+  recentInfo: { flex: 1, gap: 3 },
+  recentMeta: { fontSize: 13, lineHeight: 18, fontWeight: '500', color: tg.mutedSoft },
+  recentTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', color: tg.inkBody },
+  recentLink: { fontSize: 14, lineHeight: 18, fontWeight: '600', color: tg.crimsonLink },
+  recentChevron: { fontSize: 26, lineHeight: 28, color: tg.inkBody, paddingRight: 6 },
+  guestCard: {
+    backgroundColor: tg.card,
+    borderColor: tg.cardBorder,
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 18,
+    gap: 10,
+  },
+  guestTitle: { fontSize: 19, lineHeight: 24, fontWeight: '700', color: tg.inkWarm },
+  guestBody: { fontSize: 15, lineHeight: 22, color: tg.mutedWarm },
+  guestCta: {
+    minHeight: 48,
+    borderRadius: 24,
+    backgroundColor: tg.actionBg,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 4,
   },
-  thumbIcon: { width: 24, height: 24 },
-  recentInfo: { flex: 1, gap: 2 },
-  recentTitle: { ...theme.typography.bodyStrong, color: theme.colors.text },
-  recentDate: { ...theme.typography.caption, color: theme.colors.textMuted },
-  confidencePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: theme.radius.pill,
+  guestCtaLabel: { fontSize: 16, fontWeight: '600', color: tg.actionOnPrimary },
+  tileRow: { flexDirection: 'row', gap: 10 },
+  tile: {
+    flex: 1,
+    minHeight: 121,
+    borderRadius: 20,
+    padding: 15,
+    justifyContent: 'space-between',
   },
-  confidencePillOk: { backgroundColor: theme.colors.secondary },
-  confidencePillWarn: { backgroundColor: '#FAF1E2' },
-  confidencePillText: { ...theme.typography.caption, fontWeight: '700' },
-  confidenceTextOk: { color: theme.colors.primary },
-  confidenceTextWarn: { color: theme.colors.warning },
-  guestCard: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
-    borderWidth: 1,
-    borderRadius: theme.radius.card,
-    padding: theme.spacing.md,
-    gap: theme.spacing.control,
-  },
-  cardTitle: { ...theme.typography.subtitle, color: theme.colors.text },
-  description: { ...theme.typography.body, color: theme.colors.textMuted },
+  catalogTile: { backgroundColor: tg.catalogTile },
+  guideTile: { backgroundColor: tg.guideTile },
+  tileIcon: { width: 30, height: 30, tintColor: tg.muted },
+  tileCopy: { gap: 2 },
+  tileTitle: { fontSize: 17, lineHeight: 22, fontWeight: '600', color: tg.ink },
+  tileSubtitle: { fontSize: 13, lineHeight: 18, color: tg.muted },
+  disabled: { opacity: 0.55 },
+  pressed: { opacity: 0.84 },
 });

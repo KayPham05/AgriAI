@@ -145,4 +145,77 @@ describe('S10 Home (AGRI-167)', () => {
       ],
     });
   });
+
+  it('extracts active imageId from API items and renders real prediction imageUri instead of a mock photo', async () => {
+    const request = jest.fn().mockResolvedValue({
+      status: 200,
+      json: async () => ({
+        items: [
+          {
+            id: 'pred-img',
+            plantName: 'Tomato',
+            plantVietnameseName: 'Cà chua',
+            diseaseName: 'Late Blight',
+            diseaseVietnameseName: 'Mốc sương',
+            confidence: 0.95,
+            createdAt: '2026-12-09T00:00:00Z',
+            images: [
+              { id: 'expired-1', isExpired: true },
+              { id: 'active-2', isExpired: false },
+            ],
+          },
+        ],
+      }),
+    });
+
+    const result = await fetchRecentPredictions({
+      readToken: async () => 'jwt-token',
+      request,
+      apiOrigin: 'https://api.example.test',
+    });
+    expect(result).toEqual({
+      kind: 'loaded',
+      items: [
+        {
+          id: 'pred-img',
+          plantName: 'Cà chua',
+          diseaseName: 'Mốc sương',
+          confidence: 0.95,
+          createdAt: '2026-12-09T00:00:00Z',
+          imageId: 'active-2',
+        },
+      ],
+    });
+
+    await render(
+      <HomeScreen
+        isAuthenticated
+        fullName="Minh Kha"
+        onDiagnose={jest.fn()}
+        history={{
+          status: 'loaded',
+          items: [
+            {
+              id: 'pred-img',
+              plantName: 'Cà chua',
+              diseaseName: 'Mốc sương',
+              confidence: 0.95,
+              createdAt: '2026-12-09T00:00:00Z',
+              imageUri: 'data:image/jpeg;base64,ZmFrZQ==',
+            },
+            {
+              id: 'pred-no-img',
+              plantName: 'Lúa',
+              diseaseName: 'Đốm nâu',
+              confidence: 0.88,
+              createdAt: '2026-12-08T00:00:00Z',
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId('recent-thumb-pred-img')).toHaveProp('source', { uri: 'data:image/jpeg;base64,ZmFrZQ==' });
+    expect(screen.queryByTestId('recent-thumb-pred-no-img')).toBeNull();
+  });
 });

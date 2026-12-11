@@ -4,6 +4,8 @@ export interface RecentPredictionItem {
   diseaseName: string;
   confidence: number;
   createdAt: string;
+  imageId?: string;
+  imageUri?: string;
 }
 
 export type FetchRecentPredictionsResult =
@@ -51,13 +53,24 @@ function parseItem(raw: unknown): RecentPredictionItem | null {
     ? record.confidence
     : 0;
   const createdAt = typeof record.createdAt === 'string' ? record.createdAt : '';
-  return {
+  const images = Array.isArray(record.images) ? record.images : [];
+  const activeImage = images.find(
+    (img): img is Record<string, unknown> =>
+      Boolean(img)
+      && typeof img === 'object'
+      && !(img as Record<string, unknown>).isExpired
+      && typeof (img as Record<string, unknown>).id === 'string'
+      && ((img as Record<string, unknown>).id as string).trim().length > 0,
+  );
+  const item: RecentPredictionItem = {
     id: record.id.trim(),
     plantName: pickName(record.plantVietnameseName, record.plantName),
     diseaseName: pickName(record.diseaseVietnameseName, record.diseaseName, 'Kết quả chẩn đoán'),
     confidence,
     createdAt,
   };
+  if (activeImage) item.imageId = (activeImage.id as string).trim();
+  return item;
 }
 
 /** Fetches up to 3 recent predictions for an authenticated User; never called for Guest. */

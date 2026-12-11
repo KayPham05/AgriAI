@@ -10,11 +10,13 @@ import {
   fetchPredictionDetail,
   removePredictionProfile,
 } from '@/features/history/predictionDetailApi';
+import { usePredictionDeletion } from '@/features/history/PredictionDeletion';
 import { PredictionDetailScreen } from '@/features/history/screens/PredictionDetailScreen';
 import { fetchAgriculturalProfiles, type AgriculturalProfileItem } from '@/features/profiles/fetchAgriculturalProfiles';
 import { sessionToken } from '@/lib/storage/sessionToken';
 
 export default function PredictionDetailRoute() {
+  const deletion = usePredictionDeletion();
   const params = useLocalSearchParams<{ id?: string }>();
   const id = typeof params.id === 'string' ? params.id : '';
   const [detail, setDetail] = useState<PredictionResult | null>(null);
@@ -108,8 +110,12 @@ export default function PredictionDetailRoute() {
         if (res.kind === 'ok') setReloadTick((prev) => prev + 1);
         return res;
       }}
-      onDelete={() => deletePrediction(id, deps())}
-      onDeleted={() => router.replace('/(tabs)/history')}
+      onDelete={deletion && detail ? async () => {
+        deletion.schedule(detail.id, signal => deletePrediction(detail.id, deps(signal)));
+        return { kind: 'ok' };
+      } : undefined}
+      onDeleted={() => router.dismissTo('/(tabs)/history')}
+      onDiagnose={() => router.push('/(tabs)/diagnosis')}
       onBack={() => router.back()}
     />
   );

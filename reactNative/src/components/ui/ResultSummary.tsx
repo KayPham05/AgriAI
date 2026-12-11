@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { tomatoGlass } from '@/theme/tomatoGlass';
 import { theme } from '@/theme/tokens';
 
 export interface ResultSummaryProps {
@@ -52,18 +53,19 @@ export function ResultSummary({
 }
 
 export function ResultConfidence({
-  confidence, lowConfidenceWarning, informationPending = false, disclaimer = DEFAULT_DISCLAIMER, inline = false,
+  confidence, lowConfidenceWarning, informationPending = false, disclaimer = DEFAULT_DISCLAIMER, inline = false, tomato = false,
 }: Pick<ResultSummaryProps, 'confidence' | 'lowConfidenceWarning' | 'informationPending' | 'disclaimer'> & {
   inline?: boolean;
+  tomato?: boolean;
 }) {
   // Check the raw confidence before rounding for display.
   const showWarning = lowConfidenceWarning ?? (confidence !== null && confidence <= DEFAULT_THRESHOLD);
   return (
     <View style={styles.confidenceContent}>
       {confidence !== null ? (
-        <View style={[styles.confidenceBlock, inline && styles.inlineConfidence]}>
-          <Text style={styles.confidenceLabel}>Độ tin cậy mô hình</Text>
-          <Text style={inline ? styles.inlineValue : styles.confidenceValue}>{formatConfidencePercent(confidence)}</Text>
+        <View style={[styles.confidenceBlock, inline && styles.inlineConfidence, tomato && styles.tomatoConfidence]}>
+          <Text style={[styles.confidenceLabel, tomato && styles.tomatoText]}>Độ tin cậy mô hình</Text>
+          <Text style={[inline ? styles.inlineValue : styles.confidenceValue, tomato && styles.tomatoScore]}>{formatConfidencePercent(confidence)}</Text>
         </View>
       ) : (
         <Text style={styles.pending}>Thông tin độ tin cậy đang được cập nhật.</Text>
@@ -84,7 +86,7 @@ export function ResultConfidence({
         <Text style={styles.pending}>Thông tin đang được cập nhật.</Text>
       )}
 
-      <Text style={styles.disclaimer}>{disclaimer}</Text>
+      <Text style={[styles.disclaimer, tomato && styles.tomatoText]}>{disclaimer}</Text>
     </View>
   );
 }
@@ -139,6 +141,9 @@ const styles = StyleSheet.create({
   inlineConfidence: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between',
   },
+  tomatoConfidence: { backgroundColor: 'transparent', padding: 0 },
+  tomatoText: { color: tomatoGlass.colors.resultMuted },
+  tomatoScore: { ...theme.typography.section, color: tomatoGlass.colors.resultScore },
   inlineValue: { ...theme.typography.subtitle, color: theme.colors.text },
   confidenceLabel: {
     ...theme.typography.label,

@@ -252,13 +252,13 @@ it.each([
     expect(screen.queryAllByText('.', { includeHiddenElements: true })).toHaveLength(0);
     expect(screen.getByLabelText('Ảnh kết quả: Đốm lá')).toHaveProp('source', { uri: 'file:///camera-leaf.jpg' });
     expect(screen.getByRole('header', { name: 'Kết quả quét' })).toBeVisible();
-    const reveal = timing.mock.calls.find(([, config]) => config.toValue === 1150);
-    expect(reveal?.[1].duration).toBe(reducedMotion ? undefined : 1150);
+    const reveal = timing.mock.calls.find(([, config]) => config.toValue === 2480);
+    expect(reveal?.[1].duration).toBe(reducedMotion ? undefined : 2480);
     const resultHeading = screen.getByRole('header', { name: 'Đốm lá' });
     if (reducedMotion) expect(resultHeading).toBeVisible();
     expect(resultHeading).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Dấu hiệu trên lá' })).toBeOnTheScreen();
-    expect(screen.getByText('Có đốm nâu trên lá.')).toBeOnTheScreen();
+    expect(reducedMotion ? screen.getByText('Có đốm nâu trên lá.') : screen.getByLabelText('Có đốm nâu trên lá.')).toBeOnTheScreen();
     expect(screen.getByText('91,0%')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Đăng nhập để lưu' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Chẩn đoán mới' })).toBeOnTheScreen();

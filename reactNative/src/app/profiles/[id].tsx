@@ -3,12 +3,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { fetchHistoryList, type HistoryListItem } from '@/features/history/fetchHistoryList';
+import { fetchAuthorizedPredictionImage } from '@/features/history/predictionDetailApi';
 import type { AgriculturalProfileItem } from '@/features/profiles/fetchAgriculturalProfiles';
 import {
   deleteAgriculturalProfile,
   fetchAgriculturalProfileById,
 } from '@/features/profiles/profileMutations';
 import { AgriculturalProfileDetailScreen } from '@/features/profiles/screens/AgriculturalProfileDetailScreen';
+import { useRealtimeVersion } from '@/features/realtime/RealtimeEventsProvider';
 import { sessionToken } from '@/lib/storage/sessionToken';
 
 export default function AgriculturalProfileDetailRoute() {
@@ -23,6 +25,8 @@ export default function AgriculturalProfileDetailRoute() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string>();
   const [reloadTick, setReloadTick] = useState(0);
+  const profilesVersion = useRealtimeVersion('profiles');
+  const predictionsVersion = useRealtimeVersion('predictions');
 
   const deps = useCallback(
     (signal?: AbortSignal) => ({
@@ -51,7 +55,7 @@ export default function AgriculturalProfileDetailRoute() {
       }
     });
     return () => controller.abort();
-  }, [id, reloadTick, deps]);
+  }, [id, reloadTick, deps, profilesVersion, predictionsVersion]);
 
   useEffect(() => {
     if (!id) return;
@@ -66,10 +70,31 @@ export default function AgriculturalProfileDetailRoute() {
       if (res.kind === 'loaded') {
         setHasMore(res.hasMore);
         setHistoryItems((prev) => (res.pageNumber === 1 ? res.items : [...prev, ...res.items]));
+        const withImages = res.items.filter(
+          (item): item is HistoryListItem & { imageId: string } => !item.isImageExpired && Boolean(item.imageId),
+        );
+        if (withImages.length > 0) {
+          void Promise.all(
+            withImages.map(async (item) => {
+              const uri = await fetchAuthorizedPredictionImage(item.id, item.imageId, deps(controller.signal));
+              return [item.id, uri] as const;
+            }),
+          ).then((entries) => {
+            if (controller.signal.aborted) return;
+            const uriById = new Map(entries.filter((entry): entry is readonly [string, string] => Boolean(entry[1])));
+            if (uriById.size === 0) return;
+            setHistoryItems((current) =>
+              current.map((item) => {
+                const imageUri = uriById.get(item.id);
+                return imageUri ? { ...item, imageUri } : item;
+              }),
+            );
+          });
+        }
       }
     });
     return () => controller.abort();
-  }, [id, pageNumber, reloadTick, deps]);
+  }, [id, pageNumber, reloadTick, deps, predictionsVersion]);
 
   return (
     <AgriculturalProfileDetailScreen

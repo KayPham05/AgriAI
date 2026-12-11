@@ -1,13 +1,11 @@
-import { Fragment, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Image, LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { Badge, BadgeText } from '@/components/ui/badge';
-import { Box } from '@/components/ui/box';
-import { HStack } from '@/components/ui/hstack';
-import { Pressable as GluestackPressable } from '@/components/ui/pressable';
-import { Text as GluestackText } from '@/components/ui/text';
-import { VStack } from '@/components/ui/vstack';
+import { fetch } from 'expo/fetch';
+import { fetchAuthorizedPredictionImage } from '@/features/history/predictionDetailApi';
+import { sessionToken } from '@/lib/storage/sessionToken';
+import { usePredictionDeletion } from '@/features/history/PredictionDeletion';
+import { useHistoryFonts } from '@/features/history/useHistoryFonts';
 
 import { ActionButton } from '@/components/ui/ActionButton';
 import { FilterSheet, type FilterOption } from '@/components/ui/FilterSheet';
@@ -15,10 +13,12 @@ import { formatConfidencePercent } from '@/components/ui/ResultSummary';
 import { StatePanel } from '@/components/ui/StatePanel';
 import type { HistoryListItem } from '@/features/history/fetchHistoryList';
 import { theme } from '@/theme/tokens';
+import { HistoryUndoNotice, UNDO_DURATION_MS } from './HistoryUndoNotice';
 
 export interface HistoryScreenProps {
   isAuthenticated?: boolean;
   items?: readonly HistoryListItem[];
+  totalCount?: number;
   loading?: boolean;
   loadingMore?: boolean;
   error?: string;
@@ -40,60 +40,131 @@ function formatDate(raw: string): string {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 }
 
-/** S15 History list supporting Guest login prompt, server filters, pagination, and expired image placeholders. */
+
+function HistoryThumbnail({ item }: { item: HistoryListItem }) {
+  const [uri, setUri] = useState<string>();
+  const { id, imageId, imageUri, isImageExpired } = item;
+  useEffect(() => {
+    if (imageUri || !imageId || isImageExpired) return;
+    const controller = new AbortController();
+    void fetchAuthorizedPredictionImage(id, imageId, {
+      readToken: sessionToken.readToken, request: fetch,
+      apiOrigin: process.env.EXPO_PUBLIC_API_URL, allowHttp: __DEV__, signal: controller.signal,
+    }).then(value => { if (!controller.signal.aborted && value) setUri(value); }).catch(() => {});
+    return () => controller.abort();
+  }, [id, imageId, imageUri, isImageExpired]);
+  const source = imageUri ?? uri;
+  if (source && !isImageExpired) return <Image testID={`history-thumb-${id}`} source={{ uri: source }} accessible={false} style={styles.thumbImage} />;
+  return <View style={[styles.thumbImage, styles.placeholder]}><Text style={styles.placeholderText}>{isImageExpired ? 'Hết hạn' : 'Ảnh lá'}</Text></View>;
+}
+
+interface Removal {
+  id: number;
+  previous: string[];
+  message: string;
+  expires: number;
+}
+
 export function HistoryScreen({
-  isAuthenticated = false,
-  items = [],
-  loading = false,
-  loadingMore = false,
-  error,
-  hasMore = false,
-  filterOptions = [],
-  selectedFilterValues = [],
-  onApplyFilter,
-  onLoadMore,
-  onRefresh,
-  onSelectPrediction,
-  onDiagnose,
-  onLogin,
-}: HistoryScreenProps = {}) {
+  isAuthenticated = false, items = [], totalCount, loading = false, loadingMore = false,
+  error, hasMore = false, filterOptions = [], selectedFilterValues = [], onApplyFilter,
+  onLoadMore, onRefresh, onSelectPrediction, onDiagnose, onLogin,
+}: HistoryScreenProps) {
+  const deletion = usePredictionDeletion();
+  const fontsReady = useHistoryFonts();
+  const regular = fontsReady ? styles.regular : undefined;
+  const bold = fontsReady ? styles.semibold : undefined;
   const [filterVisible, setFilterVisible] = useState(false);
+  const [notice, setNotice] = useState<Removal | null>(null);
+  const serial = useRef(0);
+  const [reduceMotion, setReduceMotion] = useState(true);
+  useEffect(() => {
+    let active = true;
+    let changed = false;
+    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
+      changed = true;
+      setReduceMotion(value);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => {
+      if (active && !changed) setReduceMotion(value);
+    }).catch(() => {});
+    return () => { active = false; listener.remove(); };
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), Math.max(0, notice.expires - Date.now()));
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const profileNames = new Map(filterOptions.map(option => [option.value, option.label]));
+  const sections = [
+    { title: 'Đã gắn hồ sơ', items: items.filter(item => item.agriculturalProfileId) },
+    { title: 'Chẩn đoán đơn', items: items.filter(item => !item.agriculturalProfileId) },
+  ];
+  const newest = new Date(items[0]?.createdAt ?? '');
+  const oldest = new Date(items[items.length - 1]?.createdAt ?? '');
+  const sameMonth = !hasMore && newest.getFullYear() === oldest.getFullYear() && newest.getMonth() === oldest.getMonth();
+
+  function updateFilter(next: string[], restoring = false) {
+    if (!reduceMotion) {
+      LayoutAnimation.configureNext({
+        duration: restoring ? 380 : 360,
+        create: { type: restoring ? 'spring' : 'easeOut', springDamping: 0.8, property: 'scaleXY' },
+        update: { type: 'easeInEaseOut' },
+        delete: { type: 'easeOut', property: 'scaleXY', duration: 140 },
+      });
+    }
+    onApplyFilter?.(next);
+  }
+
+  function remove(next: string[], message: string, pressedAt: number) {
+    setNotice({ id: ++serial.current, previous: [...selectedFilterValues], message, expires: pressedAt + UNDO_DURATION_MS });
+    updateFilter(next);
+  }
+
+  function applySheet(values: string[]) {
+    setFilterVisible(false);
+    setNotice(null);
+    updateFilter(values);
+  }
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <HStack space="md" className="items-center justify-between px-5 pt-2 pb-2">
-        <VStack space="xs" className="flex-1">
-          <GluestackText size="xs" bold className="text-primary">
-            Sổ tay vườn nhà
-          </GluestackText>
-          <GluestackText accessibilityRole="header" size="xl" bold className="text-foreground">
-            Lịch sử
-          </GluestackText>
-        </VStack>
-        {isAuthenticated && onApplyFilter && (
-          <GluestackPressable
-            accessibilityRole="button"
-            accessibilityLabel="Bộ lọc"
-            onPress={() => setFilterVisible(true)}
-            className={`rounded-full border px-3.5 min-h-10 justify-center items-center ${
-              selectedFilterValues.length > 0
-                ? 'bg-primary border-primary'
-                : 'bg-card border-border active:bg-muted'
-            }`}
-          >
-            <GluestackText
-              size="sm"
-              bold
-              className={selectedFilterValues.length > 0 ? 'text-primary-foreground' : 'text-primary'}
-            >
-              {selectedFilterValues.length > 0 ? `Bộ lọc (${selectedFilterValues.length})` : 'Bộ lọc'}
-            </GluestackText>
-          </GluestackPressable>
-        )}
-      </HStack>
-
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
+          <View style={styles.topRow}>
+            <View style={styles.brand}>
+              <Image source={require('../../../../assets/agrivision-leaf-mark.png')} accessible={false} style={styles.logo} />
+              <Text style={styles.wordmark}>Tomari</Text>
+            </View>
+            {isAuthenticated && onApplyFilter && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Bộ lọc" onPress={() => setFilterVisible(true)} style={styles.chip}>
+                <Text style={[styles.chipText, bold]}>{selectedFilterValues.length ? `Bộ lọc (${selectedFilterValues.length})` : 'Bộ lọc'}</Text>
+              </Pressable>
+            )}
+          </View>
+          <Text accessibilityRole="header" style={[styles.heading, bold]}>Lịch sử chẩn đoán</Text>
+          {isAuthenticated && onApplyFilter && selectedFilterValues.length > 0 && (
+            <View style={styles.chips}>
+              {selectedFilterValues.map(id => {
+                const name = profileNames.get(id) ?? 'Hồ sơ nông nghiệp';
+                return (
+                  <Pressable key={id} accessibilityRole="button" accessibilityLabel={`Bỏ ${name}`} style={styles.chip}
+                    onPress={() => remove(selectedFilterValues.filter(value => value !== id), 'Đã bỏ ' + name, Date.now())}>
+                    <Text style={[styles.chipText, bold]}>{name}  ×</Text>
+                  </Pressable>
+                );
+              })}
+              {selectedFilterValues.length > 1 && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Xóa tất cả" onPress={() => remove([], 'Đã xóa tất cả bộ lọc', Date.now())} style={styles.clear}>
+                  <Text style={[styles.chipText, bold]}>Xóa tất cả</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+          {isAuthenticated && items.length > 0 && (
+            <Text style={[styles.description, regular]}>{totalCount ?? items.length} lần đã lưu{sameMonth ? `  ·  Tháng ${newest.getMonth() + 1}, ${newest.getFullYear()}` : ''}</Text>
+          )}
           {!isAuthenticated ? (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
@@ -140,53 +211,28 @@ export function HistoryScreen({
                   onAction={onRefresh}
                 />
               )}
-              <VStack space="sm">
-                {items.map((item) => {
-                  const title = item.plantName ? `${item.diseaseName} · ${item.plantName}` : item.diseaseName;
-                  const confidenceText = formatConfidencePercent(item.confidence);
-                  const isLowConfidence = item.confidence <= 0.8;
-                  return (
-                    <GluestackPressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={title}
-                      disabled={!onSelectPrediction}
-                      onPress={onSelectPrediction ? () => onSelectPrediction(item.id) : undefined}
-                      className={`flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3 min-h-[68px] ${onSelectPrediction ? 'active:bg-muted' : ''}`}
-                    >
-                      <Box
-                        className={`w-12 h-12 rounded-xl items-center justify-center ${
-                          item.isImageExpired ? 'bg-warning-muted' : 'bg-muted'
-                        }`}
-                      >
-                        <GluestackText
-                          size="xs"
-                          bold
-                          className={item.isImageExpired ? 'text-warning' : 'text-primary'}
-                        >
-                          {item.isImageExpired ? 'Hết' : 'AI'}
-                        </GluestackText>
-                      </Box>
-                      <VStack space="xs" className="flex-1">
-                        <GluestackText isTruncated size="md" bold className="text-foreground">
-                          {title}
-                        </GluestackText>
-                        <GluestackText size="xs" className="text-muted-foreground">
-                          {formatDate(item.createdAt)}
-                        </GluestackText>
-                        {item.isImageExpired && (
-                          <GluestackText size="xs" className="text-warning">
-                            Ảnh gốc đã hết hạn
-                          </GluestackText>
-                        )}
-                      </VStack>
-                      <Badge action={isLowConfidence ? 'warning' : 'success'} variant="solid" size="md">
-                        <BadgeText>{confidenceText}</BadgeText>
-                      </Badge>
-                    </GluestackPressable>
-                  );
-                })}
-              </VStack>
+
+              {sections.filter(section => section.items.length).map(section => (
+                <View key={section.title} style={styles.section}>
+                  <Text accessibilityRole="header" style={[styles.sectionTitle, bold]}>{section.title}</Text>
+                  {section.items.map(item => {
+                    const title = item.plantName ? `${item.diseaseName} · ${item.plantName}` : item.diseaseName;
+                    const profile = item.agriculturalProfileId ? profileNames.get(item.agriculturalProfileId) ?? 'Hồ sơ nông nghiệp' : null;
+                    return (
+                      <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={title} disabled={!onSelectPrediction}
+                        onPress={() => onSelectPrediction?.(item.id)} style={({pressed}) => [styles.row, pressed && styles.pressed]}>
+                        <HistoryThumbnail key={item.imageId ?? item.id} item={item} />
+                        <View style={styles.rowBody}>
+                          <Text style={[styles.rowTitle, bold]}>{title}</Text>
+                          <Text style={[styles.caption, regular]}>{formatDate(item.createdAt)}{profile ? ' · ' + profile : ''}</Text>
+                          {item.isImageExpired && <Text style={styles.caption}>Ảnh gốc đã hết hạn</Text>}
+                        </View>
+                        <Text style={[styles.score, item.confidence <= 0.8 && styles.lowScore, bold]}>{formatConfidencePercent(item.confidence)}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
               {hasMore && onLoadMore && (
                 <ActionButton
                   label="Tải thêm"
@@ -199,23 +245,24 @@ export function HistoryScreen({
           )}
         </View>
       </ScrollView>
-
+      {isAuthenticated && deletion?.failure && <View style={styles.card}>
+        <Text accessibilityRole="alert" style={styles.description}>{deletion.failure}</Text>
+        <ActionButton label="Đóng thông báo" variant="ghost" onPress={deletion.dismissFailure} />
+      </View>}
+      {isAuthenticated && deletion?.entries.filter(entry => entry.phase === 'pending').map(entry => (
+        <HistoryUndoNotice key={entry.id} message="Đã xóa kết quả" reduceMotion={reduceMotion}
+          expiresAt={entry.expires} onUndo={() => deletion.undo(entry.id)} />
+      ))}
+      {notice && isAuthenticated && (
+        <HistoryUndoNotice key={notice.id} message={notice.message} reduceMotion={reduceMotion} onUndo={() => {
+          setNotice(null);
+          if (Date.now() < notice.expires) updateFilter(notice.previous, true);
+        }} />
+      )}
       {isAuthenticated && onApplyFilter && (
-        <FilterSheet
-          visible={filterVisible}
-          title="Lọc lịch sử theo hồ sơ"
-          options={filterOptions}
-          selectedValues={selectedFilterValues}
-          onApply={(values) => {
-            setFilterVisible(false);
-            onApplyFilter(values);
-          }}
-          onReset={() => {
-            setFilterVisible(false);
-            onApplyFilter([]);
-          }}
-          onCancel={() => setFilterVisible(false)}
-        />
+        <FilterSheet visible={filterVisible} title="Lọc lịch sử theo hồ sơ" resetLabel="Xóa lọc"
+          options={filterOptions} selectedValues={selectedFilterValues}
+          onApply={applySheet} onReset={() => applySheet([])} onCancel={() => setFilterVisible(false)} />
       )}
     </SafeAreaView>
   );
@@ -223,39 +270,29 @@ export function HistoryScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
-  headerRow: { flexDirection: 'row', alignItems: 'center', paddingRight: theme.spacing.gutter },
-  headerFlex: { flex: 1 },
-  filterBtn: {
-    minHeight: theme.layout.touchMin,
-    paddingHorizontal: theme.spacing.control,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: theme.radius.pill,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-  },
-  filterText: { ...theme.typography.label, color: theme.colors.primary },
-  scrollContent: {
-    flexGrow: 1,
-    paddingTop: theme.spacing.control,
-    paddingBottom: 112,
-    paddingHorizontal: theme.spacing.gutter,
-  },
-  content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.md },
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
-    borderWidth: 1,
-    borderRadius: theme.radius.card,
-    padding: theme.spacing.md,
-    gap: theme.spacing.control,
-  },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24 },
+  content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: 12 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logo: { width: 32, height: 32 }, wordmark: { fontSize: 25, fontWeight: '700', color: theme.colors.text },
+  heading: { ...theme.typography.title, color: theme.colors.text },
+  regular: { fontFamily: 'SourceSansRegular', fontWeight: 'normal' },
+  semibold: { fontFamily: 'SourceSansSemiBold', fontWeight: 'normal' },
+  chips: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
+  chip: { maxWidth: '100%', minHeight: 44, justifyContent: 'center', borderRadius: 24, paddingHorizontal: 10, backgroundColor: theme.colors.secondary },
+  clear: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  chipText: { ...theme.typography.label, color: theme.colors.primary },
+  section: { gap: 6, marginTop: 6 }, sectionTitle: { ...theme.typography.subtitle, color: theme.colors.text, marginBottom: 6 },
+  row: { flexDirection: 'row', minHeight: 75, alignItems: 'center', gap: 12, padding: 10, borderRadius: 16, backgroundColor: '#FFFCF8' },
+  pressed: { opacity: 0.78 }, rowBody: { flex: 1, gap: 3 },
+  rowTitle: { ...theme.typography.subtitle, color: theme.colors.text },
+  caption: { ...theme.typography.caption, color: theme.colors.textMuted },
+  thumbImage: { width: 56, height: 56, borderRadius: 10 },
+  placeholder: { backgroundColor: theme.colors.surfaceMuted, justifyContent: 'center', alignItems: 'center' },
+  placeholderText: { ...theme.typography.caption, color: theme.colors.textMuted },
+  score: { ...theme.typography.bodyStrong, color: '#4C574A' }, lowScore: { color: theme.colors.warning },
+  card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, padding: theme.spacing.md, gap: theme.spacing.sm },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control },
-  icon: { width: theme.shell.iconSize, height: theme.shell.iconSize, flexShrink: 0 },
-  cardTitle: { ...theme.typography.section, flex: 1, color: theme.colors.text },
-  description: { ...theme.typography.body, color: theme.colors.textMuted },
-  list: { width: '100%' },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
+  cardTitle: { ...theme.typography.subtitle, color: theme.colors.text },
+  icon: { width: 24, height: 24 }, description: { ...theme.typography.body, color: theme.colors.textMuted },
 });
-

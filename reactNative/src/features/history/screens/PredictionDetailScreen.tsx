@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ActionButton } from '@/components/ui/ActionButton';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { MediaPreview } from '@/components/ui/MediaPreview';
 import { ProfilePickerSheet } from '@/components/ui/ProfilePickerSheet';
-import { formatConfidencePercent, ResultSummary } from '@/components/ui/ResultSummary';
+import { formatConfidencePercent } from '@/components/ui/ResultSummary';
 import { StatePanel } from '@/components/ui/StatePanel';
 import {
   formatPredictionTimestamp,
@@ -16,6 +15,11 @@ import {
 } from '@/features/diagnosis/submitPrediction';
 import type { MutationResult } from '@/features/history/predictionDetailApi';
 import type { AgriculturalProfileItem } from '@/features/profiles/fetchAgriculturalProfiles';
+import { useHistoryFonts } from '@/features/history/useHistoryFonts';
+import { TomatoPillButton } from '@/components/ui/TomatoPillButton';
+import { DiagnosisResultCard } from '@/features/diagnosis/screens/DiagnosisResultCard';
+import { getSymptomPreview, ResultSymptomPreview } from '@/features/diagnosis/screens/ResultSymptomPreview';
+import { ResultDisclosure } from '@/features/diagnosis/screens/ResultDisclosure';
 import { theme } from '@/theme/tokens';
 
 export interface PredictionDetailScreenProps {
@@ -32,6 +36,7 @@ export interface PredictionDetailScreenProps {
   onDelete?: () => Promise<MutationResult>;
   onDeleted?: () => void;
   onBack: () => void;
+  onDiagnose?: () => void;
 }
 
 /** S16 historical prediction snapshot screen with profile attach/remove and delete confirmation. */
@@ -49,7 +54,13 @@ export function PredictionDetailScreen({
   onDelete,
   onDeleted,
   onBack,
+  onDiagnose,
 }: PredictionDetailScreenProps) {
+  const { fontScale, height } = useWindowDimensions();
+  const showDiagnose = Boolean(detail && !loading && !notFound && !error && onDiagnose);
+  const pinDiagnose = fontScale <= 1.4 && height >= 520;
+  const fontsReady = useHistoryFonts();
+  const headingFont = fontsReady ? styles.headingFont : undefined;
   const [pickerVisible, setPickerVisible] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -58,6 +69,8 @@ export function PredictionDetailScreen({
 
   const attachedProfile = profiles.find((p) => p.id === detail?.agriculturalProfileId);
   const pd = detail ? resolvePlantDiseaseInfo(detail.predictedPlantDisease) : null;
+  const symptom = pd?.symptoms;
+  const preview = getSymptomPreview(symptom);
   const allowMedicines = Boolean(
     detail && detail.confidence > 0.8 && !detail.warning && detail.recommendedMedicines.length > 0,
   );
@@ -89,10 +102,16 @@ export function PredictionDetailScreen({
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.backBtn}>
-          <Text style={styles.backText}>← Quay lại</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+          hitSlop={8}
+          onPress={onBack}
+          style={({ pressed }) => [styles.backBtn, pressed && styles.backPressed]}
+        >
+          <Image source={require('../../../../assets/login/back.png')} accessible={false} style={styles.backIcon} />
         </Pressable>
-        <Text accessibilityRole="header" style={styles.headerTitle}>Chi tiết lịch sử</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Kết quả chẩn đoán</Text>
         {detail && onDelete && (
           <Pressable
             accessibilityRole="button"
@@ -127,26 +146,42 @@ export function PredictionDetailScreen({
             />
           ) : (
             <>
-              <MediaPreview
-                status={isExpired ? 'expired' : imageStatus ?? (imageUrl || imageSource ? 'ready' : 'error')}
-                uri={imageUrl}
-                source={imageSource}
-                accessibilityLabel={`Ảnh lịch sử: ${pd?.diseaseName ?? ''}`}
-              />
+              <View>
+                <MediaPreview resultBanner
+                  status={isExpired ? 'expired' : imageStatus ?? (imageUrl || imageSource ? 'ready' : 'error')}
+                  uri={imageUrl}
+                  source={imageSource}
+                  accessibilityLabel={`Ảnh lịch sử: ${pd?.diseaseName ?? ''}`}
+                />
+              </View>
+              <DiagnosisResultCard plantName={pd?.plantName} diseaseName={pd?.diseaseName}
+                confidence={detail.confidence} lowConfidenceWarning={detail.confidence <= 0.8 || Boolean(detail.warning)}
+                informationPending={detail.informationPending} snapshot={detail.hasHistoricalSnapshot} />
+              {preview && <ResultSymptomPreview text={preview} start={0} />}
 
-              <ResultSummary
-                plantName={pd?.plantName ?? ''}
-                conditionName={pd?.diseaseName ?? ''}
-                confidence={detail.confidence}
-                lowConfidenceWarning={detail.confidence <= 0.8 || Boolean(detail.warning)}
-                timestamp={formatPredictionTimestamp(detail.createdAt)}
-                snapshotLabel={detail.hasHistoricalSnapshot ? 'Bản lưu lịch sử (snapshot)' : undefined}
-                informationPending={detail.informationPending}
-              />
+              {pd?.description && (
+                <ResultDisclosure title="Tổng quan">
+                  <Text style={styles.bodyText}>{pd.description}</Text>
+                </ResultDisclosure>
+              )}
+              {symptom && symptom !== preview && (
+                <ResultDisclosure title="Xem đầy đủ dấu hiệu">
+                  <Text style={styles.bodyText}>{symptom}</Text>
+                </ResultDisclosure>
+              )}
+              {pd?.careInstructions && (
+                <ResultDisclosure title="Hướng chăm sóc">
+                  <Text style={styles.bodyText}>{pd.careInstructions}</Text>
+                </ResultDisclosure>
+              )}
+              {pd?.prevention && (
+                <ResultDisclosure title="Phòng ngừa">
+                  <Text style={styles.bodyText}>{pd.prevention}</Text>
+                </ResultDisclosure>
+              )}
 
               {detail.predictionDetails.length > 0 && (
-                <View style={styles.card}>
-                  <Text accessibilityRole="header" style={styles.cardTitle}>Top-K nhận diện</Text>
+                <ResultDisclosure title="Các khả năng khác">
                   {detail.predictionDetails.map((item, idx) => {
                     const itemInfo = resolvePlantDiseaseInfo(item.plantDisease);
                     const label = itemInfo.diseaseName || item.className;
@@ -156,22 +191,11 @@ export function PredictionDetailScreen({
                       </Text>
                     );
                   })}
-                </View>
-              )}
-
-              {(pd?.description || pd?.symptoms || pd?.careInstructions || pd?.prevention) && (
-                <View style={styles.card}>
-                  <Text accessibilityRole="header" style={styles.cardTitle}>Thông tin & Hướng chăm sóc</Text>
-                  {pd.description && <Text style={styles.bodyText}>{pd.description}</Text>}
-                  {pd.symptoms && <Text style={styles.bodyText}>{`Triệu chứng: ${pd.symptoms}`}</Text>}
-                  {pd.careInstructions && <Text style={styles.bodyText}>{`Chăm sóc: ${pd.careInstructions}`}</Text>}
-                  {pd.prevention && <Text style={styles.bodyText}>{`Phòng ngừa: ${pd.prevention}`}</Text>}
-                </View>
+                </ResultDisclosure>
               )}
 
               {allowMedicines && (
-                <View style={styles.card}>
-                  <Text accessibilityRole="header" style={styles.cardTitle}>Thuốc tham khảo</Text>
+                <ResultDisclosure title="Thuốc tham khảo">
                   {detail.recommendedMedicines.map((item, idx) => {
                     const med = resolveMedicineInfo(item, idx);
                     return (
@@ -184,16 +208,17 @@ export function PredictionDetailScreen({
                       </View>
                     );
                   })}
-                </View>
+                </ResultDisclosure>
               )}
 
+              <Text style={styles.caption}>{formatPredictionTimestamp(detail.createdAt)}</Text>
               <View style={styles.card}>
-                <Text accessibilityRole="header" style={styles.cardTitle}>Hồ sơ nông nghiệp gắn kèm</Text>
+                <Text accessibilityRole="header" style={[styles.cardTitle, headingFont]}>Hồ sơ nông nghiệp gắn kèm</Text>
                 <Text style={styles.bodyText}>
                   {attachedProfile ? attachedProfile.name : 'Chưa gắn hồ sơ'}
                 </Text>
                 {onAssignProfile && (
-                  <ActionButton
+                  <TomatoPillButton tone="result"
                     label={attachedProfile ? 'Đổi hoặc gỡ hồ sơ' : 'Gắn hồ sơ'}
                     variant="secondary"
                     busy={profileBusy}
@@ -201,10 +226,17 @@ export function PredictionDetailScreen({
                   />
                 )}
               </View>
+              {showDiagnose && !pinDiagnose && <TomatoPillButton tone="result" label="Chẩn đoán mới" icon={require('../../../../assets/shell/camera.png')} onPress={onDiagnose} />}
             </>
           )}
         </View>
       </ScrollView>
+
+      {showDiagnose && pinDiagnose && (
+        <View style={styles.footer}>
+          <TomatoPillButton tone="result" label="Chẩn đoán mới" icon={require('../../../../assets/shell/camera.png')} onPress={onDiagnose} />
+        </View>
+      )}
 
       {detail && onAssignProfile && (
         <ProfilePickerSheet
@@ -219,7 +251,7 @@ export function PredictionDetailScreen({
       <ConfirmDialog
         visible={deleteVisible}
         title="Xóa kết quả chẩn đoán"
-        message="Thao tác này sẽ xóa kết quả khỏi lịch sử của bạn và không thể hoàn tác."
+        message="Kết quả sẽ được ẩn khỏi lịch sử. Bạn có 6 giây để hoàn tác trước khi kết quả bị xóa."
         confirmLabel="Xóa kết quả"
         destructive
         busy={deleting}
@@ -238,15 +270,22 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.gutter, paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm,
   },
-  backBtn: { minWidth: 72, minHeight: theme.layout.touchMin, justifyContent: 'center' },
-  backText: { ...theme.typography.label, color: theme.colors.text },
-  headerTitle: { ...theme.typography.subtitle, color: theme.colors.text, flex: 1, textAlign: 'center' },
-  deleteBtn: { minWidth: 72, minHeight: theme.layout.touchMin, justifyContent: 'center', alignItems: 'flex-end' },
+  backBtn: {
+    width: 40, height: 44, marginLeft: -8, borderRadius: theme.radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  backPressed: { opacity: 0.7 },
+  backIcon: { width: 24, height: 24, tintColor: theme.colors.text },
+  headerTitle: { ...theme.typography.subtitle, fontSize: 20, lineHeight: 26, color: theme.colors.text, flex: 1 },
+  deleteBtn: { minWidth: 48, minHeight: theme.layout.touchMin, justifyContent: 'center', alignItems: 'flex-end' },
   deleteText: { ...theme.typography.label, color: theme.colors.error },
-  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.gutter, paddingBottom: theme.spacing.xl },
+  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xl },
+  footer: { paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm,
+    width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center' },
   content: { width: '100%', maxWidth: theme.layout.contentMaxWidth, alignSelf: 'center', gap: theme.spacing.md },
+  headingFont: { fontFamily: 'SourceSansSemiBold', fontWeight: 'normal' },
   card: {
     backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1,
     borderRadius: theme.radius.card, padding: theme.spacing.md, gap: theme.spacing.sm,
