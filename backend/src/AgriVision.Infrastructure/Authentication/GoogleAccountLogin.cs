@@ -8,18 +8,37 @@ using Npgsql;
 
 namespace AgriVision.Infrastructure.Authentication;
 
-public sealed class GoogleAccountLogin(AppDbContext database, IConfiguration configuration) : IGoogleAccountLogin
+public sealed class GoogleAccountLogin : IGoogleAccountLogin
 {
+    private readonly AppDbContext _database;
+    private readonly IConfiguration _configuration;
+    private readonly Func<string, GoogleJsonWebSignature.ValidationSettings, Task<GoogleJsonWebSignature.Payload>> _validateToken;
+
+    public GoogleAccountLogin(AppDbContext database, IConfiguration configuration)
+        : this(database, configuration, GoogleJsonWebSignature.ValidateAsync)
+    {
+    }
+
+    internal GoogleAccountLogin(
+        AppDbContext database,
+        IConfiguration configuration,
+        Func<string, GoogleJsonWebSignature.ValidationSettings, Task<GoogleJsonWebSignature.Payload>> validateToken)
+    {
+        _database = database;
+        _configuration = configuration;
+        _validateToken = validateToken;
+    }
+
     public async Task<User> AuthenticateAsync(string credential, CancellationToken cancellationToken)
     {
-        var clientId = configuration["Google:ClientId"];
+        var clientId = _configuration["Google:ClientId"];
         if (string.IsNullOrWhiteSpace(clientId))
             throw new UnauthorizedAccessException("Đăng nhập Google chưa được cấu hình.");
 
         GoogleJsonWebSignature.Payload identity;
         try
         {
-            identity = await GoogleJsonWebSignature.ValidateAsync(credential,
+            identity = await _validateToken(credential,
                 new GoogleJsonWebSignature.ValidationSettings { Audience = [clientId] }).WaitAsync(cancellationToken);
         }
         catch (InvalidJwtException)
@@ -39,8 +58,9 @@ public sealed class GoogleAccountLogin(AppDbContext database, IConfiguration con
             || (!email.EndsWith("@gmail.com", StringComparison.Ordinal) && string.IsNullOrWhiteSpace(identity.HostedDomain)))
             throw new UnauthorizedAccessException("Hãy sử dụng tài khoản Gmail hoặc Google Workspace đã xác minh.");
 
-        if (await database.Users.AnyAsync(user => user.Email.ToLower() == email, cancellationToken))
-            throw new InvalidOperationException("Email đã có tài khoản AgriAI. Hãy đăng nhập bằng mật khẩu.");
+        var existingAccount = await FindUserByEmailAsync(email, cancellationToken);
+        if (existingAccount is not null)
+            return await LinkExistingAccountAsync(existingAccount, identity.Subject, cancellationToken);
 
         var name = string.IsNullOrWhiteSpace(identity.Name) ? email.Split('@')[0] : identity.Name;
         var account = new User
@@ -49,22 +69,55 @@ public sealed class GoogleAccountLogin(AppDbContext database, IConfiguration con
             FullName = name[..Math.Min(name.Length, 100)],
             EmailVerifiedAt = DateTime.UtcNow
         };
-        database.UserIdentities.Add(new UserIdentity { ProviderSubject = identity.Subject, User = account });
+        _database.UserIdentities.Add(new UserIdentity { ProviderSubject = identity.Subject, User = account });
         try
         {
-            await database.SaveChangesAsync(cancellationToken);
+            await _database.SaveChangesAsync(cancellationToken);
             return account;
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
             { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            database.ChangeTracker.Clear();
-            return await FindUserAsync(identity.Subject, cancellationToken)
-                ?? throw new InvalidOperationException("Email đã có tài khoản AgriAI. Hãy đăng nhập bằng mật khẩu.");
+            _database.ChangeTracker.Clear();
+            var linked = await FindUserAsync(identity.Subject, cancellationToken);
+            if (linked is not null)
+                return linked;
+
+            var concurrentAccount = await FindUserByEmailAsync(email, cancellationToken);
+            if (concurrentAccount is not null)
+                return await LinkExistingAccountAsync(concurrentAccount, identity.Subject, cancellationToken);
+
+            throw new InvalidOperationException("Không thể hoàn tất đăng nhập Google. Vui lòng thử lại.");
         }
     }
 
+    private async Task<User> LinkExistingAccountAsync(User account, string subject, CancellationToken cancellationToken)
+    {
+        if (!account.IsActive)
+            return account;
+
+        if (account.EmailVerifiedAt is null)
+            account.EmailVerifiedAt = DateTime.UtcNow;
+
+        _database.UserIdentities.Add(new UserIdentity { ProviderSubject = subject, UserId = account.Id });
+        try
+        {
+            await _database.SaveChangesAsync(cancellationToken);
+            return account;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            _database.ChangeTracker.Clear();
+            return await FindUserAsync(subject, cancellationToken)
+                ?? throw new InvalidOperationException("Không thể liên kết tài khoản Google với tài khoản hiện có.");
+        }
+    }
+
+    private Task<User?> FindUserByEmailAsync(string email, CancellationToken cancellationToken) =>
+        _database.Users.SingleOrDefaultAsync(user => user.Email.ToLower() == email, cancellationToken);
+
     private Task<User?> FindUserAsync(string subject, CancellationToken cancellationToken) =>
-        database.UserIdentities.Where(item => item.Provider == "Google" && item.ProviderSubject == subject)
+        _database.UserIdentities.Where(item => item.Provider == "Google" && item.ProviderSubject == subject)
             .Select(item => item.User).SingleOrDefaultAsync(cancellationToken);
 }
