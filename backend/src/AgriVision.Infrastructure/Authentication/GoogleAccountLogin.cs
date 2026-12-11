@@ -1,9 +1,11 @@
 using AgriVision.Application.Common.Interfaces.Authentication;
 using AgriVision.Domain.Entities;
+using AgriVision.Domain.Enums;
 using AgriVision.Infrastructure.Persistence;
 using Google.Apis.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace AgriVision.Infrastructure.Authentication;
@@ -13,20 +15,30 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
     private readonly AppDbContext _database;
     private readonly IConfiguration _configuration;
     private readonly Func<string, GoogleJsonWebSignature.ValidationSettings, Task<GoogleJsonWebSignature.Payload>> _validateToken;
+    private readonly IAccountEmailSender? _emailSender;
+    private readonly ILogger<GoogleAccountLogin>? _logger;
 
-    public GoogleAccountLogin(AppDbContext database, IConfiguration configuration)
-        : this(database, configuration, GoogleJsonWebSignature.ValidateAsync)
+    public GoogleAccountLogin(
+        AppDbContext database,
+        IConfiguration configuration,
+        IAccountEmailSender? emailSender = null,
+        ILogger<GoogleAccountLogin>? logger = null)
+        : this(database, configuration, GoogleJsonWebSignature.ValidateAsync, emailSender, logger)
     {
     }
 
     internal GoogleAccountLogin(
         AppDbContext database,
         IConfiguration configuration,
-        Func<string, GoogleJsonWebSignature.ValidationSettings, Task<GoogleJsonWebSignature.Payload>> validateToken)
+        Func<string, GoogleJsonWebSignature.ValidationSettings, Task<GoogleJsonWebSignature.Payload>> validateToken,
+        IAccountEmailSender? emailSender = null,
+        ILogger<GoogleAccountLogin>? logger = null)
     {
         _database = database;
         _configuration = configuration;
         _validateToken = validateToken;
+        _emailSender = emailSender;
+        _logger = logger;
     }
 
     public async Task<User> AuthenticateAsync(string credential, CancellationToken cancellationToken)
@@ -96,14 +108,24 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
         if (!account.IsActive)
             return account;
 
-        if (account.EmailVerifiedAt is null)
-            account.EmailVerifiedAt = DateTime.UtcNow;
+        if (!string.Equals(account.Role, UserRole.User, StringComparison.Ordinal))
+            throw new UnauthorizedAccessException("Tài khoản quản trị không hỗ trợ liên kết đăng nhập Google.");
 
-        _database.UserIdentities.Add(new UserIdentity { ProviderSubject = subject, UserId = account.Id });
+        var now = DateTime.UtcNow;
+        var clearedUnverifiedPassword = account.EmailVerifiedAt is null;
+
         try
         {
-            await _database.SaveChangesAsync(cancellationToken);
-            return account;
+            if (_database.Database.IsRelational())
+            {
+                await using var transaction = await _database.Database.BeginTransactionAsync(cancellationToken);
+                await ApplyLinkChangesAsync(account, subject, now, clearedUnverifiedPassword, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            else
+            {
+                await ApplyLinkChangesAsync(account, subject, now, clearedUnverifiedPassword, cancellationToken);
+            }
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
             { SqlState: PostgresErrorCodes.UniqueViolation })
@@ -111,6 +133,71 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
             _database.ChangeTracker.Clear();
             return await FindUserAsync(subject, cancellationToken)
                 ?? throw new InvalidOperationException("Không thể liên kết tài khoản Google với tài khoản hiện có.");
+        }
+
+        await SendGoogleLinkedNoticeAsync(account, clearedUnverifiedPassword, cancellationToken);
+        return account;
+    }
+
+    private async Task ApplyLinkChangesAsync(
+        User account,
+        string subject,
+        DateTime now,
+        bool clearedUnverifiedPassword,
+        CancellationToken cancellationToken)
+    {
+        if (clearedUnverifiedPassword)
+        {
+            // Prevent pre-registration takeover: invalidate any unverified password, active sessions, and pending tokens.
+            account.PasswordHash = null;
+            account.EmailVerifiedAt = now;
+            account.UpdatedAt = now;
+
+            await _database.UserSessions
+                .Where(session => session.UserId == account.Id && session.RevokedAt == null)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(session => session.RevokedAt, now)
+                    .SetProperty(session => session.RevocationReason, "google_account_linked"), cancellationToken);
+
+            await _database.UserActionTokens
+                .Where(token => token.UserId == account.Id && token.ConsumedAt == null)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(token => token.ConsumedAt, now), cancellationToken);
+        }
+
+        _database.UserIdentities.Add(new UserIdentity { ProviderSubject = subject, UserId = account.Id });
+        await _database.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task SendGoogleLinkedNoticeAsync(
+        User account,
+        bool clearedUnverifiedPassword,
+        CancellationToken cancellationToken)
+    {
+        if (_emailSender is null)
+            return;
+
+        try
+        {
+            var intro = clearedUnverifiedPassword
+                ? "Tài khoản Google của bạn vừa được liên kết với AgriAI. Để bảo vệ tài khoản chưa xác minh email trước đó, mật khẩu cũ và các phiên đăng nhập trước đã được vô hiệu hóa."
+                : "Tài khoản Google của bạn vừa được liên kết với tài khoản AgriAI này.";
+            await _emailSender.SendAsync(
+                account.Email,
+                "Đã liên kết tài khoản Google với AgriAI",
+                EmailTemplate.Create(
+                    "Đã liên kết tài khoản Google",
+                    intro,
+                    null,
+                    "Nếu bạn không thực hiện thao tác này, hãy đổi mật khẩu hoặc liên hệ hỗ trợ ngay."),
+                cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger?.LogWarning(
+                "Google link notification failed for user {UserId} ({ErrorType}).",
+                account.Id,
+                exception.GetType().Name);
         }
     }
 
