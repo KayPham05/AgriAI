@@ -14,7 +14,8 @@ using Microsoft.Extensions.Logging;
 namespace AgriVision.Infrastructure.Services;
 
 public sealed class AccountDeletionService(AppDbContext db, IEmailTwoFactor codes, IConfiguration configuration,
-    IServiceProvider services, IServiceScopeFactory scopes, ILogger<AccountDeletionService> logger) : IAccountDeletionService
+    IServiceProvider services, IServiceScopeFactory scopes, ILogger<AccountDeletionService> logger,
+    IDataChangePublisher? dataChanges = null) : IAccountDeletionService
 {
     public const string RetentionPolicy = "anonymized-history";
     public bool Enabled => configuration.GetValue<bool>("AccountDeletion:Enabled");
@@ -87,6 +88,16 @@ public sealed class AccountDeletionService(AppDbContext db, IEmailTwoFactor code
                 .SetProperty(r => r.CompletedAt, now), ct);
             await db.Users.Where(u => u.Id == userId).ExecuteDeleteAsync(ct);
             await transaction.CommitAsync(ct);
+            if (dataChanges is not null)
+            {
+                await dataChanges.PublishUserChangesAsync(userId,
+                [
+                    DataChangeScopes.Account,
+                    DataChangeScopes.Predictions,
+                    DataChangeScopes.Profiles,
+                    DataChangeScopes.Notifications,
+                ]);
+            }
             return "completed";
         }
         catch (Exception error)
