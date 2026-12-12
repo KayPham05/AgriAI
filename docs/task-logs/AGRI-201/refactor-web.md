@@ -1,9 +1,9 @@
 # AGRI-201 — Refactor Web Task Log
 
 - **Branch:** `AGRI-201-refactor-web`
-- **Status:** Ready for PR | **Pull request:** [Draft PR #122](https://github.com/KayPham05/AgriAI/pull/122)
+- **Status:** Ready for PR | **Pull request:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
-- **Next:** Review the Tomari web refactor and notification delivery against `main`.
+- **Next:** Verify GitHub Actions on the follow-up commits and await reviewer approval.
 
 ### [2026-12-11 10:33 +07:00] Branch switch and Tomari Figma Web refactor
 
@@ -176,3 +176,9 @@
 - **Changed:** Updated nine Playwright cases for the current labels, history scores and diagnosis disclosure flow. The Compose check now validates the Tomari HTML title. Updated the matching testcase metadata.
 - **Verified:** Local Playwright passed 40 of 40 cases. Lint, typecheck, 22 registry contracts and the dry run passed. The Tomari title check passed against the failed run's HTML artifact and the local Docker frontend, and the local API proxy returned Healthy.
 - **Remaining:** Recheck GitHub Actions after pushing. The failures on `85bb8f3` were recorded in [CI run 48955098998](https://github.com/KayPham05/AgriAI/actions/runs/48955098998) and [Testcase workflow run 48955099067](https://github.com/KayPham05/AgriAI/actions/runs/48955099067).
+
+### [2026-12-12 18:11 +07:00] Address the three P2 review findings
+
+- **Changed:** Updated cached history after profile assignment, queued overlapping notification actions, and aligned the guest and authenticated diagnosis journeys with Tomari's labels and save dialog.
+- **Verified:** Both regression tests reproduced the original defects and passed after the fixes. All 19 targeted frontend tests, lint and typecheck passed. `LIVE-GUEST` and `LIVE-DIAGNOSIS-HISTORY` passed against isolated Docker services with PostgreSQL and real GSMOCNN v8 inference.
+- **Remaining:** Check GitHub Actions on the pushed revision and obtain reviewer approval.

@@ -1,6 +1,6 @@
 # AGRI-201 — Refactor Web UI to Tomari Figma Design
 
-- **Status:** [Draft PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. Browser and Compose checks were aligned with the Tomari refactor after the first CI run.
+- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. Addressed the three P2 comments on history filtering, notification reads, and Live E2E selectors.
 - **Branch:** `AGRI-201-refactor-web` (based on `origin/main` `6a2d0d4`)
 - **Figma source:** `0N0FO0kobHiXDFlA4dEC8Q` (`Tomari · Web / Refactor theo mobile` & `Tomari · Landing, xác thực và popup`)
 - **Task log:** [refactor-web.md](../../task-logs/AGRI-201/refactor-web.md)
