@@ -19,7 +19,7 @@ export function useUserNotifications(token: string | undefined, open: boolean, u
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(false);
-  const mutation = useRef<AbortController | null>(null);
+  const mutation = useRef<{ controller: AbortController; tail: Promise<boolean> } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const reload = useCallback(() => setRevision((value) => value + 1), []);
@@ -36,7 +36,7 @@ export function useUserNotifications(token: string | undefined, open: boolean, u
     setError('');
     setLoading(false);
     return () => {
-      mutation.current?.abort();
+      mutation.current?.controller.abort();
       mutation.current = null;
     };
   }, [token]);
@@ -64,12 +64,8 @@ export function useUserNotifications(token: string | undefined, open: boolean, u
     return () => controller.abort();
   }, [token, open, page, revision, unreadOnly]);
 
-  async function update(dismiss: boolean, ids?: string[]) {
-    if (!token || mutation.current || ids?.length === 0) return false;
-    const controller = new AbortController();
-    mutation.current = controller;
-    setBusy(true);
-    setError('');
+  async function applyUpdate(token: string, signal: AbortSignal, dismiss: boolean, ids?: string[]) {
+    if (signal.aborted) return false;
     const method = dismiss ? 'DELETE' : 'PUT';
     const paths = ids?.map((id) => `/${encodeURIComponent(id)}${dismiss ? '' : '/read'}`) ?? [
       dismiss ? '' : '/read',
@@ -79,13 +75,11 @@ export function useUserNotifications(token: string | undefined, open: boolean, u
         catalogRequest(`/api/users/notifications${path}`, {
           token,
           method,
-          signal: controller.signal,
+          signal,
         }),
       ),
     );
-    if (controller.signal.aborted) return false;
-    mutation.current = null;
-    setBusy(false);
+    if (signal.aborted) return false;
     const failure = outcomes.find((outcome) => outcome.status === 'rejected');
     if (!failure) {
       const readAt = new Date().toISOString();
@@ -106,7 +100,6 @@ export function useUserNotifications(token: string | undefined, open: boolean, u
         return { ...current, page: { ...current.page, items, totalCount } };
       });
     }
-    reload();
     if (failure) {
       setError(
         failure.reason instanceof Error ? failure.reason.message : 'Không thể cập nhật thông báo.',
@@ -114,6 +107,27 @@ export function useUserNotifications(token: string | undefined, open: boolean, u
       return false;
     }
     return true;
+  }
+
+  function update(dismiss: boolean, ids?: string[]) {
+    if (!token || ids?.length === 0) return Promise.resolve(false);
+    const queue = mutation.current ?? {
+      controller: new AbortController(),
+      tail: Promise.resolve(true),
+    };
+    mutation.current = queue;
+    setBusy(true);
+    setError('');
+    const request = queue.tail.then(() =>
+      applyUpdate(token, queue.controller.signal, dismiss, ids),
+    );
+    queue.tail = request;
+    return request.finally(() => {
+      if (mutation.current !== queue || queue.tail !== request) return;
+      mutation.current = null;
+      setBusy(false);
+      reload();
+    });
   }
 
   const data = result?.token === token ? result?.page : null;
