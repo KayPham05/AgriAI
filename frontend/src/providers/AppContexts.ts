@@ -27,7 +27,7 @@ interface HistoryState {
 }
 interface AgriculturalProfileState {
   removePrediction?: (profileId: string) => void;
-  recordPrediction?: (profileId: string) => void;
+  recordPrediction?: (profileId: string, predictionId: string) => void;
   profiles: AgriculturalProfile[];
   isLoading: boolean;
   error: string | null;

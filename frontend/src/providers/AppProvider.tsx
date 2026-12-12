@@ -451,15 +451,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ),
     );
   }, []);
-  const recordProfilePrediction = useCallback((profileId: string) => {
-    setAgriculturalProfiles((current) =>
-      current.map((profile) =>
-        profile.id === profileId
-          ? { ...profile, predictionCount: profile.predictionCount + 1 }
-          : profile,
-      ),
-    );
-  }, []);
+  const recordProfilePrediction = useCallback(
+    (profileId: string, predictionId: string) => {
+      if (!authSession || activeSessionRef.current?.token !== authSession.token) return;
+      setHistory((current) =>
+        current.map((item) =>
+          item.id === predictionId ? { ...item, agriculturalProfileId: profileId } : item,
+        ),
+      );
+      setAgriculturalProfiles((current) =>
+        current.map((profile) =>
+          profile.id === profileId
+            ? { ...profile, predictionCount: profile.predictionCount + 1 }
+            : profile,
+        ),
+      );
+    },
+    [authSession],
+  );
   const createProfile = useCallback(
     async (input: AgriculturalProfileInput) => {
       const session = authSession ?? loginPendingSession;

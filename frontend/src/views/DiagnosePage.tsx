@@ -59,7 +59,7 @@ interface DiagnosePageProps {
   agriculturalProfiles?: AgriculturalProfile[];
   onCreateAgriculturalProfile?: (input: AgriculturalProfileInput) => Promise<AgriculturalProfile>;
   profileOwnerName?: string;
-  onProfileSaved?: (profileId: string) => void;
+  onProfileSaved?: (profileId: string, predictionId: string) => void;
 }
 
 export const DiagnosePage: React.FC<DiagnosePageProps> = ({
@@ -402,13 +402,13 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
             'Trình duyệt không cho lưu phiên. Kết quả chỉ còn trong trang hiện tại; hãy đăng nhập để lưu trước khi tải lại trang.',
           );
       }
+      onPredictionCreated?.(result.diagnosis);
       if (selectedAgriculturalProfile) {
         setSavedProfileName(selectedAgriculturalProfile.name);
-        onProfileSaved?.(selectedAgriculturalProfile.id);
+        onProfileSaved?.(selectedAgriculturalProfile.id, result.dto.id);
       } else {
         setShowSaveProfile(Boolean(authToken));
       }
-      onPredictionCreated?.(result.diagnosis);
       const confidenceIssue = getConfidenceIssue(result);
       setIssue(confidenceIssue);
       setStatus(confidenceIssue ? 'attention' : 'success');
@@ -647,7 +647,7 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
                     onCreate={onCreateAgriculturalProfile}
                     onSaved={(profile) => {
                       setSavedProfileName(profile.name);
-                      onProfileSaved?.(profile.id);
+                      onProfileSaved?.(profile.id, prediction.dto.id);
                     }}
                     onClose={() => setShowSaveProfile(false)}
                   />
