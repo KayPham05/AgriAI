@@ -1,7 +1,7 @@
 # AGRI-201 — Refactor Web Task Log
 
 - **Branch:** `AGRI-201-refactor-web`
-- **Status:** Ready for PR | **Pull request:** Draft review on `AGRI-201-refactor-web`
+- **Status:** Ready for PR | **Pull request:** [Draft PR #122](https://github.com/KayPham05/AgriAI/pull/122)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
 - **Next:** Review the Tomari web refactor and notification delivery against `main`.
 
@@ -164,3 +164,9 @@
 - **Changed:** Committed live notification support and the Tomari web refactor on `AGRI-201-refactor-web`. Included bundled media, test and registry updates, and this delivery record.
 - **Verified:** Frontend lint and typecheck passed. The parallel Vitest run passed 641 of 644, and all eight tests in the three affected files passed on a single-worker rerun. Backend unit and API suites passed 287 and 332 tests respectively. The 22 registry contract tests, registry dry run, staged Gitleaks scans and commit-message checks passed.
 - **Remaining:** The ordinary backend integration suite was still running at this checkpoint. Real checkpoint and R2 suites were excluded.
+
+### [2026-12-12 15:57 +07:00] Open the Tomari draft pull request
+
+- **Changed:** Pushed `AGRI-201-refactor-web` and opened draft PR #122 against `main`. Requested frontend and backend review.
+- **Verified:** The ordinary backend integration suite finished with 107 tests passing. All 726 backend tests passed across the unit, API and integration suites.
+- **Remaining:** GitHub CI and reviewer approvals are pending. Real checkpoint and R2 suites were not run locally.
