@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import type { DiagnosisResult } from '../../types';
 import { GradCamViewer } from '../features/GradCamViewer';
-import { ConfidenceBar } from '../common/ConfidenceBar';
+import { DiagnosisResultDetails } from '@/components/diagnosis/DiagnosisResultDetails';
 import { ReportModal } from './ReportModal';
 interface HistoryDetailModalProps {
   isOpen: boolean;
@@ -65,28 +65,7 @@ export function HistoryDetailModal({
             />
           )}
           <div className="space-y-5">
-            <div>
-              <p className="text-sm text-muted-foreground">{result.plant}</p>
-              <h2 className="mt-1 text-2xl font-semibold">{result.prediction}</h2>
-              {result.scientificName && (
-                <p className="mt-1 text-sm italic text-muted-foreground">{result.scientificName}</p>
-              )}
-            </div>
-            <ConfidenceBar confidence={result.confidence} category={result.confidenceCategory} />
-            {result.top_predictions.length > 1 && (
-              <div className="space-y-3 border-t border-border pt-4">
-                <h3 className="font-medium">Các lớp dự đoán khác</h3>
-                {result.top_predictions.slice(1).map((item) => (
-                  <p
-                    key={item.className ?? item.label}
-                    className="flex justify-between gap-3 text-sm"
-                  >
-                    <span>{item.label}</span>
-                    <span className="tabular-nums">{Math.round(item.confidence * 1000) / 10}%</span>
-                  </p>
-                ))}
-              </div>
-            )}
+            <DiagnosisResultDetails diagnosis={result} />
             <p className="text-xs text-muted-foreground">
               {result.isDemo ? 'Lưu trên trình duyệt' : 'Lưu trong tài khoản'}
             </p>

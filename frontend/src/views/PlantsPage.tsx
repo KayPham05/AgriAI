@@ -36,7 +36,7 @@ export function PlantsPage({ plants, onSelectPlant, onDiagnosePlant }: PlantsVie
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-12">
-      <h1 className="sr-only">Danh Mục Cây Trồng</h1>
+      <h1 className="mb-6 text-4xl font-semibold tracking-tight">Danh Mục Cây Trồng</h1>
       <div className="mb-7 grid items-end gap-5 lg:grid-cols-2 lg:gap-8">
         <div className="w-full">
           <SearchField
@@ -87,7 +87,11 @@ export function PlantsPage({ plants, onSelectPlant, onDiagnosePlant }: PlantsVie
         ) : (
           <div className="grid gap-x-6 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
             {pagination.visibleItems.map((plant) => (
-              <article key={plant.id} className="flex min-w-0 flex-col">
+              <article
+                key={plant.id}
+                data-catalog-lift=""
+                className="flex min-w-0 flex-col rounded-media"
+              >
                 <Button
                   variant="ghost"
                   onClick={() => onSelectPlant(plant)}
@@ -115,7 +119,12 @@ export function PlantsPage({ plants, onSelectPlant, onDiagnosePlant }: PlantsVie
                     {plant.description}
                   </p>
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4 pt-5">
-                    <Button variant="link" className="px-0" onClick={() => onSelectPlant(plant)}>
+                    <Button
+                      data-card-target=""
+                      variant="link"
+                      className="px-0"
+                      onClick={() => onSelectPlant(plant)}
+                    >
                       Chi tiết <ArrowRight />
                     </Button>
                     <Button variant="outline" onClick={() => onDiagnosePlant(plant)}>

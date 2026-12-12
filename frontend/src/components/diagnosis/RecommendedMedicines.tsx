@@ -12,8 +12,10 @@ function isHttpUrl(value: string): boolean {
 export function RecommendedMedicines({ medicines }: { medicines: RecommendedMedicine[] }) {
   if (medicines.length === 0) return null;
   return (
-    <div data-result-enter>
-      <h4 className="font-semibold">Thuốc bảo vệ thực vật tham khảo</h4>
+    <details data-result-enter className="rounded-xl border border-border bg-surface p-4">
+      <summary className="cursor-pointer font-semibold text-foreground">
+        Thuốc bảo vệ thực vật tham khảo
+      </summary>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">
         Đọc kỹ nhãn sản phẩm và tuân thủ liều lượng, số lần phun và thời gian cách ly ghi trên nhãn.
       </p>
@@ -65,6 +67,6 @@ export function RecommendedMedicines({ medicines }: { medicines: RecommendedMedi
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   );
 }

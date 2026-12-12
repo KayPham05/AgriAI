@@ -54,6 +54,7 @@ export function PlantDetailPage({
           {plant.conditions.map((condition) => (
             <article
               key={condition.id}
+              data-catalog-lift=""
               className="flex flex-col overflow-hidden rounded-card border border-border bg-surface"
             >
               <ReferenceImage src={condition.imageUrl} alt={condition.name} />
@@ -69,6 +70,7 @@ export function PlantDetailPage({
                 </p>
                 {ALL_DISEASES.some((disease) => disease.id === condition.id) && (
                   <Button
+                    data-card-target=""
                     variant="link"
                     className="mt-auto px-0"
                     onClick={() => onSelectDisease(condition.id)}

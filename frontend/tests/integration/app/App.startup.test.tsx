@@ -57,12 +57,12 @@ describe('authenticated app startup', () => {
     vi.mocked(getPlants).mockResolvedValue([]);
     vi.mocked(getDiseases).mockResolvedValue([]);
     render(<App />);
-    expect(screen.getByRole('status', { name: 'Đang tải AgriAI' })).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Đang tải Tomari' })).toBeVisible();
     await act(async () => resolveSession(session));
-    expect(screen.getByRole('status', { name: 'Đang tải AgriAI' })).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Đang tải Tomari' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Mở menu' })).toBeNull();
     await act(async () => resolveHistory([]));
-    expect(screen.queryByRole('status', { name: 'Đang tải AgriAI' })).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Đang tải Tomari' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Mở menu' })).toBeVisible();
   });
 
@@ -133,7 +133,7 @@ describe('authenticated app startup', () => {
     vi.mocked(getPlants).mockResolvedValue([]);
     vi.mocked(getDiseases).mockResolvedValue([]);
     render(<App />);
-    expect(await screen.findByRole('status', { name: 'Đang tải AgriAI' })).toBeVisible();
+    expect(await screen.findByRole('status', { name: 'Đang tải Tomari' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Vào ứng dụng/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Mở menu' })).toBeNull();
     resolveHistory([]);

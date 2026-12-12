@@ -22,8 +22,11 @@ export function AdminAccess({ children }: { children: (session: AuthSession) => 
   if (state.loading) return <ReloadLoadingScreen />;
   if (state.session?.user.role === 'Admin') return children(state.session);
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 px-5 py-10">
-      <h1 className="text-3xl font-bold">Quản trị AgriAI</h1>
+    <main
+      data-tomari=""
+      className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 px-5 py-10"
+    >
+      <h1 className="text-3xl font-bold">Quản trị Tomari</h1>
       <p role="status" className="text-muted-foreground">
         {state.session
           ? 'Tài khoản này không có quyền Admin.'

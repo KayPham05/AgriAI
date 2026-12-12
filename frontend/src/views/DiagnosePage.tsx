@@ -453,7 +453,9 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
           e.target.value = '';
         }}
       />
-      {!embedded && <h1 className="sr-only">Chẩn đoán ảnh lá</h1>}
+      {!embedded && (
+        <h1 className="mb-4 text-4xl font-semibold tracking-tight">Chẩn đoán ảnh lá</h1>
+      )}
       {!authToken && (
         <p className="mb-6 text-sm text-muted-foreground">
           Bạn đang kiểm tra lá với tư cách khách. Kết quả chỉ giữ trong phiên tab này; đăng nhập khi
@@ -480,12 +482,13 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
       )}
       <div className="grid items-start gap-8 lg:grid-cols-5">
         <section
+          data-diagnosis-upload={previewUrl && !prediction ? 'preview' : undefined}
           className="min-w-0 overflow-hidden rounded-card border border-border bg-surface lg:col-span-3"
           aria-label="Tải ảnh lên"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
             <div>
-              <h2 className="font-semibold">Ảnh cần phân tích</h2>
+              <h2 className="font-semibold">{previewUrl ? 'Ảnh đã chọn' : 'Ảnh cần phân tích'}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {DIAGNOSIS_SCOPE_NOTICE} JPG, PNG hoặc WEBP · tối đa 15 MB
               </p>
@@ -508,23 +511,25 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
               </div>
             )}
           </div>
-          <div className="p-5 sm:p-6">
+          <div data-upload-body className="p-5 sm:p-6">
             {inputIssue && (
               <div className="mb-5">
                 <AnalysisIssueNotice issue={inputIssue} onChooseImage={chooseImage} />
               </div>
             )}
             {previewUrl && !prediction ? (
-              <div>
-                <PrivateImage
-                  unoptimized
-                  width={640}
-                  height={480}
-                  data-preview-enter
-                  src={previewUrl}
-                  alt={`Ảnh xem trước: ${selectedFile?.name ?? 'lá cây'}`}
-                  className="aspect-[4/3] w-full rounded-xl bg-surface-muted object-contain"
-                />
+              <div data-upload-preview>
+                <div className="relative overflow-hidden rounded-xl" data-leaf-preview={status}>
+                  <PrivateImage
+                    unoptimized
+                    width={640}
+                    height={480}
+                    data-preview-enter
+                    src={previewUrl}
+                    alt={`Ảnh xem trước: ${selectedFile?.name ?? 'lá cây'}`}
+                    className="aspect-[4/3] w-full rounded-xl bg-surface-muted object-contain"
+                  />
+                </div>
                 <p className="mt-4 break-all text-sm font-medium">{selectedFile?.name}</p>
                 {isSample && (
                   <p className="mt-2 text-sm text-warning">
@@ -657,6 +662,7 @@ export const DiagnosePage: React.FC<DiagnosePageProps> = ({
         <div className="min-w-0 lg:col-span-2">
           <AnalysisResultCard
             analysisResult={prediction}
+            hasImage={Boolean(previewUrl)}
             isLoading={busy}
             isUploading={status === 'uploading'}
             issue={resultIssue}

@@ -84,31 +84,27 @@ describe('Admin workspace with real API integration', () => {
     await screen.findByRole('heading', { name: 'Tổng quan vận hành' });
     await userEvent.click(screen.getByRole('button', { name: 'Người dùng' }));
     expect(screen.getByRole('heading', { name: 'Người dùng' })).toBeVisible();
-    const logo = screen.getByRole('link', { name: /AgriAI, về trang/ });
+    const logo = screen.getByRole('link', { name: /Tomari, về trang/ });
     expect(logo).toHaveAttribute('href', '/admin');
     await userEvent.click(logo);
     expect(screen.getByRole('heading', { name: 'Tổng quan vận hành' })).toBeVisible();
-    expect(screen.queryByRole('status', { name: 'Đang kết nối AgriAI' })).toBeNull();
-    expect(screen.queryByRole('status', { name: 'Đang tải AgriAI' })).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Đang kết nối Tomari' })).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Đang tải Tomari' })).toBeNull();
     expect(localStorage.getItem('leafai_auth_session')).not.toBeNull();
     expect(requests.mock.calls.filter(([url]) => url.endsWith('/api/auth/me'))).toHaveLength(1);
   });
   it('labels illustrative charts and loads each administrative list from the API', async () => {
     const requests = setup();
     render(<AdminCrmPage />);
-    expect(
-      screen
-        .getByRole('status', { name: 'Đang tải AgriAI' })
-        .querySelectorAll('[data-reload-block]'),
-    ).toHaveLength(4);
+    expect(screen.getByRole('progressbar', { name: 'Đang tải' })).toBeVisible();
     expect(await screen.findByRole('heading', { name: 'Tổng quan vận hành' })).toBeVisible();
     expect(screen.getByRole('note')).toHaveTextContent('dữ liệu minh họa');
     expect(
       screen
-        .getByRole('link', { name: 'AgriAI, về trang tổng quan' })
+        .getByRole('link', { name: 'Tomari, về trang tổng quan' })
         .querySelector('img')
         ?.getAttribute('src'),
-    ).toContain('agriai-leaf-mark.png');
+    ).toContain('tomari-mark.png');
     expect(screen.getAllByRole('table', { name: /theo ngày/ })).toHaveLength(3);
     expect(screen.getByRole('region', { name: 'Ảnh gần đây' })).toBeVisible();
     await userEvent.click(screen.getByText('Lịch tháng', { selector: 'summary' }));

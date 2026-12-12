@@ -5,79 +5,127 @@ import { describe, expect, it, vi } from 'vitest';
 import { IntroPage } from '@/views/IntroPage';
 
 describe('IntroPage', () => {
-  it('includes the supplied grape photograph in the introductory film strip', () => {
+  it('shows only tomato photographs in the regional film strip', () => {
     render(<IntroPage plants={SUPPORTED_PLANTS} onLogin={vi.fn()} onRegister={vi.fn()} />);
     const strip = screen.getByRole('region', { name: 'Dải ảnh cây trồng' });
-    expect(
-      decodeURIComponent(
-        decodeURIComponent(
-          within(strip)
-            .getByRole('img', { name: 'Thu hoạch chùm nho tím trên giàn nho' })
-            .getAttribute('src') ?? '',
-        ),
-      ),
-    ).toContain('nho banner.jpg');
+    const photos = within(strip).getAllByRole('img');
+    expect(photos).toHaveLength(5);
+    expect(within(strip).getByRole('img', { name: /cà chua bi vàng/i })).toBeVisible();
+    expect(photos.every((photo) => photo.getAttribute('alt')?.includes('cà chua'))).toBe(true);
   });
-  it('wraps keyboard navigation from the last crop to the first and back', () => {
-    render(<IntroPage plants={SUPPORTED_PLANTS} onLogin={vi.fn()} onRegister={vi.fn()} />);
-    const strip = screen.getByRole('region', { name: 'Dải ảnh cây trồng' });
-    Object.defineProperties(strip, {
-      clientWidth: { value: 400 },
-      scrollWidth: { value: 4200 },
-      scrollTo: {
-        value: ({ left }: ScrollToOptions) => {
-          strip.scrollLeft = left ?? 0;
+  it.each([
+    { frameWidth: 100, first: 500, second: 600, last: 900 },
+    { frameWidth: 36.375, first: 182, second: 218, last: 327 },
+  ])(
+    'wraps keyboard navigation with $frameWidth px frames',
+    ({ frameWidth, first, second, last }) => {
+      render(<IntroPage plants={SUPPORTED_PLANTS} onLogin={vi.fn()} onRegister={vi.fn()} />);
+      const strip = screen.getByRole('region', { name: 'Dải ảnh cây trồng' });
+      Object.defineProperties(strip, {
+        clientWidth: { value: 400 },
+        scrollWidth: { value: 1500 },
+        scrollTo: {
+          value: ({ left }: ScrollToOptions) => {
+            strip.scrollLeft = Math.round(left ?? 0);
+          },
         },
-      },
-    });
-    strip.scrollLeft = 1400;
-    fireEvent.keyDown(strip, { key: 'ArrowRight' });
-    expect(strip.scrollLeft).toBe(1500);
-    fireEvent.keyDown(strip, { key: 'End' });
-    expect(strip.scrollLeft).toBe(2700);
-    fireEvent.keyDown(strip, { key: 'ArrowRight' });
-    expect(strip.scrollLeft).toBe(1400);
-    fireEvent.keyDown(strip, { key: 'ArrowLeft' });
-    expect(strip.scrollLeft).toBe(2700);
-    fireEvent.keyDown(strip, { key: 'Home' });
-    expect(strip.scrollLeft).toBe(1400);
-  });
+      });
+      const firstFrame = strip.firstElementChild;
+      if (!firstFrame) throw new Error('Film strip has no frames');
+      vi.spyOn(firstFrame, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, frameWidth));
+      strip.scrollLeft = first;
+      fireEvent.keyDown(strip, { key: 'ArrowRight' });
+      expect(strip.scrollLeft).toBe(second);
+      fireEvent.keyDown(strip, { key: 'End' });
+      expect(strip.scrollLeft).toBe(last);
+      fireEvent.keyDown(strip, { key: 'ArrowRight' });
+      expect(strip.scrollLeft).toBe(first);
+      fireEvent.keyDown(strip, { key: 'ArrowLeft' });
+      expect(strip.scrollLeft).toBe(last);
+      fireEvent.keyDown(strip, { key: 'Home' });
+      expect(strip.scrollLeft).toBe(first);
+    },
+  );
 
   it('lets visitors explore the crop map before signing in', async () => {
     render(<IntroPage plants={SUPPORTED_PLANTS} onLogin={vi.fn()} onRegister={vi.fn()} />);
 
-    const hero = screen.getByRole('region', { name: 'Giới thiệu AgriAI' });
+    const hero = screen.getByRole('region', { name: 'Khám phá cây trồng' });
     const map = within(hero).getByRole('region', { name: 'Bản đồ cây trồng Việt Nam' });
-    expect(within(hero).getByRole('heading', { level: 1 })).toBeVisible();
-    expect(screen.queryByRole('region', { name: 'Banner AgriAI' })).toBeNull();
+    const strip = within(hero).getByRole('region', { name: 'Dải ảnh cây trồng' });
+    const scrollTo = vi.fn();
+    Object.defineProperties(strip, {
+      clientWidth: { value: 400 },
+      scrollTo: { value: scrollTo },
+    });
+    vi.spyOn(strip.firstElementChild as HTMLElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 100),
+    );
+    expect(within(hero).getByRole('heading', { name: 'Cà chua theo vùng' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Banner Tomari' })).toBeNull();
     expect(screen.getAllByRole('region', { name: 'Bản đồ cây trồng Việt Nam' })).toHaveLength(1);
-    await userEvent.click(within(map).getByRole('button', { name: 'Xem Cà phê tại Đắk Lắk' }));
+    const lamDongPin = within(map).getByRole('button', { name: 'Xem Cà chua tại Lâm Đồng' });
+    await userEvent.click(lamDongPin);
 
-    const panel = within(hero).getByRole('region', { name: 'Đắk Lắk' });
+    const panel = within(hero).getByRole('region', { name: 'Lâm Đồng' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(panel).getByRole('heading', { name: 'Cà phê' })).toBeVisible();
-    expect(within(panel).getByRole('link', { name: 'Nguồn vùng trồng' })).toBeVisible();
+    expect(within(panel).getByText('Cà chua bi vàng')).toBeVisible();
+    expect(within(panel).getByText('Cà chua bi sô-cô-la')).toBeVisible();
+    expect(within(panel).getAllByRole('img')).toHaveLength(2);
     expect(within(panel).queryByRole('button', { name: 'Xem cây trong cẩm nang' })).toBeNull();
-    expect(within(hero).queryByRole('heading', { level: 1 })).toBeNull();
-    expect(within(hero).queryByRole('region', { name: 'Dải ảnh cây trồng' })).toBeNull();
+    expect(within(hero).getByRole('heading', { name: 'Cà chua theo vùng' })).toBeVisible();
+    expect(strip).toBeVisible();
+    expect(
+      within(strip).getByRole('button', { name: 'Xem Cà chua bi vàng tại Lâm Đồng' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ left: 550 }));
     expect(within(hero).getByRole('region', { name: 'Bản đồ cây trồng Việt Nam' })).toBe(map);
 
-    const cornPin = within(map).getByRole('button', { name: 'Xem Bắp (Ngô) tại Sơn La' });
-    await userEvent.click(cornPin);
-    expect(within(hero).getByRole('region', { name: 'Sơn La' })).toBe(panel);
-    expect(within(panel).getByRole('heading', { name: 'Bắp (Ngô)' })).toBeVisible();
-    expect(cornPin).toHaveAttribute('aria-pressed', 'true');
+    for (const [region, variety] of [
+      ['Đồng bằng sông Hồng', 'Cà chua bi đỏ'],
+      ['Quảng Bình', 'Cà chua tròn đỏ'],
+      ['An Giang', 'Cà chua bi thuôn'],
+    ]) {
+      const pin = within(map).getByRole('button', { name: `Xem Cà chua tại ${region}` });
+      await userEvent.click(pin);
+      expect(within(hero).getByRole('region', { name: region })).toBe(panel);
+      expect(within(panel).getByText(variety)).toBeVisible();
+      expect(within(panel).getAllByRole('img')).toHaveLength(1);
+      expect(pin).toHaveAttribute('aria-pressed', 'true');
+      expect(
+        within(strip).getByRole('button', { name: `Xem ${variety} tại ${region}` }),
+      ).toHaveAttribute('aria-pressed', 'true');
+    }
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ left: 750 }));
     await userEvent.click(within(panel).getByRole('button', { name: 'Đóng thông tin địa điểm' }));
-    expect(within(hero).getByRole('heading', { level: 1 })).toBeVisible();
+    expect(within(hero).getByRole('heading', { name: 'Cà chua theo vùng' })).toBeVisible();
     expect(within(hero).getByRole('region', { name: 'Dải ảnh cây trồng' })).toBeVisible();
-    expect(within(hero).queryByRole('region', { name: 'Sơn La' })).toBeNull();
-    await userEvent.click(cornPin);
+    expect(within(hero).queryByRole('region', { name: 'An Giang' })).toBeNull();
+    await userEvent.click(lamDongPin);
     await userEvent.keyboard('{Escape}');
-    expect(cornPin).toHaveFocus();
-    expect(within(hero).getByRole('heading', { level: 1 })).toBeVisible();
+    expect(lamDongPin).toHaveFocus();
+    expect(within(hero).getByRole('heading', { name: 'Cà chua theo vùng' })).toBeVisible();
   });
 
-  it('introduces AgriAI and routes each primary action correctly', async () => {
+  it('opens the matching map region from a film image and returns focus to it', async () => {
+    const user = userEvent.setup();
+    render(<IntroPage plants={SUPPORTED_PLANTS} onLogin={vi.fn()} onRegister={vi.fn()} />);
+    const strip = screen.getByRole('region', { name: 'Dải ảnh cây trồng' });
+    const frame = within(strip).getByRole('button', {
+      name: 'Xem Cà chua bi sô-cô-la tại Lâm Đồng',
+    });
+    await user.click(frame);
+    expect(screen.getByRole('region', { name: 'Lâm Đồng' })).toBeVisible();
+    expect(frame).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Xem Cà chua tại Lâm Đồng' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.keyboard('{Escape}');
+    expect(frame).toHaveFocus();
+  });
+
+  it('introduces Tomari and routes each primary action correctly', async () => {
     // Arrange
     const onLogin = vi.fn();
     const onRegister = vi.fn();
@@ -85,12 +133,12 @@ describe('IntroPage', () => {
 
     // Assert
     expect(screen.getByRole('heading', { name: /Nhìn kỹ chiếc lá/i })).toBeInTheDocument();
-    const logoSource = screen.getByRole('img', { name: 'Logo AgriAI' }).getAttribute('src');
+    const logoSource = screen.getByRole('img', { name: 'Logo Tomari' }).getAttribute('src');
     expect(logoSource).not.toBeNull();
     expect(new URL(logoSource ?? '', 'http://localhost').searchParams.get('url')).toBe(
-      '/images/agriai-leaf-mark.png',
+      '/images/tomari-mark.png',
     );
-    expect(screen.getAllByText('ConvNeXt-Tiny').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('DINOv2-Base KD').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('article')).toHaveLength(3);
 
     // Act
@@ -107,7 +155,7 @@ describe('IntroPage', () => {
     const onRegister = vi.fn();
     const onLogin = vi.fn();
     render(<IntroPage plants={SUPPORTED_PLANTS} onLogin={onLogin} onRegister={onRegister} />);
-    const banner = screen.getByRole('region', { name: 'Bắt đầu với AgriAI' });
+    const banner = screen.getByRole('region', { name: 'Bắt đầu với Tomari' });
     await userEvent.click(within(banner).getByRole('button', { name: 'Tạo tài khoản' }));
     expect(onRegister).toHaveBeenCalledOnce();
     expect(onLogin).not.toHaveBeenCalled();

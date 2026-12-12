@@ -85,9 +85,9 @@ Chromium chạy từng test Playwright Test (TypeScript, `frontend/tests/e2e/*.s
 
 | Mã | Ưu tiên | Tiền điều kiện | Bước kiểm | Assertion trong mã |
 |---|---|---|---|---|
-| `E2E-SYS-01` | **P1** | Trình duyệt mở /diagnose trên cả desktop (1280px) và mobile (375px) | 1. Trên desktop 1280px, bấm liên kết "Cây trồng" trên thanh điều hướng chính và kiểm tra URL /plants.<br>2. Trên mobile 375px, kiểm tra chiều cao nút "Mở menu", mở drawer và bấm "Về dự án" để kiểm tra URL /about. | [`test_responsive_navigation_desktop_bar_and_mobile_drawer_with_touch_targets`](../../../frontend/tests/e2e/home-system.spec.ts) |
+| `E2E-SYS-01` | **P1** | Trình duyệt mở /diagnose trên cả desktop (1280px) và mobile (375px) | 1. Trên desktop, chọn "Cây trồng" và kiểm tra URL /plants.<br>2. Trên mobile, kiểm tra nút "Mở menu", mở drawer, xác nhận mục "Về dự án" đã được gỡ và chọn "Cây trồng" để mở /plants. | [`test_responsive_navigation_desktop_bar_and_mobile_drawer_with_touch_targets`](../../../frontend/tests/e2e/home-system.spec.ts) |
 | `E2E-SYS-02` | **P2** | Trình duyệt truy cập một đường dẫn không tồn tại (/duong-dan-khong-ton-tai) | 1. Điều hướng tới /duong-dan-khong-ton-tai và kiểm tra HTTP status 404.<br>2. Kiểm tra tiêu đề "Không tìm thấy trang" và thẻ meta[name=robots] có content='noindex'.<br>3. Bấm liên kết "Về trang chủ" và xác nhận quay về /. | [`test_not_found_404_page_has_noindex_and_recovery_actions`](../../../frontend/tests/e2e/home-system.spec.ts) |
-| `E2E-SYS-04` | **P2** | Trình duyệt truy cập route công khai /about | 1. Mở /about và kiểm tra HTTP 200 cùng các tiêu đề nội dung chính.<br>2. Reload trang /about và xác nhận nội dung vẫn hiển thị bình thường.<br>3. Bấm nút "Kiểm tra lá" trong main và xác nhận chuyển sang /diagnose. | [`test_about_page_loads_survives_reload_and_navigates_to_diagnose`](../../../frontend/tests/e2e/home-system.spec.ts) |
+| `E2E-SYS-04` | **P2** | Khách truy cập đường dẫn /about đã lưu | 1. Mở /about và xác nhận URL chuyển sang /#how-it-works.<br>2. Kiểm tra video hướng dẫn có phụ đề tiếng Việt.<br>3. Tải lại và xác nhận video vẫn hiển thị. | [`test_legacy_about_redirects_to_landing_diagnosis_guide`](../../../frontend/tests/e2e/home-system.spec.ts) |
 
 ## Chạy và đọc báo cáo
 

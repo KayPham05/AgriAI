@@ -103,7 +103,10 @@ export function PublicCatalogCard({
   const href = `${publicPath(kind)}/${record.id}`;
 
   return (
-    <Card className="h-full min-w-0 gap-5 rounded-card border border-border bg-surface pt-0 ring-0">
+    <Card
+      data-catalog-lift=""
+      className="h-full min-w-0 gap-5 rounded-card border border-border bg-surface pt-0 ring-0"
+    >
       {showImage ? (
         <Image
           src={image.src}
@@ -150,7 +153,9 @@ export function PublicCatalogCard({
       </CardContent>
       <CardFooter className="px-5 py-4">
         <Button asChild variant="link" className="min-h-11 px-0">
-          <Link href={href}>Xem chi tiết</Link>
+          <Link data-card-target="" href={href}>
+            Xem chi tiết
+          </Link>
         </Button>
       </CardFooter>
     </Card>

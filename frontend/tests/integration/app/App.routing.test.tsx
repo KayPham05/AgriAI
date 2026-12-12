@@ -155,17 +155,13 @@ describe('URL-driven app navigation', () => {
     expect(screen.queryByRole('link', { name: 'Hồ sơ nông nghiệp' })).not.toBeInTheDocument();
   });
 
-  it('retains the public about route for a guest instead of redirecting to the introduction', async () => {
+  it('omits the retired project page from public navigation and the footer', async () => {
     vi.mocked(restoreAuthSession).mockResolvedValue(null);
-    window.history.replaceState({}, '', '/about');
+    window.history.replaceState({}, '', '/diagnose');
     render(<App />);
     await act(async () => {});
-    expect(window.location.pathname).toBe('/about');
-    expect(
-      within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getByRole('link', {
-        name: 'Về dự án',
-      }),
-    ).toHaveAttribute('aria-current', 'page');
+    expect(window.location.pathname).toBe('/diagnose');
+    expect(screen.queryByRole('link', { name: 'Về dự án' })).not.toBeInTheDocument();
     expect(getPredictionHistory).not.toHaveBeenCalled();
   });
 
