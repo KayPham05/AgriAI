@@ -32,7 +32,7 @@ test('test_register_account_submits_payload_and_enters_home', {
   await bannerButton(page, 'Tạo tài khoản').click();
   const dialog = page.getByRole('dialog');
   await expect(
-    dialog.getByRole('heading', { name: 'Tạo tài khoản AgriAI', exact: true }),
+    dialog.getByRole('heading', { name: 'Tạo tài khoản Tomari', exact: true }),
   ).toBeVisible();
 
   await dialog.getByLabel('Họ và tên', { exact: true }).fill('Nguyễn Văn Đăng Ký');

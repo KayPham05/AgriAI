@@ -170,3 +170,9 @@
 - **Changed:** Pushed `AGRI-201-refactor-web` and opened draft PR #122 against `main`. Requested frontend and backend review.
 - **Verified:** The ordinary backend integration suite finished with 107 tests passing. All 726 backend tests passed across the unit, API and integration suites.
 - **Remaining:** GitHub CI and reviewer approvals are pending. Real checkpoint and R2 suites were not run locally.
+
+### [2026-12-12 16:16 +07:00] Align CI checks with the Tomari interface
+
+- **Changed:** Updated nine Playwright cases for the current labels, history scores and diagnosis disclosure flow. The Compose check now validates the Tomari HTML title. Updated the matching testcase metadata.
+- **Verified:** Local Playwright passed 40 of 40 cases. Lint, typecheck, 22 registry contracts and the dry run passed. The Tomari title check passed against the failed run's HTML artifact and the local Docker frontend, and the local API proxy returned Healthy.
+- **Remaining:** Recheck GitHub Actions after pushing. The failures on `85bb8f3` were recorded in [CI run 48955098998](https://github.com/KayPham05/AgriAI/actions/runs/48955098998) and [Testcase workflow run 48955099067](https://github.com/KayPham05/AgriAI/actions/runs/48955099067).

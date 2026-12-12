@@ -11,12 +11,11 @@ test('test_home_hero_cta_buttons_navigate_to_diagnose_and_diseases', {
   await stub.mount(page);
 
   await page.goto('/home', { waitUntil: 'networkidle' });
-  let hero = page.getByRole('region', { name: 'Khám phá AgriAI', exact: true });
-  await hero.getByRole('button', { name: 'Kiểm tra lá', exact: true }).click();
+  const hero = page.getByRole('region', { name: 'Khám phá Tomari', exact: true });
+  await hero.getByRole('button', { name: 'Chụp ảnh chẩn đoán', exact: true }).click();
   await expect(page).toHaveURL(/\/diagnose$/);
 
   await page.goto('/home', { waitUntil: 'networkidle' });
-  hero = page.getByRole('region', { name: 'Khám phá AgriAI', exact: true });
   await hero.getByRole('button', { name: 'Tra cứu bệnh', exact: true }).click();
   await expect(page).toHaveURL(/\/diseases$/);
 });
@@ -68,7 +67,7 @@ test('test_home_responsive_viewports_have_no_horizontal_overflow', {
     await stub.mount(page);
     await page.goto('/home', { waitUntil: 'networkidle' });
     await expect(
-      page.getByRole('heading', { name: 'Hiểu từng chiếc lá Giữ trọn mùa xanh' }),
+      page.getByRole('heading', { name: 'Kiểm tra lá cây từ ảnh', exact: true }),
     ).toBeAttached();
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(width);
@@ -85,7 +84,7 @@ test('test_home_renders_cleanly_under_reduced_motion', { tag: ['@E2E-HOME-04', '
   await stub.mount(page);
 
   await page.goto('/home', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('region', { name: 'Khám phá AgriAI', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Khám phá Tomari', exact: true })).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Trước khi chụp ảnh: 3 lưu ý vàng', exact: true }),
   ).toBeVisible();
