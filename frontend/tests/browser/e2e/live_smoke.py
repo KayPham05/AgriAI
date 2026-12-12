@@ -111,7 +111,7 @@ def run(base_url: str = DEFAULT_BASE_URL) -> None:
             page.get_by_role("button", name="Phân tích ngay", exact=True).click()
             result = page.get_by_role("region", name="Kết quả phân tích")
             expect(result).to_be_visible(timeout=60_000)
-            expect(result.get_by_text("Độ tin cậy", exact=True)).to_be_visible()
+            expect(result.get_by_text("Độ tin cậy mô hình", exact=True)).to_be_visible()
             expect(page.get_by_role("button", name="Lưu kết quả vào tài khoản", exact=True)).to_be_visible()
 
             assert len(prediction_requests) == 1
