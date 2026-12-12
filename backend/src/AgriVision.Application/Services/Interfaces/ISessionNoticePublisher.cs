@@ -13,5 +13,7 @@ public record SessionNotice(string Code, string Message)
 public interface ISessionNoticePublisher
 {
     // Called only after revocation commits. Notification failure must not undo revocation.
+    Task PublishNotificationsChangedAsync(Guid userId);
+
     Task PublishAsync(IReadOnlyCollection<Guid> sessionIds, SessionNotice notice);
 }
