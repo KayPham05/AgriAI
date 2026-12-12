@@ -1,11 +1,20 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { useState } from 'react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { DiagnoseRoute } from '@/features/diagnosis/DiagnoseRoute';
+import { HistoryRoute } from '@/features/history/HistoryRoute';
 import { AppProvider } from '@/providers/AppProvider';
 import { useHistory, useAgriculturalProfiles } from '@/providers/AppContexts';
 import { restoreAuthSession } from '@/services/authApi';
 import { getPlants, getDiseases } from '@/services/catalogApi';
 import { getAgriculturalProfiles } from '@/services/agriculturalProfileApi';
-import { deletePrediction, getPredictionHistory } from '@/services/predictionApi';
+import {
+  assignPredictionProfile,
+  createPrediction,
+  deletePrediction,
+  getPredictionHistory,
+} from '@/services/predictionApi';
 import { successfulPrediction } from '../../helpers/prediction';
 
 vi.mock('next/navigation', () => ({
@@ -18,10 +27,26 @@ vi.mock('@/services/catalogApi', () => ({
   getDiseases: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('@/services/agriculturalProfileApi', () => ({ getAgriculturalProfiles: vi.fn() }));
-vi.mock('@/services/predictionApi', () => ({
+vi.mock('@/services/predictionApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/predictionApi')>()),
+  assignPredictionProfile: vi.fn(),
+  createPrediction: vi.fn(),
   deletePrediction: vi.fn(),
   getPredictionHistory: vi.fn(),
 }));
+const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: vi.fn(),
+  });
+});
+afterAll(() => {
+  if (scrollDescriptor)
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrollDescriptor);
+  else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+});
+
 function Probe() {
   const { history, deleteHistoryItem } = useHistory();
   const { profiles, error } = useAgriculturalProfiles();
@@ -138,4 +163,66 @@ it('removes deleted history even if refreshing profile counts fails', async () =
   fireEvent.click(screen.getByText('Delete result'));
   await waitFor(() => expect(screen.getByText('History 0')).toBeVisible());
   await screen.findByText('Profile refresh failed');
+});
+
+function DiagnosisToHistory() {
+  const [showHistory, setShowHistory] = useState(false);
+  return showHistory ? (
+    <HistoryRoute />
+  ) : (
+    <>
+      <DiagnoseRoute />
+      <button type="button" onClick={() => setShowHistory(true)}>
+        Mở lịch sử
+      </button>
+    </>
+  );
+}
+
+it('includes a newly assigned result in the history filter without fetching history again', async () => {
+  vi.mocked(getPredictionHistory).mockResolvedValue([
+    { ...successfulPrediction.diagnosis, id: 'older-result', prediction: 'Kết quả cũ' },
+  ]);
+  vi.mocked(createPrediction).mockResolvedValue(successfulPrediction);
+  vi.mocked(assignPredictionProfile).mockResolvedValue(undefined);
+  vi.stubGlobal(
+    'Image',
+    class {
+      onload: (() => void) | null = null;
+      naturalWidth = 1200;
+      naturalHeight = 800;
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    },
+  );
+  render(
+    <AppProvider>
+      <DiagnosisToHistory />
+    </AppProvider>,
+  );
+  await waitFor(() => expect(getPredictionHistory).toHaveBeenCalledOnce());
+  await userEvent.upload(
+    screen.getByLabelText(/Chọn ảnh lá cây/i),
+    new File(['leaf'], 'leaf.jpg', { type: 'image/jpeg' }),
+  );
+  await screen.findByRole('img', { name: 'Ảnh xem trước: leaf.jpg' });
+  await userEvent.click(screen.getByRole('button', { name: 'Phân tích ngay' }));
+  const saveDialog = await screen.findByRole('dialog', {
+    name: 'Bạn có muốn lưu kết quả vào hồ sơ nông nghiệp không?',
+  });
+  fireEvent.keyDown(within(saveDialog).getByRole('combobox'), { key: 'ArrowDown' });
+  fireEvent.keyDown(await screen.findByRole('option', { name: 'Garden' }), { key: 'Enter' });
+  await userEvent.click(within(saveDialog).getByRole('button', { name: 'Lưu vào hồ sơ' }));
+  expect(assignPredictionProfile).toHaveBeenCalledWith(successfulPrediction.dto.id, 'one', 'owner');
+  await userEvent.click(screen.getByRole('button', { name: 'Mở lịch sử' }));
+  expect(screen.getAllByRole('article')).toHaveLength(2);
+  await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc hồ sơ' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Garden' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+  expect(screen.getByRole('article')).toHaveAttribute(
+    'data-prediction-id',
+    successfulPrediction.diagnosis.id,
+  );
+  expect(getPredictionHistory).toHaveBeenCalledOnce();
 });

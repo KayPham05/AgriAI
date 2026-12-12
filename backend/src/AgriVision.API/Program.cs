@@ -102,6 +102,16 @@ builder.Services.AddAuthentication(options =>
     };
     options.Events = new JwtBearerEvents
     {
+        OnMessageReceived = context =>
+        {
+            if (context.HttpContext.WebSockets.IsWebSocketRequest &&
+                context.Request.Path == "/api/session-events")
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token)) context.Token = token;
+            }
+            return Task.CompletedTask;
+        },
         OnTokenValidated = async context =>
         {
             var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
@@ -258,11 +268,10 @@ app.UseRequestTimeouts();
 app.MapGet("/", () => Results.Redirect("/swagger"));
 
 app.MapControllers();
-// Held HTTP requests deliver notices immediately through the existing Next.js /api proxy.
-// Bearer tokens remain in headers; no query-string token handling is required.
+// Keep long polling for proxies that cannot upgrade to WebSockets.
 app.MapHub<SessionEventsHub>("/api/session-events", options =>
 {
-    options.Transports = HttpTransportType.LongPolling;
+    options.Transports = HttpTransportType.WebSockets | HttpTransportType.LongPolling;
     options.LongPolling.PollTimeout = TimeSpan.FromSeconds(20);
     options.CloseOnAuthenticationExpiration = true;
 });

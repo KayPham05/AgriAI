@@ -418,7 +418,7 @@ describe('DiagnosePage prediction flow', () => {
     expect(screen.queryByText('ĐANG THỰC HIỆN')).toBeNull();
     expect(screen.getByText('ĐÃ HOÀN TẤT')).toBeVisible();
     expect(screen.getAllByLabelText('Đã hoàn thành')).toHaveLength(3);
-    expect(screen.getByText('Cà chua')).toBeInTheDocument();
+    expect(screen.getByText('Bệnh dự đoán · Cà chua')).toBeVisible();
     expect(screen.getAllByText('94.0%')).toHaveLength(2);
     expect(
       screen

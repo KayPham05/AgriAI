@@ -48,7 +48,7 @@ export function DiseasesPage({
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-12">
-      <h1 className="sr-only">Cẩm Nang Bệnh Hại Cây</h1>
+      <h1 className="mb-6 text-4xl font-semibold tracking-tight">Cẩm Nang Bệnh Hại Cây</h1>
       <div className="mb-7 grid items-end gap-5 xl:grid-cols-3 xl:gap-8">
         <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end xl:col-span-2">
           <SearchField
@@ -109,7 +109,11 @@ export function DiseasesPage({
         ) : (
           <div className="grid gap-x-6 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
             {pagination.visibleItems.map((item) => (
-              <article key={item.id} className="flex min-w-0 flex-col">
+              <article
+                key={item.id}
+                data-catalog-lift=""
+                className="flex min-w-0 flex-col rounded-media"
+              >
                 <Button
                   variant="ghost"
                   onClick={() => onSelectDisease(item)}
@@ -132,7 +136,12 @@ export function DiseasesPage({
                     {item.overview}
                   </p>
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4 pt-5">
-                    <Button variant="link" className="px-0" onClick={() => onSelectDisease(item)}>
+                    <Button
+                      data-card-target=""
+                      variant="link"
+                      className="px-0"
+                      onClick={() => onSelectDisease(item)}
+                    >
                       Chi tiết <ArrowRight />
                     </Button>
                     <Button variant="outline" onClick={() => onDiagnoseDiseasePlant(item.plant)}>

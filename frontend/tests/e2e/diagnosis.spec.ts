@@ -75,6 +75,10 @@ test('test_high_confidence_disease_shows_details_top3_and_treatment', {
     buffer: pngBytes(240, 240),
   });
   await page.getByRole('button', { name: 'Phân tích ngay', exact: true }).click();
+  const saveDialog = page.getByRole('dialog', {
+    name: 'Bạn có muốn lưu kết quả vào hồ sơ nông nghiệp không?',
+  });
+  await saveDialog.getByRole('button', { name: 'Bỏ qua', exact: true }).click();
 
   const panel = page.getByRole('region', { name: 'Kết quả phân tích' });
   await expect(panel.getByRole('heading', { name: 'Bệnh cháy lá sớm', exact: true })).toBeVisible();
@@ -85,9 +89,12 @@ test('test_high_confidence_disease_shows_details_top3_and_treatment', {
   await expect(
     panel.getByText('Đốm nâu có vòng đồng tâm trên lá già.', { exact: true }),
   ).toBeVisible();
-  await expect(
-    panel.getByText('Loại bỏ lá bệnh và phun thuốc theo khuyến cáo.', { exact: true }),
-  ).toBeVisible();
+  const treatment = panel.getByText('Loại bỏ lá bệnh và phun thuốc theo khuyến cáo.', {
+    exact: true,
+  });
+  await expect(treatment).toBeHidden();
+  await panel.getByText('Khuyến nghị xử lý', { exact: true }).click();
+  await expect(treatment).toBeVisible();
 });
 
 test('test_healthy_leaf_shows_care_fallback_without_medication', {

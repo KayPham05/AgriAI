@@ -163,7 +163,10 @@ function AdminWorkspace({ session }: { session: AuthSession }) {
     );
   }
   return (
-    <div className="admin-dashboard h-dvh overflow-hidden bg-surface-muted p-0 text-foreground sm:p-4 lg:p-6">
+    <div
+      data-tomari=""
+      className="admin-dashboard h-dvh overflow-hidden bg-surface-muted p-0 text-foreground sm:p-4 lg:p-6"
+    >
       {logoutError && <p role="alert">{logoutError}</p>}
       <a className="skip-link" href="#admin-main">
         Đến nội dung quản trị
@@ -183,7 +186,7 @@ function AdminWorkspace({ session }: { session: AuthSession }) {
             <div className="admin-rail-content flex h-full min-h-0 flex-col overflow-y-auto">
               <Link
                 href="/admin"
-                aria-label="AgriAI, về trang tổng quan"
+                aria-label="Tomari, về trang tổng quan"
                 onClick={(event) => {
                   if (
                     event.button !== 0 ||
@@ -199,14 +202,14 @@ function AdminWorkspace({ session }: { session: AuthSession }) {
                 className="mb-10 flex min-h-11 items-center gap-3"
               >
                 <Image
-                  src="/images/agriai-leaf-mark.png"
+                  src="/images/tomari-mark.png"
                   alt=""
                   width={40}
                   height={40}
                   className="size-10 shrink-0 object-contain"
                 />
                 <span className="admin-rail-label text-sm font-bold" hidden={!railOpen}>
-                  AgriAI
+                  Tomari
                 </span>
               </Link>
               <CrmNavigation view={view} onChange={navigate} compact expanded={railOpen} />
@@ -260,7 +263,7 @@ function AdminWorkspace({ session }: { session: AuthSession }) {
               <div>
                 <p className="text-sm font-semibold">Không gian quản trị</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  AgriAI · Xin chào, {session.user.fullName}
+                  Tomari · Xin chào, {session.user.fullName}
                 </p>
               </div>
             </div>
@@ -320,8 +323,8 @@ function AdminWorkspace({ session }: { session: AuthSession }) {
             </AdminMotion>
             {view !== 'overview' && (
               <footer className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
-                <p>AgriAI Quản trị</p>
-                <p>Nguồn dữ liệu: API AgriAI</p>
+                <p>Tomari Quản trị</p>
+                <p>Nguồn dữ liệu: API Tomari</p>
               </footer>
             )}
           </main>
@@ -330,7 +333,7 @@ function AdminWorkspace({ session }: { session: AuthSession }) {
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" className="px-5">
           <SheetHeader>
-            <SheetTitle>AgriAI Quản trị</SheetTitle>
+            <SheetTitle>Tomari Quản trị</SheetTitle>
             <SheetDescription>Điều hướng không gian quản trị.</SheetDescription>
           </SheetHeader>
           <CrmNavigation view={view} onChange={navigate} />

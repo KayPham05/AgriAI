@@ -22,6 +22,7 @@ interface NavbarProps {
   currentTab: NavigationTab;
   unreadNotificationsCount: number;
   onOpenNotifications: () => void;
+  notificationShortcut?: React.ReactNode;
   userProfile: UserProfile;
   isAuthenticated: boolean;
   onOpenLogin: () => void;
@@ -34,7 +35,6 @@ const navItems: Array<{ id: NavigationTab; label: string }> = [
   { id: 'diseases', label: 'Bệnh thường gặp' },
   { id: 'history', label: 'Mẫu đã lưu' },
   { id: 'agricultural-profiles', label: 'Hồ sơ nông nghiệp' },
-  { id: 'about', label: 'Về dự án' },
 ];
 const publicNavItems: typeof navItems = [
   { id: 'home', label: 'Trang chủ' },
@@ -43,13 +43,13 @@ const publicNavItems: typeof navItems = [
   { id: 'diseases', label: 'Bệnh thường gặp' },
   { id: 'knowledge', label: 'Trích xuất' },
   { id: 'medicines', label: 'Thuốc' },
-  { id: 'about', label: 'Về dự án' },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentTab,
   unreadNotificationsCount,
   onOpenNotifications,
+  notificationShortcut,
   userProfile,
   isAuthenticated,
   onOpenLogin,
@@ -69,13 +69,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="sticky top-0 z-40 px-5 py-3 sm:px-8 lg:px-12">
       <div className="navigation-bar mx-auto flex h-18 max-w-7xl items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 sm:px-5">
         <Button asChild variant="ghost" className="h-auto gap-3 px-0 hover:bg-transparent">
-          <Link href={destination('home')} aria-label="AgriAI, về trang chủ">
+          <Link href={destination('home')} aria-label="Tomari, về trang chủ">
             <span className="grid h-11 w-8 shrink-0 place-items-center">
               <Image
-                src="/images/agriai-leaf-mark.png"
+                src="/images/tomari-mark.png"
                 width={44}
                 height={44}
-                alt="Logo AgriAI"
+                alt="Logo Tomari"
                 className="size-full object-contain"
                 onError={(event) => {
                   event.currentTarget.hidden = true;
@@ -86,10 +86,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             </span>
             <span className="text-left">
               <strong className="block text-lg font-extrabold leading-none text-foreground">
-                AgriAI
+                Tomari
               </strong>
               <span className="mt-1 hidden text-xs font-medium text-muted-foreground sm:block">
-                Vì cây trồng Việt
+                Nhật ký vườn cà chua
               </span>
             </span>
           </Link>
@@ -110,30 +110,31 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         <div className="flex items-center gap-2">
-          {isAuthenticated && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onOpenNotifications}
-              aria-label={
-                unreadNotificationsCount > 0
-                  ? `Thông báo, ${unreadNotificationsCount} chưa đọc`
-                  : 'Thông báo'
-              }
-              className="relative hidden sm:inline-flex"
-            >
-              <Bell aria-hidden="true" />
-              {unreadNotificationsCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-0 top-0 grid min-h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
-                >
-                  {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
-                </span>
-              )}
-            </Button>
-          )}
+          {isAuthenticated &&
+            (notificationShortcut ?? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={onOpenNotifications}
+                aria-label={
+                  unreadNotificationsCount > 0
+                    ? `Thông báo, ${unreadNotificationsCount} chưa đọc`
+                    : 'Thông báo'
+                }
+                className="relative hidden sm:inline-flex"
+              >
+                <Bell aria-hidden="true" />
+                {unreadNotificationsCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0 top-0 grid min-h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
+                  >
+                    {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                  </span>
+                )}
+              </Button>
+            ))}
           {isAuthenticated ? (
             <Button asChild variant="secondary" size="icon">
               <Link href="/profile" aria-label={`Mở hồ sơ của ${userProfile.name}`}>
@@ -171,7 +172,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </SheetTrigger>
             <SheetContent side="right" className="w-[min(88vw,22rem)] bg-surface p-5">
               <SheetHeader className="text-left">
-                <SheetTitle>Điều hướng AgriAI</SheetTitle>
+                <SheetTitle>Điều hướng Tomari</SheetTitle>
                 <SheetDescription>Chọn khu vực bạn muốn mở.</SheetDescription>
               </SheetHeader>
               <nav className="mt-6 grid gap-2" aria-label="Điều hướng trên điện thoại">
@@ -197,7 +198,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onOpenNotifications();
                     }}
                   >
-                    Thông báo{unreadNotificationsCount > 0 ? ` (${unreadNotificationsCount})` : ''}
+                    Quản lý thông báo
+                    {unreadNotificationsCount > 0 ? ` (${unreadNotificationsCount})` : ''}
                   </Button>
                 )}
                 {!isAuthenticated && (

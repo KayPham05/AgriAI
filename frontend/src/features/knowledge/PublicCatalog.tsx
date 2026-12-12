@@ -132,12 +132,21 @@ function PlantDetailContent({
           {conditions.map((condition) => (
             <article
               key={condition.id}
+              data-catalog-lift=""
               className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface"
             >
               <ReferenceImage src={condition.imageUrl} alt={condition.name} />
               <div className="flex flex-1 flex-col p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-lg font-bold leading-7">{condition.name}</h3>
+                  <h3 className="text-lg font-bold leading-7">
+                    <Link
+                      data-card-target=""
+                      href={`/diseases/${condition.id}`}
+                      className="rounded-sm hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      {condition.name}
+                    </Link>
+                  </h3>
                   {condition.isHealthy && (
                     <ShieldCheck
                       className="mt-1 size-5 shrink-0 text-primary"
@@ -276,7 +285,7 @@ function CatalogContent({
       <Button asChild variant="outline" className="self-start">
         <Link href={publicPath(kind)}>Về danh sách</Link>
       </Button>
-      <header className="flex flex-col gap-2">
+      <header className="flex flex-col gap-2 rounded-media bg-surface p-6 sm:p-8">
         <h1 className="break-words text-3xl font-bold text-foreground">{recordName(record)}</h1>
         {record.updatedAt && (
           <p className="text-sm text-muted-foreground">
@@ -476,9 +485,9 @@ export function PublicCatalog({ kind, id }: { kind: CatalogKind; id?: string }) 
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 py-8 sm:px-8 lg:px-12">
       {!id && (
         <>
-          <header className="flex flex-col gap-2">
+          <header className="flex flex-col gap-2 rounded-media bg-surface p-6 sm:p-8">
             <h1 className="text-3xl font-bold">{catalogLabels[kind]}</h1>
-            <p className="text-muted-foreground">Tra cứu thông tin công khai từ danh mục AgriAI.</p>
+            <p className="text-muted-foreground">Tra cứu thông tin công khai từ danh mục Tomari.</p>
           </header>
           <SearchField
             id="public-catalog-search"
@@ -541,6 +550,7 @@ export function PublicCatalog({ kind, id }: { kind: CatalogKind; id?: string }) 
               ) : (
                 <li
                   key={item.id}
+                  data-catalog-lift=""
                   className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-5"
                 >
                   <h2 className="break-words text-xl font-semibold">
@@ -558,6 +568,7 @@ export function PublicCatalog({ kind, id }: { kind: CatalogKind; id?: string }) 
                       'Xem thông tin chi tiết trong danh mục.'}
                   </p>
                   <Link
+                    data-card-target=""
                     className="mt-auto self-start font-semibold text-primary underline underline-offset-4"
                     href={`${publicPath(kind)}/${item.id}`}
                   >

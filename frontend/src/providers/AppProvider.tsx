@@ -50,8 +50,7 @@ const AUTH_NOTICE_DURATION_MS = 4000;
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const publicPage =
-    isPublicCatalogPath(pathname) || pathname === '/about' || pathname === '/diagnose';
+  const publicPage = isPublicCatalogPath(pathname) || pathname === '/diagnose';
   const router = useRouter();
   const [sessionIssue, setSessionIssue] = useState<SessionIssue | null>(getSessionIssue);
   useEffect(() => {
@@ -85,7 +84,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const diagnosisToken =
     pathname === '/diagnose' ? (authSession ?? loginPendingSession)?.token : undefined;
-  useSessionEvents(authSession?.token ?? loginPendingSession?.token, Boolean(sessionIssue));
   const activeSessionRef = useRef(authSession);
   activeSessionRef.current = authSession;
   const profileRefreshRef = useRef(0);
@@ -277,7 +275,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const userNotifications = useUserNotifications(authSession?.token, isNotificationsOpen);
-  const { notifications } = userNotifications;
+  const quickNotifications = useUserNotifications(authSession?.token, !sessionIssue, true);
+  const { refresh: refreshInbox, setPage: setNotificationPage } = userNotifications;
+  const { refresh: refreshQuick } = quickNotifications;
+  const refreshNotifications = useCallback(() => {
+    refreshInbox();
+    refreshQuick();
+  }, [refreshInbox, refreshQuick]);
+  useSessionEvents(
+    authSession?.token ?? loginPendingSession?.token,
+    Boolean(sessionIssue),
+    refreshNotifications,
+  );
   const [isHistoryDetailOpen, setIsHistoryDetailOpen] = useState(false);
   const [historyDetailResult, setHistoryDetailResult] = useState<DiagnosisResult | null>(null);
 
@@ -442,15 +451,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ),
     );
   }, []);
-  const recordProfilePrediction = useCallback((profileId: string) => {
-    setAgriculturalProfiles((current) =>
-      current.map((profile) =>
-        profile.id === profileId
-          ? { ...profile, predictionCount: profile.predictionCount + 1 }
-          : profile,
-      ),
-    );
-  }, []);
+  const recordProfilePrediction = useCallback(
+    (profileId: string, predictionId: string) => {
+      if (!authSession || activeSessionRef.current?.token !== authSession.token) return;
+      setHistory((current) =>
+        current.map((item) =>
+          item.id === predictionId ? { ...item, agriculturalProfileId: profileId } : item,
+        ),
+      );
+      setAgriculturalProfiles((current) =>
+        current.map((profile) =>
+          profile.id === profileId
+            ? { ...profile, predictionCount: profile.predictionCount + 1 }
+            : profile,
+        ),
+      );
+    },
+    [authSession],
+  );
   const createProfile = useCallback(
     async (input: AgriculturalProfileInput) => {
       const session = authSession ?? loginPendingSession;
@@ -510,7 +528,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [authSession],
   );
-  const openNotifications = useCallback(() => setIsNotificationsOpen(true), []);
+  const openNotifications = useCallback(() => {
+    setNotificationPage(1);
+    setIsNotificationsOpen(true);
+  }, [setNotificationPage]);
   const catalog = useMemo(() => ({ plants, diseases }), [plants, diseases]);
   const auth = useMemo(
     () => ({
@@ -544,10 +565,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }),
     [history, addPrediction, handleDeleteHistoryItem, handleViewHistoryItem],
   );
-  const feedback = useMemo(
-    () => ({ notifications, openNotifications }),
-    [notifications, openNotifications],
-  );
+  const feedback = {
+    notifications: quickNotifications.notifications,
+    unreadCount: quickNotifications.totalCount,
+    notificationsLoading: quickNotifications.loading,
+    notificationsError: quickNotifications.error,
+    retryNotifications: refreshQuick,
+    markNotificationRead: (id: string) => quickNotifications.update(false, [id]),
+    openNotifications,
+  };
   const agriculturalProfileState = useMemo(
     () => ({
       profiles: agriculturalProfiles,
@@ -644,9 +670,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
               <NotificationsModal
                 isOpen={isNotificationsOpen}
                 onClose={() => setIsNotificationsOpen(false)}
-                notifications={notifications}
-                onMarkAllRead={userNotifications.markAllRead}
-                onClearAll={userNotifications.clearAll}
+                notifications={userNotifications.notifications}
+                onUpdate={async (dismiss, ids) => {
+                  const result = await userNotifications.update(dismiss, ids);
+                  refreshQuick();
+                  return result;
+                }}
                 loading={userNotifications.loading}
                 busy={userNotifications.busy}
                 error={userNotifications.error}

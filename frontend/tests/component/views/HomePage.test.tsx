@@ -7,12 +7,11 @@ import { SUPPORTED_PLANTS } from '@/data/plantData';
 describe('HomePage', () => {
   it('shows the centered landing hero and keeps the original Home guidance', () => {
     render(<HomePage plants={SUPPORTED_PLANTS} onNavigate={vi.fn()} onSelectPlant={vi.fn()} />);
-    expect(
-      screen.getByRole('heading', { name: 'Hiểu từng chiếc lá Giữ trọn mùa xanh' }),
-    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Kiểm tra lá cây từ ảnh' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Chụp lá rõ nét' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Trước khi chụp ảnh: 3 lưu ý vàng' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Tìm hiểu cây bạn đang trồng' })).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Khám phá AgriAI' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Khám phá Tomari' })).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Ảnh cây trồng tương tác' })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Chọn tính năng' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Rõ ràng từ thao tác đầu tiên.' })).toBeNull();
@@ -21,10 +20,8 @@ describe('HomePage', () => {
   it('keeps the primary tasks reachable', async () => {
     const onNavigate = vi.fn();
     render(<HomePage plants={SUPPORTED_PLANTS} onNavigate={onNavigate} onSelectPlant={vi.fn()} />);
-    expect(
-      screen.getByRole('heading', { name: 'Hiểu từng chiếc lá Giữ trọn mùa xanh' }),
-    ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Kiểm tra lá' }));
+    expect(screen.getByRole('heading', { name: 'Kiểm tra lá cây từ ảnh' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Chụp ảnh chẩn đoán' }));
     await userEvent.click(screen.getByRole('button', { name: 'Tra cứu bệnh' }));
     expect(onNavigate.mock.calls).toEqual([['diagnose'], ['diseases']]);
   });

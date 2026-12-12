@@ -27,7 +27,7 @@ interface HistoryState {
 }
 interface AgriculturalProfileState {
   removePrediction?: (profileId: string) => void;
-  recordPrediction?: (profileId: string) => void;
+  recordPrediction?: (profileId: string, predictionId: string) => void;
   profiles: AgriculturalProfile[];
   isLoading: boolean;
   error: string | null;
@@ -35,8 +35,13 @@ interface AgriculturalProfileState {
   updateProfile: (id: string, input: AgriculturalProfileInput) => Promise<AgriculturalProfile>;
   deleteProfile: (id: string) => Promise<void>;
 }
-interface FeedbackState {
+export interface FeedbackState {
   notifications: NotificationItem[];
+  unreadCount?: number;
+  notificationsLoading?: boolean;
+  notificationsError?: string;
+  retryNotifications?: () => void;
+  markNotificationRead?: (id: string) => Promise<boolean>;
   openNotifications: () => void;
 }
 export const AuthContext = createContext<AuthState | null>(null);

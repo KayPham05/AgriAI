@@ -25,7 +25,7 @@ describe('Navbar', () => {
         onOpenLogin={vi.fn()}
       />,
     );
-    expect(screen.getByRole('link', { name: 'AgriAI, về trang chủ' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Tomari, về trang chủ' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('link', { name: 'Mẫu đã lưu' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Hồ sơ nông nghiệp' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Thông báo/ })).not.toBeInTheDocument();
@@ -52,10 +52,10 @@ describe('Navbar', () => {
     );
     const navigation = within(screen.getByRole('navigation', { name: 'Điều hướng chính' }));
     const logo = new URL(
-      screen.getByRole('img', { name: 'Logo AgriAI' }).getAttribute('src') ?? '',
+      screen.getByRole('img', { name: 'Logo Tomari' }).getAttribute('src') ?? '',
       window.location.href,
     );
-    expect(logo.searchParams.get('url') ?? logo.pathname).toBe('/images/agriai-leaf-mark.png');
+    expect(logo.searchParams.get('url') ?? logo.pathname).toBe('/images/tomari-mark.png');
     expect(navigation.getByRole('link', { name: 'Cây trồng' })).toHaveAttribute('href', '/plants');
     expect(navigation.getByRole('link', { name: 'Hồ sơ nông nghiệp' })).toHaveAttribute(
       'href',

@@ -63,13 +63,12 @@ def run(base_url: str = DEFAULT_BASE_URL) -> None:
                 else None,
             )
 
-            # /about route, desktop & mobile navigation (E2E-SYS-01), and reload
-            about_resp = page.goto(f"{root_url}/about", wait_until="networkidle")
-            assert about_resp is not None and about_resp.status == 200
-            expect(page.get_by_role("heading", level=1, name="Hiểu kết quả trước khi sử dụng", exact=True)).to_be_visible()
+            # Public diagnosis route, navigation and reload
+            diagnose_resp = page.goto(f"{root_url}/diagnose", wait_until="networkidle")
+            assert diagnose_resp is not None and diagnose_resp.status == 200
             expect(page.get_by_role("navigation", name="Điều hướng chính", exact=True)).to_be_visible()
             page.reload(wait_until="domcontentloaded")
-            expect(page.get_by_role("heading", level=1, name="Hiểu kết quả trước khi sử dụng", exact=True)).to_be_visible()
+            expect(page.get_by_role("navigation", name="Điều hướng chính", exact=True)).to_be_visible()
 
             # Mobile navigation drawer at 375px on application route
             page.set_viewport_size({"width": 375, "height": 900})
@@ -86,7 +85,7 @@ def run(base_url: str = DEFAULT_BASE_URL) -> None:
             expect(page.get_by_role("heading", name="Nhìn kỹ chiếc lá. Hiểu thêm về cây.", exact=True)).to_be_visible()
             expect(page.get_by_role("region", name="Dải ảnh cây trồng", exact=True)).to_be_visible()
             expect(page.get_by_role("region", name="Bản đồ cây trồng Việt Nam", exact=True)).to_be_visible()
-            expect(page.get_by_role("list", name="Ba bước sử dụng AgriAI", exact=True).get_by_role("listitem")).to_have_count(3)
+            expect(page.get_by_role("list", name="Ba bước sử dụng Tomari", exact=True).get_by_role("listitem")).to_have_count(3)
 
             for width in (1280, 768, 375):
                 page.set_viewport_size({"width": width, "height": 900})
@@ -112,7 +111,7 @@ def run(base_url: str = DEFAULT_BASE_URL) -> None:
             page.get_by_role("button", name="Phân tích ngay", exact=True).click()
             result = page.get_by_role("region", name="Kết quả phân tích")
             expect(result).to_be_visible(timeout=60_000)
-            expect(result.get_by_text("Độ tin cậy", exact=True)).to_be_visible()
+            expect(result.get_by_text("Độ tin cậy mô hình", exact=True)).to_be_visible()
             expect(page.get_by_role("button", name="Lưu kết quả vào tài khoản", exact=True)).to_be_visible()
 
             assert len(prediction_requests) == 1

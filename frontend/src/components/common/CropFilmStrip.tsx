@@ -1,10 +1,11 @@
 'use client';
 
-import { type KeyboardEvent, useId, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
 import { useGSAP } from '@gsap/react';
 import { gsap } from 'gsap';
 import Image from 'next/image';
-import { BOTANICAL_BANNERS } from '@/data/bannerData';
+import { TOMATO_VARIETIES } from '@/data/tomatoVarieties';
+import type { CropMapSelection } from './CropMap';
 
 gsap.registerPlugin(useGSAP);
 const perforations = ['a', 'b', 'c', 'd', 'e'];
@@ -25,19 +26,46 @@ function FilmRail() {
   );
 }
 
-export function CropFilmStrip() {
+export function CropFilmStrip({
+  onSelectRegion,
+  selection,
+}: {
+  onSelectRegion: (name: string, trigger: HTMLElement, photoId: string) => void;
+  selection: CropMapSelection | null;
+}) {
   const viewportRef = useRef<HTMLElement>(null);
+  const draggedRef = useRef(false);
   const hintId = useId();
+  const selectedIndex = TOMATO_VARIETIES.findIndex((scene) =>
+    selection?.photoId ? scene.id === selection.photoId : scene.region === selection?.name,
+  );
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || !selection || selection.photoId || selectedIndex < 0) return;
+    const step = frameWidth(viewport);
+    if (!step) return;
+    const cycle = step * TOMATO_VARIETIES.length;
+    const inset = (viewport.clientWidth - step) / 2;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    viewport.scrollTo({
+      left: Math.max(Math.ceil(cycle), Math.round(cycle + selectedIndex * step - inset)),
+      behavior: reduced ? 'instant' : 'smooth',
+    });
+  }, [selection, selectedIndex]);
+
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const viewport = event.currentTarget;
     const step = frameWidth(viewport);
-    const cycle = step * BOTANICAL_BANNERS.length;
-    if (!cycle) return;
+    if (!step) return;
+    const cycle = TOMATO_VARIETIES.length;
+    // Browsers round scroll offsets to pixels, but frames can have fractional widths.
+    const frame = Math.round(viewport.scrollLeft / step);
     const destinations: Record<string, number> = {
-      ArrowLeft: viewport.scrollLeft - step,
-      ArrowRight: viewport.scrollLeft + step,
+      ArrowLeft: frame - 1,
+      ArrowRight: frame + 1,
       Home: cycle,
-      End: cycle * 2 - step,
+      End: cycle * 2 - 1,
     };
     if (!(event.key in destinations)) return;
     event.preventDefault();
@@ -47,7 +75,7 @@ export function CropFilmStrip() {
     const destination = destinations[event.key];
     const wrapped = wrapPosition(destination, cycle);
     viewport.scrollTo({
-      left: wrapped,
+      left: wrapped * step,
       behavior: reduced || wrapped !== destination ? 'instant' : 'smooth',
     });
   };
@@ -93,12 +121,12 @@ export function CropFilmStrip() {
               hovered ||
               focused ||
               interacting ||
-              viewport.closest('[inert]')
+              viewport.hasAttribute('data-film-has-selection')
             )
               autoplay?.pause();
             else autoplay?.resume();
           };
-          const cycleWidth = () => frameWidth(viewport) * BOTANICAL_BANNERS.length;
+          const cycleWidth = () => frameWidth(viewport) * TOMATO_VARIETIES.length;
           const rebase = () => {
             const cycle = cycleWidth();
             if (!cycle) return;
@@ -142,14 +170,19 @@ export function CropFilmStrip() {
           const pointerDown = (event: PointerEvent) => {
             interacting = true;
             syncPlayback();
+            draggedRef.current = false;
             if (event.pointerType !== 'mouse' || event.button !== 0) return;
             drag = { pointerId: event.pointerId, x: event.clientX, scroll: viewport.scrollLeft };
-            viewport.dataset.dragging = 'true';
-            viewport.setPointerCapture(event.pointerId);
-            viewport.focus({ preventScroll: true });
           };
           const pointerMove = (event: PointerEvent) => {
-            if (!drag || event.pointerId !== drag.pointerId) return;
+            if (!drag || event.pointerId !== drag.pointerId || !(event.buttons & 1)) return;
+            if (!draggedRef.current) {
+              if (Math.abs(drag.x - event.clientX) < 5) return;
+              draggedRef.current = true;
+              viewport.dataset.dragging = 'true';
+              viewport.setPointerCapture(event.pointerId);
+              viewport.focus({ preventScroll: true });
+            }
             viewport.scrollLeft = drag.scroll + drag.x - event.clientX;
             rebase();
           };
@@ -162,13 +195,13 @@ export function CropFilmStrip() {
             delete viewport.dataset.dragging;
             if (viewport.hasPointerCapture(pointerId)) viewport.releasePointerCapture(pointerId);
             const step = frameWidth(viewport);
-            if (step) moveTo(Math.round(viewport.scrollLeft / step) * step);
+            if (draggedRef.current && step) moveTo(Math.round(viewport.scrollLeft / step) * step);
           };
           viewport.addEventListener('scroll', schedule, { passive: true });
           viewport.addEventListener('pointerdown', pointerDown);
           viewport.addEventListener('pointermove', pointerMove);
-          viewport.addEventListener('pointerup', finishDrag);
-          viewport.addEventListener('pointercancel', finishDrag);
+          window.addEventListener('pointerup', finishDrag);
+          window.addEventListener('pointercancel', finishDrag);
           viewport.addEventListener('lostpointercapture', finishDrag);
           const focusOut = () =>
             queueMicrotask(() => {
@@ -179,11 +212,11 @@ export function CropFilmStrip() {
           root.addEventListener('focusin', syncPlayback);
           root.addEventListener('focusout', focusOut);
           document.addEventListener('visibilitychange', syncPlayback);
-          // The intro copy stays mounted during reversible map exploration.
-          const explorationObserver = new MutationObserver(syncPlayback);
-          const copy = viewport.closest('[data-map-hero-copy]');
-          if (copy)
-            explorationObserver.observe(copy, { attributes: true, attributeFilter: ['inert'] });
+          const selectionObserver = new MutationObserver(syncPlayback);
+          selectionObserver.observe(viewport, {
+            attributes: true,
+            attributeFilter: ['data-film-has-selection'],
+          });
           const resize = () => {
             const cycle = cycleWidth();
             if (!cycle) return;
@@ -232,7 +265,7 @@ export function CropFilmStrip() {
           return () => {
             disposed = true;
             autoplay?.kill();
-            explorationObserver.disconnect();
+            selectionObserver.disconnect();
             visibilityObserver.disconnect();
             root.removeEventListener('pointerenter', syncPlayback);
             root.removeEventListener('pointerleave', syncPlayback);
@@ -242,8 +275,8 @@ export function CropFilmStrip() {
             viewport.removeEventListener('scroll', schedule);
             viewport.removeEventListener('pointerdown', pointerDown);
             viewport.removeEventListener('pointermove', pointerMove);
-            viewport.removeEventListener('pointerup', finishDrag);
-            viewport.removeEventListener('pointercancel', finishDrag);
+            window.removeEventListener('pointerup', finishDrag);
+            window.removeEventListener('pointercancel', finishDrag);
             viewport.removeEventListener('lostpointercapture', finishDrag);
             observer.disconnect();
             cancelAnimationFrame(scheduled);
@@ -264,13 +297,14 @@ export function CropFilmStrip() {
         ref={viewportRef}
         aria-label="Dải ảnh cây trồng"
         aria-describedby={hintId}
+        data-film-has-selection={selection ? '' : undefined}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: Scrollable gallery requires keyboard focus for arrow/Home/End navigation.
         tabIndex={0}
         onKeyDown={handleKeyDown}
         className="crop-film-viewport flex cursor-grab items-start overflow-x-auto overflow-y-hidden py-5 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {filmCopies.flatMap((copy) =>
-          BOTANICAL_BANNERS.map((scene) => (
+          TOMATO_VARIETIES.map((scene, index) => (
             <figure
               key={`${copy}-${scene.id}`}
               aria-hidden={copy !== 0 ? true : undefined}
@@ -278,27 +312,67 @@ export function CropFilmStrip() {
             >
               <div data-film-frame className="crop-film-frame rounded-lg">
                 <FilmRail />
-                <Image
-                  src={scene.imageSrc}
-                  alt={copy === 0 ? scene.imageAlt : ''}
-                  width={240}
-                  height={180}
-                  draggable={false}
-                  sizes="(min-width: 1280px) 112px, (min-width: 768px) 25vw, 50vw"
-                  className="aspect-[4/3] w-full rounded-sm object-cover"
-                  style={{ objectPosition: scene.photoPosition }}
-                />
+                <button
+                  type="button"
+                  tabIndex={copy === 0 ? undefined : -1}
+                  aria-label={`Xem ${scene.name} tại ${scene.region}`}
+                  aria-pressed={index === selectedIndex}
+                  className="block w-full cursor-pointer rounded-sm hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-pressed:ring-2 aria-pressed:ring-white/80 motion-safe:transition-[opacity,translate,box-shadow] motion-safe:aria-pressed:-translate-y-1"
+                  onClick={(event) => {
+                    if (event.detail && draggedRef.current) return;
+                    const trigger = copy === 0 ? event.currentTarget : viewportRef.current;
+                    if (trigger) onSelectRegion(scene.region, trigger, scene.id);
+                  }}
+                >
+                  <Image
+                    src={scene.imageSrc}
+                    alt={copy === 0 ? scene.imageAlt : ''}
+                    width={240}
+                    height={180}
+                    draggable={false}
+                    sizes="(min-width: 1280px) 112px, (min-width: 768px) 25vw, 50vw"
+                    className="aspect-[4/3] w-full rounded-sm object-cover"
+                  />
+                </button>
                 <FilmRail />
               </div>
-              <figcaption className="sr-only">{scene.name}</figcaption>
+              <figcaption className="sr-only">
+                {scene.name} · {scene.region}
+              </figcaption>
             </figure>
           )),
         )}
       </section>
       <p id={hintId} className="sr-only">
-        Dải ảnh tự chuyển chậm và lặp vòng, dừng khi tương tác. Kéo hoặc vuốt ngang; dùng phím mũi
-        tên trái, phải, Home hoặc End khi dải ảnh được chọn.
+        Chọn ảnh để mở vùng trồng trên bản đồ. Kéo hoặc vuốt ngang, hoặc dùng phím mũi tên trái,
+        phải, Home hoặc End khi dải ảnh được chọn.
       </p>
+      <details className="mt-3 text-sm text-muted-foreground">
+        <summary className="w-fit cursor-pointer rounded-sm text-primary focus-visible:outline-2">
+          Các loại cà chua và nguồn ảnh
+        </summary>
+        <p className="mt-2">
+          Ảnh minh họa hình dáng và màu quả, đã thu nhỏ và cắt theo khung phim.
+        </p>
+        <ul className="mt-3 space-y-3">
+          {TOMATO_VARIETIES.map((scene) => (
+            <li key={scene.id}>
+              <p className="font-medium text-foreground">
+                {scene.name} · {scene.region}
+              </p>
+              <p>
+                <a className="underline underline-offset-2" href={scene.growingSource}>
+                  Vùng trồng
+                </a>
+                {' · '}
+                <a className="underline underline-offset-2" href={scene.photoSource}>
+                  Ảnh của {scene.photographer} ({scene.license})
+                </a>
+              </p>
+            </li>
+          ))}
+        </ul>
+      </details>
     </div>
   );
 }

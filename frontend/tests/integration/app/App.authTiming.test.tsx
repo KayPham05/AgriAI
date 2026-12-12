@@ -100,36 +100,31 @@ describe('authentication announcement timing', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it.each([
-    '/plants',
-    '/plants/coffee',
-    '/diseases',
-    '/medicines',
-    '/knowledge',
-    '/about',
-    '/diagnose',
-  ])('enters the admin login flow when signing in from %s', async (pathname) => {
-    fixtures.pathname = pathname;
-    fixtures.role = 'Admin';
-    const view = await signIn();
-    expect(fixtures.replace).toHaveBeenCalledExactlyOnceWith('/');
-    expect(getPredictionHistory).not.toHaveBeenCalled();
-    // Simulate Next completing the route replacement, then finish the entrance.
-    fixtures.pathname = '/';
-    await act(async () => {
-      view.rerender(
-        <AppProvider>
-          <Workspace />
-        </AppProvider>,
-      );
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Finish admin animation' }));
-    act(() => vi.advanceTimersByTime(3999));
-    expect(fixtures.replace).not.toHaveBeenCalledWith('/admin');
-    act(() => vi.advanceTimersByTime(1));
-    expect(fixtures.replace).toHaveBeenLastCalledWith('/admin');
-    expect(getPredictionHistory).not.toHaveBeenCalled();
-  });
+  it.each(['/plants', '/plants/coffee', '/diseases', '/medicines', '/knowledge', '/diagnose'])(
+    'enters the admin login flow when signing in from %s',
+    async (pathname) => {
+      fixtures.pathname = pathname;
+      fixtures.role = 'Admin';
+      const view = await signIn();
+      expect(fixtures.replace).toHaveBeenCalledExactlyOnceWith('/');
+      expect(getPredictionHistory).not.toHaveBeenCalled();
+      // Simulate Next completing the route replacement, then finish the entrance.
+      fixtures.pathname = '/';
+      await act(async () => {
+        view.rerender(
+          <AppProvider>
+            <Workspace />
+          </AppProvider>,
+        );
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Finish admin animation' }));
+      act(() => vi.advanceTimersByTime(3999));
+      expect(fixtures.replace).not.toHaveBeenCalledWith('/admin');
+      act(() => vi.advanceTimersByTime(1));
+      expect(fixtures.replace).toHaveBeenLastCalledWith('/admin');
+      expect(getPredictionHistory).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps a regular user on the public catalog after sign-in', async () => {
     fixtures.pathname = '/plants';

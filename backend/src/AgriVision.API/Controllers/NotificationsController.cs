@@ -14,8 +14,8 @@ public class NotificationsController(IAdminWorkspaceService workspace) : Control
     private Guid OwnerId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub")!);
 
     [HttpGet]
-    public Task<PagedResult<UserNotificationDto>> List([FromQuery] AdminPageQuery query, CancellationToken ct) =>
-        workspace.GetNotificationsAsync(OwnerId, query, ct);
+    public Task<PagedResult<UserNotificationDto>> List([FromQuery] AdminPageQuery query, CancellationToken ct, [FromQuery] bool unreadOnly = false) =>
+        workspace.GetNotificationsAsync(OwnerId, query, ct, unreadOnly);
 
     [HttpPut("{id:guid}/read")]
     public async Task<IActionResult> Read(Guid id, CancellationToken ct)

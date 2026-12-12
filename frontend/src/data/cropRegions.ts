@@ -1,3 +1,5 @@
+import type { TomatoVariety } from './tomatoVarieties';
+
 export interface CropRegionEntry {
   plantId: string;
   locality: string;
@@ -12,6 +14,10 @@ export interface CropRegion {
   latitude: number;
   markerOffset?: 'north-east' | 'east';
   crops: CropRegionEntry[];
+  tomatoGallery?: {
+    locality: string;
+    varieties: TomatoVariety[];
+  };
 }
 
 // Representative locations, not a nationwide production-density dataset.

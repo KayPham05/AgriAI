@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 
-// Public UI media only; user-uploaded images stay in the private storage bucket.
-const AUTH_MEDIA_ROOT = 'https://pub-5b7b85dc2aa84f1ca62aa18308983f37.r2.dev/auth';
-const VIDEO_URL = `${AUTH_MEDIA_ROOT}/field-v1.mp4`;
-const POSTER_URL = `${AUTH_MEDIA_ROOT}/field-poster-v1.webp`;
+// Amar Preciado, Pexels video 8633313.
+const VIDEO_URL = '/media/tomato-garden-login.mp4';
+const POSTER_URL = '/media/tomato-garden-login.jpg';
 
 export function AuthPanelVideo() {
   const videoRef = useRef<HTMLVideoElement>(null);

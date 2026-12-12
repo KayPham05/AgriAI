@@ -188,6 +188,7 @@ export function AgriculturalProfileHistory({
             {visibleItems.map((result) => (
               <li
                 key={result.id}
+                data-catalog-lift=""
                 className="flex min-w-0 flex-col items-start gap-4 py-5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="grid min-w-0 gap-1">
@@ -196,7 +197,7 @@ export function AgriculturalProfileHistory({
                   <p className="text-xs leading-5 text-muted-foreground">{result.timestamp}</p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                  <Button variant="outline" onClick={() => void onView(result)}>
+                  <Button data-card-target="" variant="outline" onClick={() => void onView(result)}>
                     Xem kết quả đã lưu
                   </Button>
                   <Button

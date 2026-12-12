@@ -9,7 +9,6 @@ export type NavigationTab =
   | 'medicines'
   | 'history'
   | 'agricultural-profiles'
-  | 'about'
   | 'profile';
 
 export type DiagnoseStep = 'upload' | 'preview' | 'validation' | 'analyzing' | 'result';
@@ -76,6 +75,7 @@ export interface RecommendedMedicine {
 }
 
 export interface DiagnosisResult {
+  agriculturalProfileId?: string | null;
   id: string;
   isDemo?: boolean;
   timestamp: string;
@@ -85,6 +85,11 @@ export interface DiagnosisResult {
   plantId?: string;
   diseaseId?: string;
   recommendedMedicines?: RecommendedMedicine[];
+  diseaseGuidance?: {
+    description?: string | null;
+    symptoms?: string | null;
+    treatment?: string | null;
+  };
   confidence: number; // 0 to 1
   confidenceCategory:
     | 'Độ tin cậy cao'

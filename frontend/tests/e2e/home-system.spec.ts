@@ -11,12 +11,11 @@ test('test_home_hero_cta_buttons_navigate_to_diagnose_and_diseases', {
   await stub.mount(page);
 
   await page.goto('/home', { waitUntil: 'networkidle' });
-  let hero = page.getByRole('region', { name: 'Khám phá AgriAI', exact: true });
-  await hero.getByRole('button', { name: 'Kiểm tra lá', exact: true }).click();
+  const hero = page.getByRole('region', { name: 'Khám phá Tomari', exact: true });
+  await hero.getByRole('button', { name: 'Chụp ảnh chẩn đoán', exact: true }).click();
   await expect(page).toHaveURL(/\/diagnose$/);
 
   await page.goto('/home', { waitUntil: 'networkidle' });
-  hero = page.getByRole('region', { name: 'Khám phá AgriAI', exact: true });
   await hero.getByRole('button', { name: 'Tra cứu bệnh', exact: true }).click();
   await expect(page).toHaveURL(/\/diseases$/);
 });
@@ -68,7 +67,7 @@ test('test_home_responsive_viewports_have_no_horizontal_overflow', {
     await stub.mount(page);
     await page.goto('/home', { waitUntil: 'networkidle' });
     await expect(
-      page.getByRole('heading', { name: 'Hiểu từng chiếc lá Giữ trọn mùa xanh' }),
+      page.getByRole('heading', { name: 'Kiểm tra lá cây từ ảnh', exact: true }),
     ).toBeAttached();
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(width);
@@ -85,7 +84,7 @@ test('test_home_renders_cleanly_under_reduced_motion', { tag: ['@E2E-HOME-04', '
   await stub.mount(page);
 
   await page.goto('/home', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('region', { name: 'Khám phá AgriAI', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Khám phá Tomari', exact: true })).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Trước khi chụp ảnh: 3 lưu ý vàng', exact: true }),
   ).toBeVisible();
@@ -119,8 +118,9 @@ test('test_responsive_navigation_desktop_bar_and_mobile_drawer_with_touch_target
     exact: true,
   });
   await expect(mobileNav).toBeVisible();
-  await mobileNav.getByRole('link', { name: 'Về dự án', exact: true }).click();
-  await expect(mobile).toHaveURL(/\/about$/);
+  await expect(mobileNav.getByRole('link', { name: 'Về dự án', exact: true })).toHaveCount(0);
+  await mobileNav.getByRole('link', { name: 'Cây trồng', exact: true }).click();
+  await expect(mobile).toHaveURL(/\/plants$/);
 });
 
 test('test_not_found_404_page_has_noindex_and_recovery_actions', {
@@ -145,7 +145,7 @@ test('test_not_found_404_page_has_noindex_and_recovery_actions', {
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('test_about_page_loads_survives_reload_and_navigates_to_diagnose', {
+test('test_legacy_about_redirects_to_landing_diagnosis_guide', {
   tag: ['@E2E-SYS-04', '@P2'],
 }, async ({ page }) => {
   const stub = new ApiStub({ user: null });
@@ -154,20 +154,12 @@ test('test_about_page_loads_survives_reload_and_navigates_to_diagnose', {
   const response = await page.goto('/about', { waitUntil: 'networkidle' });
   expect(response).not.toBeNull();
   expect(response?.status()).toBe(200);
-  const title = page.getByRole('heading', {
-    level: 1,
-    name: 'Hiểu kết quả trước khi sử dụng',
-    exact: true,
-  });
-  await expect(title).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Từ ảnh đến kết quả', exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Phạm vi hiện tại', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/#how-it-works$/);
+  const guide = page.getByRole('region', { name: 'Cách Tomari hoạt động', exact: true });
+  const video = guide.getByLabel('Video hướng dẫn chẩn đoán lá cà chua', { exact: true });
+  await expect(video).toBeInViewport();
+  await expect(video.locator('track[kind="captions"]')).toHaveAttribute('srclang', 'vi');
 
   await page.reload({ waitUntil: 'networkidle' });
-  await expect(title).toBeVisible();
-
-  await page.getByRole('main').getByRole('button', { name: 'Kiểm tra lá', exact: true }).click();
-  await expect(page).toHaveURL(/\/diagnose$/);
+  await expect(video).toBeVisible();
 });

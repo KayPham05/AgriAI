@@ -125,7 +125,7 @@ export function AgriculturalProfilesRoute() {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
-      <header className="flex flex-col gap-3">
+      <header className="flex flex-col gap-3 rounded-media bg-surface p-6 sm:p-8">
         {view.type === 'detail' && selected && (
           <Button
             variant="link"

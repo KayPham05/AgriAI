@@ -28,10 +28,22 @@ import type { Plant } from '@/types';
 
 gsap.registerPlugin(useGSAP);
 
+export interface CropMapSelection {
+  id: string;
+  name: string;
+  photoId?: string;
+}
+
 interface CropMapProps {
   plants: Plant[];
+  regionData?: CropRegion[];
   onSelectPlant?: (plant: Plant) => void;
-  children?: ReactNode;
+  children?:
+    | ReactNode
+    | ((
+        selectRegion: (name: string, trigger: HTMLElement, photoId: string) => void,
+        selection: CropMapSelection | null,
+      ) => ReactNode);
 }
 
 function CropMapHeroLayout({
@@ -40,6 +52,7 @@ function CropMapHeroLayout({
   map,
   open,
   name,
+  description,
   onClose,
   triggerRef,
 }: {
@@ -48,70 +61,41 @@ function CropMapHeroLayout({
   map: ReactNode;
   open: boolean;
   name: string;
+  description: string;
   onClose: () => void;
-  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  triggerRef: React.RefObject<HTMLElement | null>;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const timelineRef = useRef<gsap.core.Timeline | null>(null);
-  const openRef = useRef(open);
-  openRef.current = open;
 
   useGSAP(
     () => {
       const root = rootRef.current;
-      if (!root || typeof window.matchMedia !== 'function') return;
+      const panel = root?.querySelector('[data-map-hero-panel]');
+      if (!open || !root || !panel || typeof window.matchMedia !== 'function') return;
       const tokens = getComputedStyle(root);
       const duration = parseFloat(tokens.getPropertyValue('--view-enter-duration'));
       const distance = parseFloat(tokens.getPropertyValue('--view-enter-distance'));
-      const scale = parseFloat(tokens.getPropertyValue('--crop-map-copy-recede-scale'));
       const panelScale = parseFloat(tokens.getPropertyValue('--crop-map-dialog-enter-scale'));
-      if (![duration, distance, scale, panelScale].every(Number.isFinite)) return;
+      if (![duration, distance, panelScale].every(Number.isFinite)) return;
       const media = gsap.matchMedia();
-      media.add(
-        {
-          normal: '(prefers-reduced-motion: no-preference)',
-          reduced: '(prefers-reduced-motion: reduce)',
-        },
-        (context) => {
-          const timeline = gsap.timeline({
-            paused: true,
-            defaults: {
-              duration: context.conditions?.reduced ? 0 : duration,
-              ease: 'power3.inOut',
-            },
-          });
-          timeline
-            .fromTo(
-              root.querySelector('[data-map-hero-copy]'),
-              { autoAlpha: 1, scale: 1, x: 0 },
-              { autoAlpha: 0, scale, x: -distance },
-              0,
-            )
-            .fromTo(
-              root.querySelector('[data-map-hero-panel]'),
-              { autoAlpha: 0, scaleX: panelScale, x: distance, transformOrigin: 'right center' },
-              { autoAlpha: 1, scaleX: 1, x: 0 },
-              0,
-            );
-          timelineRef.current = timeline;
-          timeline.progress(openRef.current ? 1 : 0);
-          return () => {
-            timelineRef.current = null;
-          };
-        },
-      );
+      media.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          panel,
+          { opacity: 0, scaleX: panelScale, x: distance, transformOrigin: 'right center' },
+          {
+            opacity: 1,
+            scaleX: 1,
+            x: 0,
+            duration,
+            ease: 'power3.out',
+            clearProps: 'opacity,transform,transformOrigin',
+          },
+        );
+      });
       return () => media.revert();
     },
-    { scope: rootRef },
-  );
-
-  useGSAP(
-    () => {
-      if (open) timelineRef.current?.play();
-      else timelineRef.current?.reverse();
-    },
-    { scope: rootRef, dependencies: [open] },
+    { scope: rootRef, dependencies: [open], revertOnUpdate: true },
   );
 
   useEffect(() => {
@@ -141,31 +125,19 @@ function CropMapHeroLayout({
   return (
     <div
       ref={rootRef}
-      data-map-exploring={open}
-      className="crop-map-hero-layout group/map-explore mx-auto grid max-w-7xl grid-cols-2 items-start gap-3 px-4 pt-6 pb-10 sm:gap-6 sm:px-8 sm:pt-8 lg:gap-12 lg:px-12 lg:pb-16"
+      className="crop-map-hero-layout mx-auto grid max-w-7xl grid-cols-2 items-start gap-3 px-4 pt-6 pb-10 sm:gap-6 sm:px-8 sm:pt-8 lg:gap-12 lg:px-12 lg:pb-16"
     >
-      <div className="relative grid min-w-0 max-w-xl md:pt-4 lg:pt-12 md:group-data-[map-exploring=true]/map-explore:pt-0">
-        <div
-          data-map-hero-copy
-          aria-hidden={open}
-          inert={open}
-          className="col-start-1 row-start-1 min-w-0 self-start group-data-[map-exploring=true]/map-explore:absolute group-data-[map-exploring=true]/map-explore:inset-x-0 group-data-[map-exploring=true]/map-explore:top-0"
-        >
+      <div className="min-w-0 max-w-xl md:pt-4 lg:pt-12">
+        <div data-map-hero-copy className="min-w-0">
           {children}
         </div>
-        <section
-          data-map-hero-panel
-          aria-label={name}
-          aria-hidden={!open}
-          inert={!open}
-          className="absolute inset-x-0 top-0 col-start-1 row-start-1 min-w-0 self-start group-data-[map-exploring=true]/map-explore:relative"
-        >
+        <section data-map-hero-panel aria-label={name} hidden={!open} className="mt-5 min-w-0">
           <Card>
             <CardHeader>
               <CardTitle>
                 <h2 className="text-xl font-semibold text-primary">{name}</h2>
               </CardTitle>
-              <CardDescription>Cây trồng tiêu biểu tại địa phương</CardDescription>
+              <CardDescription>{description}</CardDescription>
               <CardAction>
                 <Button
                   ref={closeRef}
@@ -235,18 +207,29 @@ function CropMapDialogMotion({ children }: { children: ReactNode }) {
   );
 }
 
-export function CropMap({ plants, onSelectPlant, children }: CropMapProps) {
+export function CropMap({
+  plants,
+  regionData = CROP_REGIONS,
+  onSelectPlant,
+  children,
+}: CropMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLElement>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const closeDetails = useCallback(() => setDetailsOpen(false), []);
-  const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<CropMapSelection | null>(null);
+  const selectedRegionId = selection?.id ?? null;
+  const closeDetails = useCallback(() => {
+    setDetailsOpen(false);
+    setSelection(null);
+  }, []);
   const [selectedPlantId, setSelectedPlantId] = useState<string | null>(null);
   const plantsById = new Map(plants.map((plant) => [plant.id, plant]));
-  const regions = CROP_REGIONS.map((region) => ({
-    ...region,
-    crops: region.crops.filter((crop) => plantsById.has(crop.plantId)),
-  })).filter((region) => region.crops.length > 0);
+  const regions = regionData
+    .map((region) => ({
+      ...region,
+      crops: region.crops.filter((crop) => plantsById.has(crop.plantId)),
+    }))
+    .filter((region) => region.crops.length > 0 || region.tomatoGallery?.varieties.length);
 
   useGSAP(
     (_context, contextSafe) => {
@@ -330,13 +313,18 @@ export function CropMap({ plants, onSelectPlant, children }: CropMapProps) {
   const selectedCrop =
     selectedRegion.crops.find((crop) => crop.plantId === selectedPlantId) ??
     selectedRegion.crops[0];
-  const selectedPlant = plantsById.get(selectedCrop.plantId);
-  if (!selectedPlant) return null;
-  const selectRegion = (region: CropRegion, trigger: HTMLButtonElement) => {
-    if (!detailsOpen) triggerRef.current = trigger;
-    setSelectedRegionId(region.id);
-    setSelectedPlantId(region.crops[0].plantId);
+  const selectedPlant = selectedCrop && plantsById.get(selectedCrop.plantId);
+  const gallery = selectedRegion.tomatoGallery;
+  const description = gallery?.locality ?? 'Cây trồng tiêu biểu tại địa phương';
+  const selectRegion = (region: CropRegion, trigger: HTMLElement, photoId?: string) => {
+    if (!detailsOpen || children) triggerRef.current = trigger;
+    setSelection({ id: region.id, name: region.name, photoId });
+    setSelectedPlantId(region.crops[0]?.plantId ?? null);
     setDetailsOpen(true);
+  };
+  const selectRegionByName = (name: string, trigger: HTMLElement, photoId: string) => {
+    const region = regions.find((candidate) => candidate.name === name);
+    if (region) selectRegion(region, trigger, photoId);
   };
 
   const map = (
@@ -354,7 +342,39 @@ export function CropMap({ plants, onSelectPlant, children }: CropMapProps) {
       </figure>
     </section>
   );
-  const info = (
+  const info = gallery ? (
+    <div data-crop-map-info className="min-w-0">
+      <SelectionFeedback selectionKey={selectedRegion.id} mode="results" className="min-w-0">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {gallery.varieties.map((variety) => (
+            <article
+              key={variety.id}
+              className="min-w-0 overflow-hidden rounded-lg border border-border"
+            >
+              <Image
+                src={variety.imageSrc}
+                alt={variety.imageAlt}
+                width={320}
+                height={240}
+                sizes="(min-width: 1024px) 240px, (min-width: 640px) 25vw, 45vw"
+                className="aspect-[4/3] w-full object-cover"
+              />
+              <div className="space-y-1 p-2 sm:p-3">
+                <h3 className="text-sm font-semibold leading-snug">{variety.name}</h3>
+                <a
+                  href={variety.growingSource}
+                  className="text-xs text-primary underline underline-offset-2"
+                >
+                  Nguồn vùng trồng
+                </a>
+              </div>
+            </article>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">Ảnh minh họa</p>
+      </SelectionFeedback>
+    </div>
+  ) : selectedPlant && selectedCrop ? (
     <div data-crop-map-info className="min-w-0">
       <SelectionFeedback
         selectionKey={`${selectedRegion.id}:${selectedPlant.id}`}
@@ -421,7 +441,7 @@ export function CropMap({ plants, onSelectPlant, children }: CropMapProps) {
         ) : null}
       </SelectionFeedback>
     </div>
-  );
+  ) : null;
 
   if (children)
     return (
@@ -430,10 +450,11 @@ export function CropMap({ plants, onSelectPlant, children }: CropMapProps) {
         map={map}
         open={detailsOpen}
         name={selectedRegion.name}
+        description={description}
         onClose={closeDetails}
         triggerRef={triggerRef}
       >
-        {children}
+        {typeof children === 'function' ? children(selectRegionByName, selection) : children}
       </CropMapHeroLayout>
     );
 
@@ -450,7 +471,7 @@ export function CropMap({ plants, onSelectPlant, children }: CropMapProps) {
         <CropMapDialogMotion>
           <DialogHeader>
             <DialogTitle className="text-primary">{selectedRegion.name}</DialogTitle>
-            <DialogDescription>Cây trồng tiêu biểu tại địa phương</DialogDescription>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           <div className="grid min-h-0 gap-6 overflow-y-auto md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
             {info}
