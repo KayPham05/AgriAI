@@ -1,0 +1,116 @@
+name: Publish staging images
+
+on:
+  workflow_run:
+    workflows: [CI, Testcase workflow]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: tomari-staging-publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: >-
+      vars.STAGING_PUBLISH_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_sha == github.sha &&
+        (github.event.workflow_run.conclusion == 'success' ||
+         (github.event.workflow_run.name == 'Testcase workflow' &&
+          github.event.workflow_run.conclusion == 'failure'))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.gates.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/staging.py gate
+
+  publish:
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: staging
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      REGISTRY: asia-southeast1-docker.pkg.dev/tomari-staging/tomari
+      GOOGLE_CLIENT_ID: ${{ vars.STAGING_GOOGLE_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate staging configuration and check gates before build
+        id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_WIF_PROVIDER: ${{ vars.STAGING_WIF_PROVIDER }}
+          STAGING_PUBLISHER_SA: ${{ vars.STAGING_PUBLISHER_SA }}
+        run: |
+          set -euo pipefail
+          : "${STAGING_WIF_PROVIDER:?Missing STAGING_WIF_PROVIDER}"
+          : "${STAGING_PUBLISHER_SA:?Missing STAGING_PUBLISHER_SA}"
+          : "${GOOGLE_CLIENT_ID:?Missing STAGING_GOOGLE_CLIENT_ID}"
+          python3 .github/scripts/staging.py gate
+      - name: Build the three application images
+        if: steps.preflight.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          docker build -t "$REGISTRY/backend:$GITHUB_SHA" backend
+          docker build -t "$REGISTRY/ai-service:$GITHUB_SHA" ai
+          docker build -t "$REGISTRY/frontend:$GITHUB_SHA" \
+            --build-arg API_PROXY_TARGET=http://backend:8080 \
+            --build-arg NEXT_PUBLIC_GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+            --label tomari.google-client-id="$GOOGLE_CLIENT_ID" frontend
+      - name: Recheck main and both workflows
+        if: steps.preflight.outputs.ready == 'true'
+        id: recheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/staging.py gate
+      - name: Stop stale publication after build
+        if: steps.recheck.outputs.ready == 'false'
+        run: |
+          echo "::error::Recheck failed after build. No images published for $GITHUB_SHA."
+          exit 1
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        if: steps.recheck.outputs.ready == 'true'
+        id: auth
+        with:
+          workload_identity_provider: ${{ vars.STAGING_WIF_PROVIDER }}
+          service_account: ${{ vars.STAGING_PUBLISHER_SA }}
+          token_format: access_token
+          create_credentials_file: false
+      - name: Publish immutable tags, frontend last
+        if: steps.recheck.outputs.ready == 'true'
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$TOKEN" | docker login -u oauth2accesstoken --password-stdin asia-southeast1-docker.pkg.dev
+          trap 'docker logout asia-southeast1-docker.pkg.dev >/dev/null 2>&1 || true' EXIT
+          for service in backend ai-service frontend; do
+            image="$REGISTRY/$service:$GITHUB_SHA"
+            if ! docker manifest inspect "$image" >/dev/null 2>&1; then
+              docker push "$image"
+            fi
+            digest=$(docker buildx imagetools inspect "$image" | awk '$1 == "Digest:" && !seen++ {print $2}')
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Invalid digest for $image"; exit 1; }
+            echo "- $image@$digest" >> "$GITHUB_STEP_SUMMARY"
+          done
