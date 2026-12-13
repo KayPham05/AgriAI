@@ -3,7 +3,7 @@
 - **Branch:** `AGRI-201-refactor-web`
 - **Status:** Ready for PR | **Pull request:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
-- **Next:** Verify GitHub Actions for the P2-06 fix and await reviewer approval.
+- **Next:** Verify GitHub Actions for P2-07 and the tomato catalogue images, then await reviewer approval.
 
 ### [2026-12-11 10:33 +07:00] Branch switch and Tomari Figma Web refactor
 
@@ -211,4 +211,14 @@
 ### [2026-12-13 13:57 +07:00] Verify P2-06 before push
 - **Changed:** Prepared the P2-06 fix for PR #122.
 - **Verified:** All 13 profile and history regression tests passed on rerun.
+- **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
+
+### [2026-12-13 14:27 +07:00] Fix profile loading and backfill tomato catalogue images
+- **Changed:** Fixed profile loading across routes and added reference images for the tomato plant and ten leaf conditions.
+- **Verified:** Vitest 36/36, API 13/13, PostgreSQL 15/15, typecheck and lint. Applied the image migration after backup. All 11 local API images matched their source files and 23 medicine rows retained the same checksum. [Technical report](../../reports/AGRI-201/README.md)
+- **Remaining:** Publish local changes and verify GitHub Actions. Browser E2E and Live System E2E were not run.
+
+### [2026-12-13 14:29 +07:00] Verify P2-07 and catalogue images before push
+- **Changed:** Prepared the profile loading fix and tomato reference images for PR #122.
+- **Verified:** Reran 15 frontend regression tests, two image API cases and one PostgreSQL migration case. All passed.
 - **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.

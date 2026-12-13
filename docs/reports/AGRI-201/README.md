@@ -1,6 +1,6 @@
 # AGRI-201 — Refactor Web UI to Tomari Figma Design
 
-- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. The P2-06 fix passed focused local checks. GitHub Actions and reviewer approval are pending.
+- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. The P2-07 fix and tomato catalogue image backfill passed local checks. GitHub Actions and reviewer approval are pending.
 - **Branch:** `AGRI-201-refactor-web` (based on `origin/main` `6a2d0d4`)
 - **Figma source:** `0N0FO0kobHiXDFlA4dEC8Q` (`Tomari · Web / Refactor theo mobile` & `Tomari · Landing, xác thực và popup`)
 - **Task log:** [refactor-web.md](../../task-logs/AGRI-201/refactor-web.md)
@@ -164,4 +164,15 @@
 ### [2026-12-13 13:57 +07:00] Verify P2-06 before push
 - **Changed:** Prepared the P2-06 fix for PR #122.
 - **Verified:** All 13 profile and history regression tests passed on rerun.
+- **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
+
+### [2026-12-13 14:27 +07:00] Fix profile loading and backfill tomato catalogue images
+
+- **Changed:** `AppProvider` releases the diagnosis page's loading operation on navigation and applies valid results from the current session. Migration `20261213073000_CatalogReferenceImages` backfills the existing image keys using the tomato garden and leaf photos already in the repository. Admin uploads can replace the bundled images. [Review P2-07](https://github.com/KayPham05/AgriAI/pull/122#issuecomment-7667935314)
+- **Verified:** Both response orders reproduced P2-07 on `cfa172be` and passed after the fix. Focused Vitest 36/36, API tests 13/13, PostgreSQL migration tests 15/15, typecheck and lint. Backed up the local application database, applied the migration, and matched 11 API response hashes to the embedded files. The 23 medicine records retained the same checksum.
+- **Remaining:** Worktree changes are local. Browser E2E, Live System E2E and GitHub Actions were not run for this revision. Sources are the existing `frontend/public/media/tomato-garden-login.jpg` and `frontend/src/assets/Bệnh lá/cà chua/` assets.
+
+### [2026-12-13 14:29 +07:00] Verify P2-07 and catalogue images before push
+- **Changed:** Prepared the profile loading fix and tomato reference images for PR #122.
+- **Verified:** Reran 15 frontend regression tests, two image API cases and one PostgreSQL migration case. All passed.
 - **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
