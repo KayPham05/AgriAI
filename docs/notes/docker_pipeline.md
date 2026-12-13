@@ -95,7 +95,15 @@ flowchart TB
     G -- Đạt --> R[Kiểm tra điều kiện phát hành cho main]
     G -- Lỗi --> X[Đọc log job lỗi]
     T[testcase-gate cùng SHA] --> R
+    R -->|Đủ điều kiện| BLD[Build và kiểm tra lại SHA]
+    BLD --> AUTH[OIDC qua Google WIF]
+    AUTH --> GAR[(Artifact Registry · tomari)]
+    Cron[Cron mỗi 5 phút] --> Update[staging.py update]
+    GAR -->|VM pull theo SHA| Update
+    Update -->|Backup rồi triển khai| VM[Docker Compose staging]
 ```
+
+[Kiến trúc phát hành staging](tomari_deployment_guide.md#35-phát-hành-và-triển-khai-image) dùng hai bước độc lập. GitHub Actions đẩy backend → ai-service → frontend. VM chạy `staging.py update` để kéo image, kiểm tra backup và thay AI → backend → frontend. Khi rollback, thứ tự thay container đảo ngược.
 
 ### Phạm vi kiểm tra
 
