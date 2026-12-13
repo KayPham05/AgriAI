@@ -1,8 +1,8 @@
 # AGRI-213 — Staging CI/CD Pipeline
 
-- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-handoff` | [PR bàn giao #127](https://github.com/KayPham05/AgriAI/pull/127) | **PR triển khai:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đã merge vào `main` tại `cde40a2b`)
-- **Status:** In Progress — Đã diễn tập restore qua IAP, staging đã trở lại `cde40a2b`. Đã bật publish và cron 5 phút. Lúc 00:10 ngày 14/12 (+07), VM fetch đúng SHA đang chạy.
-- **Next / Blocker:** Nghiệm thu SHA mới từ push lên `main` đến publish, backup và deploy tự động trên VM.
+- **Owner:** kats205 | **Branch:** `AGRI-213-staging-auto-deploy-acceptance` | **Pull request:** [#128](https://github.com/KayPham05/AgriAI/pull/128) | **Đã merge vào main:** [#125](https://github.com/KayPham05/AgriAI/pull/125) (`cde40a2b`), [#127](https://github.com/KayPham05/AgriAI/pull/127) (`39236ddd`)
+- **Status:** In Progress — Staging tự động chuyển từ `cde40a2b` sang `39236ddd` sau khi merge PR #127.
+- **Next / Blocker:** Đã nghiệm thu triển khai tự động trên staging. Tiếp theo là bàn giao tài liệu AGRI-213.
 - [Task log](../../task-logs/AGRI-213/AGRI-213-staging-ci-cd-pipeline.md) · [Kế hoạch CI/CD](../../plans/ci_cd_plan.md) · [Sơ đồ và hướng dẫn vận hành](../../notes/tomari_deployment_guide.md) · [Nhật ký staging](../../notes/tomari_staging_deployment.md)
 
 ## CI/CD staging — 13–14/12/2026
@@ -10,6 +10,7 @@
 | Phạm vi | Kết quả và bằng chứng |
 |---|---|
 | [GitHub Actions](../../../.github/workflows/staging.yml) | Trên `main` tại `cde40a2b43205468c8a86e5a871140272dfba7dc`, [CI](https://github.com/KayPham05/AgriAI/actions/runs/49126056216), [Testcase](https://github.com/KayPham05/AgriAI/actions/runs/49126056249) và [publish thủ công qua OIDC](https://github.com/KayPham05/AgriAI/actions/runs/49126948135) đều đạt. |
+| [Triển khai tự động](../../notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) | 00:56:59 ngày 14/12 (+07), ba dịch vụ healthy trên `39236ddd`. Controller xác minh backup, không cần rollback. Hai tệp release khớp cả ba dịch vụ. Người vận hành xác nhận website đạt. Cả năm container có 0 lần restart, không có cờ OOM. |
 | [Artifact Registry](https://console.cloud.google.com/artifacts/docker/tomari-staging/asia-southeast1/tomari?project=tomari-staging) | Kho `tomari` dùng tag bất biến. [Provider OIDC](https://console.cloud.google.com/iam-admin/workload-identity-pools/pool/tomari-github?project=tomari-staging) liên kết repo với publisher có quyền Writer. Tài khoản VM có quyền Reader trên kho. |
 | [Triển khai trên VM](../../../.github/scripts/staging.py) | VM pull đủ ba image, digest khớp. Lệnh `update` chuyển từ local sang registry, `result=success`, không cần rollback. Website và API qua domain đạt theo xác nhận của người vận hành. Cả 5 container có 0 lần restart. |
 | [Rollback hai chiều](../../notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) | Registry → local → registry, cả hai lượt báo thành công và có backup riêng. Website đạt sau mỗi lượt. Kiểm tra lại ngày 14/12 xác nhận ID image đang chạy và dự phòng khớp, 20 migration và website đạt. Đã lưu bằng chứng và gỡ pause ngày 14/12 (+07). |
