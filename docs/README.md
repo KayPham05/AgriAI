@@ -41,7 +41,8 @@ chiếu; v1.4 thay toàn bộ ảnh Ớt và dùng hợp đồng 59 lớp. Xem
 - [Tasklog chỉnh sửa tài liệu AGRI-76](task-logs/AGRI-76/AGRI-76-documentation.md)
 - [Lộ trình phát triển](development_roadmap.md)
 - [Dataset và mô hình AGRI-21](reports/AGRI-21/README.md)
-- [Kế hoạch CI/CD](plans/ci_cd_plan.md)
+- [CD staging, rollback và khôi phục PostgreSQL](plans/ci_cd_plan.md)
+- AGRI-213 — Staging CI/CD Pipeline · [Báo cáo](reports/AGRI-213/README.md) · [Nhật ký](task-logs/AGRI-213/AGRI-213-staging-ci-cd-pipeline.md)
 
 README ở root là điểm bắt đầu. Các report và nhật ký dưới đây là bằng chứng theo
 task hoặc thời điểm; không dùng số liệu lịch sử để mô tả trạng thái hiện tại.
@@ -55,7 +56,7 @@ docs/
 ├── assets/      Ảnh và sơ đồ minh họa cho tài liệu cấp docs
 ├── task-logs/   Báo cáo công việc theo Jira task, gồm file riêng và thư mục task
 ├── reports/     Báo cáo theo Jira task, mỗi task có một README làm điểm vào
-├── plans/       Kế hoạch triển khai, hiện có kế hoạch CI/CD
+├── plans/       Kế hoạch triển khai và quy trình CI/CD
 ├── notes/       Ghi chú kỹ thuật, quyết định và thông tin dùng chung
 ├── journals/    Ghi chép quá trình thực hiện, hiện có quy trình xử lý dataset
 └── notebooks/   Tổng quan dataset dạng Markdown
@@ -77,7 +78,10 @@ docs/
 - [Kiểm tra tài liệu AGRI-76](reports/AGRI-76/verification.md).
 - [Hướng dẫn chạy Docker local và smoke test](notes/docker_run_guide.md)
 - [Docker và pipeline CI ngắn gọn](notes/docker_pipeline.md)
-- [Review triển khai VPS: hiện trạng, phần còn thiếu và lộ trình deploy](vps_deployment.md)
+- [Vận hành Tomari, khởi tạo VM và xử lý sự cố](notes/tomari_deployment_guide.md)
+- [Nhật ký triển khai và vận hành Tomari staging ngày 13/12/2026](notes/tomari_staging_deployment.md)
+- [Kiểm tra bảo mật staging](notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend)
+- [Kiến trúc VM và checklist nghiệm thu](vps_deployment.md)
 - [Quy tắc commit và commitlint trong CI](notes/commitlint.md)
 - [Báo cáo unit và integration test AGRI-75](reports/AGRI-75/unit_integration_test_report.md)
 - [Chiến lược kiểm thử, test case và branch coverage](notes/testing_strategy.md)
