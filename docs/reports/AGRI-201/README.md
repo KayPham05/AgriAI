@@ -1,6 +1,6 @@
 # AGRI-201 — Refactor Web UI to Tomari Figma Design
 
-- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. The P2-05 fix passed focused local checks. GitHub Actions and reviewer approval are pending.
+- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. The P2-06 fix passed focused local checks. GitHub Actions and reviewer approval are pending.
 - **Branch:** `AGRI-201-refactor-web` (based on `origin/main` `6a2d0d4`)
 - **Figma source:** `0N0FO0kobHiXDFlA4dEC8Q` (`Tomari · Web / Refactor theo mobile` & `Tomari · Landing, xác thực và popup`)
 - **Task log:** [refactor-web.md](../../task-logs/AGRI-201/refactor-web.md)
@@ -153,4 +153,15 @@
 ### [2026-12-13 13:43 +07:00] Verify P2-05 before push
 - **Changed:** Prepared the P2-05 fix for PR #122.
 - **Verified:** All 8 profile and history regression tests passed on rerun.
+- **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
+
+### [2026-12-13 13:56 +07:00] Protect profile changes from stale list responses
+
+- **Changed:** `AppProvider` invalidates older profile reads after create, update, delete, link and unlink. Pending list loads are replaced, and a startup snapshot taken before a mutation is skipped. [Review P2-06](https://github.com/KayPham05/AgriAI/pull/122#issuecomment-7667707946)
+- **Verified:** Create, rename, link and unlink regressions reproduced the overwrite on `5b292a73`. All 34 focused Vitest tests passed after the fix, including the overlapping login-startup case. Typecheck, lint and Git diff checks passed.
+- **Remaining:** The P2-06 changes are local. Full Vitest, Browser E2E, Live System E2E and GitHub Actions were not run for this revision.
+
+### [2026-12-13 13:57 +07:00] Verify P2-06 before push
+- **Changed:** Prepared the P2-06 fix for PR #122.
+- **Verified:** All 13 profile and history regression tests passed on rerun.
 - **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
