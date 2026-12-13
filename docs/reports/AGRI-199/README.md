@@ -3,8 +3,8 @@
 ## Status and scope
 
 - Branch: `AGRI-199-initial-mobile-app` | [PR #120](https://github.com/KayPham05/AgriAI/pull/120) | Status: In Review.
-- Re-review: flush prediction deletes before ending the session, cap tracking at 4,096 unknown email addresses with expiry pruning at most every five minutes, and document [old development migration IDs](../../docker_database_guide.md#cơ-sở-dữ-liệu-dev-từng-chạy-migration-từ-pr-120).
-- Local verification: Jest 423/423 across 62 suites, mobile typecheck and lint passed, backend unit tests 299/299, focused auth API tests 43/43. See the [task log](../../task-logs/AGRI-199/initial-mobile-app.md).
+- Re-review: a full 4,096-entry email tracker gives credential failures a shared 60-second retry response. Forced session cleanup reports unconfirmed prediction deletions.
+- Local verification: Backend unit tests with coverage 300/300, backend API tests 354/354, mobile Jest 424/424 across 62 suites, typecheck and lint passed. See the [task log](../../task-logs/AGRI-199/initial-mobile-app.md).
 
 ## Changes
 

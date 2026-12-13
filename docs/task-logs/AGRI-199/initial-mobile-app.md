@@ -75,3 +75,8 @@
 - **Changed:** Await queued prediction deletes before logout or token clearing, cap unknown-email lockout entries, and document renamed migration IDs for dev databases.
 - **Verified:** Jest 423/423 across 62 suites, mobile typecheck and lint passed, backend unit tests 299/299, focused auth API tests 43/43. See the [technical report](../../reports/AGRI-199/README.md).
 - **Remaining:** Commit and push after authorization. Full backend integration and device E2E were not run.
+
+### [2026-12-13 11:09 +07:00] Address PR #120 saturation and session re-review
+- **Changed:** Moved unknown-email tracking to a DI singleton with isolated test instances and a uniform retry response when full. Added a warning for unconfirmed deletes after forced session cleanup.
+- **Verified:** Both new tests reproduced their findings before the fix. Backend unit tests with coverage 300/300, backend API tests 354/354, mobile Jest 424/424 across 62 suites, typecheck and lint passed. See the [technical report](../../reports/AGRI-199/README.md).
+- **Remaining:** Await fresh PR checks. Full backend integration and device E2E were not run locally.
