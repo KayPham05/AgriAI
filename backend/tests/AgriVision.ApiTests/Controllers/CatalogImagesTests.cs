@@ -26,15 +26,55 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         return body;
     }
 
-    private static async Task<Guid> AddRecord(IServiceProvider services, string kind)
+    private static async Task<Guid> AddRecord(IServiceProvider services, string kind, string? imageKey = null)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var id = Guid.NewGuid();
-        if (kind == "plants") db.Plants.Add(new Plant { Id = id, Name = $"Image_{id:N}" });
-        else db.Diseases.Add(new Disease { Id = id, Name = $"Image_{id:N}" });
+        if (kind == "plants") db.Plants.Add(new Plant { Id = id, Name = $"Image_{id:N}", ImageKey = imageKey });
+        else db.Diseases.Add(new Disease { Id = id, Name = $"Image_{id:N}", ImageKey = imageKey });
         await db.SaveChangesAsync();
         return id;
+    }
+
+    [Theory]
+    [InlineData("plants", "tomato-plant.jpg", "image/jpeg")]
+    [InlineData("diseases", "tomato-bacterial-spot.webp", "image/webp")]
+    public async Task BundledImages_AreReadableAndReplaceableWithoutDeletingAStorageObject(
+        string kind, string bundledFile, string contentType)
+    {
+        var storage = new StorageDouble();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IImageStorage>();
+            services.AddSingleton<IImageStorage>(storage);
+        }));
+        using var admin = host.CreateClient();
+        using var guest = host.CreateClient();
+        await ApiTestClient.Admin(admin, factory);
+        var key = $"bundled/catalog/v1/{bundledFile}";
+        var id = await AddRecord(host.Services, kind, key);
+        var path = $"/api/catalog/{kind}/{id:D}/image";
+
+        using var detail = await guest.GetAsync($"/api/{kind}/{id:D}");
+        var bundledUrl = (await ApiTestClient.Json(detail)).GetProperty("imageUrl").GetString();
+        bundledUrl.Should().Be($"{path}?v={bundledFile}");
+        using var bundled = await guest.GetAsync(bundledUrl);
+        bundled.StatusCode.Should().Be(HttpStatusCode.OK);
+        bundled.Content.Headers.ContentType!.MediaType.Should().Be(contentType);
+        (await bundled.Content.ReadAsByteArrayAsync()).Length.Should().BeGreaterThan(0);
+
+        using var body = FileBody(Png);
+        using var upload = await admin.PutAsync(path, body);
+        upload.StatusCode.Should().Be(HttpStatusCode.OK);
+        var uploadedUrl = (await ApiTestClient.Json(upload)).GetProperty("imageUrl").GetString();
+        uploadedUrl.Should().NotBe(bundledUrl);
+        using var uploaded = await guest.GetAsync(uploadedUrl);
+        (await uploaded.Content.ReadAsByteArrayAsync()).Should().Equal(Png);
+        storage.DeleteRequests.Should().BeEmpty();
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.PendingImageUploads.AnyAsync(entry => entry.Key == key)).Should().BeFalse();
     }
 
     [Fact]

@@ -39,8 +39,9 @@ export function AdminLoginSuccessScreen({
 
   return (
     <section
+      data-tomari=""
       role="status"
-      aria-label={isLogout ? 'Đã đăng xuất AgriAI' : 'Đang kết nối AgriAI'}
+      aria-label={isLogout ? 'Đã đăng xuất Tomari' : 'Đang kết nối Tomari'}
       aria-busy={!isLogout && !error}
       data-paused={hidden || Boolean(error)}
       className={`${styles.screen} grid min-h-dvh place-items-center bg-background px-5 py-8 text-foreground`}
@@ -48,15 +49,15 @@ export function AdminLoginSuccessScreen({
       <div className="flex w-full max-w-sm flex-col items-center gap-8 text-center sm:gap-10 [@media(max-height:500px)]:gap-4">
         <div className="flex items-center justify-center gap-2">
           <Image
-            src="/images/agriai-leaf-mark.png"
-            alt="AgriAI"
+            src="/images/tomari-mark.png"
+            alt="Tomari"
             width={64}
             height={64}
             className="h-14 w-10 object-contain [@media(max-height:500px)]:h-10"
             priority
           />
           <p aria-hidden="true" className="text-3xl font-extrabold tracking-tight text-primary">
-            Agri<span className="text-ring">AI</span>
+            Tom<span className="text-ring">ari</span>
           </p>
         </div>
         <div

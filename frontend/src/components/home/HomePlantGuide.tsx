@@ -138,10 +138,7 @@ export function HomePlantGuide({
               <TabsContent key={group.id} value={group.id}>
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                   {group.plants.map((plant) => (
-                    <Card
-                      key={plant.id}
-                      className="motion-safe:transition-[translate,box-shadow] motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:-translate-y-1 motion-safe:hover:shadow-md motion-safe:focus-within:-translate-y-1 motion-safe:focus-within:shadow-md motion-safe:active:-translate-y-1 motion-safe:active:shadow-md"
-                    >
+                    <Card key={plant.id} data-catalog-lift="">
                       <Image
                         src={plant.imageUrl}
                         unoptimized={plant.imageUrl.includes('/api/catalog/')}
@@ -171,6 +168,7 @@ export function HomePlantGuide({
                         <Button
                           variant="link"
                           className="px-0 text-sm"
+                          data-card-target=""
                           aria-label={`Tìm hiểu cây ${plant.name}`}
                           onClick={() => onSelectPlant(plant)}
                         >

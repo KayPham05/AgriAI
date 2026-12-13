@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { PublicCatalogCard } from '@/features/knowledge/PublicCatalogCard';
 import { ALL_DISEASES, SUPPORTED_PLANTS } from '@/data/plantData';
 import { DiseaseDetailPage } from '@/views/DiseaseDetailPage';
 import { DiseasesPage } from '@/views/DiseasesPage';
@@ -57,5 +58,59 @@ describe('catalog image integrity', () => {
     );
     expect(screen.getByText('Chưa có ảnh đối chiếu')).toBeVisible();
     expect(screen.getByRole('heading', { name: plant.conditions[0].name })).toBeVisible();
+  });
+});
+
+describe('public catalog reference images', () => {
+  const disease = {
+    id: 'early-blight',
+    name: 'Cháy lá sớm',
+    isActive: true,
+    createdAt: '2026-12-13',
+  };
+  const pair = {
+    id: 'tomato-pair',
+    plantId: 'tomato-id',
+    diseaseId: disease.id,
+    plantName: 'Cà chua',
+    diseaseName: disease.name,
+    className: 'Ca_chua___Chay_la_som',
+    classIndex: 0,
+    isActive: true,
+  };
+
+  it('preserves the existing reference when a bundled image is also available', () => {
+    const imageUrl = '/api/catalog/diseases/early-blight/image?v=tomato-early-blight.jpg';
+    render(<PublicCatalogCard kind="diseases" record={{ ...disease, imageUrl }} pairs={[pair]} />);
+    expect(screen.getByRole('img', { name: 'Cháy lá sớm trên lá Cà chua' })).toBeVisible();
+  });
+
+  it('tries a bundled image when there is no matching existing reference', () => {
+    const imageUrl = '/api/catalog/diseases/early-blight/image?v=tomato-early-blight.jpg';
+    render(<PublicCatalogCard kind="diseases" record={{ ...disease, imageUrl }} pairs={[]} />);
+    expect(screen.getByRole('img', { name: disease.name })).toHaveAttribute(
+      'src',
+      expect.stringContaining(imageUrl),
+    );
+  });
+
+  it('prefers an admin image and recovers the existing reference if it fails to load', () => {
+    const imageUrl = '/api/catalog/diseases/early-blight/image?v=admin-upload.jpg';
+    render(<PublicCatalogCard kind="diseases" record={{ ...disease, imageUrl }} pairs={[pair]} />);
+    const uploaded = screen.getByRole('img', { name: disease.name });
+    expect(uploaded).toHaveAttribute('src', expect.stringContaining(imageUrl));
+    fireEvent.error(uploaded);
+    expect(screen.getByRole('img', { name: 'Cháy lá sớm trên lá Cà chua' })).toBeVisible();
+  });
+
+  it.each(['Khoe_manh', 'Nhen_do'])('finds the existing tomato reference for %s', (condition) => {
+    render(
+      <PublicCatalogCard
+        kind="diseases"
+        record={disease}
+        pairs={[{ ...pair, className: `Ca_chua___${condition}` }]}
+      />,
+    );
+    expect(screen.getByRole('img')).toBeVisible();
   });
 });

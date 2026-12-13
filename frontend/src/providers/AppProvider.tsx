@@ -50,8 +50,7 @@ const AUTH_NOTICE_DURATION_MS = 4000;
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const publicPage =
-    isPublicCatalogPath(pathname) || pathname === '/about' || pathname === '/diagnose';
+  const publicPage = isPublicCatalogPath(pathname) || pathname === '/diagnose';
   const router = useRouter();
   const [sessionIssue, setSessionIssue] = useState<SessionIssue | null>(getSessionIssue);
   useEffect(() => {
@@ -68,9 +67,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Wait for startup data and the finite brand entrance before entering the app
   const [loginPendingSession, setLoginPendingSession] = useState<AuthSession | null>(null);
   const [startupError, setStartupError] = useState('');
-  const [startupData, setStartupData] = useState<
-    [Plant[], Disease[], DiagnosisResult[], AgriculturalProfile[]] | null
-  >(null);
+  const [startupData, setStartupData] = useState<{
+    data: [Plant[], Disease[], DiagnosisResult[], AgriculturalProfile[]];
+    profileVersion: number;
+  } | null>(null);
   const [entranceReady, setEntranceReady] = useState(false);
   const [noticeReady, setNoticeReady] = useState(false);
   const finishEntrance = useCallback(() => setEntranceReady(true), []);
@@ -83,39 +83,71 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // User Profile
   const [userProfile, setUserProfile] = useState<UserProfile>(guestProfile);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
-  const diagnosisToken =
-    pathname === '/diagnose' ? (authSession ?? loginPendingSession)?.token : undefined;
-  useSessionEvents(authSession?.token ?? loginPendingSession?.token, Boolean(sessionIssue));
+  const profileToken = (authSession ?? loginPendingSession)?.token;
+  const diagnosisToken = pathname === '/diagnose' ? profileToken : undefined;
+  const profileTokenRef = useRef(profileToken);
+  profileTokenRef.current = sessionIssue ? undefined : profileToken;
   const activeSessionRef = useRef(authSession);
   activeSessionRef.current = authSession;
-  const profileRefreshRef = useRef(0);
+  const profileVersionRef = useRef(0);
+  const profileRefreshRef = useRef<{ token: string } | null>(null);
   const [agriculturalProfiles, setAgriculturalProfiles] = useState<AgriculturalProfile[]>([]);
-  const [agriculturalProfilesLoading, setAgriculturalProfilesLoading] = useState(false);
+  const [pendingProfileOperations, setPendingProfileOperations] = useState(0);
+  const agriculturalProfilesLoading = pendingProfileOperations > 0;
   const [agriculturalProfilesError, setAgriculturalProfilesError] = useState<string | null>(null);
+
+  const beginProfileOperation = useCallback(() => {
+    setPendingProfileOperations((count) => count + 1);
+    let finished = false;
+    return () => {
+      if (finished) return;
+      finished = true;
+      setPendingProfileOperations((count) => count - 1);
+    };
+  }, []);
+
+  const refreshAgriculturalProfiles = useCallback(
+    async (
+      token: string,
+      fallbackError = 'Không thể cập nhật số lượt chẩn đoán. Vui lòng tải lại trang.',
+    ) => {
+      const request = { token };
+      profileRefreshRef.current = request;
+      const canApply = () =>
+        profileRefreshRef.current === request && profileTokenRef.current === token;
+      try {
+        const profiles = await getAgriculturalProfiles(token);
+        if (!canApply()) return;
+        setAgriculturalProfiles(profiles);
+        setAgriculturalProfilesError(null);
+      } catch (error) {
+        if (canApply())
+          setAgriculturalProfilesError(error instanceof Error ? error.message : fallbackError);
+      } finally {
+        if (profileRefreshRef.current === request) profileRefreshRef.current = null;
+      }
+    },
+    [],
+  );
+
+  const invalidateProfileReads = useCallback(
+    (token: string) => {
+      profileVersionRef.current++;
+      // A replacement keeps count updates from overlapping history deletions.
+      if (profileRefreshRef.current?.token === token) void refreshAgriculturalProfiles(token);
+    },
+    [refreshAgriculturalProfiles],
+  );
 
   // Public diagnosis stays mounted during login; load account choices in the background.
   useEffect(() => {
     if (!diagnosisToken) return;
-    let active = true;
-    setAgriculturalProfilesLoading(true);
+    const finish = beginProfileOperation();
     setAgriculturalProfilesError(null);
-    getAgriculturalProfiles(diagnosisToken)
-      .then((profiles) => {
-        if (active) setAgriculturalProfiles(profiles);
-      })
-      .catch((error: unknown) => {
-        if (active)
-          setAgriculturalProfilesError(
-            error instanceof Error ? error.message : 'Không thể tải hồ sơ.',
-          );
-      })
-      .finally(() => {
-        if (active) setAgriculturalProfilesLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [diagnosisToken]);
+    // The session can still use this list after the diagnosis page releases its loading state.
+    void refreshAgriculturalProfiles(diagnosisToken, 'Không thể tải hồ sơ.').finally(finish);
+    return finish;
+  }, [beginProfileOperation, diagnosisToken, refreshAgriculturalProfiles]);
 
   // Diagnosis History with LocalStorage Persistence
   const [history, setHistory] = useState<DiagnosisResult[]>([]);
@@ -178,6 +210,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setStartupError('Kết nối quá lâu. Vui lòng thử lại.');
       }
     }, 15000);
+    const profileVersion = profileVersionRef.current;
     Promise.all([
       getPlants(),
       getDiseases(),
@@ -185,7 +218,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       getAgriculturalProfiles(loginPendingSession.token),
     ])
       .then((data) => {
-        if (isActive) setStartupData(data);
+        if (isActive) setStartupData({ data, profileVersion });
       })
       .catch((error) => {
         if (isActive)
@@ -218,15 +251,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       (loginPendingSession.user.role === 'Admin' && !entranceReady)
     )
       return;
-    setPlants(startupData[0]);
+    const [startupPlants, startupDiseases, startupHistory, startupProfiles] = startupData.data;
+    setPlants(startupPlants);
     setDiseases(
-      startupData[1].filter((disease) =>
-        startupData[0].some((plant) => plant.id === disease.plantId),
+      startupDiseases.filter((disease) =>
+        startupPlants.some((plant) => plant.id === disease.plantId),
       ),
     );
-    setHistory(startupData[2]);
-    setAgriculturalProfiles(startupData[3]);
-    setAgriculturalProfilesError(null);
+    setHistory(startupHistory);
+    if (startupData.profileVersion === profileVersionRef.current) {
+      setAgriculturalProfiles(startupProfiles);
+      setAgriculturalProfilesError(null);
+    } else {
+      void refreshAgriculturalProfiles(loginPendingSession.token);
+    }
     setAuthSession(loginPendingSession);
     setUserProfile(createUserProfile(loginPendingSession));
     if (pathname === '/') router.replace(returnPathRef.current ?? '/home');
@@ -239,6 +277,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     entranceReady,
     noticeReady,
     pathname,
+    refreshAgriculturalProfiles,
     router,
     sessionIssue,
   ]);
@@ -277,7 +316,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const userNotifications = useUserNotifications(authSession?.token, isNotificationsOpen);
-  const { notifications } = userNotifications;
+  const quickNotifications = useUserNotifications(authSession?.token, !sessionIssue, true);
+  const { refresh: refreshInbox, setPage: setNotificationPage } = userNotifications;
+  const { refresh: refreshQuick } = quickNotifications;
+  const refreshNotifications = useCallback(() => {
+    refreshInbox();
+    refreshQuick();
+  }, [refreshInbox, refreshQuick]);
+  useSessionEvents(
+    authSession?.token ?? loginPendingSession?.token,
+    Boolean(sessionIssue),
+    refreshNotifications,
+  );
   const [isHistoryDetailOpen, setIsHistoryDetailOpen] = useState(false);
   const [historyDetailResult, setHistoryDetailResult] = useState<DiagnosisResult | null>(null);
 
@@ -296,8 +346,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Notification actions
-
   // History Actions
   const handleDeleteHistoryItem = useCallback(
     async (id: string) => {
@@ -312,24 +360,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? 'Kết quả đã được xóa khỏi tài khoản.'
             : 'Kết quả đã được xóa khỏi trình duyệt.',
         });
-        if (authSession) {
-          const refresh = ++profileRefreshRef.current;
-          try {
-            const profiles = await getAgriculturalProfiles(authSession.token);
-            if (activeSessionRef.current !== authSession || refresh !== profileRefreshRef.current)
-              return;
-            setAgriculturalProfiles(profiles);
-            setAgriculturalProfilesError(null);
-          } catch (error) {
-            if (activeSessionRef.current !== authSession || refresh !== profileRefreshRef.current)
-              return;
-            setAgriculturalProfilesError(
-              error instanceof Error
-                ? error.message
-                : 'Không thể cập nhật số lượt chẩn đoán. Vui lòng tải lại trang.',
-            );
-          }
-        }
+        if (authSession) await refreshAgriculturalProfiles(authSession.token);
       } catch (error) {
         addToast({
           type: 'error',
@@ -338,7 +369,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [authSession, addToast],
+    [authSession, addToast, refreshAgriculturalProfiles],
   );
 
   const handleViewHistoryItem = useCallback(
@@ -433,84 +464,125 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
     updateStoredAuthUser(user);
   }, []);
-  const removeProfilePrediction = useCallback((profileId: string) => {
-    setAgriculturalProfiles((current) =>
-      current.map((profile) =>
-        profile.id === profileId
-          ? { ...profile, predictionCount: Math.max(0, profile.predictionCount - 1) }
-          : profile,
-      ),
-    );
-  }, []);
-  const recordProfilePrediction = useCallback((profileId: string) => {
-    setAgriculturalProfiles((current) =>
-      current.map((profile) =>
-        profile.id === profileId
-          ? { ...profile, predictionCount: profile.predictionCount + 1 }
-          : profile,
-      ),
-    );
-  }, []);
+  const removeProfilePrediction = useCallback(
+    (profileId: string, predictionId: string) => {
+      if (!authSession || profileTokenRef.current !== authSession.token) return;
+      setHistory((current) =>
+        current.map((item) =>
+          item.id === predictionId && item.agriculturalProfileId === profileId
+            ? { ...item, agriculturalProfileId: null }
+            : item,
+        ),
+      );
+      setAgriculturalProfiles((current) =>
+        current.map((profile) =>
+          profile.id === profileId
+            ? { ...profile, predictionCount: Math.max(0, profile.predictionCount - 1) }
+            : profile,
+        ),
+      );
+      invalidateProfileReads(authSession.token);
+    },
+    [authSession, invalidateProfileReads],
+  );
+  const recordProfilePrediction = useCallback(
+    (profileId: string, predictionId: string) => {
+      if (!profileToken || profileTokenRef.current !== profileToken) return;
+      setHistory((current) =>
+        current.map((item) =>
+          item.id === predictionId ? { ...item, agriculturalProfileId: profileId } : item,
+        ),
+      );
+      setAgriculturalProfiles((current) =>
+        current.map((profile) =>
+          profile.id === profileId
+            ? { ...profile, predictionCount: profile.predictionCount + 1 }
+            : profile,
+        ),
+      );
+      invalidateProfileReads(profileToken);
+    },
+    [profileToken, invalidateProfileReads],
+  );
   const createProfile = useCallback(
     async (input: AgriculturalProfileInput) => {
       const session = authSession ?? loginPendingSession;
       if (!session) throw new Error('Vui lòng đăng nhập để quản lý hồ sơ nông nghiệp.');
-      setAgriculturalProfilesLoading(true);
+      const finish = beginProfileOperation();
       setAgriculturalProfilesError(null);
       try {
         const created = await createAgriculturalProfile(session.token, input);
-        setAgriculturalProfiles((current) => [created, ...current]);
+        if (profileTokenRef.current === session.token) {
+          setAgriculturalProfiles((current) => [
+            created,
+            ...current.filter((profile) => profile.id !== created.id),
+          ]);
+          invalidateProfileReads(session.token);
+        }
         return created;
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Không thể tạo hồ sơ.';
         setAgriculturalProfilesError(message);
         throw error;
       } finally {
-        setAgriculturalProfilesLoading(false);
+        finish();
       }
     },
-    [authSession, loginPendingSession],
+    [authSession, loginPendingSession, beginProfileOperation, invalidateProfileReads],
   );
   const updateAgriculturalProfileState = useCallback(
     async (id: string, input: AgriculturalProfileInput) => {
       if (!authSession) throw new Error('Vui lòng đăng nhập để quản lý hồ sơ nông nghiệp.');
-      setAgriculturalProfilesLoading(true);
+      const finish = beginProfileOperation();
       setAgriculturalProfilesError(null);
       try {
         const updated = await updateAgriculturalProfile(id, authSession.token, input);
-        setAgriculturalProfiles((current) =>
-          current.map((profile) => (profile.id === id ? updated : profile)),
-        );
+        if (profileTokenRef.current === authSession.token) {
+          setAgriculturalProfiles((current) =>
+            current.map((profile) => (profile.id === id ? updated : profile)),
+          );
+          invalidateProfileReads(authSession.token);
+        }
         return updated;
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Không thể cập nhật hồ sơ.';
         setAgriculturalProfilesError(message);
         throw error;
       } finally {
-        setAgriculturalProfilesLoading(false);
+        finish();
       }
     },
-    [authSession],
+    [authSession, beginProfileOperation, invalidateProfileReads],
   );
   const deleteAgriculturalProfileState = useCallback(
     async (id: string) => {
       if (!authSession) throw new Error('Vui lòng đăng nhập để quản lý hồ sơ nông nghiệp.');
-      setAgriculturalProfilesLoading(true);
+      const finish = beginProfileOperation();
       setAgriculturalProfilesError(null);
       try {
         await deleteAgriculturalProfile(id, authSession.token);
+        if (profileTokenRef.current !== authSession.token) return;
+        setHistory((current) =>
+          current.map((item) =>
+            item.agriculturalProfileId === id ? { ...item, agriculturalProfileId: null } : item,
+          ),
+        );
         setAgriculturalProfiles((current) => current.filter((profile) => profile.id !== id));
+        invalidateProfileReads(authSession.token);
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Không thể xóa hồ sơ.';
         setAgriculturalProfilesError(message);
         throw error;
       } finally {
-        setAgriculturalProfilesLoading(false);
+        finish();
       }
     },
-    [authSession],
+    [authSession, beginProfileOperation, invalidateProfileReads],
   );
-  const openNotifications = useCallback(() => setIsNotificationsOpen(true), []);
+  const openNotifications = useCallback(() => {
+    setNotificationPage(1);
+    setIsNotificationsOpen(true);
+  }, [setNotificationPage]);
   const catalog = useMemo(() => ({ plants, diseases }), [plants, diseases]);
   const auth = useMemo(
     () => ({
@@ -544,10 +616,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }),
     [history, addPrediction, handleDeleteHistoryItem, handleViewHistoryItem],
   );
-  const feedback = useMemo(
-    () => ({ notifications, openNotifications }),
-    [notifications, openNotifications],
-  );
+  const feedback = {
+    notifications: quickNotifications.notifications,
+    unreadCount: quickNotifications.totalCount,
+    notificationsLoading: quickNotifications.loading,
+    notificationsError: quickNotifications.error,
+    retryNotifications: refreshQuick,
+    markNotificationRead: (id: string) => quickNotifications.update(false, [id]),
+    openNotifications,
+  };
   const agriculturalProfileState = useMemo(
     () => ({
       profiles: agriculturalProfiles,
@@ -644,9 +721,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
               <NotificationsModal
                 isOpen={isNotificationsOpen}
                 onClose={() => setIsNotificationsOpen(false)}
-                notifications={notifications}
-                onMarkAllRead={userNotifications.markAllRead}
-                onClearAll={userNotifications.clearAll}
+                notifications={userNotifications.notifications}
+                onUpdate={async (dismiss, ids) => {
+                  const result = await userNotifications.update(dismiss, ids);
+                  refreshQuick();
+                  return result;
+                }}
                 loading={userNotifications.loading}
                 busy={userNotifications.busy}
                 error={userNotifications.error}

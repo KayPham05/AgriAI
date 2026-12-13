@@ -54,6 +54,7 @@ public sealed class CatalogDeletionService(AppDbContext db, IImageUploadJournal 
                     .Include(p => p.Images).ToListAsync(ct);
                 foreach (var history in histories) PredictionService.PreserveBeforeCatalogDeletion(history);
                 await db.SaveChangesAsync(ct);
+                if (BundledCatalogImages.IsBundled(imageKey)) imageKey = null;
                 if (imageKey != null) await journal.RetireCatalogAsync(actorId, kind, id, imageKey, ct);
                 await db.MedicineUses.Where(u => pairIds.Contains(u.PlantDiseaseId)).ExecuteDeleteAsync(ct);
                 await db.KnowledgeDocumentPlantDiseases.Where(l => pairIds.Contains(l.PlantDiseaseId)).ExecuteDeleteAsync(ct);

@@ -59,19 +59,21 @@ def run(base_url: str = DEFAULT_BASE_URL) -> None:
             with created_resource(page, cleanup, extract_auth_token(page), "/api/predictions") as created:
                 page.get_by_role("button", name="Phân tích ngay", exact=True).click()
             prediction_id = UUID(created.value.json()["id"])
+            save_dialog = page.get_by_role(
+                "dialog", name="Bạn có muốn lưu kết quả vào hồ sơ nông nghiệp không?"
+            )
+            save_dialog.get_by_role("button", name="Bỏ qua", exact=True).click()
+            expect(save_dialog).to_be_hidden()
+
             result = page.get_by_role("region", name="Kết quả phân tích")
             expect(result).to_be_visible(timeout=60_000)
-            expect(result.get_by_text("Độ tin cậy", exact=True)).to_be_visible()
+            expect(result.get_by_text("Độ tin cậy mô hình", exact=True)).to_be_visible()
             expect(result.get_by_text(re.compile(r"^\d+\.\d+%$")).first).to_be_visible()
             expect(result.get_by_role("list", name="Dự đoán Top-3").get_by_role("listitem")).to_have_count(3)
 
-            skip_btn = page.get_by_role("button", name="Bỏ qua", exact=True)
-            if skip_btn.count() > 0:
-                skip_btn.click()
-
             # History list, snapshot detail modal, and delete with confirmation
             page.goto(f"{base_url.rstrip('/')}/history", wait_until="domcontentloaded")
-            expect(page.get_by_role("heading", name="Mẫu đã lưu", exact=True)).to_be_visible(timeout=15_000)
+            expect(page.get_by_role("heading", name="Lịch sử chẩn đoán", exact=True)).to_be_visible(timeout=15_000)
             article = page.locator(f'article[data-prediction-id="{prediction_id}"]')
             expect(article).to_be_visible(timeout=15_000)
             article.get_by_role("button", name="Xem chi tiết", exact=True).click()

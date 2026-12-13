@@ -15,7 +15,7 @@ import {
   type PlantDiseasePair,
 } from '@/services/knowledgeApi';
 import { ReferenceImage } from '@/components/common/ReferenceImage';
-import { catalogImageSource } from '@/lib/catalogImages';
+import { catalogImageCandidates } from '@/lib/catalogImages';
 import { plantCategory } from '@/lib/plantCategories';
 import { Button } from '@/components/ui/button';
 import { SearchField } from '@/components/common/CatalogControls';
@@ -34,12 +34,12 @@ function PlantDetailContent({
   record: CatalogRecord;
   plant: ReturnType<typeof findPlantTemplate>;
   linkedPairs: PlantDiseasePair[];
-  conditions: DiseaseSummary[];
+  conditions: (DiseaseSummary & { fallbackImageUrl?: string })[];
 }) {
   const name = recordName(record);
   const scientificName = record.scientificName || plant?.scientificName;
   const description = record.description || plant?.description;
-  const uploaded = catalogImageSource(record.imageUrl);
+  const [image, fallbackImage] = catalogImageCandidates(record.imageUrl, plant?.imageUrl);
 
   return (
     <article className="flex min-w-0 flex-col gap-8">
@@ -57,7 +57,8 @@ function PlantDetailContent({
         <div className="grid md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
           <div className="min-h-72 bg-surface-muted md:min-h-full">
             <ReferenceImage
-              src={uploaded ?? plant?.imageUrl}
+              src={image}
+              fallbackSrc={fallbackImage}
               alt={name}
               className="h-full min-h-72 w-full object-cover md:min-h-[28rem]"
             />
@@ -132,12 +133,25 @@ function PlantDetailContent({
           {conditions.map((condition) => (
             <article
               key={condition.id}
+              data-catalog-lift=""
               className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface"
             >
-              <ReferenceImage src={condition.imageUrl} alt={condition.name} />
+              <ReferenceImage
+                src={condition.imageUrl}
+                fallbackSrc={condition.fallbackImageUrl}
+                alt={condition.name}
+              />
               <div className="flex flex-1 flex-col p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-lg font-bold leading-7">{condition.name}</h3>
+                  <h3 className="text-lg font-bold leading-7">
+                    <Link
+                      data-card-target=""
+                      href={`/diseases/${condition.id}`}
+                      className="rounded-sm hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      {condition.name}
+                    </Link>
+                  </h3>
                   {condition.isHealthy && (
                     <ShieldCheck
                       className="mt-1 size-5 shrink-0 text-primary"
@@ -249,14 +263,16 @@ function CatalogContent({
     const conditions = linkedPairs.flatMap((pair) => {
       const disease = diseases.find((item) => item.id === pair.diseaseId && item.isActive);
       if (!disease || !pair.isActive) return [];
+      const reference = diseaseIllustration(disease, [pair])?.src;
+      const [imageUrl, fallbackImageUrl] = catalogImageCandidates(disease.imageUrl, reference);
       return [
         {
           id: disease.id,
           name: recordName(disease),
           shortDescription:
             disease.symptoms || disease.description || 'Thông tin đang được cập nhật.',
-          imageUrl:
-            catalogImageSource(disease.imageUrl) ?? diseaseIllustration(disease, [pair])?.src,
+          imageUrl,
+          fallbackImageUrl,
           isHealthy: disease.conditionType === 'Healthy',
         },
       ];
@@ -271,12 +287,17 @@ function CatalogContent({
     );
   }
 
+  const [image, fallbackImage] =
+    kind === 'diseases'
+      ? catalogImageCandidates(record.imageUrl, diseaseIllustration(record, linkedPairs)?.src)
+      : [];
+
   return (
     <article className="flex min-w-0 flex-col gap-6">
       <Button asChild variant="outline" className="self-start">
         <Link href={publicPath(kind)}>Về danh sách</Link>
       </Button>
-      <header className="flex flex-col gap-2">
+      <header className="flex flex-col gap-2 rounded-media bg-surface p-6 sm:p-8">
         <h1 className="break-words text-3xl font-bold text-foreground">{recordName(record)}</h1>
         {record.updatedAt && (
           <p className="text-sm text-muted-foreground">
@@ -287,9 +308,10 @@ function CatalogContent({
           </p>
         )}
       </header>
-      {kind === 'diseases' && record.imageUrl && (
+      {image && (
         <ReferenceImage
-          src={catalogImageSource(record.imageUrl)}
+          src={image}
+          fallbackSrc={fallbackImage}
           alt={recordName(record)}
           className="max-w-2xl rounded-media"
         />
@@ -476,9 +498,9 @@ export function PublicCatalog({ kind, id }: { kind: CatalogKind; id?: string }) 
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 py-8 sm:px-8 lg:px-12">
       {!id && (
         <>
-          <header className="flex flex-col gap-2">
+          <header className="flex flex-col gap-2 rounded-media bg-surface p-6 sm:p-8">
             <h1 className="text-3xl font-bold">{catalogLabels[kind]}</h1>
-            <p className="text-muted-foreground">Tra cứu thông tin công khai từ danh mục AgriAI.</p>
+            <p className="text-muted-foreground">Tra cứu thông tin công khai từ danh mục Tomari.</p>
           </header>
           <SearchField
             id="public-catalog-search"
@@ -541,6 +563,7 @@ export function PublicCatalog({ kind, id }: { kind: CatalogKind; id?: string }) 
               ) : (
                 <li
                   key={item.id}
+                  data-catalog-lift=""
                   className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-5"
                 >
                   <h2 className="break-words text-xl font-semibold">
@@ -558,6 +581,7 @@ export function PublicCatalog({ kind, id }: { kind: CatalogKind; id?: string }) 
                       'Xem thông tin chi tiết trong danh mục.'}
                   </p>
                   <Link
+                    data-card-target=""
                     className="mt-auto self-start font-semibold text-primary underline underline-offset-4"
                     href={`${publicPath(kind)}/${item.id}`}
                   >

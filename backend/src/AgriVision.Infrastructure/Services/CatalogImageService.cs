@@ -5,14 +5,16 @@ using AgriVision.Domain.Entities;
 using AgriVision.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace AgriVision.Infrastructure.Services;
 
-public sealed class CatalogImageService(AppDbContext db, IImageStorage storage,
+public sealed class CatalogImageService(AppDbContext db, IServiceProvider services,
     IImageUploadJournal journal, ILogger<CatalogImageService> logger) : ICatalogImageService
 {
     public const int MaxBytes = 5 * 1024 * 1024;
+    private IImageStorage Storage => services.GetRequiredService<IImageStorage>();
     private sealed record Metadata(string? Key, bool IsActive);
 
     public async Task<CatalogImageDto> UploadAsync(string kind, Guid id, Guid actorId, IFormFile file, CancellationToken ct)
@@ -22,6 +24,7 @@ public sealed class CatalogImageService(AppDbContext db, IImageStorage storage,
         var (bytes, extension) = await ReadUploadAsync(file, ct);
         var context = new ImageStorageContext(actorId, Guid.Empty, Guid.NewGuid(), CatalogKind: kind, CatalogId: id);
         var key = ImageStorageKey.Create(context, extension);
+        var storage = Storage;
         await journal.ReserveAsync(context, key, ct);
         string? previous = null;
         try
@@ -32,7 +35,7 @@ public sealed class CatalogImageService(AppDbContext db, IImageStorage storage,
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var metadata = await MetadataAsync(kind, id, true, ct)
                 ?? throw new KeyNotFoundException("Không tìm thấy mục danh mục.");
-            previous = metadata.Key;
+            previous = BundledCatalogImages.IsBundled(metadata.Key) ? null : metadata.Key;
             if (previous != null) await journal.RetireCatalogAsync(actorId, kind, id, previous, ct);
             await SetKeyAsync(kind, id, key, ct);
             db.AdminAuditLogs.Add(new AdminAuditLog { ActorUserId = actorId, Action = $"UploadCatalogImage_{kind}_{id:D}" });
@@ -58,10 +61,10 @@ public sealed class CatalogImageService(AppDbContext db, IImageStorage storage,
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var metadata = await MetadataAsync(kind, id, true, ct)
                 ?? throw new KeyNotFoundException("Không tìm thấy mục danh mục.");
-            previous = metadata.Key;
-            if (previous != null)
+            if (metadata.Key != null)
             {
-                await journal.RetireCatalogAsync(actorId, kind, id, previous, ct);
+                previous = BundledCatalogImages.IsBundled(metadata.Key) ? null : metadata.Key;
+                if (previous != null) await journal.RetireCatalogAsync(actorId, kind, id, previous, ct);
                 await SetKeyAsync(kind, id, null, ct);
                 db.AdminAuditLogs.Add(new AdminAuditLog { ActorUserId = actorId, Action = $"RemoveCatalogImage_{kind}_{id:D}" });
                 await db.SaveChangesAsync(ct);
@@ -79,8 +82,10 @@ public sealed class CatalogImageService(AppDbContext db, IImageStorage storage,
         ValidateKind(kind);
         var metadata = await MetadataAsync(kind, id, false, ct);
         if (metadata?.Key == null || (!metadata.IsActive && !isAdmin)) return null;
+        if (BundledCatalogImages.IsBundled(metadata.Key))
+            return await BundledCatalogImages.ReadAsync(metadata.Key, ct);
         if (!ImageStorageKey.IsCatalogImage(metadata.Key, kind, id)) throw new InvalidOperationException("Invalid catalog image metadata.");
-        return await storage.ReadImageAsync(metadata.Key, ct);
+        return await Storage.ReadImageAsync(metadata.Key, ct);
     }
 
     private Task<Metadata?> MetadataAsync(string kind, Guid id, bool forUpdate, CancellationToken ct)
@@ -109,7 +114,7 @@ public sealed class CatalogImageService(AppDbContext db, IImageStorage storage,
         {
             if (!ImageStorageKey.IsCatalogImage(key, kind, id)) throw new InvalidOperationException("Invalid cleanup key.");
             var current = await MetadataAsync(kind, id, false, timeout.Token);
-            if (current?.Key == key || await storage.DeleteImageAsync(key, timeout.Token))
+            if (current?.Key == key || await Storage.DeleteImageAsync(key, timeout.Token))
                 await journal.CompleteAsync(key, timeout.Token);
         }
         catch (Exception error)

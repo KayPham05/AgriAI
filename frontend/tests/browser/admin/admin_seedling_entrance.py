@@ -42,7 +42,7 @@ with sync_playwright() as p:
             assert not errors, errors
             page.close()
             continue
-        welcome = page.get_by_role('status', name='Đang kết nối AgriAI', exact=True)
+        welcome = page.get_by_role('status', name='Đang kết nối Tomari', exact=True)
         expect(welcome.get_by_role('heading', name='Xin chào, System Admin.', exact=True)).to_be_visible()
         expect(welcome.get_by_role('progressbar', name='Đang tải', exact=True)).to_be_visible()
         logo = welcome.get_by_role('img', name='AgriAI', exact=True)

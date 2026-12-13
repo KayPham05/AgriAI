@@ -35,11 +35,11 @@ test('test_history_list_loads_items_and_switches_list_and_card_views', {
   await stub.mount(page);
 
   await page.goto('/history', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('heading', { name: 'Mẫu đã lưu', exact: true })).toBeVisible();
-  await expect(page.getByText('Hiện có 2 mẫu.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lịch sử chẩn đoán', exact: true })).toBeVisible();
+  await expect(page.getByText(/^2 lần đã lưu/)).toBeVisible();
   await expect(page.locator('article')).toHaveCount(2);
   await expect(page.getByRole('heading', { name: 'Bệnh cháy lá sớm', exact: true })).toBeVisible();
-  await expect(page.getByText('94%', { exact: true })).toBeVisible();
+  await expect(page.getByText('94,0%', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Dạng lưới', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Dạng lưới', exact: true })).toHaveAttribute(
@@ -89,7 +89,7 @@ test('test_history_detail_modal_fetches_snapshot_by_id', { tag: ['@E2E-HIST-02',
   await expect(
     dialog.getByRole('heading', { name: 'Bệnh cháy lá sớm', exact: true }),
   ).toBeVisible();
-  await expect(dialog.getByText('91%', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('paragraph').filter({ hasText: /^91\.0%$/ })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'In / lưu PDF', exact: true })).toBeVisible();
 
   const detailRequests = stub.requests.filter(
@@ -157,12 +157,12 @@ test('test_history_handles_zero_one_and_multiple_records_empty_states', {
   stub.history = [makeHistoryItem({ predictionId: 'single-1' })];
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.locator('article')).toHaveCount(1);
-  await expect(page.getByText('Hiện có 1 mẫu.')).toBeVisible();
+  await expect(page.getByText(/^1 lần đã lưu/)).toBeVisible();
 
   stub.history = Array.from({ length: 12 }, (_, index) =>
     makeHistoryItem({ predictionId: `multi-${index + 1}` }),
   );
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.locator('article')).toHaveCount(12);
-  await expect(page.getByText('Hiện có 12 mẫu.')).toBeVisible();
+  await expect(page.getByText(/^12 lần đã lưu/)).toBeVisible();
 });

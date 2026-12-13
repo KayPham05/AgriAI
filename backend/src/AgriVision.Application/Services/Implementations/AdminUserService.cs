@@ -76,6 +76,7 @@ public class AdminUserService : IAdminUserService
 
         User user = null!;
         Guid[] revokedSessionIds = [];
+        var restored = false;
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
             {
                 // Serialize status transitions with login and other administrators.
@@ -95,8 +96,11 @@ public class AdminUserService : IAdminUserService
                     await _userSessionRepository.RevokeAllByAdminAsync(targetUserId, cancellationToken);
                 }
                 else
+                {
                     await _notifications.AddAsync(new UserNotification { UserId = targetUserId, ActorUserId = adminId,
                         Kind = "AccountRestored", Message = "Tài khoản của bạn đã được khôi phục. Bạn có thể sử dụng các chức năng trở lại." }, cancellationToken);
+                    restored = true;
+                }
 
                 await _auditLogRepository.AddAsync(new AdminAuditLog
                 {
@@ -108,6 +112,8 @@ public class AdminUserService : IAdminUserService
                 }, cancellationToken);
             }, cancellationToken);
 
+        if (restored)
+            await _sessionNotices.PublishNotificationsChangedAsync(targetUserId);
         if (revokedSessionIds.Length > 0)
             await _sessionNotices.PublishAsync(revokedSessionIds, SessionNotice.Locked(user.LockReason));
         var predictionCount = await _predictionRepository.GetCountByUserIdAsync(targetUserId, cancellationToken);

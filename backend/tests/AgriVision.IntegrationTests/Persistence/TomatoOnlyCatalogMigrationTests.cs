@@ -47,6 +47,41 @@ public class TomatoOnlyCatalogMigrationTests
     }
 
     [Fact]
+    public async Task ReferenceImages_BackfillOnlyMissingTomatoImages_AndRollbackKeepsExistingUploads()
+    {
+        const string referenceMigration = "20261213073000_CatalogReferenceImages";
+        const string prefix = "bundled/catalog/v1/";
+        await using var postgres = NewPostgres();
+        await postgres.StartAsync();
+        await using var db = NewContext(postgres);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(Target);
+
+        var leafMold = await db.Diseases.SingleAsync(d => d.Name == "Moc_la");
+        var existingImage = $"category/disease/{leafMold.Id:D}/{Guid.NewGuid():D}.webp";
+        leafMold.ImageKey = existingImage;
+        var shared = await db.Diseases.SingleAsync(d => d.Name == "Khoe_manh");
+        db.PlantDiseases.Add(new PlantDisease { Plant = new Plant { Name = "Custom" }, Disease = shared });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await migrator.MigrateAsync(referenceMigration);
+        (await db.Plants.Where(p => p.Name == "Ca_chua").Select(p => p.ImageKey).SingleAsync())
+            .Should().Be(prefix + "tomato-plant.jpg");
+        (await db.Diseases.CountAsync(d => d.ImageKey != null && d.ImageKey.StartsWith(prefix)))
+            .Should().Be(8);
+        (await db.Diseases.Where(d => d.Id == leafMold.Id).Select(d => d.ImageKey).SingleAsync())
+            .Should().Be(existingImage);
+        (await db.Diseases.Where(d => d.Id == shared.Id).Select(d => d.ImageKey).SingleAsync())
+            .Should().BeNull();
+
+        await migrator.MigrateAsync(Target);
+        (await db.Plants.AnyAsync(p => p.ImageKey != null)).Should().BeFalse();
+        (await db.Diseases.Where(d => d.ImageKey != null).Select(d => d.ImageKey).ToListAsync())
+            .Should().Equal(existingImage);
+    }
+
+    [Fact]
     public async Task Up_RemovesOtherPlantsAndTheirLinks_ButKeepsTomatoHistoryAndCustomRows()
     {
         await using var postgres = NewPostgres();

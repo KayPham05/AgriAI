@@ -14,16 +14,16 @@ async function readMetadata(page: DetailPageModule, id: string) {
 }
 describe('detail route metadata', () => {
   it('identifies a known crop rather than giving every plant the same title', async () => {
-    expect((await readMetadata(plantPage, 'coffee'))?.title).toBe('Cà phê | AgriAI');
+    expect((await readMetadata(plantPage, 'coffee'))?.title).toBe('Cà phê | Tomari');
   });
   it('identifies the disease being viewed', async () => {
     expect((await readMetadata(diseasePage, 'coffee-leaf-rust'))?.title).toBe(
-      'Bệnh rỉ sắt cà phê | AgriAI',
+      'Bệnh rỉ sắt cà phê | Tomari',
     );
   });
   it('does not reflect an unknown backend ID into the page title', async () => {
     expect((await readMetadata(plantPage, 'unknown-id'))?.title).toBe(
-      'Chi tiết cây trồng | AgriAI',
+      'Chi tiết cây trồng | Tomari',
     );
   });
 });

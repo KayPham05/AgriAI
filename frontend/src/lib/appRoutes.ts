@@ -11,7 +11,6 @@ const TAB_PATHS: Record<NavigationTab, string> = {
   medicines: '/medicines',
   history: '/history',
   'agricultural-profiles': '/agricultural-profiles',
-  about: '/about',
   profile: '/profile',
 };
 

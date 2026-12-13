@@ -44,6 +44,7 @@ interface PredictionDetailDto {
 }
 
 interface PredictionResultDto {
+  agriculturalProfileId?: string | null;
   id: string;
   imagePath: string;
   imagePublicId: string | null;
@@ -57,6 +58,7 @@ interface PredictionResultDto {
 }
 
 interface PredictionHistoryDto {
+  agriculturalProfileId?: string | null;
   id: string;
   imagePath: string;
   plantName: string;
@@ -211,6 +213,7 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
 
   return {
     id: dto.id,
+    agriculturalProfileId: dto.agriculturalProfileId,
     timestamp: formatTimestamp(dto.createdAt),
     plant: plantLabel,
     scientificName: plant.scientificName ?? undefined,
@@ -218,6 +221,11 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
     plantId: plant.id,
     diseaseId: disease.id,
     recommendedMedicines: mapRecommendedMedicines(dto.recommendedMedicines),
+    diseaseGuidance: {
+      description: disease.description,
+      symptoms: disease.symptoms,
+      treatment: disease.treatment,
+    },
     confidence: dto.confidence,
     confidenceCategory: getConfidenceCategory(dto.confidence),
     top_predictions: mapTopPredictions(
@@ -239,6 +247,7 @@ function mapHistoryItem(item: PredictionHistoryDto): DiagnosisResult {
   const diseaseLabel = item.diseaseVietnameseName || item.diseaseName;
   return {
     id: item.id,
+    agriculturalProfileId: item.agriculturalProfileId,
     timestamp: formatTimestamp(item.createdAt),
     plant: plantLabel,
     prediction: diseaseLabel,

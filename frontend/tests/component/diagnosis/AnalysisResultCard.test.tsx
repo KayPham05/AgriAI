@@ -30,7 +30,7 @@ function withMedicines(overrides: Record<string, unknown> = {}, medicines = [med
 }
 
 describe('AnalysisResultCard', () => {
-  it('uses available catalog advice and does not invent extra predictions', () => {
+  it('uses available catalog advice and does not invent extra predictions', async () => {
     const result = {
       ...successfulPrediction,
       dto: {
@@ -46,6 +46,8 @@ describe('AnalysisResultCard', () => {
       },
     };
     render(<AnalysisResultCard analysisResult={result} isLoading={false} />);
+    await userEvent.click(screen.getByText('Triệu chứng nhận diện'));
+    await userEvent.click(screen.getByText('Khuyến nghị xử lý'));
     expect(screen.getByText('Đốm tròn có vòng đồng tâm trên lá.')).toBeVisible();
     expect(screen.getByText('Đối chiếu tình trạng cây với cán bộ kỹ thuật.')).toBeVisible();
     expect(
@@ -89,7 +91,7 @@ describe('AnalysisResultCard', () => {
     },
   );
 
-  it('renders actual probabilities and missing catalog information without inventing data', () => {
+  it('renders actual probabilities and missing catalog information without inventing data', async () => {
     const result = {
       ...successfulPrediction,
       diagnosis: {
@@ -102,6 +104,8 @@ describe('AnalysisResultCard', () => {
       },
     };
     render(<AnalysisResultCard analysisResult={result} isLoading={false} />);
+    await userEvent.click(screen.getByText('Triệu chứng nhận diện'));
+    await userEvent.click(screen.getByText('Khuyến nghị xử lý'));
     expect(screen.getByRole('heading', { name: 'Bệnh cháy lá sớm' })).toBeVisible();
     const rankings = within(screen.getByRole('list', { name: 'Dự đoán Top-3' }));
     expect(rankings.getAllByRole('listitem')).toHaveLength(3);
@@ -129,8 +133,23 @@ describe('AnalysisResultCard', () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it('lists each recommended medicine with its label guidance, warning, source and the label notice', () => {
+  it.each([
+    [0.799, 'low'],
+    [0.8, 'high'],
+  ] as const)('marks confidence %s with the %s tone', (confidence, tone) => {
+    const result = withMedicines({ confidence });
+    render(<AnalysisResultCard analysisResult={result} isLoading={false} />);
+    expect(
+      screen.getByText('Độ tin cậy mô hình').closest('[data-confidence-tone]'),
+    ).toHaveAttribute('data-confidence-tone', tone);
+  });
+
+  it('lists each recommended medicine with its label guidance, warning, source and the label notice', async () => {
     render(<AnalysisResultCard analysisResult={withMedicines()} isLoading={false} />);
+    const toggle = screen.getByText('Thuốc bảo vệ thực vật tham khảo');
+    expect(toggle.closest('details')).not.toHaveAttribute('open');
+    await userEvent.click(toggle);
+    expect(toggle.closest('details')).toHaveAttribute('open');
     const list = screen.getByRole('list', { name: 'Thuốc bảo vệ thực vật tham khảo' });
     const item = within(list).getByRole('listitem');
     expect(within(item).getByRole('heading', { name: 'Thuốc A 80WP' })).toBeVisible();
@@ -167,7 +186,7 @@ describe('AnalysisResultCard', () => {
         isLoading={false}
       />,
     );
-    expect(screen.getByText('Thuốc A 80WP')).toBeVisible();
+    expect(screen.getByText('Thuốc A 80WP')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Xem nguồn/ })).toBeNull();
   });
 
@@ -220,7 +239,7 @@ describe('AnalysisResultCard', () => {
       },
     };
     render(<AnalysisResultCard analysisResult={healthy} isLoading={false} />);
-    expect(screen.getByRole('heading', { name: 'Mô tả' })).toBeVisible();
+    expect(screen.getByText('Tổng quan')).toBeVisible();
     expect(screen.getByText(description)).toBeVisible();
     expect(screen.queryByText(/bệnh lan rộng/)).toBeNull();
     expect(screen.getByText(/theo dõi định kỳ các lá khác/)).toBeVisible();
@@ -228,7 +247,7 @@ describe('AnalysisResultCard', () => {
 
   it('omits the description section when the catalog has none', () => {
     render(<AnalysisResultCard analysisResult={withMedicines()} isLoading={false} />);
-    expect(screen.queryByRole('heading', { name: 'Mô tả' })).toBeNull();
+    expect(screen.queryByText('Tổng quan')).toBeNull();
     expect(screen.getByText(/bệnh lan rộng/)).toBeVisible();
   });
 

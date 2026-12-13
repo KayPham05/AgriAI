@@ -67,7 +67,7 @@ describe('Admin entrance routing', () => {
       vi.mocked(login).mockResolvedValue(session);
       render(<App />);
       if (mode === 'restored') {
-        expect(await screen.findByRole('status', { name: 'Đang tải AgriAI' })).toBeVisible();
+        expect(await screen.findByRole('status', { name: 'Đang tải Tomari' })).toBeVisible();
         expect(screen.queryByRole('button', { name: 'Finish test entrance' })).toBeNull();
         await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/admin'));
         expect(getPlants).not.toHaveBeenCalled();

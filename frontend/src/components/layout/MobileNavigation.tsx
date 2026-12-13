@@ -41,7 +41,10 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({ currentTab }
               className={`h-16 flex-1 flex-col gap-1 rounded-xl px-1 text-xs ${active ? 'bg-secondary text-primary' : 'text-muted-foreground'}`}
             >
               <Link href={getTabPath(id)}>
-                <Icon className="size-5" aria-hidden="true" />
+                <Icon
+                  className="size-5 transition-transform duration-200 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
                 <span>{label}</span>
               </Link>
             </Button>
