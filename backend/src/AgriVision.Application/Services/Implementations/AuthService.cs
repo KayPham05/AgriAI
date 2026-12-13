@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using AgriVision.Application.Common.Interfaces.Authentication;
 using AgriVision.Application.Common.Interfaces.Persistence;
 using AgriVision.Application.DTOs.Auth;
@@ -15,23 +13,10 @@ public class AuthService : IAuthService
     private const int MaxFailedAttemptsPerLockout = 5;
     private const long BaseLockoutSeconds = 300;
     private const long MaxLockoutSeconds = 3600;
-    private const int MaxTrackedUnknownEmails = 4096;
+    private const int CapacityRetryAfterSeconds = 60;
     private static readonly TimeSpan LockoutDecayWindow = TimeSpan.FromHours(24);
     private static readonly string DummyPasswordHash =
         BCrypt.Net.BCrypt.HashPassword("agrivision-dummy-password-timing-parity", workFactor: 11);
-    private static readonly TimeSpan UnknownEmailPruneInterval = TimeSpan.FromMinutes(5);
-    private static readonly object UnknownEmailLockoutsGate = new();
-    private static readonly Dictionary<string, UnknownEmailLockoutState> UnknownEmailLockouts =
-        new(StringComparer.Ordinal);
-    private static DateTime _nextUnknownEmailPruneUtc;
-
-    private sealed class UnknownEmailLockoutState
-    {
-        public int FailedAttempts;
-        public int LockoutLevel;
-        public DateTime? LockedUntil;
-        public DateTime LastSeenUtc;
-    }
 
     private readonly IUserRepository _userRepository;
     private readonly IUserSessionRepository _userSessionRepository;
@@ -42,6 +27,7 @@ public class AuthService : IAuthService
     private readonly ILogger<AuthService>? _logger;
     private readonly IEmailTwoFactor? _twoFactor;
     private readonly TimeProvider _clock;
+    private readonly UnknownEmailLockoutStore _unknownEmailLockouts;
 
     public AuthService(
         IUserRepository userRepository,
@@ -51,7 +37,8 @@ public class AuthService : IAuthService
         IAccountEmailSender? emailSender = null,
         ILogger<AuthService>? logger = null,
         IEmailTwoFactor? twoFactor = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        UnknownEmailLockoutStore? unknownEmailLockouts = null)
     {
         _userRepository = userRepository;
         _jwtTokenGenerator = jwtTokenGenerator;
@@ -61,6 +48,7 @@ public class AuthService : IAuthService
         _logger = logger;
         _twoFactor = twoFactor;
         _clock = timeProvider ?? TimeProvider.System;
+        _unknownEmailLockouts = unknownEmailLockouts ?? new UnknownEmailLockoutStore();
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
@@ -105,6 +93,7 @@ public class AuthService : IAuthService
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
         var now = _clock.GetUtcNow().UtcDateTime;
+        var atCapacity = _unknownEmailLockouts.IsAtCapacity(now);
         var missingCredential = false;
         User? authenticatedUser = null;
         Exception? failure = null;
@@ -117,10 +106,18 @@ public class AuthService : IAuthService
                 return null;
             }
             if (!user.IsActive)
-                throw new UnauthorizedAccessException(BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash)
-                    ? "T\u00e0i kho\u1ea3n \u0111\u00e3 b\u1ecb v\u00f4 hi\u1ec7u h\u00f3a." : "Invalid email or password.");
+            {
+                if (BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+                    throw new UnauthorizedAccessException("T\u00e0i kho\u1ea3n \u0111\u00e3 b\u1ecb v\u00f4 hi\u1ec7u h\u00f3a.");
+
+                failure = new UnauthorizedAccessException("Invalid email or password.");
+                return null;
+            }
             if (user.LoginLockedUntil is { } until && until > now)
             {
+                if (atCapacity)
+                    _ = BCrypt.Net.BCrypt.Verify(request.Password, DummyPasswordHash);
+
                 failure = new LoginLockedException((long)Math.Ceiling((until - now).TotalSeconds));
                 return null;
             }
@@ -150,10 +147,13 @@ public class AuthService : IAuthService
         }, cancellationToken);
 
         if (missingCredential)
-            throw HandleMissingCredentialLogin(request.Email, request.Password, now);
+            failure = HandleMissingCredentialLogin(request.Email, request.Password, now, atCapacity);
 
-        // Failed-attempt updates must commit before signaling an HTTP error.
-        if (failure is not null) throw failure;
+        // Commit failed-attempt updates before mapping all credential failures to the same response at capacity.
+        if (failure is not null)
+            throw atCapacity || _unknownEmailLockouts.IsAtCapacity(now)
+                ? new LoginLockedException(CapacityRetryAfterSeconds)
+                : failure;
 
         // Persist the challenge after the credential transaction commits; the 202 signal throws.
         if (response is null)
@@ -254,14 +254,12 @@ public class AuthService : IAuthService
         return Math.Min(BaseLockoutSeconds << shift, MaxLockoutSeconds);
     }
 
-    private static Exception HandleMissingCredentialLogin(string email, string password, DateTime now)
+    private Exception HandleMissingCredentialLogin(string email, string password, DateTime now, bool atCapacity)
     {
-        var state = GetUnknownEmailLockout(HashNormalizedEmail(email), now);
-        if (state is null)
+        if (atCapacity || _unknownEmailLockouts.GetOrAdd(email, now) is not { } state)
         {
-            // Keep the password work for untracked addresses when the table is full.
             _ = BCrypt.Net.BCrypt.Verify(password, DummyPasswordHash);
-            return new UnauthorizedAccessException("Invalid email or password.");
+            return new LoginLockedException(CapacityRetryAfterSeconds);
         }
 
         lock (state)
@@ -296,51 +294,6 @@ public class AuthService : IAuthService
             }
 
             return new UnauthorizedAccessException("Invalid email or password.");
-        }
-    }
-
-    private static string HashNormalizedEmail(string email)
-    {
-        var normalized = (email ?? string.Empty).Trim().ToLowerInvariant();
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
-    }
-
-    private static UnknownEmailLockoutState? GetUnknownEmailLockout(string key, DateTime now)
-    {
-        lock (UnknownEmailLockoutsGate)
-        {
-            if (now >= _nextUnknownEmailPruneUtc)
-            {
-                PruneExpiredUnknownEmailLockouts(now);
-                _nextUnknownEmailPruneUtc = now.Add(UnknownEmailPruneInterval);
-            }
-
-            if (!UnknownEmailLockouts.TryGetValue(key, out var state))
-            {
-                if (UnknownEmailLockouts.Count >= MaxTrackedUnknownEmails)
-                    return null;
-
-                state = new UnknownEmailLockoutState();
-                UnknownEmailLockouts.Add(key, state);
-            }
-
-            state.LastSeenUtc = now;
-            return state;
-        }
-    }
-
-    private static void PruneExpiredUnknownEmailLockouts(DateTime now)
-    {
-        foreach (var (key, entry) in UnknownEmailLockouts)
-        {
-            lock (entry)
-            {
-                if ((entry.LockedUntil is null || entry.LockedUntil <= now) &&
-                    now - entry.LastSeenUtc >= LockoutDecayWindow)
-                {
-                    UnknownEmailLockouts.Remove(key);
-                }
-            }
         }
     }
 }

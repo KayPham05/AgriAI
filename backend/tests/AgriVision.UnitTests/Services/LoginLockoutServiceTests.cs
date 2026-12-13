@@ -20,13 +20,18 @@ public class LoginLockoutServiceTests
 
     public LoginLockoutServiceTests()
     {
+        _service = CreateService();
+    }
+
+    private AuthService CreateService(UnknownEmailLockoutStore? store = null)
+    {
         _users.Setup(u => u.GetByEmailForUpdateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(_user);
         _tokens.Setup(t => t.GenerateToken(It.IsAny<User>(), It.IsAny<Guid?>())).Returns("session-token");
         var transactions = new Mock<IUnitOfWork>();
         transactions.Setup(t => t.ExecuteInTransactionAsync(It.IsAny<Func<Task<AuthResponse>>>(), It.IsAny<CancellationToken>()))
             .Returns<Func<Task<AuthResponse>>, CancellationToken>((action, _) => action());
-        _service = new AuthService(_users.Object, _tokens.Object, _sessions.Object, transactions.Object,
-            twoFactor: _twoFactor.Object, timeProvider: _clock);
+        return new AuthService(_users.Object, _tokens.Object, _sessions.Object, transactions.Object,
+            twoFactor: _twoFactor.Object, timeProvider: _clock, unknownEmailLockouts: store);
     }
 
     [Fact]
@@ -131,6 +136,37 @@ public class LoginLockoutServiceTests
         await action.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("Invalid email or password.");
         _user.FailedLoginAttempts.Should().Be(0);
         _user.LoginLockoutLevel.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task FullUnknownEmailTracker_UsesSameThrottleForMissingAndExistingAccounts()
+    {
+        var store = new UnknownEmailLockoutStore(capacity: 1);
+        var service = CreateService(store);
+        const string first = "first-missing@example.test";
+        const string second = "second-missing@example.test";
+        _users.Setup(users => users.GetByEmailForUpdateAsync(first, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+        _users.Setup(users => users.GetByEmailForUpdateAsync(second, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+
+        var fill = () => service.LoginAsync(new LoginRequest(first, "Wrong!"));
+        await fill.Should().ThrowAsync<LoginLockedException>();
+
+        var missing = () => service.LoginAsync(new LoginRequest(second, "Wrong!"));
+        var existing = () => service.LoginAsync(new LoginRequest(_user.Email, "Wrong!"));
+        var missingFailure = (await missing.Should().ThrowAsync<LoginLockedException>()).Which;
+        var existingFailure = (await existing.Should().ThrowAsync<LoginLockedException>()).Which;
+        existingFailure.RetryAfterSeconds.Should().Be(missingFailure.RetryAfterSeconds);
+        (await fill.Should().ThrowAsync<LoginLockedException>()).Which.RetryAfterSeconds
+            .Should().Be(missingFailure.RetryAfterSeconds);
+
+        var valid = await service.LoginAsync(new LoginRequest(_user.Email, "Correct!"));
+        valid.Token.Should().Be("session-token");
+
+        _user.LoginLockedUntil = _clock.GetUtcNow().UtcDateTime.AddHours(1);
+        (await existing.Should().ThrowAsync<LoginLockedException>()).Which.RetryAfterSeconds
+            .Should().Be(missingFailure.RetryAfterSeconds);
     }
 
     private sealed class Clock : TimeProvider
