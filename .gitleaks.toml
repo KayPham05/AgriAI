@@ -6,3 +6,13 @@ description = "Known non-secret CI test placeholder"
 regexes = [
   '''agriai_ci_jwt_secret_012345678901234567890123'''
 ]
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Three public medicine identifiers in the packaging reference seed"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^backend/src/AgriVision\.Infrastructure/Assets/MedicinePackagingReferences\.v1\.json$''']
+regexes = ['''^\s*"product_key": "(dithanem4580wp|revusopti440sc|bmbordeauxm25wp)",\s*$''']
