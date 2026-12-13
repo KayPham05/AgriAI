@@ -1,5 +1,43 @@
 # Sơ đồ thiết kế hệ thống AgriVision
 
+## Kiến trúc staging Tomari · AGRI-213 · 14/12/2026
+
+Ba luồng dưới đây dùng chung VM staging. Chỉ đường truy cập website đi qua Cloudflare Access và Tunnel. VM lấy image từ Artifact Registry khi triển khai. Backup PostgreSQL và ảnh chẩn đoán nằm ở hai bucket R2 riêng.
+
+```mermaid
+flowchart TB
+    subgraph Release[Phát hành image]
+        GH[GitHub Actions · main] -->|OIDC| WIF[Google Workload Identity Federation]
+        WIF --> SA[tomari-publisher · Writer]
+        SA -->|Ghi 3 image theo SHA| GAR[(Artifact Registry · tomari)]
+    end
+    User[Trình duyệt] -->|HTTPS| Edge[Cloudflare Access · OTP]
+    subgraph VM[tomari-staging-vm · Docker Compose]
+        Cron[Cron mỗi 5 phút] --> CD
+        CD[staging.py] -->|Chọn bản phát hành| Compose[Docker Compose]
+        Compose -.-> Web[Next.js · 3000]
+        Compose -.-> API[ASP.NET Core · 8080]
+        Compose -.-> AI[FastAPI · 8000]
+        Tunnel[cloudflared] --> Web
+        Web -->|/api/*| API
+        API -->|/predict| AI
+        Model[Checkpoint DINOv2-Base KD] -. chỉ đọc .-> AI
+        API --> DB[(PostgreSQL 16)]
+        DB -->|pg_dump| Backup[backup-postgres.sh · age]
+    end
+    Ops[Người vận hành] -->|SSH qua IAP| CD
+    GAR -->|VM kéo image bằng quyền Reader| Compose
+    Edge -->|Tunnel| Tunnel
+    API --> Images[(R2 · ảnh riêng tư)]
+    Backup -->|rclone và đối chiếu SHA-256| Dumps[(R2 · agrivision-backups-staging)]
+```
+
+[Phân quyền và thứ tự publish](notes/tomari_deployment_guide.md#35-phát-hành-và-triển-khai-image) · [Cập nhật và rollback](plans/ci_cd_plan.md#cập-nhật-và-rollback) · [Kết quả trên VM](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging)
+
+## Hồ sơ thiết kế AGRI-76
+
+Các sơ đồ dưới đây mô tả hệ thống tại thời điểm khảo sát tháng 10/2026. Khi vận hành staging, dùng kiến trúc AGRI-213 ở trên.
+
 > **Đối chiếu 07/10/2026:** Bộ [AGRI-76](reports/AGRI-76/README.md) đã cập nhật theo source/schema sau AGRI-70.
 > [ERD hiện tại 9 bảng](reports/AGRI-76/diagrams/erd_current.svg) và [metadata live](reports/AGRI-76/assets/database_schema_current.json).
 > ERD 6 bảng/Chen/SQL cũ giữ nguyên làm baseline lịch sử. [Tổng hợp 36 sơ đồ](reports/AGRI-76/diagram_compendium.md).
@@ -320,6 +358,6 @@ Theo [Yêu cầu mục tiêu](system_requirements.md), mục tiêu cần trạng
 
 - [Entity](../backend/src/AgriVision.Domain/Entities/) và [migration đầu tiên](../backend/src/AgriVision.Infrastructure/Persistence/Migrations/20260925161222_InitialCreate.cs): bảng, khóa, quan hệ hiện có.
 - [PredictionsController](../backend/src/AgriVision.API/Controllers/PredictionsController.cs), [AuthController](../backend/src/AgriVision.API/Controllers/AuthController.cs), [PredictionService](../backend/src/AgriVision.Application/Services/Implementations/PredictionService.cs): luồng API hiện tại.
-- [CloudinaryImageStorage](../backend/src/AgriVision.Infrastructure/Services/CloudinaryImageStorage.cs), [FastApiPlantDiseasePredictor](../backend/src/AgriVision.Infrastructure/Services/FastApiPlantDiseasePredictor.cs): adapter đang có, không chứng minh checkpoint thật đã sẵn sàng.
+- `CloudinaryImageStorage` thuộc thiết kế cũ. Staging hiện dùng [R2ImageStorage](../backend/src/AgriVision.Infrastructure/Services/R2ImageStorage.cs) để lưu ảnh và [FastApiPlantDiseasePredictor](../backend/src/AgriVision.Infrastructure/Services/FastApiPlantDiseasePredictor.cs) để gọi FastAPI.
 - [PlantsController](../backend/src/AgriVision.API/Controllers/PlantsController.cs), [DiseasesController](../backend/src/AgriVision.API/Controllers/DiseasesController.cs), [HealthController](../backend/src/AgriVision.API/Controllers/HealthController.cs): phạm vi quản trị danh mục và health hiện có.
 - [Lộ trình phát triển](development_roadmap.md): kế hoạch và bằng chứng CI theo commit, không thay cho nghiệm thu model thật.

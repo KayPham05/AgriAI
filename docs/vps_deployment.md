@@ -1,13 +1,15 @@
 # Triển khai AgriVision AI trên Google Cloud VM (`tomari.id.vn`)
 
-> Cập nhật: 2026-12-13.
-> **Trạng thái:** [Staging](notes/tomari_staging_deployment.md) đã chạy ứng dụng tại `2aa17884`, tunnel trỏ tới `http://frontend:3000` sau Cloudflare Access. CD vẫn tắt. Production chưa triển khai ứng dụng.
+> Cập nhật: 2026-12-14.
+> **Trạng thái:** [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) chạy image registry `cde40a2b` sau Cloudflare Access, tunnel tới `http://frontend:3000`. Đã bật publish và cron 5 phút. Lượt fetch đầu trùng SHA đang chạy. Production chưa triển khai ứng dụng.
 > Hướng dẫn vận hành chi tiết (lệnh `gcloud`, cấu hình Cloudflare/Access/IAP, xử lý sự cố): [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md).
 > Lịch sử thiết kế R2 và bảo mật: [báo cáo AGRI-129](reports/AGRI-129/README.md).
 
 ## 1. Kiến trúc và luồng service
 
 VM kết nối ra Cloudflare qua `cloudflared`. Các dịch vụ chỉ giao tiếp trên mạng nội bộ của Docker.
+
+[Sơ đồ kiến trúc staging](system_design_diagrams.md) mô tả cả luồng phát hành và backup. VM dùng Docker credential helper `gcloud` để kéo ba image từ Artifact Registry. Khi đã chạy, ứng dụng phục vụ truy vấn qua các kết nối bên dưới.
 
 ```mermaid
 flowchart TB
@@ -52,7 +54,7 @@ flowchart TB
 - **R2:** Tắt public access (`r2.dev`/custom domain), credential chỉ cấp cho backend và giới hạn đúng bucket. Không fallback local. Xem [hướng dẫn R2](reports/AGRI-129/r2_storage.md).
 - **Model mặc định DINOv2-Base KD:** Gồm `dinov2_base_kd.pth` và `dinov2_base_kd_summary.json` trong `ai/models/checkpoints/dino_base_kd/`, tải bằng `.github/scripts/download_dinov2_base_kd.sh` (khóa revision + kiểm SHA-256, [báo cáo AGRI-222](reports/AGRI-222/README.md)) hoặc copy lên VM qua `gcloud compute scp`; không cần dataset trên VM.
 - **Rollback về GSMOCNN v8 (tùy chọn):** Đặt `AGRIVISION_MODEL_VERSION=gsmocnn-v8` và chuẩn bị `gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json` trong `ai/models/checkpoints/gsmocnn-v8/` bằng `.github/scripts/download_gsmocnn_v8.sh` ([plan v8](plans/AGRI-200-gsmocnn-v8-plan.md)).
-- **Volume và vận hành:** Giữ volume `postgres_data` qua các release. **Không dùng `docker compose down -v`**. Đã tạo kho Artifact Registry `tomari` tại Singapore. Còn phải xác minh publish và pull trên VM staging 4 GB.
+- **Volume và vận hành:** Giữ volume `postgres_data` qua các release. **Không dùng `docker compose down -v`**. Đã tạo kho Artifact Registry `tomari` tại Singapore. Đã xác minh ba digest trên VM staging 4 GB. Giữ các tag local cho diễn tập rollback.
 
 ## 3. Vận hành
 
@@ -112,7 +114,7 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 
 ## 4. Checklist nghiệm thu
 
-- [ ] CI (`ci-gate`, `testcase-gate`) pass đúng SHA trên `main`.
+- [x] [CI và Testcase](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) đạt trên `main` tại `cde40a2b`. Đã kiểm tra website và API qua domain staging.
 - [ ] Đối chiếu [nhật ký kiểm tra bảo mật](notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend), đặc biệt JWT trong log SignalR và hạn mức từ hai IP độc lập.
 - [ ] Đã backup và chạy `--migrate` thành công (gồm `TomatoOnlyCatalog` và `CatalogReferenceImages`); catalog đủ 10 lớp cà chua + ảnh tham chiếu.
 - [ ] Tunnel `tomari-staging` / `tomari-prod` ở trạng thái **Healthy**, route trỏ `http://frontend:3000`.
@@ -120,6 +122,10 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 - [ ] Production (`https://tomari.id.vn`): `www` redirect `301` về root, HTTPS/TLS ≥ 1.2 hoạt động, `/api/*` không bị cache, Swagger tắt.
 - [ ] Đăng nhập email & Google OAuth, chẩn đoán ảnh cà chua thật (200) và ảnh ngoài phạm vi (422), lưu/xem ảnh R2 và phân quyền chủ sở hữu đạt.
 - [ ] Kiểm tra RAM/swap (`free -h`, `docker stats`) và độ trễ inference trên VM ổn định, không OOM. Xác minh swap và cập nhật bảo mật trên từng VM.
-- [ ] Đã kiểm thử khôi phục `pg_dump` và cấu hình lịch backup/cleanup `--expire-images`.
+- [x] Restore bản dump R2 trên PostgreSQL 16 cô lập tại Windows, kiểm tra lịch sử migration và số lượng bản ghi.
+- [x] Đã diễn tập rollback hai chiều, trở về đúng SHA registry và kiểm tra website.
+- [x] Diễn tập restore qua IAP đạt 12/12 kiểm tra.
+- [x] Xác minh trạng thái staging, lưu bằng chứng và gỡ pause.
+- [ ] Nghiệm thu deploy SHA mới. Kiểm tra riêng backup định kỳ và dọn ảnh hết hạn.
 
 Tài liệu liên quan: [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md), [Docker local](notes/docker_run_guide.md), [yêu cầu sản phẩm](system_requirements.md), [báo cáo R2](reports/AGRI-129/README.md).

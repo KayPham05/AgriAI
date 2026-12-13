@@ -1,6 +1,6 @@
 # Tomari staging — Nhật ký triển khai ngày 13/12/2026
 
-**Staging đã hoạt động trên [staging.tomari.id.vn](https://staging.tomari.id.vn).** Người triển khai đã thử chẩn đoán thành công, thay token R2 và xác nhận đã sao lưu PostgreSQL thủ công lên R2. Phạm vi đợt này dừng ở bản sao thủ công.
+**[Staging](https://staging.tomari.id.vn) đã trở lại bản registry `cde40a2b` sau diễn tập rollback hai chiều.** Người vận hành xác nhận website đạt ở cả hai lượt. [Nhật ký AGRI-213](#16-nghiệm-thu-cicd-staging) ghi nhận restore qua IAP đạt 12/12 kiểm tra. Đã gỡ pause và bật cron 5 phút.
 
 Các bước dưới đây theo thứ tự thao tác trong phiên SSH. [Hướng dẫn hạ tầng Tomari](tomari_deployment_guide.md) dùng số mục riêng. Nhật ký dựa trên ảnh chụp và xác nhận của người triển khai. Đã chuẩn bị bucket backup cho production, chưa triển khai ứng dụng lên VM production.
 
@@ -13,7 +13,7 @@ Các bước dưới đây theo thứ tự thao tác trong phiên SSH. [Hướng
 | 3. Lấy mã nguồn | Tạo deploy key chỉ đọc `tomari-staging-vm`, xác thực SSH với GitHub và clone `main` vào `~/agrivision`. Git báo sạch, cùng revision với `origin/main` khi clone. |
 | 4. Tải model | Chạy [script tải DINOv2-Base KD](../../.github/scripts/download_dinov2_base_kd.sh). Cả `dinov2_base_kd.pth` và `dinov2_base_kd_summary.json` đều qua SHA-256. Thư mục `ai/models/checkpoints/dino_base_kd/` chiếm 333 MiB. Chưa chạy inference. |
 
-Bản triển khai là [commit 2aa178845069cd52cd4aa9e53e0df1d7a0d671b5](https://github.com/KayPham05/AgriAI/commit/2aa178845069cd52cd4aa9e53e0df1d7a0d671b5) sau khi hợp nhất [PR #122](https://github.com/KayPham05/AgriAI/pull/122).
+Bản triển khai thủ công ban đầu là [commit 2aa178845069cd52cd4aa9e53e0df1d7a0d671b5](https://github.com/KayPham05/AgriAI/commit/2aa178845069cd52cd4aa9e53e0df1d7a0d671b5) sau khi hợp nhất [PR #122](https://github.com/KayPham05/AgriAI/pull/122).
 
 ## 5. Cấu hình trên VM
 
@@ -68,11 +68,16 @@ Nếu mở lại Cloud Shell, kết nối đúng VM bằng lệnh sau.
 gcloud compute ssh tomari-staging-vm --zone=asia-southeast1-a --project=tomari-staging --tunnel-through-iap
 ```
 
-Trong phiên SSH mới, khai báo lại hàm `dc` để luôn dùng cả hai file Compose. Khối lệnh này chỉ kiểm tra trạng thái.
+Trong phiên SSH mới, nạp thêm `active.json` để Compose dùng đúng image đang triển khai. `git rev-parse HEAD` chỉ cho biết mốc checkout trên VM. Kiểm tra image thực tế qua `dc ps -a`.
 
 ```bash
-cd ~/agrivision
-dc() { docker compose -f docker-compose.yml -f docker-compose.prod.yml "$@"; }
+cd ~/agrivision || exit 1
+state="$HOME/.local/state/tomari-staging"
+files=(-f docker-compose.yml -f docker-compose.prod.yml)
+if test -f "$state/active.json"; then
+  files+=(-f "$state/active.json")
+fi
+dc() { docker compose -p agrivision "${files[@]}" "$@"; }
 hostname
 git rev-parse HEAD
 dc config -q && dc ps -a
@@ -114,7 +119,7 @@ Kết quả dưới đây ghi nhận lần khởi động đầu tiên. Khi mở
 | 13.5.10 | Script `~/scripts/backup-postgres.sh` trên VM có quyền `700`, qua `bash -n`. Truy vấn trước khi chạy báo `agrivision_db` có dung lượng 9.631 kB. |
 | 13.5.11 | Người triển khai xác nhận đã chạy `~/scripts/backup-postgres.sh manual` sau import. Script chuyển trực tiếp đầu ra `pg_dump -Fc` qua `age`, tải tệp `.dump.age` lên `agrivision-backups-staging/manual/` và đối chiếu SHA-256 khi đọc lại. Ảnh cuối không hiển thị tên object hoặc checksum của bản dump thật. |
 
-**Phạm vi xác minh.** Đã thử giải mã tệp mẫu. Chưa thử khôi phục PostgreSQL từ bản dump trên R2 và chưa đặt lịch sao lưu tự động. Hai bản dump cục bộ trước migration và trước import vẫn còn trên VM.
+**Phạm vi tại bước 13.** Đã giải mã tệp mẫu. Hai bản dump cục bộ trước migration và trước import thuộc đợt cài đặt đầu. Xem [kết quả khôi phục từ R2 sau đó](#16-nghiệm-thu-cicd-staging).
 
 **Trạng thái cuối phiên.** PostgreSQL, AI, backend và frontend đều `healthy`, cloudflared ở trạng thái `Up`. VM còn 2,3 GiB RAM khả dụng và 22 GiB trống trên ổ gốc, đã dùng 245 MiB swap.
 
@@ -151,3 +156,76 @@ Chưa kiểm tra riêng hạn mức đăng nhập hay việc Cloudflare chặn y
 
 - [ ] Bổ sung kết quả VM và ghi bằng chứng nghiệm thu từng mã SEC sau khi triển khai bản sửa.
 - [ ] Xác nhận SMTP, quyền quản trị, theo dõi lỗi và lịch bật/tắt VM của nhóm.
+
+## 16. Nghiệm thu CI/CD staging
+
+Ngày 13/12/2026, [PR #125](https://github.com/KayPham05/AgriAI/pull/125) đã merge vào `main` tại [`cde40a2b43205468c8a86e5a871140272dfba7dc`](https://github.com/KayPham05/AgriAI/commit/cde40a2b43205468c8a86e5a871140272dfba7dc). Các run dưới đây cùng SHA. Bằng chứng VM và Windows lấy từ kết quả terminal của người vận hành.
+
+### Bước 1–7 · Phát hành và chuẩn bị VM
+
+- [CI #49126056216](https://github.com/KayPham05/AgriAI/actions/runs/49126056216) và [Testcase workflow #49126056249](https://github.com/KayPham05/AgriAI/actions/runs/49126056249) đạt. Hai lượt publish tự động ban đầu bị bỏ qua. Sau khi bật `STAGING_PUBLISH_ENABLED=true`, người vận hành chạy [Publish staging images #49126948135](https://github.com/KayPham05/AgriAI/actions/runs/49126948135) bằng `workflow_dispatch`. Hai job `check` và `publish` đạt trong 4 phút 47 giây tính cả workflow.
+- OIDC/WIF hoạt động. VM kéo đủ ba image có tag là SHA đầy đủ ở trên. Digest từ Docker trên VM khớp với log publish.
+
+| Image | Digest đã đối chiếu |
+|---|---|
+| backend | `sha256:8369ef3864b5bf4cde873a6641390317b0ed624dc6e35ce63536c5b1e6210199` |
+| ai-service | `sha256:c165c57a1af5466004f4110c36653fdebd3cfef59ef4da51c5a2f6ffc18a9c42` |
+| frontend | `sha256:9506b08561d7f2459f8af9fc24b684f3c55cfc53fe40a856e40625dac5d8265d` |
+
+VM giữ checkout `2aa17884` làm mốc local. Không có diff với bản đích trong Compose, EF Migrations, catalog và script tải checkpoint. Đã sao lưu script backup cũ, cài `staging.py` và `backup-postgres.sh` quyền 700, kiểm tra cú pháp và đối chiếu cả hai bằng `cmp` với commit đã duyệt.
+
+### Bước 8 · Khôi phục thử trên Windows
+
+Bản `pre-deploy` thử nghiệm lúc 15:54:46 UTC có kích thước 104.344 byte. SHA-256 của bản mã đọc lại từ R2 và bản tải về Windows khớp biên nhận `83f52c0c0433d726d362f5052ed3305cc2cdac191b81bc18715fa05c67f24236`. Đã giải mã bằng age trên Windows rồi truyền vào `pg_restore` trong PostgreSQL 16 cô lập, không mở mạng và không gắn volume ứng dụng.
+
+| Kiểm tra | Staging | Bản khôi phục |
+|---|---:|---:|
+| EF migrations | 20 | 20 |
+| Cây / bệnh / cặp cây–bệnh | 1 / 10 / 10 | 1 / 10 / 10 |
+| Thuốc / công dụng / tài liệu | 23 / 23 / 10 | 23 / 23 / 10 |
+| Dự đoán / chi tiết / metadata ảnh | 5 / 15 / 5 | 5 / 15 / 5 |
+
+Bản khôi phục có 19 bảng. Cả 20 ID migration khớp mã nguồn, mới nhất là `20261213073000_CatalogReferenceImages`. Có 11 đường dẫn ảnh catalog thuộc `bundled/catalog/v1/`. Đã dọn container thử, bản dump tạm chưa mã hóa và biên nhận rỗng trên VM. Phép thử xác nhận số lượng ở 10 bảng, chưa đối chiếu từng dòng hay từng object ảnh trên R2.
+
+### Bước 9–10 · Triển khai và kiểm tra sau cập nhật
+
+Người vận hành chạy `python3 ~/scripts/staging.py update` một lần qua SSH. Các mốc sau lấy từ log UTC, ngày 13/12/2026.
+
+| UTC | Kết quả |
+|---|---|
+| 16:10:23 | Xác minh bản sao lưu mới trước deploy, riêng với bản dùng cho bước 8. |
+| 16:10:27 | Bắt đầu thay AI. |
+| 16:11:01 | Bắt đầu thay backend. |
+| 16:11:08 | Bắt đầu thay frontend. |
+| 16:11:17 | `result=success`, `reason=healthy`, `rollback_status=not_needed`. |
+
+Qua 54 giây từ lúc xác minh backup đến khi báo healthy, cả ba container chạy image registry. `active.json` trỏ đến `cde40a2b`, `previous.json` trỏ đến ba tag local, `local-images.json` lưu ID dự phòng. Không có `paused`. PostgreSQL và Cloudflared giữ uptime khoảng 6 giờ.
+
+Người vận hành xác nhận website và API qua domain đều đạt. Cả 5 container có 0 lần restart. VM còn 20 GiB đĩa, RAM khả dụng 2,3 GiB, swap đã dùng 89 MiB. AI dùng 626,1 MiB, backend 102,3 MiB và frontend 44,55 MiB tại thời điểm đo. Chưa đánh giá tải đồng thời.
+
+### Bước 11 · Diễn tập rollback hai chiều
+
+Trước khi chuyển, ba ID image local khớp `local-images.json`. Không có `local-incompatible` hoặc `paused`, không có diff EF Migrations giữa hai commit và ổ gốc còn 20 GiB trống.
+
+| Lượt ngày 13/12/2026 | Backup xác minh (UTC) | Hoàn tất (UTC) | Kết quả |
+|---|---|---|---|
+| 11.4–11.6 · Registry → local | 16:24:47 | 16:25:41 | Ba dịch vụ chạy image local, `previous.json` giữ bản registry. Người vận hành xác nhận website và API đạt. |
+| 11.7–11.9 · Local → registry | 16:30:37 | 16:31:31 | Ba dịch vụ chạy image `cde40a2b`, đều healthy. SHA khớp `main` tại thời điểm kiểm tra. Người vận hành xác nhận website đạt. |
+
+Hai lượt đều dùng `rollback` thủ công, có biên nhận backup riêng và ghi `result=success`, `rollback_status=success`. Mỗi lượt mất 54 giây từ khi xác minh backup đến khi ghi thành công, chưa đo thời gian gián đoạn website. Lịch sử lượt về lưu `prior_pause` của lượt đi. Sau khi quay lại registry, PostgreSQL healthy, Cloudflared vẫn chạy, VM còn 2,3 GiB RAM khả dụng và 20 GiB đĩa.
+
+### Bước 12 · Khôi phục qua IAP
+
+Windows kiểm tra SHA-256 của bản mã ở bước 8, giải mã bằng age trong RAM rồi truyền archive 102.669 byte qua SSH/IAP vào PostgreSQL 16 trên VM. Khóa riêng ở lại Windows. Container thử dùng mạng `none`, RAM 512 MiB và tmpfs 256 MiB.
+
+Đã kiểm tra 19 bảng và đạt 12/12 phép đối chiếu với mốc backup ở bước 8, gồm số bản ghi của 10 bảng, ID migration mới nhất và 11 đường dẫn ảnh catalog. Đã dừng đúng container thử và xác nhận qua `docker ps -a` chỉ còn năm container staging. RAM khả dụng giảm từ 2,2 GiB xuống 793 MiB giữa hai lần đo. Chưa xác định nguyên nhân.
+
+### Bước 13–15 · Kiểm tra lịch cập nhật
+
+- [x] RAM khả dụng trở lại 2,2 GiB, đĩa còn 20 GiB. Năm container đang chạy, mỗi container có 0 lần restart và `OOMKilled=false`. Ba tag ứng dụng khớp đầu `main` tại `cde40a2b`. File `paused` vẫn ghi nhận rollback thủ công thành công. Lần đo lại bằng `docker stats` với `.Name` ghi nhận AI 580,5 MiB, backend 159,2 MiB và frontend 71,75 MiB.
+- [x] Ngày 14/12/2026 (+07), `paused` khớp sự kiện cuối trong `history.jsonl`. Ba dịch vụ healthy, ID image đang chạy và dự phòng khớp với release registry và bản local tương ứng. Không có `local-incompatible`. Truy vấn chỉ đọc trả về 20 migration, mới nhất là `20261213073000_CatalogReferenceImages`. Người vận hành xác nhận kiểm tra lại website đạt.
+- [x] Lúc 00:03:24 ngày 14/12/2026 (+07), người vận hành giữ khóa triển khai, lưu bằng chứng trong `~/.local/state/tomari-staging/evidence-20261213T170324Z/` và đổi tên `paused` thành `paused.20261213T170324Z.json` theo [quy trình vận hành](../plans/ci_cd_plan.md#cập-nhật-và-rollback). VM báo `NOT PAUSED`, năm container vẫn chạy.
+- [x] Bước 14.1–14.2 ngày 14/12 (+07). VM dùng UTC, đồng hồ đồng bộ. `cron` và `logrotate.timer` đều active và enabled. Trong môi trường giả lập cron, Docker liệt kê đủ năm container, Git đọc được `main` tại `cde40a2b` và Docker đọc được manifest frontend. `rclone listremotes` nhận diện `r2-staging:`, chưa thử ghi R2 trong môi trường này. Trước bước 14.3 chưa có cấu hình xoay log Tomari hoặc tác vụ staging trong crontab của người dùng.
+- [x] Bước 14.3. Đã tạo `update.log` quyền 0600 và cài `/etc/logrotate.d/tomari-staging` do root quản lý, quyền 0644. `logrotate -d` nhận đúng một log, xoay hằng ngày nếu có dữ liệu, giữ 14 bản và nén từ chu kỳ kế tiếp. Timer đã lên lịch. Chưa quan sát lần xoay thực tế.
+- [x] Bước 14.4. Đã bật [lịch cập nhật 5 phút](../plans/ci_cd_plan.md#cron-và-xoay-log) dưới tài khoản vận hành. Ngày 14/12/2026 (+07), journal ghi `staging.py update` lúc 00:10:01 và `.git/FETCH_HEAD` cập nhật lúc 00:10:04 (17:10:04 UTC ngày 13/12). SHA trùng `cde40a2b` đang chạy. `update.log` trống, bốn container healthy và Cloudflared vẫn chạy.
+- [ ] Bước 15. Với SHA mới trên `main`, lưu run CI, Testcase và publish tự động. Đối chiếu ba image, biên nhận backup mới, `active.json`, `previous.json`, `history.jsonl` và kiểm tra website, API qua domain.
