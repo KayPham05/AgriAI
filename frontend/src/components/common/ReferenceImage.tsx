@@ -16,6 +16,7 @@ interface ReferenceImageProps {
   src?: string;
   fallbackSrc?: string;
   alt: string;
+  illustration?: { src: string; alt: string; caption: string };
   className?: string;
   emptyLabel?: string;
   zoomable?: boolean;
@@ -26,6 +27,7 @@ export function ReferenceImage({
   src,
   fallbackSrc,
   alt,
+  illustration,
   className,
   emptyLabel = 'Chưa có ảnh đối chiếu',
   zoomable = false,
@@ -50,22 +52,24 @@ export function ReferenceImage({
     );
   }
 
+  const activeIllustration = illustration?.src === imageSource ? illustration : undefined;
+  const imageAlt = activeIllustration?.alt ?? alt;
+  const markImageFailed = () => setFailedSources((failed) => [...failed, imageSource]);
+
   const image = (
     <Image
       unoptimized
       key={imageSource}
       src={imageSource}
-      alt={alt}
+      alt={imageAlt}
       width={640}
       height={480}
       loading="lazy"
-      onError={() => setFailedSources((failed) => [...failed, imageSource])}
+      onError={markImageFailed}
       className={cn('aspect-[4/3] w-full object-cover', className)}
     />
   );
-  if (!zoomable) return image;
-
-  return (
+  const preview = zoomable ? (
     <Dialog
       onOpenChange={(open) => {
         if (!open) setZoomed(false);
@@ -74,7 +78,7 @@ export function ReferenceImage({
       <DialogTrigger asChild>
         <button
           type="button"
-          aria-label={`Xem ảnh lớn: ${alt}`}
+          aria-label={`Xem ảnh lớn: ${imageAlt}`}
           className="relative block w-full cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
           {image}
@@ -91,9 +95,10 @@ export function ReferenceImage({
         data-tomari=""
       >
         <DialogHeader className="shrink-0">
-          <DialogTitle>{alt}</DialogTitle>
+          <DialogTitle>{imageAlt}</DialogTitle>
           <DialogDescription>
             {zoomed ? 'Cuộn trong khung để xem từng phần ảnh.' : 'Phóng to để xem chi tiết ảnh.'}
+            {activeIllustration && ` ${activeIllustration.caption}`}
           </DialogDescription>
         </DialogHeader>
         <section
@@ -104,7 +109,8 @@ export function ReferenceImage({
           <Image
             unoptimized
             src={imageSource}
-            alt={alt}
+            alt={imageAlt}
+            onError={markImageFailed}
             width={1200}
             height={900}
             className={
@@ -118,5 +124,18 @@ export function ReferenceImage({
         </Button>
       </DialogContent>
     </Dialog>
+  ) : (
+    image
+  );
+
+  return (
+    <>
+      {preview}
+      {activeIllustration && (
+        <figcaption className="border-t border-border px-5 py-3 text-sm text-muted-foreground">
+          {activeIllustration.caption}
+        </figcaption>
+      )}
+    </>
   );
 }

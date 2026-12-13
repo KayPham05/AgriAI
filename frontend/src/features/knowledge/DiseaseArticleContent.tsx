@@ -24,7 +24,6 @@ export function DiseaseArticleContent({
 }) {
   const illustration = diseaseIllustration(disease, pairs);
   const [image, fallbackImage] = catalogImageCandidates(disease.imageUrl, illustration?.src);
-  const usesReferencePhoto = illustration?.src === image;
   const topics = [
     { title: 'Tổng quan', text: disease.description },
     { title: 'Triệu chứng', text: disease.symptoms },
@@ -51,19 +50,11 @@ export function DiseaseArticleContent({
           <ReferenceImage
             src={image}
             fallbackSrc={fallbackImage}
-            alt={
-              usesReferencePhoto && illustration
-                ? illustration.alt
-                : `Ảnh đối chiếu · ${recordName(disease)}`
-            }
+            alt={`Ảnh đối chiếu · ${recordName(disease)}`}
+            illustration={illustration && { ...illustration, caption: LEAF_PHOTO_NOTE }}
             className="max-h-72 object-contain"
             zoomable
           />
-          {usesReferencePhoto && illustration && (
-            <figcaption className="border-t border-border px-5 py-3 text-sm text-muted-foreground">
-              {LEAF_PHOTO_NOTE}
-            </figcaption>
-          )}
         </figure>
       }
     />

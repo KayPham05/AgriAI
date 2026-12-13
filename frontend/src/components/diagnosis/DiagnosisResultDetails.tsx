@@ -8,10 +8,12 @@ export function DiagnosisResultDetails({
   diagnosis,
   disease = diagnosis.diseaseGuidance,
   onNavigate,
+  showSavedMedicineDetails = false,
 }: {
   diagnosis: DiagnosisResult;
   disease?: DiagnosisResult['diseaseGuidance'];
   onNavigate?: () => void;
+  showSavedMedicineDetails?: boolean;
 }) {
   // A healthy leaf needs no treatment advice or medicine, only care guidance in the knowledge base.
   const isHealthy = diagnosis.isHealthy === true;
@@ -66,6 +68,7 @@ export function DiagnosisResultDetails({
       {!isHealthy && (
         <RecommendedMedicines
           medicines={diagnosis.recommendedMedicines ?? []}
+          showSavedDetails={showSavedMedicineDetails}
           onNavigate={onNavigate}
         />
       )}

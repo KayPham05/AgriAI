@@ -1,9 +1,9 @@
 # AGRI-201 — Refactor Web Task Log
 
 - **Branch:** `AGRI-201-medicine-catalog-images`
-- **Status:** Ready for PR | **Predecessor:** [PR #123](https://github.com/KayPham05/AgriAI/pull/123)
+- **Status:** Ready for PR | **Pull request:** [PR #126](https://github.com/KayPham05/AgriAI/pull/126)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
-- **Next:** Review the medicine packaging draft after PR #123 lands.
+- **Next:** Verify CI on the consolidated PR and close [PR #123](https://github.com/KayPham05/AgriAI/pull/123) after the required checks pass.
 
 ### [2026-12-11 10:33 +07:00] Branch switch and Tomari Figma Web refactor
 
@@ -298,3 +298,9 @@
 - **Changed:** Blocked schema rollback while any medicine has an uploaded image key and documented the image setup for existing and fresh databases. Prepared the packaging change for its own draft PR based on PR #123.
 - **Verified:** 62 focused .NET tests, 39 frontend tests from the staged feature, 195 testcase-workflow tests and a 133-case registry dry run passed. Fresh PostgreSQL migration and canonical import produced 23 public medicines with 19 attributed images. A repeated import reported zero changes. All 19 image sources responded to HTTP HEAD with an image content type.
 - **Remaining:** Merge PR #123 first. Back up and run the migration before activating the updated backend. Real R2, live-system E2E and GitHub Actions were not part of these local checks.
+
+### [2026-12-13 22:57 +07:00] Consolidate the review fixes and packaging work in PR #126
+
+- **Changed:** Added the saved medicine guidance for P2 and corrected the displayed image description and caption for P3. Scoped the Gitleaks exception to the three public packaging identifiers in their seed file.
+- **Verified:** Next.js build, type checking, lint, 45 focused Vitest tests, two Chromium cases, 195 workflow tests, and the 133-case dry run passed. Gitleaks 8.24.2 scanned 418 commits without findings and still detected all three samples outside the allowed path.
+- **Remaining:** Confirm the consolidated PR checks before closing PR #123. The updated backend still requires the medicine image migration before deployment.

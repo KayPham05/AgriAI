@@ -79,6 +79,16 @@ test('test_history_detail_modal_fetches_snapshot_by_id', { tag: ['@E2E-HIST-02',
     isApproved: true,
     isPublic: true,
   };
+  const hiddenMedicine = {
+    ...medicine,
+    medicineId: 'medicine-hidden',
+    plantDiseaseId: 'pair-01',
+    productName: 'Thuốc đã ẩn khỏi catalog',
+    activeIngredient: 'Hoạt chất đã lưu',
+    labelDirections: 'Hướng dẫn theo nhãn tại thời điểm chẩn đoán.',
+    safetyWarning: 'Cảnh báo an toàn tại thời điểm chẩn đoán.',
+    labelReference: 'Nhãn tham chiếu tại thời điểm chẩn đoán.',
+  };
   const item = makeHistoryItem({ predictionId: 'hist-snap-1', confidence: 0.91 });
   const detail = makePredictionDto({
     predictionId: 'hist-snap-1',
@@ -93,6 +103,7 @@ test('test_history_detail_modal_fetches_snapshot_by_id', { tag: ['@E2E-HIST-02',
       plantDiseaseId: 'pair-01',
       labelDirections: 'Hướng dẫn đầy đủ theo nhãn.',
     },
+    hiddenMedicine,
   ];
   const stub = new ApiStub({
     user,
@@ -161,7 +172,27 @@ test('test_history_detail_modal_fetches_snapshot_by_id', { tag: ['@E2E-HIST-02',
 
   await dialog.getByText('Thuốc bảo vệ thực vật tham khảo', { exact: true }).click();
   await expect(dialog.getByText(medicine.activeIngredient)).toBeVisible();
-  await expect(dialog.getByText(medicine.safetyWarning)).toHaveCount(0);
+  const hiddenMedicineCard = dialog
+    .getByRole('listitem')
+    .filter({ hasText: hiddenMedicine.productName });
+  await expect(hiddenMedicineCard.getByText(hiddenMedicine.safetyWarning)).toBeHidden();
+  await hiddenMedicineCard.getByText('Thông tin đã lưu', { exact: true }).click();
+  await expect(hiddenMedicineCard.getByText(hiddenMedicine.labelDirections)).toBeVisible();
+  await expect(hiddenMedicineCard.getByText(hiddenMedicine.safetyWarning)).toBeVisible();
+  await expect(hiddenMedicineCard.getByText(hiddenMedicine.labelReference)).toBeVisible();
+
+  const missingResponse = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/medicines/medicine-hidden',
+  );
+  await hiddenMedicineCard
+    .getByRole('link', { name: `Xem chi tiết ${hiddenMedicine.productName}` })
+    .click();
+  expect((await missingResponse).status()).toBe(404);
+  await expect(dialog).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/history$/);
+  await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).first().click();
+  await dialog.getByText('Thuốc bảo vệ thực vật tham khảo', { exact: true }).click();
   await dialog.getByRole('link', { name: 'Xem chi tiết Thuốc tham khảo A' }).click();
   await expect(page).toHaveURL(/\/medicines\/medicine-snapshot$/);
   await expect(dialog).toBeHidden();

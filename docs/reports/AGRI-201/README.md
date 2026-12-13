@@ -1,7 +1,7 @@
 # AGRI-201 — Refactor Web UI to Tomari Figma Design
 
 - **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) merged. The medicine packaging follow-up reads images from the catalog API and uses the shared Admin image editor. Existing catalogs receive 19 attributed URLs through migration. Fresh catalogs receive them through the standard content import. [Database setup](../../docker_database_guide.md#5-chạy-lại-db-chính-khi-đã-đổi-catalog-và-migration)
-- **Branch:** `AGRI-201-medicine-catalog-images` builds on [PR #123](https://github.com/KayPham05/AgriAI/pull/123) at `c2778574` and includes `origin/main` at `cde40a2b`.
+- **Branch:** [PR #126](https://github.com/KayPham05/AgriAI/pull/126) consolidates the catalog and saved diagnosis work from [PR #123](https://github.com/KayPham05/AgriAI/pull/123), its P2/P3 review fixes, and medicine packaging images. It includes `origin/main` at `cde40a2b`.
 - **Figma source:** `0N0FO0kobHiXDFlA4dEC8Q` (`Tomari · Web / Refactor theo mobile` & `Tomari · Landing, xác thực và popup`)
 - **Task log:** [refactor-web.md](../../task-logs/AGRI-201/refactor-web.md)
 

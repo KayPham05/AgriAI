@@ -2,12 +2,40 @@ import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import type { RecommendedMedicine } from '@/types';
 
+function SavedMedicineDetails({ medicine }: { medicine: RecommendedMedicine }) {
+  const fields = [
+    { label: 'Công dụng', text: medicine.targetUse },
+    { label: 'Hướng dẫn theo nhãn', text: medicine.labelDirections },
+    { label: 'Cảnh báo an toàn', text: medicine.safetyWarning },
+    { label: 'Tham chiếu nhãn', text: medicine.labelReference },
+  ].filter(({ text }) => text.trim());
+  if (fields.length === 0) return null;
+
+  return (
+    <details className="mt-3 border-t border-border pt-2">
+      <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-primary">
+        Thông tin đã lưu
+      </summary>
+      <dl className="space-y-2 text-sm leading-6">
+        {fields.map(({ label, text }) => (
+          <div key={label}>
+            <dt className="font-medium">{label}</dt>
+            <dd className="whitespace-pre-wrap break-words text-muted-foreground">{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 export function RecommendedMedicines({
   medicines,
   onNavigate,
+  showSavedDetails = false,
 }: {
   medicines: RecommendedMedicine[];
   onNavigate?: () => void;
+  showSavedDetails?: boolean;
 }) {
   if (medicines.length === 0) return null;
   return (
@@ -35,6 +63,7 @@ export function RecommendedMedicines({
                 <dd className="line-clamp-2 text-muted-foreground">{medicine.targetUse}</dd>
               </div>
             </dl>
+            {showSavedDetails && <SavedMedicineDetails medicine={medicine} />}
             <Link
               href={`/medicines/${encodeURIComponent(medicine.medicineId)}`}
               onNavigate={onNavigate}

@@ -70,7 +70,11 @@ export function HistoryDetailModal({
               </div>
             )}
             <div className="min-w-0 space-y-5 pt-2">
-              <DiagnosisResultDetails diagnosis={result} onNavigate={onClose} />
+              <DiagnosisResultDetails
+                diagnosis={result}
+                onNavigate={onClose}
+                showSavedMedicineDetails
+              />
               <p className="text-xs text-muted-foreground">
                 {result.isDemo ? 'Lưu trên trình duyệt' : 'Lưu trong tài khoản'}
               </p>

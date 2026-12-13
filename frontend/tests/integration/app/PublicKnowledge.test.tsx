@@ -1,6 +1,7 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { LEAF_PHOTO_NOTE } from '@/data/leafPhotos';
 import { PublicCatalog } from '@/features/knowledge/PublicCatalog';
 import { medicine, pair, page, json } from '../../helpers/knowledge';
 
@@ -114,6 +115,53 @@ describe('public knowledge catalog', () => {
       [diseaseId, '2'],
     ]);
   });
+
+  it.each([
+    { version: 'admin-upload.jpg', startsWithIllustration: false },
+    { version: 'tomato-early-blight.jpg', startsWithIllustration: true },
+  ])(
+    'uses the displayed photo description and note after $version fails over',
+    async ({ version, startsWithIllustration }) => {
+      const id = '448a4b34-d509-4770-9670-609b04aecd70';
+      const uploadedAlt = 'Ảnh đối chiếu · Cháy lá sớm';
+      const illustrationAlt = 'Cháy lá sớm trên lá Cà chua';
+      const imageUrl = `/api/catalog/diseases/${id}/image?v=${version}`;
+      const fetch = vi.fn(async (url: string) => {
+        if (url.includes('plant-diseases')) return json(page([{ ...pair, diseaseId: id }]));
+        if (url.includes('/api/medicines')) return json(page([]));
+        return json({
+          id,
+          name: 'Cháy lá sớm',
+          conditionType: 'Disease',
+          imageUrl,
+          isActive: true,
+        });
+      });
+      vi.stubGlobal('fetch', fetch);
+      render(<PublicCatalog kind="diseases" id={id} />);
+
+      const primaryAlt = startsWithIllustration ? illustrationAlt : uploadedAlt;
+      const fallbackAlt = startsWithIllustration ? uploadedAlt : illustrationAlt;
+      const primary = await screen.findByRole('img', { name: primaryAlt });
+      expect(Boolean(screen.queryByText(LEAF_PHOTO_NOTE))).toBe(startsWithIllustration);
+
+      fireEvent.error(primary);
+      const fallback = screen.getByRole('img', { name: fallbackAlt });
+      expect(fallback).toBeVisible();
+      expect(Boolean(screen.queryByText(LEAF_PHOTO_NOTE))).toBe(!startsWithIllustration);
+
+      await userEvent.click(screen.getByRole('button', { name: `Xem ảnh lớn: ${fallbackAlt}` }));
+      const viewer = within(screen.getByRole('dialog', { name: fallbackAlt }));
+      expect(viewer.getByRole('img', { name: fallbackAlt })).toHaveAttribute(
+        'src',
+        fallback.getAttribute('src'),
+      );
+      await userEvent.keyboard('{Escape}');
+      fireEvent.error(fallback);
+      expect(screen.getByText('Chưa có ảnh đối chiếu')).toBeVisible();
+      expect(screen.queryByText(LEAF_PHOTO_NOTE)).not.toBeInTheDocument();
+    },
+  );
 
   it('does not fetch or display medicines for a healthy condition', async () => {
     const id = '448a4b34-d509-4770-9670-609b04aecd71';
