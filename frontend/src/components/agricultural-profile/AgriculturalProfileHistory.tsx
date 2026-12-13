@@ -27,7 +27,7 @@ export function AgriculturalProfileHistory({
   profileId: string;
   token: string;
   onView: (result: DiagnosisResult) => Promise<void>;
-  onRemoved?: () => void;
+  onRemoved?: (predictionId: string) => void;
 }) {
   const [request, setRequest] = useState({ page: 1 });
   const [removing, setRemoving] = useState<DiagnosisResult | null>(null);
@@ -49,7 +49,7 @@ export function AgriculturalProfileHistory({
       setSearch('');
       setPlantFilter('');
       setRequest({ page: 1 });
-      onRemoved?.();
+      onRemoved?.(removing.id);
     } catch (cause) {
       setRemoveError(
         cause instanceof Error ? cause.message : 'Không thể xóa lượt dự đoán khỏi hồ sơ.',

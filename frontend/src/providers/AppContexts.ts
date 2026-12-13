@@ -26,7 +26,7 @@ interface HistoryState {
   viewHistoryItem: (result: DiagnosisResult) => Promise<void>;
 }
 interface AgriculturalProfileState {
-  removePrediction?: (profileId: string) => void;
+  removePrediction?: (profileId: string, predictionId: string) => void;
   recordPrediction?: (profileId: string, predictionId: string) => void;
   profiles: AgriculturalProfile[];
   isLoading: boolean;

@@ -2,18 +2,24 @@ import { useState } from 'react';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { AgriculturalProfilesRoute } from '@/features/agricultural-profiles/AgriculturalProfilesRoute';
 import { DiagnoseRoute } from '@/features/diagnosis/DiagnoseRoute';
 import { HistoryRoute } from '@/features/history/HistoryRoute';
 import { AppProvider } from '@/providers/AppProvider';
 import { useHistory, useAgriculturalProfiles } from '@/providers/AppContexts';
 import { restoreAuthSession } from '@/services/authApi';
 import { getPlants, getDiseases } from '@/services/catalogApi';
-import { getAgriculturalProfiles } from '@/services/agriculturalProfileApi';
+import {
+  deleteAgriculturalProfile,
+  getAgriculturalProfiles,
+} from '@/services/agriculturalProfileApi';
 import {
   assignPredictionProfile,
   createPrediction,
   deletePrediction,
   getPredictionHistory,
+  getProfilePredictionHistory,
+  removePredictionProfile,
 } from '@/services/predictionApi';
 import { successfulPrediction } from '../../helpers/prediction';
 
@@ -26,13 +32,18 @@ vi.mock('@/services/catalogApi', () => ({
   getPlants: vi.fn().mockResolvedValue([]),
   getDiseases: vi.fn().mockResolvedValue([]),
 }));
-vi.mock('@/services/agriculturalProfileApi', () => ({ getAgriculturalProfiles: vi.fn() }));
+vi.mock('@/services/agriculturalProfileApi', () => ({
+  deleteAgriculturalProfile: vi.fn(),
+  getAgriculturalProfiles: vi.fn(),
+}));
 vi.mock('@/services/predictionApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/predictionApi')>()),
   assignPredictionProfile: vi.fn(),
   createPrediction: vi.fn(),
   deletePrediction: vi.fn(),
   getPredictionHistory: vi.fn(),
+  getProfilePredictionHistory: vi.fn(),
+  removePredictionProfile: vi.fn(),
 }));
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
 beforeAll(() => {
@@ -226,3 +237,96 @@ it('includes a newly assigned result in the history filter without fetching hist
   );
   expect(getPredictionHistory).toHaveBeenCalledOnce();
 });
+
+function ProfilesToHistory() {
+  const [showHistory, setShowHistory] = useState(false);
+  return showHistory ? (
+    <HistoryRoute />
+  ) : (
+    <>
+      <AgriculturalProfilesRoute />
+      <button type="button" onClick={() => setShowHistory(true)}>
+        Mở lịch sử
+      </button>
+    </>
+  );
+}
+
+it.each(['unlink', 'delete'] as const)(
+  'regroups cached history after profile %s without reloading',
+  async (action) => {
+    const target = {
+      ...successfulPrediction.diagnosis,
+      id: 'target',
+      agriculturalProfileId: 'one',
+    };
+    const sibling = { ...target, id: 'sibling' };
+    const other = { ...target, id: 'other', agriculturalProfileId: 'two' };
+    vi.mocked(getPredictionHistory).mockResolvedValue([target, sibling, other]);
+    vi.mocked(getProfilePredictionHistory).mockResolvedValue({
+      items: [target],
+      pageNumber: 1,
+      pageSize: 10,
+      totalCount: 1,
+      totalPages: 1,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    });
+    vi.mocked(removePredictionProfile).mockResolvedValue(undefined);
+    vi.mocked(deleteAgriculturalProfile).mockResolvedValue(undefined);
+
+    const user = userEvent.setup();
+    render(
+      <AppProvider>
+        <ProfilesToHistory />
+      </AppProvider>,
+    );
+    const gardenCard = (await screen.findByRole('heading', { name: 'Garden' })).closest('article');
+    if (!gardenCard) throw new Error('Missing Garden profile card');
+    await user.click(within(gardenCard).getByRole('button', { name: 'Xem chi tiết' }));
+
+    if (action === 'unlink') {
+      await user.click(await screen.findByRole('button', { name: 'Xóa khỏi hồ sơ' }));
+      await user.click(screen.getByRole('button', { name: 'Xác nhận xóa' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(removePredictionProfile).toHaveBeenCalledWith('target', 'one', 'owner');
+    } else {
+      await user.click(screen.getByRole('button', { name: 'Xóa hồ sơ' }));
+      await user.click(screen.getByRole('button', { name: 'Xóa hồ sơ' }));
+      await screen.findByText('Đã xóa hồ sơ. Lịch sử chẩn đoán vẫn được giữ.');
+      expect(deleteAgriculturalProfile).toHaveBeenCalledWith('one', 'owner');
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Mở lịch sử' }));
+    const groupIds = (name: string) => {
+      const heading = screen.queryByRole('heading', { name });
+      const section = heading?.closest('section');
+      return section
+        ? within(section)
+            .getAllByRole('article')
+            .map((item) => item.getAttribute('data-prediction-id'))
+        : [];
+    };
+    expect(groupIds('Chẩn đoán đơn')).toEqual(
+      action === 'unlink' ? ['target'] : ['target', 'sibling'],
+    );
+    expect(groupIds('Đã gắn hồ sơ')).toEqual(
+      action === 'unlink' ? ['sibling', 'other'] : ['other'],
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc hồ sơ' }));
+    if (action === 'unlink') {
+      await user.click(screen.getByRole('checkbox', { name: 'Garden' }));
+      await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+      expect(screen.getByRole('article')).toHaveAttribute('data-prediction-id', 'sibling');
+      await user.click(screen.getByRole('button', { name: 'Bỏ lọc Garden' }));
+      await user.click(screen.getByRole('button', { name: 'Bộ lọc hồ sơ' }));
+    } else {
+      expect(screen.queryByRole('checkbox', { name: 'Garden' })).not.toBeInTheDocument();
+    }
+    await user.click(screen.getByRole('checkbox', { name: 'Field' }));
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    expect(screen.getByRole('article')).toHaveAttribute('data-prediction-id', 'other');
+    expect(getPredictionHistory).toHaveBeenCalledOnce();
+  },
+);

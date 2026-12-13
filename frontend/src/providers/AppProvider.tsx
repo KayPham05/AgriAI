@@ -442,15 +442,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
     updateStoredAuthUser(user);
   }, []);
-  const removeProfilePrediction = useCallback((profileId: string) => {
-    setAgriculturalProfiles((current) =>
-      current.map((profile) =>
-        profile.id === profileId
-          ? { ...profile, predictionCount: Math.max(0, profile.predictionCount - 1) }
-          : profile,
-      ),
-    );
-  }, []);
+  const removeProfilePrediction = useCallback(
+    (profileId: string, predictionId: string) => {
+      if (!authSession || activeSessionRef.current?.token !== authSession.token) return;
+      setHistory((current) =>
+        current.map((item) =>
+          item.id === predictionId && item.agriculturalProfileId === profileId
+            ? { ...item, agriculturalProfileId: null }
+            : item,
+        ),
+      );
+      setAgriculturalProfiles((current) =>
+        current.map((profile) =>
+          profile.id === profileId
+            ? { ...profile, predictionCount: Math.max(0, profile.predictionCount - 1) }
+            : profile,
+        ),
+      );
+    },
+    [authSession],
+  );
   const recordProfilePrediction = useCallback(
     (profileId: string, predictionId: string) => {
       if (!authSession || activeSessionRef.current?.token !== authSession.token) return;
@@ -517,6 +528,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAgriculturalProfilesError(null);
       try {
         await deleteAgriculturalProfile(id, authSession.token);
+        if (activeSessionRef.current?.token !== authSession.token) return;
+        setHistory((current) =>
+          current.map((item) =>
+            item.agriculturalProfileId === id ? { ...item, agriculturalProfileId: null } : item,
+          ),
+        );
         setAgriculturalProfiles((current) => current.filter((profile) => profile.id !== id));
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Không thể xóa hồ sơ.';

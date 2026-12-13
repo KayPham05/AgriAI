@@ -305,7 +305,7 @@ export function AgriculturalProfilesRoute() {
                 key={`${selected.id}-${selected.predictionCount}`}
                 profileId={selected.id}
                 token={session.token}
-                onRemoved={() => removePrediction?.(selected.id)}
+                onRemoved={(predictionId) => removePrediction?.(selected.id, predictionId)}
                 onView={viewHistoryItem}
               />
             </div>
