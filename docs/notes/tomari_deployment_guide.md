@@ -1,8 +1,8 @@
 # Tài liệu triển khai hệ thống AgriVision AI — `tomari.id.vn`
 
-> Cập nhật: 2026-12-13
+> Cập nhật: 2026-12-14
 > Phạm vi: hạ tầng domain, Cloudflare, Google Cloud (VM), luồng request và các bước deploy.
-> Ngày 13/12/2026, staging chạy image registry `cde40a2b` qua Cloudflare Access. Xem [nhật ký vận hành](tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) và [kết quả kiểm tra bảo mật](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend). Ưu tiên xử lý JWT trong log SignalR.
+> Ngày 14/12/2026, staging chạy image registry `cde40a2b` qua Cloudflare Access. Xem [nhật ký vận hành](tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) và [kết quả kiểm tra bảo mật](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend). Ưu tiên xử lý JWT trong log SignalR.
 > Tài liệu **không** chứa bí mật (token, mật khẩu, key). Các giá trị đó chỉ nằm trong file `.env` trên từng VM.
 
 | Mục đích | Hướng dẫn |
@@ -89,6 +89,7 @@ flowchart LR
         BE[backend<br/>ASP.NET Core :8080]
         AI[ai-service<br/>FastAPI :8000<br/>DINOv2-Base KD]
         DB[(postgres:16)]
+        DB -->|pg_dump| Backup[backup-postgres.sh trên VM · mã hóa bằng age]
         CLD --> FE
         FE -->|proxy /api/*| BE
         BE --> AI
@@ -98,7 +99,7 @@ flowchart LR
     BE -->|lưu / đọc ảnh| R2[(Cloudflare R2)]
     RUN[GitHub Actions · OIDC/WIF] -->|Push| GAR[(Artifact Registry · tomari)]
     GAR -->|Pull từ VM staging| GCP
-    DB -->|pg_dump và age| BR[(R2 · backup staging)]
+    Backup -->|rclone| BR[(R2 · backup staging)]
     DEV[Lập trình viên] -->|SSH qua IAP| GCP
 ```
 
@@ -181,12 +182,15 @@ sequenceDiagram
     GH->>R: Push frontend cuối cùng
     R-->>GH: Digest từng image
     VM->>Repo: Cron kiểm tra SHA main mỗi 5 phút
-    opt SHA mới và có đủ image
-    VM->>R: Đọc manifest frontend và pull bằng quyền Reader
-    R-->>VM: Ba image cùng SHA
-    VM->>B: Gửi bản dump đã mã hóa
-    B-->>VM: Đọc lại để kiểm tra SHA-256
-    VM->>VM: Thay AI, backend, frontend và kiểm tra proxy
+    opt SHA mới
+        VM->>R: Kiểm tra manifest frontend theo SHA
+        opt Manifest frontend đã có
+            VM->>R: Pull bằng quyền Reader
+            R-->>VM: Ba image cùng SHA
+            VM->>B: Gửi bản dump đã mã hóa
+            B-->>VM: Đọc lại để kiểm tra SHA-256
+            VM->>VM: Thay AI, backend, frontend và kiểm tra proxy
+        end
     end
 ```
 
@@ -710,7 +714,7 @@ Các con số trên là ước lượng. Cần kiểm tra lại bằng Google Cl
 - [x] Đã tắt cả hai VM sau đợt thử tunnel. Ngày 13/12 đã bật lại VM staging.
 - [x] Hợp nhất code frontend mới nhất lên `main` (PR #122 `AGRI-201-refactor-web`, commit `2aa17884`) — đã triển khai thủ công trên staging
 
-### Staging ngày 13/12/2026
+### Staging ngày 13–14/12/2026
 
 - [x] Deploy key chỉ đọc, checkpoint đã kiểm SHA-256, 17 biến môi trường và 5 image đã sẵn sàng.
 - [x] PostgreSQL healthy, 20 migration, 2 bản dump và 66 mục catalog đã duyệt. Dry-run sau import còn 0 thay đổi.

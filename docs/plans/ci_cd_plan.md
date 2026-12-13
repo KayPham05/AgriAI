@@ -5,7 +5,7 @@
 - [Các bước kiểm tra CI](../notes/docker_pipeline.md) · [Cấu hình VM](../vps_deployment.md) · [Báo cáo AGRI-213](../reports/AGRI-213/README.md)
 - [Nhật ký staging](../notes/tomari_staging_deployment.md) · [Kiểm tra bảo mật](../notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) — ưu tiên SEC-12 về JWT trong log SignalR.
 
-## Hiện trạng triển khai và CD — 2026-12-13
+## Hiện trạng triển khai và CD — 2026-12-14
 
 | Môi trường | Project và VM | Đường truy cập |
 |---|---|---|
@@ -16,14 +16,16 @@ Hai VM chạy Ubuntu 24.04 ở `asia-southeast1-a` với đĩa `pd-balanced` 40 
 
 Bản staging hiện tại chạy Next.js, .NET 9, PostgreSQL 16, DINOv2-Base KD và R2. CI kiểm tra inference thật qua proxy. Sàn branch coverage của backend, frontend và Python lần lượt là 70%, 65% và 40%. Mục tiêu từng thành phần là 80%.
 
-#### Tiến độ nghiệm thu AGRI-213
+### Tiến độ nghiệm thu AGRI-213
 
 | Bước | Trạng thái |
 |---|---|
 | 1–7 | PR #125 đã merge. CI, Testcase, publish qua OIDC, pull và cài script đạt. |
-| 8 | Đã khôi phục bản mã từ R2 vào PostgreSQL 16 cô lập trên Windows. Khôi phục qua IAP trên VM đạt 12/12 kiểm tra. |
+| 8 | Đã khôi phục bản mã từ R2 vào PostgreSQL 16 cô lập trên Windows. |
 | 9–10 | `staging.py update` thành công. Người vận hành xác nhận website và API qua domain đạt. |
-| 11 | Đã rollback về local và trở lại `cde40a2b`. Cả hai lượt có backup riêng, website đạt. Đã lưu bằng chứng và gỡ pause ngày 14/12 (+07). |
+| 11 | Đã rollback về local và trở lại `cde40a2b`. Cả hai lượt có backup riêng, website đạt. |
+| 12 | Khôi phục qua IAP vào PostgreSQL 16 cô lập trên VM đạt 12/12 kiểm tra. |
+| 13 | Đã kiểm tra lại VM, đối chiếu release, lưu bằng chứng và gỡ pause ngày 14/12 (+07). |
 | 14 | Logrotate đã kiểm tra ở chế độ debug. Cron 5 phút đã fetch đúng SHA đang chạy lúc 00:10 (+07). |
 | 15 | Chờ nghiệm thu chu trình tự động từ push đến VM với SHA mới. |
 

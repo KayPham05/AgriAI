@@ -1,6 +1,6 @@
 # Triển khai AgriVision AI trên Google Cloud VM (`tomari.id.vn`)
 
-> Cập nhật: 2026-12-13.
+> Cập nhật: 2026-12-14.
 > **Trạng thái:** [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) chạy image registry `cde40a2b` sau Cloudflare Access, tunnel tới `http://frontend:3000`. Đã bật publish và cron 5 phút. Lượt fetch đầu trùng SHA đang chạy. Production chưa triển khai ứng dụng.
 > Hướng dẫn vận hành chi tiết (lệnh `gcloud`, cấu hình Cloudflare/Access/IAP, xử lý sự cố): [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md).
 > Lịch sử thiết kế R2 và bảo mật: [báo cáo AGRI-129](reports/AGRI-129/README.md).

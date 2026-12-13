@@ -12,7 +12,6 @@ flowchart TB
         SA -->|Ghi 3 image theo SHA| GAR[(Artifact Registry · tomari)]
     end
     User[Trình duyệt] -->|HTTPS| Edge[Cloudflare Access · OTP]
-    Ops[Người vận hành] -->|SSH qua IAP| CD
     subgraph VM[tomari-staging-vm · Docker Compose]
         Cron[Cron mỗi 5 phút] --> CD
         CD[staging.py] -->|Chọn bản phát hành| Compose[Docker Compose]
@@ -26,6 +25,7 @@ flowchart TB
         API --> DB[(PostgreSQL 16)]
         DB -->|pg_dump| Backup[backup-postgres.sh · age]
     end
+    Ops[Người vận hành] -->|SSH qua IAP| CD
     GAR -->|VM kéo image bằng quyền Reader| Compose
     Edge -->|Tunnel| Tunnel
     API --> Images[(R2 · ảnh riêng tư)]

@@ -1,6 +1,6 @@
 # Tech stack AgriVision AI
 
-> Cập nhật: 2026-12-13.
+> Cập nhật: 2026-12-14.
 
 ## Luồng xử lý chẩn đoán
 

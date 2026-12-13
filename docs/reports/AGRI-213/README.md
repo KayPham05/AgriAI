@@ -31,9 +31,9 @@ Số liệu trong [kiểm kê kiểm thử](AGRI-213-staging-ci-cd-pipeline-test
 
 | Mục TESTING.md | Thay đổi | Nguồn đối chiếu |
 |---|---|---|
-| Mở đầu, `10 | DINOv2-Base KD mặc định, rollback `gsmocnn-v8`, `422 UNSUPPORTED_SPECIES`, catalog chỉ cà chua; v1.4/59 lớp giữ cho ConvNeXt-Tiny | `AGENTS.md`, `ai/tests/README.md`, `docs/reports/AGRI-222/` |
-| `3 | Thêm Postman/Newman, tool testcase, CI scripts; bỏ cấm Postman | `postman/`, `tools/testcase-workflow/tests/`, `.github/scripts/` |
-| `6.1 | Quy tắc collection Postman và phạm vi CI | `postman/AGENTS.md`, `.github/workflows/ci.yml` |
-| `9 | Playwright Test (tag, reporter, `E2E_BASE_URL`, `PLAYWRIGHT_AUTO_START`), `LIVE-*`, Mailpit | `frontend/playwright.config.ts`, `frontend/tests/`, `docker-compose.e2e.yml` |
-| `11 | Danh sách job CI, `compose-smoke`, `ai-checkpoint-tests`, Testcase workflow | `.github/workflows/ci.yml`, `.github/workflows/testcase-workflow.yml` |
-| `12 | Lệnh `test:e2e`, Postman, tool testcase, checkpoint | `frontend/package.json`, `.agents/commands/` |
+| Mở đầu, §10 | DINOv2-Base KD mặc định, rollback `gsmocnn-v8`, `422 UNSUPPORTED_SPECIES`, catalog chỉ cà chua; v1.4/59 lớp giữ cho ConvNeXt-Tiny | `AGENTS.md`, `ai/tests/README.md`, `docs/reports/AGRI-222/` |
+| §3 | Thêm Postman/Newman, tool testcase, CI scripts; bỏ cấm Postman | `postman/`, `tools/testcase-workflow/tests/`, `.github/scripts/` |
+| §6.1 | Quy tắc collection Postman và phạm vi CI | `postman/AGENTS.md`, `.github/workflows/ci.yml` |
+| §9 | Playwright Test (tag, reporter, `E2E_BASE_URL`, `PLAYWRIGHT_AUTO_START`), `LIVE-*`, Mailpit | `frontend/playwright.config.ts`, `frontend/tests/`, `docker-compose.e2e.yml` |
+| §11 | Danh sách job CI, `compose-smoke`, `ai-checkpoint-tests`, Testcase workflow | `.github/workflows/ci.yml`, `.github/workflows/testcase-workflow.yml` |
+| §12 | Lệnh `test:e2e`, Postman, tool testcase, checkpoint | `frontend/package.json`, `.agents/commands/` |

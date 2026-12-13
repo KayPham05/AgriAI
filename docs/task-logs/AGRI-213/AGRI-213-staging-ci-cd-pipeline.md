@@ -112,3 +112,8 @@
 - **Changed:** Thêm ba fingerprint vào [tệp ngoại lệ](../../../.gitleaksignore) cho product_key ở dòng 3, 28 và 33 của MedicinePackagingReferences.v1.json, commit 7e9c3cefeec6d2c02802e0b74f2f8866383463c9. Giữ nguyên quy tắc generic-api-key và phạm vi quét mọi nhánh.
 - **Verified:** [secret-scan #49139317503](https://github.com/KayPham05/AgriAI/actions/runs/49139317503/job/151160296660) trên PR #127 tại 32b9735e14fa4db66570deb810489bd743814e1f báo ba mã sản phẩm. Docker Gitleaks v8.24.2 quét riêng commit AGRI-201 cho 3 cảnh báo trước sửa, 0 sau sửa và đúng 1 ở dòng 33 khi bỏ fingerprint tương ứng trong bản đối chứng.
 - **Remaining:** Kiểm tra lại CI trên commit mới của PR #127 và nghiệm thu sau merge.
+
+### [2026-12-14 00:30 +07:00] Xử lý review tài liệu PR #127
+- **Changed:** Khôi phục sáu ký hiệu § trong bảng lịch sử TESTING.md, đồng bộ cấp tiêu đề, ngày và các bước nghiệm thu. Sửa sơ đồ backup, vị trí cạnh SSH qua IAP và thứ tự kiểm tra manifest trước khi pull.
+- **Verified:** Bảng lịch sử khớp origin/main. Đã kiểm tra liên kết, neo và backtick, render 24 sơ đồ Mermaid trong sáu tài liệu.
+- **Remaining:** Sau khi PR #126 merge, phối hợp với KayPham05 để chỉ giữ một cơ chế cho phép ba mã sản phẩm giữa .gitleaks.toml và .gitleaksignore. Nếu squash hoặc rebase, kiểm tra lại fingerprint vì SHA mới sẽ khác 7e9c3cef.
