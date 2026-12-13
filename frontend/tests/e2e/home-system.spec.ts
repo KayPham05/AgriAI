@@ -111,7 +111,8 @@ test('test_responsive_navigation_desktop_bar_and_mobile_drawer_with_touch_target
   const menuButton = mobile.getByRole('button', { name: 'Mở menu', exact: true });
   const box = await menuButton.boundingBox();
   expect(box).not.toBeNull();
-  expect(box?.height).toBeGreaterThanOrEqual(40);
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  expect(box?.width).toBeGreaterThanOrEqual(44);
   await menuButton.click();
   const mobileNav = mobile.getByRole('navigation', {
     name: 'Điều hướng trên điện thoại',
