@@ -1,6 +1,6 @@
 # CI/CD staging Tomari
 
-**Ngày 14/12/2026, staging chạy image registry `cde40a2b` qua Cloudflare Access.** GitHub đã bật publish. Lượt publish và deploy đầu tiên do người vận hành kích hoạt. Cron trên VM đã bật từ ngày 14/12 (+07). Production nằm ngoài phạm vi quy trình này.
+**Ngày 14/12/2026, staging chạy image registry `39236ddd` qua Cloudflare Access.** GitHub đã bật publish. Lượt publish và deploy đầu tiên do người vận hành kích hoạt. Cron trên VM đã bật từ ngày 14/12 (+07). Production nằm ngoài phạm vi quy trình này.
 
 - [Các bước kiểm tra CI](../notes/docker_pipeline.md) · [Cấu hình VM](../vps_deployment.md) · [Báo cáo AGRI-213](../reports/AGRI-213/README.md)
 - [Nhật ký staging](../notes/tomari_staging_deployment.md) · [Kiểm tra bảo mật](../notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) — ưu tiên SEC-12 về JWT trong log SignalR.
@@ -27,7 +27,7 @@ Bản staging hiện tại chạy Next.js, .NET 9, PostgreSQL 16, DINOv2-Base KD
 | 12 | Khôi phục qua IAP vào PostgreSQL 16 cô lập trên VM đạt 12/12 kiểm tra. |
 | 13 | Đã kiểm tra lại VM, đối chiếu release, lưu bằng chứng và gỡ pause ngày 14/12 (+07). |
 | 14 | Logrotate đã kiểm tra ở chế độ debug. Cron 5 phút đã fetch đúng SHA đang chạy lúc 00:10 (+07). |
-| 15 | Chờ nghiệm thu chu trình tự động từ push đến VM với SHA mới. |
+| 15 | VM tự động triển khai `39236ddd`. Cả ba dịch vụ khớp bản hiện tại và bản trước trong hai tệp release. Website đạt theo xác nhận của người vận hành. |
 
 Xem [nhật ký, digest và số liệu đối chiếu](../notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging).
 

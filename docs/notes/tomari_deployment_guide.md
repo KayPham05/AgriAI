@@ -2,7 +2,7 @@
 
 > Cập nhật: 2026-12-14
 > Phạm vi: hạ tầng domain, Cloudflare, Google Cloud (VM), luồng request và các bước deploy.
-> Ngày 14/12/2026, staging chạy image registry `cde40a2b` qua Cloudflare Access. Xem [nhật ký vận hành](tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) và [kết quả kiểm tra bảo mật](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend). Ưu tiên xử lý JWT trong log SignalR.
+> Ngày 14/12/2026, staging chạy image registry `39236ddd` qua Cloudflare Access. Xem [nhật ký vận hành](tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) và [kết quả kiểm tra bảo mật](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend). Ưu tiên xử lý JWT trong log SignalR.
 > Tài liệu **không** chứa bí mật (token, mật khẩu, key). Các giá trị đó chỉ nằm trong file `.env` trên từng VM.
 
 | Mục đích | Hướng dẫn |
@@ -731,7 +731,8 @@ Các con số trên là ước lượng. Cần kiểm tra lại bằng Google Cl
 - [x] Lưu bằng chứng và gỡ pause sau rollback.
 - [x] Cài cấu hình xoay log và kiểm tra bằng logrotate -d.
 - [x] Bật cron và xác nhận VM fetch khi SHA không đổi.
-- [ ] Nghiệm thu tự động triển khai SHA mới.
+- [x] VM tự động triển khai `39236ddd` sau PR #127.
+- [x] Đã đối chiếu cả ba dịch vụ trong hai tệp release. Người vận hành xác nhận website đạt.
 - [x] [Kiểm tra hạn mức dự đoán của khách](tomari_staging_deployment.md#14-ip-và-giới-hạn-yêu-cầu). Backend trả 429 ở yêu cầu thứ 11. Chưa xác nhận cách tách hạn mức giữa hai IP.
 - [x] [Ghi nhận kết quả kiểm tra 15.1–15.8](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) trên staging và kết quả test phân quyền cục bộ.
 - [x] [Đối chiếu dependency bước 15.9](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) trên mã nguồn, lockfile và tập gói AI phân giải lại. Đã bổ sung SEC-14 đến SEC-16.

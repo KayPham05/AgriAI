@@ -1,7 +1,7 @@
 # Triển khai AgriVision AI trên Google Cloud VM (`tomari.id.vn`)
 
 > Cập nhật: 2026-12-14.
-> **Trạng thái:** [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) chạy image registry `cde40a2b` sau Cloudflare Access, tunnel tới `http://frontend:3000`. Đã bật publish và cron 5 phút. Lượt fetch đầu trùng SHA đang chạy. Production chưa triển khai ứng dụng.
+> **Trạng thái:** [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) chạy image registry `39236ddd` sau Cloudflare Access, tunnel tới `http://frontend:3000`. Đã bật publish và cron 5 phút. Lượt fetch đầu trùng SHA đang chạy. Production chưa triển khai ứng dụng.
 > Hướng dẫn vận hành chi tiết (lệnh `gcloud`, cấu hình Cloudflare/Access/IAP, xử lý sự cố): [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md).
 > Lịch sử thiết kế R2 và bảo mật: [báo cáo AGRI-129](reports/AGRI-129/README.md).
 
@@ -126,6 +126,7 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 - [x] Đã diễn tập rollback hai chiều, trở về đúng SHA registry và kiểm tra website.
 - [x] Diễn tập restore qua IAP đạt 12/12 kiểm tra.
 - [x] Xác minh trạng thái staging, lưu bằng chứng và gỡ pause.
-- [ ] Nghiệm thu deploy SHA mới. Kiểm tra riêng backup định kỳ và dọn ảnh hết hạn.
+- [x] Website đạt sau khi VM tự triển khai `39236ddd`.
+- [ ] Kiểm tra riêng backup định kỳ và dọn ảnh hết hạn.
 
 Tài liệu liên quan: [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md), [Docker local](notes/docker_run_guide.md), [yêu cầu sản phẩm](system_requirements.md), [báo cáo R2](reports/AGRI-129/README.md).

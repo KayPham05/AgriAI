@@ -1,8 +1,8 @@
 # AGRI-213 — Staging CI/CD Pipeline
 
-- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-handoff` | [PR bàn giao #127](https://github.com/KayPham05/AgriAI/pull/127) | **PR triển khai:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đã merge vào `main` tại `cde40a2b`)
+- **Owner:** kats205 | **Branch:** `AGRI-213-staging-auto-deploy-acceptance` | [PR bàn giao #127](https://github.com/KayPham05/AgriAI/pull/127) | **PR triển khai:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đã merge vào `main` tại `cde40a2b`)
 - **Report:** [README.md](../../reports/AGRI-213/README.md) | **Status:** In Progress
-- **Next / Blocker:** Nghiệm thu SHA mới từ push lên `main` đến publish, backup và deploy tự động trên VM.
+- **Next / Blocker:** Đã nghiệm thu triển khai tự động trên staging. Tiếp theo là bàn giao tài liệu AGRI-213.
 
 ---
 
@@ -117,3 +117,13 @@
 - **Changed:** Khôi phục sáu ký hiệu § trong bảng lịch sử TESTING.md, đồng bộ cấp tiêu đề, ngày và các bước nghiệm thu. Sửa sơ đồ backup, vị trí cạnh SSH qua IAP và thứ tự kiểm tra manifest trước khi pull.
 - **Verified:** Bảng lịch sử khớp origin/main. Đã kiểm tra liên kết, neo và backtick, render 24 sơ đồ Mermaid trong sáu tài liệu.
 - **Remaining:** Sau khi PR #126 merge, phối hợp với KayPham05 để chỉ giữ một cơ chế cho phép ba mã sản phẩm giữa .gitleaks.toml và .gitleaksignore. Nếu squash hoặc rebase, kiểm tra lại fingerprint vì SHA mới sẽ khác 7e9c3cef.
+
+### [2026-12-14 00:59 +07:00] Xác nhận triển khai tự động sau PR #127
+- **Changed:** Cập nhật [nhật ký nghiệm thu](../../notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) và hướng dẫn vận hành theo kết quả bước 15.5.
+- **Verified:** Publish tự động #49142472672 cho 39236ddd18e821923c333aacf67ff81a4a9a3432 thành công. Ảnh SSH ghi nhận backup đã xác minh, ba dịch vụ chạy đúng SHA của main, không có pause hoặc rollback.
+- **Remaining:** Xác nhận hai tệp release và kiểm tra website, API qua domain sau cập nhật.
+
+### [2026-12-14 01:00 +07:00] Hoàn tất nghiệm thu triển khai tự động trên staging
+- **Changed:** Đồng bộ kết quả bước 15.6 trong báo cáo, kế hoạch và hướng dẫn vận hành.
+- **Verified:** Ảnh SSH xác nhận frontend, backend và ai-service cùng dùng 39236ddd trong active.json và cde40a2b trong previous.json. Người vận hành xác nhận website thực tế đạt sau deploy.
+- **Remaining:** Bàn giao tài liệu AGRI-213. Chưa quan sát lần xoay log thực tế.
