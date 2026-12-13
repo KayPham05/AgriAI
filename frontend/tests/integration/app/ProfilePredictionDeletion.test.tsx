@@ -66,10 +66,11 @@ afterAll(() => {
 
 function Probe() {
   const { history, deleteHistoryItem } = useHistory();
-  const { profiles, error } = useAgriculturalProfiles();
+  const { profiles, error, isLoading } = useAgriculturalProfiles();
   return (
     <>
       <p>History {history.length}</p>
+      <p>Profiles loading: {isLoading ? 'yes' : 'no'}</p>
       {profiles.map((p) => (
         <p key={p.id}>
           {p.name} {p.predictionCount}
@@ -535,3 +536,45 @@ it('keeps a profile created during diagnosis when an older startup snapshot comp
   expect(screen.getByText('Orchard 0')).toBeVisible();
   expect(screen.getByText('Field 4')).toBeVisible();
 });
+
+it.each(['history first', 'diagnosis first'] as const)(
+  'updates the diagnosis count after leaving diagnosis when %s resolves',
+  async (order) => {
+    const [, field] = initialProfiles;
+    const linkedResult = { ...successfulPrediction.diagnosis, agriculturalProfileId: field.id };
+    vi.mocked(getPredictionHistory).mockResolvedValue([linkedResult]);
+    const historyRead = Promise.withResolvers<typeof initialProfiles>();
+    const diagnosisRead = Promise.withResolvers<typeof initialProfiles>();
+    vi.mocked(getAgriculturalProfiles)
+      .mockResolvedValueOnce([{ ...field, predictionCount: 1 }])
+      .mockReturnValueOnce(historyRead.promise)
+      .mockReturnValueOnce(diagnosisRead.promise);
+    const workspace = () => (
+      <AppProvider>
+        <Probe />
+      </AppProvider>
+    );
+    const user = userEvent.setup();
+    const { rerender } = render(workspace());
+
+    await screen.findByText('Field 1');
+    await user.click(screen.getByRole('button', { name: 'Delete result' }));
+    await waitFor(() => expect(getAgriculturalProfiles).toHaveBeenCalledTimes(2));
+    pathname = '/diagnose';
+    rerender(workspace());
+    await waitFor(() => expect(getAgriculturalProfiles).toHaveBeenCalledTimes(3));
+    expect(screen.getByText('Profiles loading: yes')).toBeVisible();
+
+    pathname = '/agricultural-profiles';
+    rerender(workspace());
+    const loadingAfterLeaving = screen.queryByText('Profiles loading: no');
+    const refreshed = [{ ...field, predictionCount: 0 }];
+    const reads =
+      order === 'history first' ? [historyRead, diagnosisRead] : [diagnosisRead, historyRead];
+    for (const read of reads) await act(async () => read.resolve(refreshed));
+
+    expect(screen.getByText('Field 0')).toBeVisible();
+    expect(loadingAfterLeaving).toBeInTheDocument();
+    expect(screen.getByText('Profiles loading: no')).toBeVisible();
+  },
+);
