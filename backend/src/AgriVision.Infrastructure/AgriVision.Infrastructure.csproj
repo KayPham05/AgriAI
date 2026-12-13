@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Assets/Catalog/*.*" LogicalName="AgriVision.CatalogReferences.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AgriVision.Application\AgriVision.Application.csproj" />
     <ProjectReference Include="..\AgriVision.Domain\AgriVision.Domain.csproj" />
   </ItemGroup>
