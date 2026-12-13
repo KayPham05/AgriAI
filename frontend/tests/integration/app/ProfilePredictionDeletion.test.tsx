@@ -10,8 +10,10 @@ import { useHistory, useAgriculturalProfiles } from '@/providers/AppContexts';
 import { restoreAuthSession } from '@/services/authApi';
 import { getPlants, getDiseases } from '@/services/catalogApi';
 import {
+  createAgriculturalProfile,
   deleteAgriculturalProfile,
   getAgriculturalProfiles,
+  updateAgriculturalProfile,
 } from '@/services/agriculturalProfileApi';
 import {
   assignPredictionProfile,
@@ -23,8 +25,10 @@ import {
 } from '@/services/predictionApi';
 import { successfulPrediction } from '../../helpers/prediction';
 
+let pathname = '/history';
+
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/history',
+  usePathname: () => pathname,
   useRouter: () => ({ replace: vi.fn() }),
 }));
 vi.mock('@/services/authApi', () => ({ restoreAuthSession: vi.fn(), clearAuthSession: vi.fn() }));
@@ -33,8 +37,10 @@ vi.mock('@/services/catalogApi', () => ({
   getDiseases: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('@/services/agriculturalProfileApi', () => ({
+  createAgriculturalProfile: vi.fn(),
   deleteAgriculturalProfile: vi.fn(),
   getAgriculturalProfiles: vi.fn(),
+  updateAgriculturalProfile: vi.fn(),
 }));
 vi.mock('@/services/predictionApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/predictionApi')>()),
@@ -101,6 +107,7 @@ const initialProfiles = [
 ];
 
 beforeEach(() => {
+  pathname = '/history';
   vi.resetAllMocks();
   vi.mocked(getPlants).mockResolvedValue([]);
   vi.mocked(getDiseases).mockResolvedValue([]);
@@ -395,3 +402,136 @@ it.each(['standalone', 'linked'] as const)(
     expect(screen.getByRole('article')).toHaveAttribute('data-prediction-id', 'field-result');
   },
 );
+
+type ProfileChange = 'create' | 'rename' | 'unlink' | 'link';
+
+function ProfileChangeProbe({ change }: { change: ProfileChange }) {
+  const { createProfile, deleteProfile, updateProfile, removePrediction, recordPrediction } =
+    useAgriculturalProfiles();
+  const applyChange = () => {
+    switch (change) {
+      case 'create':
+        void createProfile({ name: 'Orchard', description: null });
+        break;
+      case 'rename':
+        void updateProfile('two', { name: 'New Field', description: null });
+        break;
+      case 'unlink':
+        removePrediction?.('two', 'field-result');
+        break;
+      case 'link':
+        recordPrediction?.('two', 'field-result');
+        break;
+    }
+  };
+  return (
+    <>
+      <Probe />
+      <button type="button" onClick={() => void deleteProfile('one')}>
+        Delete Garden
+      </button>
+      <button type="button" onClick={applyChange}>
+        Change profiles
+      </button>
+    </>
+  );
+}
+
+it.each([
+  { change: 'create', after: ['Orchard 0', 'Field 4'] },
+  { change: 'rename', after: ['New Field 4'] },
+  { change: 'unlink', after: ['Field 3'] },
+  { change: 'link', after: ['Field 5'] },
+] as const)(
+  'keeps the successful $change when both earlier profile reads resolve late',
+  async ({ change, after }) => {
+    const [, field] = initialProfiles;
+    const orchard = { ...field, id: 'three', name: 'Orchard', predictionCount: 0 };
+    const renamedField = { ...field, name: 'New Field' };
+    const profilesAfterChange = {
+      create: [orchard, field],
+      rename: [renamedField],
+      unlink: [{ ...field, predictionCount: 3 }],
+      link: [{ ...field, predictionCount: 5 }],
+    }[change];
+    vi.mocked(createAgriculturalProfile).mockResolvedValue(orchard);
+    vi.mocked(updateAgriculturalProfile).mockResolvedValue(renamedField);
+    vi.mocked(deleteAgriculturalProfile).mockResolvedValue(undefined);
+
+    const historyRefresh = Promise.withResolvers<typeof initialProfiles>();
+    const replacementRefresh = Promise.withResolvers<typeof initialProfiles>();
+    const latestRefresh = Promise.withResolvers<typeof initialProfiles>();
+    const user = userEvent.setup();
+    render(
+      <AppProvider>
+        <ProfileChangeProbe change={change} />
+      </AppProvider>,
+    );
+    await screen.findByText('Garden 2');
+    vi.mocked(getAgriculturalProfiles)
+      .mockReturnValueOnce(historyRefresh.promise)
+      .mockReturnValueOnce(replacementRefresh.promise)
+      .mockReturnValueOnce(latestRefresh.promise);
+
+    await user.click(screen.getByRole('button', { name: 'Delete result' }));
+    await waitFor(() => expect(getAgriculturalProfiles).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole('button', { name: 'Delete Garden' }));
+    await waitFor(() => expect(getAgriculturalProfiles).toHaveBeenCalledTimes(3));
+    expect(screen.queryByText('Garden 2')).not.toBeInTheDocument();
+    expect(screen.getByText('Field 4')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Change profiles' }));
+    for (const label of after) await screen.findByText(label);
+
+    await act(async () => {
+      replacementRefresh.resolve([field]);
+      historyRefresh.resolve(initialProfiles);
+    });
+    expect(screen.queryByText('Garden 2')).not.toBeInTheDocument();
+    for (const label of after) expect(screen.getByText(label)).toBeVisible();
+
+    expect(getAgriculturalProfiles).toHaveBeenCalledTimes(4);
+    await act(async () => latestRefresh.resolve(profilesAfterChange));
+    expect(screen.queryByText('Garden 2')).not.toBeInTheDocument();
+    for (const label of after) expect(screen.getByText(label)).toBeVisible();
+  },
+);
+
+it('keeps a profile created during diagnosis when an older startup snapshot completes', async () => {
+  pathname = '/diagnose';
+  const [, field] = initialProfiles;
+  const orchard = { ...field, id: 'three', name: 'Orchard', predictionCount: 0 };
+  const create = Promise.withResolvers<typeof orchard>();
+  const startupRead = Promise.withResolvers<typeof initialProfiles>();
+  const latestRead = Promise.withResolvers<typeof initialProfiles>();
+  vi.mocked(createAgriculturalProfile).mockReturnValue(create.promise);
+  vi.mocked(getAgriculturalProfiles)
+    .mockResolvedValueOnce(initialProfiles)
+    .mockReturnValueOnce(startupRead.promise)
+    .mockReturnValueOnce(latestRead.promise);
+
+  const user = userEvent.setup();
+  const workspace = (
+    <AppProvider>
+      <ProfileChangeProbe change="create" />
+    </AppProvider>
+  );
+  const { rerender } = render(workspace);
+  await screen.findByText('Garden 2');
+  await user.click(screen.getByRole('button', { name: 'Change profiles' }));
+
+  pathname = '/history';
+  rerender(
+    <AppProvider>
+      <ProfileChangeProbe change="create" />
+    </AppProvider>,
+  );
+  await waitFor(() => expect(getAgriculturalProfiles).toHaveBeenCalledTimes(2));
+  await act(async () => create.resolve(orchard));
+  await act(async () => startupRead.resolve(initialProfiles));
+  expect(await screen.findByText('Orchard 0')).toBeVisible();
+
+  await act(async () => latestRead.resolve([orchard, ...initialProfiles]));
+  expect(screen.getByText('Orchard 0')).toBeVisible();
+  expect(screen.getByText('Field 4')).toBeVisible();
+});
