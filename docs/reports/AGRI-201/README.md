@@ -1,6 +1,6 @@
 # AGRI-201 — Refactor Web UI to Tomari Figma Design
 
-- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. Round-two fixes passed focused local checks. GitHub Actions and reviewer approval are pending.
+- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. The P2-05 fix passed focused local checks. GitHub Actions and reviewer approval are pending.
 - **Branch:** `AGRI-201-refactor-web` (based on `origin/main` `6a2d0d4`)
 - **Figma source:** `0N0FO0kobHiXDFlA4dEC8Q` (`Tomari · Web / Refactor theo mobile` & `Tomari · Landing, xác thực và popup`)
 - **Task log:** [refactor-web.md](../../task-logs/AGRI-201/refactor-web.md)
@@ -142,4 +142,15 @@
 ### [2026-12-13 11:29 +07:00] Verify round-two changes before push
 - **Changed:** Prepared the round-two review changes for publication to PR #122.
 - **Verified:** All 19 focused Vitest tests passed on rerun before publishing.
+- **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
+
+### [2026-12-13 12:01 +07:00] Prevent deleted profiles from returning after refresh
+
+- **Changed:** `AppProvider` invalidates stale profile list responses after a successful deletion. If a history-triggered refresh is pending, it fetches a fresh list to reconcile the surviving profiles' counts. [Review P2-05](https://github.com/KayPham05/AgriAI/pull/122#issuecomment-7666282891)
+- **Verified:** The deferred-response regression reproduced the deleted profile's return on `17059a2d`. After the fix, 29 focused Vitest tests passed, including the standalone and linked prediction cases. Typecheck, lint and Git diff checks passed.
+- **Remaining:** P2-05 changes are local. Browser E2E, Live System E2E and GitHub Actions were not run for this revision.
+
+### [2026-12-13 13:43 +07:00] Verify P2-05 before push
+- **Changed:** Prepared the P2-05 fix for PR #122.
+- **Verified:** All 8 profile and history regression tests passed on rerun.
 - **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.

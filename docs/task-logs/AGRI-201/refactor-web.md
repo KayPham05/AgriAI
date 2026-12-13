@@ -3,7 +3,7 @@
 - **Branch:** `AGRI-201-refactor-web`
 - **Status:** Ready for PR | **Pull request:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
-- **Next:** Verify GitHub Actions for the round-two fixes and await reviewer approval.
+- **Next:** Verify GitHub Actions for the P2-05 fix and await reviewer approval.
 
 ### [2026-12-11 10:33 +07:00] Branch switch and Tomari Figma Web refactor
 
@@ -191,4 +191,14 @@
 ### [2026-12-13 11:29 +07:00] Verify round-two changes before push
 - **Changed:** Prepared the round-two review changes for publication to PR #122.
 - **Verified:** All 19 focused Vitest tests passed on rerun before publishing.
+- **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
+
+### [2026-12-13 12:01 +07:00] Prevent deleted profiles from returning after refresh
+- **Changed:** Guarded the profile list against late responses after profile deletion and refreshed the remaining counts when requests overlap.
+- **Verified:** Reproduced the bug before the fix. Passed 29 focused Vitest tests, typecheck, lint and Git diff checks. [Technical report](../../reports/AGRI-201/README.md)
+- **Remaining:** Publish the local fix. Browser E2E, Live System E2E and GitHub Actions were not run for this revision.
+
+### [2026-12-13 13:43 +07:00] Verify P2-05 before push
+- **Changed:** Prepared the P2-05 fix for PR #122.
+- **Verified:** All 8 profile and history regression tests passed on rerun.
 - **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
