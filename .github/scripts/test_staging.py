@@ -1,0 +1,513 @@
+"""Exercise the staging controller offline, replacing only external command execution."""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, call, patch
+
+import staging as cd
+
+SHA = "a" * 40
+OLD = "b" * 40
+REF = {"object": f"pre-deploy/{SHA}-20261213T010203Z-abcdef.dump.age", "sha256": "1" * 64}
+
+
+class GateTests(unittest.TestCase):
+    @patch.object(cd, "log")
+    def test_skipped_publish_has_a_summary(self, _log):
+        with tempfile.TemporaryDirectory() as directory:
+            summary = Path(directory) / "summary"
+            result = Path(directory) / "output"
+            env = dict(GITHUB_SHA=SHA, GITHUB_OUTPUT=str(result), GITHUB_STEP_SUMMARY=str(summary))
+            with patch.dict(os.environ, env), patch.object(sys, "argv", ["staging.py", "gate"]), \
+                    patch.object(cd, "output", return_value=OLD):
+                cd.main()
+            self.assertEqual(result.read_text().strip(), "ready=false")
+            self.assertIn(SHA, summary.read_text())
+            self.assertIn("Skipped", summary.read_text())
+
+    @patch.object(cd, "log")
+    def test_gate_uses_latest_testcase_job_even_if_sheets_failed(self, _log):
+        run = dict(headSha=SHA, event="push", headBranch="main", conclusion="success",
+                   databaseId=42, status="completed")
+        tc = dict(run, conclusion="failure")
+        ok = dict(name="testcase-gate", status="completed", conclusion="success")
+        sheets = dict(ok, name="sheets-sync", conclusion="failure")
+        for main, ci, tests, jobs, expected in [
+            (SHA, run, tc, [ok, sheets], True),
+            (SHA, run, run, [ok], True),
+            (OLD, run, run, [ok], False),
+            (SHA, dict(run, conclusion="failure"), run, [ok], False),
+            (SHA, run, dict(tc, event="pull_request"), [ok], False),
+            (SHA, run, dict(tc, headBranch="dev"), [ok], False),
+            (SHA, run, dict(tc, headSha=OLD), [ok], False),
+            (SHA, run, dict(tc, status="in_progress"), [ok], False),
+            (SHA, run, dict(tc, conclusion="cancelled"), [ok], False),
+            (SHA, run, run, [], False),
+            (SHA, run, tc, [ok, dict(sheets, name="new-check")], False),
+            (SHA, run, tc, [dict(ok, conclusion="failure"), sheets], False),
+            (SHA, run, tc, [dict(ok, status="queued"), sheets], False),
+            (SHA, run, None, [ok], False),
+        ]:
+            answers = [main, json.dumps([ci]), json.dumps([tests] if tests else []),
+                       json.dumps({"jobs": jobs})]
+            with self.subTest(tests=tests, jobs=jobs), patch.object(cd, "output", side_effect=answers):
+                self.assertEqual(cd.gate(SHA), expected)
+
+    def test_rejects_untrusted_override(self):
+        with self.assertRaises(ValueError):
+            cd.release("latest")
+        config = cd.release(SHA)
+        self.assertEqual(set(config["services"]), {"frontend", "backend", "ai-service"})
+        config["services"]["frontend"]["volumes"] = ["/:/host"]
+        with self.assertRaises(ValueError):
+            cd.version(config)
+
+
+class StagingTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.calls = []
+        self.live = {app: f"agrivision-{app}:latest" for app in cd.APPS}
+        self.failures = set()
+        self.missing = set()
+        self.health_failures = 0
+        self.head = SHA
+        self.pg = "healthy"
+        self.receipt = None
+        self.space = 20 * 1024**3
+        self.diff = False
+        self.manifest = None
+        self.signal_at = None
+        self.ports = []
+        self.addCleanup(patch.stopall)
+        patch.object(cd, "STATE", self.root).start()
+        patch.object(cd, "output", side_effect=self.command).start()
+        patch.object(cd.shutil, "disk_usage", side_effect=lambda p: Mock(free=self.space)).start()
+        patch.object(cd.time, "sleep").start()
+        patch.object(cd.os, "chdir").start()
+        patch.object(cd, "log").start()
+
+    def command(self, *args, timeout=60):
+        args = list(map(str, args))
+        self.calls.append((args, timeout))
+        if args[0] == "hostname":
+            return "tomari-staging-vm"
+        if args[0] == "git":
+            if args[1] == "diff" and self.diff:
+                raise RuntimeError("changed")
+            return self.head if args[1] == "ls-remote" else SHA
+        if args[0].endswith("backup-postgres.sh"):
+            return self.receipt if self.receipt is not None else json.dumps(REF).replace(SHA, args[-1])
+        if args[:3] == ["docker", "manifest", "inspect"]:
+            if self.manifest:
+                raise RuntimeError(self.manifest)
+            return "{}"
+        if args[1] == "image":
+            if args[-1] in self.missing:
+                raise RuntimeError("No such image")
+            return "demo" if "Labels" in args[-2] else args[-1]
+        if args[1] == "inspect":
+            if args[-1] == "postgres":
+                return self.pg
+            return self.live[args[-1]]
+        path = Path(args[args.index("docker-compose.prod.yml") + 2])
+        services = json.loads(path.read_text())["services"]
+        if "config" in args:
+            services.update(postgres={"ports": self.ports}, cloudflared={})
+            services["backend"]["environment"] = {
+                "Swagger__Enabled": "false", "Cors__AllowedOrigins": "https://staging.tomari.id.vn",
+                "ASPNETCORE_ENVIRONMENT": "Production", "Google__ClientId": "demo"}
+            return json.dumps({"services": services})
+        if "ps" in args:
+            return args[-1]
+        if "pull" in args:
+            if "missing" in args:
+                self.missing.discard(services[args[-1]]["image"])
+            return ""
+        if "up" in args:
+            name = args[-1]
+            image = services[name]["image"]
+            self.live[name] = image
+            if self.signal_at == name:
+                self.signal_at = None
+                cd.terminate(signal.SIGTERM, None)
+            if image in self.failures:
+                raise RuntimeError("unhealthy " + name)
+            return ""
+        if "exec" in args:
+            if self.health_failures:
+                self.health_failures -= 1
+                raise RuntimeError("health/deps HTTP 503")
+            return ""
+        raise AssertionError(args)
+
+    def state(self, name):
+        return json.loads((self.root / name).read_text())
+
+    def order(self):
+        return [a[-1] for a, _ in self.calls if "up" in a]
+
+    def seed(self):
+        previous = cd.release(OLD)
+        (self.root / "active.json").write_text(json.dumps(previous))
+        self.live = {name: v["image"] for name, v in previous["services"].items()}
+
+    def test_first_release_and_manual_return_to_local(self):
+        original = self.live.copy()
+        self.health_failures = 2
+        cd.update()
+        self.assertEqual(self.order(), ["ai-service", "backend", "frontend"])
+        self.assertEqual(self.health_failures, 0)
+        self.assertEqual(self.state("active.json"), cd.release(SHA))
+        self.assertFalse((self.root / "paused").exists())
+        self.assertEqual(self.state("previous.json"), cd.release("local"))
+        cd.rollback()
+        self.assertEqual(self.live, original)
+        self.assertEqual(self.state("paused")["rollback_status"], "success")
+        self.assertEqual(self.state("previous.json"), cd.release(SHA))
+        history = [json.loads(line) for line in (self.root / "history.jsonl").read_text().splitlines()]
+        self.assertEqual(history[0]["backup_ref"], REF)
+        self.assertEqual(history[-1]["previous_sha"], SHA)
+        self.assertEqual(history[-1]["sha"], "local")
+
+    def test_manual_sha_and_missing_registry_image(self):
+        self.seed()
+        self.missing.add(f"{cd.REGISTRY}/backend:{OLD}")
+        cd.update()
+        self.assertFalse(self.missing)
+        cd.rollback(OLD)
+        self.assertEqual(self.state("active.json"), cd.release(OLD))
+        self.assertEqual(self.order()[-3:], ["frontend", "backend", "ai-service"])
+        self.assertEqual([a[a.index("--pull")+1] for a, _ in self.calls if "up" in a][-3:],
+                         ["missing"] * 3)
+
+    def test_manual_rollback_uses_cached_images_and_checks_oauth_label(self):
+        self.seed()
+        cd.rollback(SHA)
+        pulls = [args for args, _ in self.calls if "pull" in args]
+        self.assertEqual([args[args.index("--policy") + 1] for args in pulls], ["missing"])
+        self.assertTrue(any("tomari.google-client-id" in args[-2] for args, _ in self.calls))
+        self.assertEqual(self.state("active.json"), cd.release(SHA))
+
+    def test_manual_rollback_stops_on_sigterm(self):
+        self.seed()
+        self.signal_at = "frontend"
+        with self.assertRaises(cd.Terminated):
+            cd.rollback(SHA)
+        self.assertEqual(self.order(), ["frontend"])
+        self.assertEqual(self.state("paused")["rollback_status"], "failed")
+
+    def test_manual_rollback_aborted_after_backup_keeps_one_receipt(self):
+        self.seed()
+        check = cd.check_images
+
+        def verify(path, *, running=False):
+            if path.name == "candidate.json" and (self.root / "history.jsonl").exists():
+                raise RuntimeError("candidate changed after backup")
+            check(path, running=running)
+
+        with patch.object(cd, "check_images", side_effect=verify):
+            with self.assertRaisesRegex(RuntimeError, "candidate changed"):
+                cd.rollback(SHA)
+        history = [json.loads(line) for line in (self.root / "history.jsonl").read_text().splitlines()]
+        paused = self.state("paused")
+        self.assertEqual([row for row in history if row.get("result") == "aborted"], [paused])
+        self.assertEqual(paused["backup_ref"], REF)
+        self.assertEqual(paused["rollback_status"], "failed")
+        self.assertFalse(self.order())
+
+    def test_first_rollout_signal_restores_all_three(self):
+        original = self.live.copy()
+        self.signal_at = "backend"
+        with self.assertRaisesRegex(RuntimeError, "SIGTERM"):
+            cd.update()
+        self.assertEqual(self.live, original)
+        self.assertEqual(self.order(), ["ai-service", "backend", "frontend", "backend", "ai-service"])
+        paused = self.state("paused")
+        self.assertEqual(paused["rollback_status"], "success")
+        self.assertEqual(paused["backup_ref"], REF)
+        self.assertEqual(paused["previous_sha"], "local")
+        self.assertIn("SIGTERM", paused["reason"])
+        self.assertTrue(paused["timestamp"])
+        self.assertEqual(paused["sha"], SHA)
+
+    def test_double_failure_preserves_primary_and_attempts_remaining_services(self):
+        self.seed()
+        self.failures = {f"{cd.REGISTRY}/backend:{SHA}", f"{cd.REGISTRY}/frontend:{OLD}"}
+        with self.assertRaisesRegex(RuntimeError, "unhealthy backend"):
+            cd.update()
+        paused = self.state("paused")
+        self.assertEqual(paused["rollback_status"], "failed")
+        self.assertIn("unhealthy frontend", paused["rollback_error"])
+        self.assertIn("unhealthy backend", paused["reason"])
+        self.assertEqual(self.order()[-3:], ["frontend", "backend", "ai-service"])
+        self.assertEqual(self.state("active.json"), cd.release(OLD))
+
+    def test_no_rollback_for_one_way_migration(self):
+        self.health_failures = 9
+        with self.assertRaisesRegex(RuntimeError, "503"):
+            cd.update(no_rollback=True)
+        self.assertEqual(self.order(), list(cd.APPS))
+        self.assertEqual(self.state("paused")["rollback_status"], "disabled")
+        self.assertEqual(self.health_failures, 6)
+
+    def test_no_mutation_when_paused_or_missing_manifest(self):
+        self.manifest = "manifest unknown"
+        cd.update()
+        self.assertFalse(any("pull" in a for a, _ in self.calls))
+        self.manifest = "permission denied"
+        with self.assertRaisesRegex(RuntimeError, "permission denied"):
+            cd.update()
+        (self.root / "paused").write_text("interrupted")
+        self.calls.clear()
+        cd.update()
+        self.assertFalse(self.calls)
+
+    def test_guarded_paths_and_invalid_preflight(self):
+        self.diff = True
+        with self.assertRaises(RuntimeError):
+            cd.update()
+        diff = next(a for a, _ in self.calls if "diff" in a)
+        for p in ("docker-compose.yml", "database/content/", ".github/scripts/download_dinov2_base_kd.sh",
+                  "backend/src/AgriVision.Infrastructure/Persistence/Migrations"):
+            self.assertIn(p, diff)
+        self.diff = False
+        self.pg = "starting"
+        with self.assertRaises(RuntimeError):
+            cd.update()
+        self.pg = "healthy"
+        self.space = 1
+        with self.assertRaises(RuntimeError):
+            cd.update()
+        self.assertFalse(any("pull" in a for a, _ in self.calls))
+        self.space = 20 * 1024**3
+        self.ports = [5432]
+        with self.assertRaises(ValueError):
+            cd.update()
+        self.ports = []
+        self.missing.add("agrivision-frontend:latest")
+        with self.assertRaises(RuntimeError):
+            cd.update()
+        self.missing.clear()
+        self.live["backend"] = "drift"
+        with self.assertRaises(RuntimeError):
+            cd.update()
+        self.assertFalse(any(a[0].endswith(".sh") for a, _ in self.calls))
+        self.assertFalse(self.order())
+
+    def test_invalid_backup_and_stale_head_fail_closed(self):
+        for self.receipt in ["{}", "not JSON", json.dumps(REF).replace(SHA, OLD), json.dumps(dict(REF, sha256="invalid")),
+                             json.dumps(dict(REF, object="manual/old.dump.age"))]:
+            with self.assertRaises(ValueError):
+                cd.update()
+        self.receipt = json.dumps(REF)
+        self.head = OLD
+        with self.assertRaises(RuntimeError):
+            cd.update()
+        self.assertFalse(self.order())
+
+    def test_lock_contention_is_a_clean_skip(self):
+        module = Mock()
+        module.LOCK_EX, module.LOCK_NB = 2, 4
+        module.flock.side_effect = BlockingIOError
+        with patch.dict(sys.modules, fcntl=module), patch.object(cd, "update") as update:
+            cd.run_locked("update")
+            update.assert_not_called()
+
+
+    def test_backup_timeout_and_change_during_backup(self):
+        command = self.command
+
+        def fail_backup(*args, **kwargs):
+            if args[0] == cd.BACKUP:
+                raise RuntimeError("backup timed out")
+            return command(*args, **kwargs)
+
+        def advance(*args, **kwargs):
+            if args[0] == cd.BACKUP:
+                self.head = OLD
+            return command(*args, **kwargs)
+
+        with patch.object(cd, "output", side_effect=fail_backup), self.assertRaisesRegex(RuntimeError, "timed out"):
+            cd.update()
+        with patch.object(cd, "output", side_effect=advance), self.assertRaisesRegex(RuntimeError, "main advanced"):
+            cd.update()
+        history = (self.root / "history.jsonl").read_text().splitlines()
+        self.assertEqual(json.loads(history[-1])["backup_ref"], REF)
+        self.assertFalse(self.order())
+
+    def test_check_again_for_low_space_before_backup(self):
+        with patch.object(cd.shutil, "disk_usage",
+                          side_effect=[Mock(free=self.space), Mock(free=self.space), Mock(free=1)]):
+            with self.assertRaisesRegex(RuntimeError, "GiB"):
+                cd.update()
+        self.assertFalse(any(a[0].endswith(".sh") for a, _ in self.calls))
+
+    def test_proxy_failure_after_retries_rolls_back_registry_images(self):
+        self.seed()
+        self.health_failures = 3
+        with self.assertRaisesRegex(RuntimeError, "503"):
+            cd.update()
+        self.assertEqual(self.state("paused")["rollback_status"], "success")
+        self.assertEqual(self.state("active.json"), cd.release(OLD))
+        self.assertEqual(self.order(), list(cd.APPS) + list(reversed(cd.APPS)))
+
+    def test_active_sha_does_not_pull_again(self):
+        cd.update()
+        limits = {a[1]: timeout for a, timeout in self.calls if a[0] == "git"}
+        self.assertEqual(limits["fetch"], 120)
+        self.assertEqual(limits["ls-remote"], 45)
+        self.assertEqual([timeout for a, timeout in self.calls if "pull" in a or "pre-deploy" in a],
+                         [900, 900])
+        self.calls.clear()
+        cd.update()
+        self.assertFalse(any("pull" in a or "manifest" in a for a, _ in self.calls))
+
+    def test_manual_rollback_failure_attempts_all_and_remains_paused(self):
+        self.seed()
+        self.failures.add(f"{cd.REGISTRY}/frontend:{SHA}")
+        with self.assertRaisesRegex(RuntimeError, "frontend"):
+            cd.rollback(SHA)
+        self.assertEqual(self.order(), list(reversed(cd.APPS)))
+        self.assertEqual(self.state("paused")["rollback_status"], "failed")
+        self.assertEqual(self.state("active.json"), cd.release(OLD))
+
+    def test_manual_rollback_missing_target_pauses_even_before_replacement(self):
+        with self.assertRaises(FileNotFoundError):
+            cd.rollback()
+        self.assertEqual(self.state("paused")["rollback_status"], "failed")
+        self.assertFalse(self.order())
+
+    def test_one_way_migration_blocks_return_to_unversioned_local_images(self):
+        cd.update(no_rollback=True)
+        self.calls.clear()
+        with self.assertRaisesRegex(ValueError, "migration"):
+            cd.rollback()
+        self.assertFalse(self.order())
+
+    def test_wrong_origin_and_oauth_mismatch_stop_before_rollout(self):
+        command = self.command
+
+        def mismatch(*args, **kwargs):
+            if "config" in args:
+                return command(*args, **kwargs).replace("staging.tomari", "tomari")
+            return command(*args, **kwargs)
+
+        with patch.object(cd, "output", side_effect=mismatch), self.assertRaisesRegex(ValueError, "backend"):
+            cd.update()
+
+        def changed_id(*args, **kwargs):
+            return "other" if "Labels" in str(args) else command(*args, **kwargs)
+
+        with patch.object(cd, "output", side_effect=changed_id), self.assertRaisesRegex(ValueError, "OAuth"):
+            cd.update()
+        self.assertFalse(self.order())
+
+    def test_sigterm_after_frontend_replacement_restores_active_registry_release(self):
+        self.seed()
+        self.signal_at = "frontend"
+        with self.assertRaises(cd.Terminated):
+            cd.update()
+        self.assertEqual(self.state("active.json"), cd.release(OLD))
+        self.assertEqual(self.order()[-3:], ["frontend", "backend", "ai-service"])
+
+    def test_local_rollback_requires_original_image_ids(self):
+        cd.update()
+        original = self.command
+
+        def retagged(*args, **kwargs):
+            if args[-1] == "agrivision-backend:latest":
+                return "different-build"
+            return original(*args, **kwargs)
+
+        self.calls.clear()
+        with patch.object(cd, "output", side_effect=retagged), self.assertRaisesRegex(RuntimeError, "retagged"):
+            cd.rollback()
+        self.assertFalse(self.order())
+
+    def test_postgres_guard_rejects_unhealthy_container_before_pull(self):
+        self.pg = "unhealthy"
+        with self.assertRaisesRegex(RuntimeError, "PostgreSQL"):
+            cd.update()
+        self.assertFalse(any("pull" in args for args, _ in self.calls))
+
+
+class BackupTests(unittest.TestCase):
+    def test_shell_validates_before_encrypt_and_verifies_remote_bytes(self):
+        # Run the actual Bash pipeline with simulated container, age and R2 boundaries.
+        bash = "bash"
+        if sys.platform == "win32":
+            git = cd.shutil.which("git")
+            bash = str(Path(git).parents[1] / "bin/bash.exe")
+        script = Path(__file__).with_name("backup-postgres.sh").read_text()
+        harness = r"""
+set -eu
+export HOME="$PWD"
+mkdir -p agrivision
+hostname() { echo tomari-staging-vm; }
+docker() {
+    if [[ " $* " == *" pg_dump "* ]]; then
+        if [[ "$mode" == header ]]; then printf BAD; else printf PGDMPdata; fi
+        [[ "$mode" != dump ]]
+    elif [[ " $* " == *" pg_restore --list "* ]]; then
+        cat >/dev/null
+        [[ "$mode" != list ]]
+    else
+        return 3
+    fi
+}
+age() {
+    touch "$HOME/encrypt"
+    [[ "$mode" != age ]] || return 1
+    printf encrypted > "$4"
+}
+rclone() {
+    if [[ " $* " == *" copyto "* ]]; then
+        touch "$HOME/upload"
+        [[ "$mode" != upload ]]
+    elif [[ "$mode" == corrupt ]]; then
+        printf corrupted
+    else
+        printf encrypted
+        [[ "$mode" != readback ]]
+    fi
+}
+"""
+        for mode in ("ok", "header", "dump", "list", "age", "upload", "corrupt", "readback"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                result = subprocess.run([bash, "--noprofile", "--norc", "-s", "--", "pre-deploy", SHA],
+                                        cwd=root, input=harness + f"\nmode={mode}\n" + script,
+                                        capture_output=True, text=True, timeout=20)
+                self.assertEqual(result.returncode == 0, mode == "ok", result.stderr)
+                self.assertFalse(list(root.rglob("dump.*")))
+                self.assertEqual((root / "encrypt").exists(), mode not in ("header", "dump", "list"))
+                self.assertEqual((root / "upload").exists(), mode in ("ok", "upload", "corrupt", "readback"))
+                if mode == "ok":
+                    with patch.object(cd, "output", return_value=result.stdout):
+                        self.assertTrue(cd.backup(SHA)["object"].startswith("pre-deploy/" + SHA))
+                else:
+                    self.assertEqual(result.stdout, "")
+
+    def test_second_sigterm_during_cleanup_kills_process_group(self):
+        with patch.object(subprocess, "Popen") as popen, \
+                patch.object(os, "killpg", create=True) as killpg, \
+                patch.object(signal, "SIGKILL", 9, create=True):
+            proc = popen.return_value.__enter__.return_value
+            proc.communicate.side_effect = [cd.Terminated("first"), cd.Terminated("second")]
+            with self.assertRaises(cd.Terminated):
+                cd.output("test")
+            self.assertEqual(killpg.call_args_list, [call(proc.pid, signal.SIGTERM), call(proc.pid, 9)])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "POSIX process groups")
+    def test_command_timeout(self):
+        with self.assertRaisesRegex(RuntimeError, "timed out"):
+            cd.output(sys.executable, "-c", "import time; time.sleep(10)", timeout=0.2)
