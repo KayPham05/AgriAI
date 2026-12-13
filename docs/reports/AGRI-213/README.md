@@ -1,6 +1,6 @@
 # AGRI-213 — Staging CI/CD Pipeline
 
-- **Owner:** kats205 | **Branch:** `AGRI-213-staging-auto-deploy-acceptance` | [PR bàn giao #127](https://github.com/KayPham05/AgriAI/pull/127) | **PR triển khai:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đã merge vào `main` tại `cde40a2b`)
+- **Owner:** kats205 | **Branch:** `AGRI-213-staging-auto-deploy-acceptance` | **Pull request:** [#128](https://github.com/KayPham05/AgriAI/pull/128) | **Đã merge vào main:** [#125](https://github.com/KayPham05/AgriAI/pull/125) (`cde40a2b`), [#127](https://github.com/KayPham05/AgriAI/pull/127) (`39236ddd`)
 - **Status:** In Progress — Staging tự động chuyển từ `cde40a2b` sang `39236ddd` sau khi merge PR #127.
 - **Next / Blocker:** Đã nghiệm thu triển khai tự động trên staging. Tiếp theo là bàn giao tài liệu AGRI-213.
 - [Task log](../../task-logs/AGRI-213/AGRI-213-staging-ci-cd-pipeline.md) · [Kế hoạch CI/CD](../../plans/ci_cd_plan.md) · [Sơ đồ và hướng dẫn vận hành](../../notes/tomari_deployment_guide.md) · [Nhật ký staging](../../notes/tomari_staging_deployment.md)
