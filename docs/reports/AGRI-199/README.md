@@ -2,9 +2,9 @@
 
 ## Status and scope
 
-Scaffold DoD complete: branch created from main, an installable Expo/React Native TypeScript project with native route, starter screen, theme, directory conventions and developer instructions is prepared. Feature implementation and device/store acceptance are not part of this completion claim. No commit/push or Jira transition was performed.
-
-Branch: `AGRI-199-initial-mobile-app`. Base: local main `b3b5d312d49beb3800c803fecfaeb137f000f2d9`, which matched origin/main when inspected. Worktree: `C:/Users/ASUS/.codex/worktrees/agri-199-mobile/AgriAI`. The original checkout could not switch because two report files were dirty; its changes and untracked files were left intact. No AGRI-195 branch was created.
+- Branch: `AGRI-199-initial-mobile-app` | [PR #120](https://github.com/KayPham05/AgriAI/pull/120) | Status: In Review.
+- Re-review: flush prediction deletes before ending the session, cap tracking at 4,096 unknown email addresses with expiry pruning at most every five minutes, and document [old development migration IDs](../../docker_database_guide.md#cơ-sở-dữ-liệu-dev-từng-chạy-migration-từ-pr-120).
+- Local verification: Jest 423/423 across 62 suites, mobile typecheck and lint passed, backend unit tests 299/299, focused auth API tests 43/43. See the [task log](../../task-logs/AGRI-199/initial-mobile-app.md).
 
 ## Changes
 

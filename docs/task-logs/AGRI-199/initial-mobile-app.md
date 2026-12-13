@@ -1,11 +1,8 @@
 # AGRI-199 — Initial Mobile App
 
-- Created AGRI-199-initial-mobile-app from main at b3b5d31 in an isolated worktree; preserved all original dirty work. No AGRI-195 branch, commit or push.
-- Initialized reactNative with Expo/TypeScript/Router, one native starter screen, theme, feature/shared/test directories and setup docs. Added persistent mobile base-branch instructions.
-- Actual checks: frozen install, typecheck, lint, Expo dependency check, Doctor20/20 and Android+iOS bundle export passed. Doctor needed temporary npm11 because system npm6 could not validate its dependency trees.
-- No feature tests/native-device/API/model/signing acceptance run. Scaffold remains uncommitted; feature implementation follows in separate mobile tasks.
-
-[Verification and limits](../../reports/AGRI-199/README.md).
+- **Branch:** `AGRI-199-initial-mobile-app` | **Pull request:** [#120](https://github.com/KayPham05/AgriAI/pull/120)
+- **Report:** [README.md](../../reports/AGRI-199/README.md) | **Status:** In Progress
+- **Next / Blocker:** Await fresh PR checks and reviewer feedback.
 
 ## 2026-11-20 — Project-local runtime
 
@@ -73,3 +70,8 @@
 - **Changed:** `DataChangeInterceptor.cs`, `CatalogDeletionService.cs`, `CatalogImageService.cs`, `PredictionRepository.cs`, `AccountDeletionService.cs`, `AuthService.cs`, `PasswordRecovery.cs`, `EmailTwoFactor.cs`, `ChallengeCooldownException.cs`, `AccountDeletionController.cs`, `UsersController.cs`, `20261207080640_LoginLockout.*`, `20261208164702_AccountDeletionReceipts.*`, `TomatoOnlyCatalogMigrationTests.cs`, `signalrLongPolling.ts`, `RealtimeEventsProvider.tsx`, `PredictionDeletion.tsx`, `AccountNavigation.test.tsx`, `Introduction.test.tsx`, `.github/workflows/ci.yml`, `docs/reports/AGRI-199/README.md` - resolved all 5 blocking and 5 minor findings from PR #120 review.
 - **Verified:** `dotnet build backend/AgriVision.sln` (0 warnings, 0 errors), `AgriVision.UnitTests` (299/299 passed), mobile `typecheck` (0 errors), `lint` (0 warnings), `jest` (62/62 suites, 421/421 tests passed); Unrun/Blocked: `AgriVision.ApiTests` & `AgriVision.IntegrationTests` (Docker daemon unavailable locally; delegated to CI).
 - **Remaining:** Push to `origin/AGRI-199-initial-mobile-app`, update PR #120 description, await green CI and `@kats205` approval.
+
+### [2026-12-13 10:18 +07:00] Address PR #120 re-review
+- **Changed:** Await queued prediction deletes before logout or token clearing, cap unknown-email lockout entries, and document renamed migration IDs for dev databases.
+- **Verified:** Jest 423/423 across 62 suites, mobile typecheck and lint passed, backend unit tests 299/299, focused auth API tests 43/43. See the [technical report](../../reports/AGRI-199/README.md).
+- **Remaining:** Commit and push after authorization. Full backend integration and device E2E were not run.
