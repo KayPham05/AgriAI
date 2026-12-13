@@ -3,7 +3,7 @@
 - **Branch:** `AGRI-201-refactor-web`
 - **Status:** Ready for PR | **Pull request:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
-- **Next:** Verify GitHub Actions on the follow-up commits and await reviewer approval.
+- **Next:** Verify GitHub Actions for the round-two fixes and await reviewer approval.
 
 ### [2026-12-11 10:33 +07:00] Branch switch and Tomari Figma Web refactor
 
@@ -182,3 +182,13 @@
 - **Changed:** Updated cached history after profile assignment, queued overlapping notification actions, and aligned the guest and authenticated diagnosis journeys with Tomari's labels and save dialog.
 - **Verified:** Both regression tests reproduced the original defects and passed after the fixes. All 19 targeted frontend tests, lint and typecheck passed. `LIVE-GUEST` and `LIVE-DIAGNOSIS-HISTORY` passed against isolated Docker services with PostgreSQL and real GSMOCNN v8 inference.
 - **Remaining:** Check GitHub Actions on the pushed revision and obtain reviewer approval.
+
+### [2026-12-13 11:27 +07:00] Address PR #122 round-two review
+- **Changed:** Cleared cached profile links after successful unlink and profile deletion. Added notification shortcut coverage, aligned the mobile menu threshold, and updated page branding.
+- **Verified:** Targeted Vitest 19/19, Chromium 2/2, registry contracts 22/22, 133-case dry run, typecheck and lint passed. The full suite had three timeouts, and the affected files passed 12/12 on rerun. [Technical report](../../reports/AGRI-201/README.md)
+- **Remaining:** Publish the local changes and verify GitHub Actions on the resulting revision. Live System E2E was not rerun.
+
+### [2026-12-13 11:29 +07:00] Verify round-two changes before push
+- **Changed:** Prepared the round-two review changes for publication to PR #122.
+- **Verified:** All 19 focused Vitest tests passed on rerun before publishing.
+- **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.

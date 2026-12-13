@@ -1,6 +1,6 @@
 # AGRI-201 — Refactor Web UI to Tomari Figma Design
 
-- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. Addressed the three P2 comments on history filtering, notification reads, and Live E2E selectors.
+- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. Round-two fixes passed focused local checks. GitHub Actions and reviewer approval are pending.
 - **Branch:** `AGRI-201-refactor-web` (based on `origin/main` `6a2d0d4`)
 - **Figma source:** `0N0FO0kobHiXDFlA4dEC8Q` (`Tomari · Web / Refactor theo mobile` & `Tomari · Landing, xác thực và popup`)
 - **Task log:** [refactor-web.md](../../task-logs/AGRI-201/refactor-web.md)
@@ -132,3 +132,14 @@
 - **Changed:** Rotated three existing tomato photographs with a 6.5-second interval and a soft fade. Added pause and resume, hidden-tab suspension and a static reduced-motion view.
 - **Verified:** Biome, typecheck, five focused tests and the Docker build passed. Chromium verified the three-image cycle, pause and resume, fixed CTA position, reduced motion and 375 px layout. Docker frontend is healthy.
 - **Remaining:** Browser verification used a stubbed account session.
+
+### [2026-12-13 11:27 +07:00] Address PR #122 round-two review
+
+- **Changed:** `AppProvider` updates cached history after unlinking a result or deleting its profile. The navbar test uses the real notification shortcut, `E2E-SYS-01` checks 44 × 44 px, and route metadata and the 404 use Tomari.
+- **Verified:** Both history tests reproduced the defects before the fix and passed afterward. Targeted Vitest passed 19/19, Chromium passed `E2E-SYS-01` and `E2E-SYS-02`, testcase contracts passed 22/22, and the dry run retained 133 IDs with 0 deprecations. Typecheck and lint passed.
+- **Remaining:** The full Vitest run passed 646/649 with three admin timeouts. The three affected files passed 12/12 with one worker. Live System E2E and GitHub Actions were not run for this local revision.
+
+### [2026-12-13 11:29 +07:00] Verify round-two changes before push
+- **Changed:** Prepared the round-two review changes for publication to PR #122.
+- **Verified:** All 19 focused Vitest tests passed on rerun before publishing.
+- **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
