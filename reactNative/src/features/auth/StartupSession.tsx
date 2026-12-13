@@ -1,4 +1,5 @@
 import { fetch } from 'expo/fetch';
+import { Alert } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { restoreSession, type RestoredSession } from '@/features/auth/restoreSession';
@@ -90,10 +91,16 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
     generation.current++;
     setIsEndingSession(true);
     try {
-      await beforeSessionEnd.current?.();
+      const deletesCompleted = await beforeSessionEnd.current?.();
       await sessionToken.clearToken();
       setGuestNotice(notice);
       applySession({ status: 'guest' });
+      if (deletesCompleted === false) {
+        Alert.alert(
+          'Chưa thể xóa kết quả',
+          'Hãy kiểm tra lại lịch sử chẩn đoán nếu bạn đăng nhập lại.',
+        );
+      }
       return true;
     } catch { setSignOutError(true); return false; }
     finally { ending.current = false; setIsEndingSession(false); }

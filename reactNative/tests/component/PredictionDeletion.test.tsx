@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Button, Text } from 'react-native';
+import { Alert, Button, Text } from 'react-native';
 import { signOutAccount } from '@/features/account/accountApi';
 import { restoreSession } from '@/features/auth/restoreSession';
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
@@ -105,4 +105,27 @@ it.each(['Sign out', 'Clear session'])('sends a queued delete before %s removes 
   expect(order).toEqual(action === 'Sign out' ? ['delete', 'logout', 'clear'] : ['delete', 'clear']);
   await act(() => { jest.advanceTimersByTime(6000); });
   expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('warns about an unsuccessful delete after a revoked session is cleared', async () => {
+  const request = jest.fn().mockResolvedValue({ kind: 'unauthorized' });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  jest.mocked(restoreSession).mockResolvedValue({ status: 'user', userId: 'owner', fullName: 'Test User' });
+  jest.mocked(sessionToken.clearToken).mockResolvedValue(undefined);
+
+  try {
+    await render(<StartupSessionProvider><SignedInHarness request={request} /></StartupSessionProvider>);
+    await fireEvent.press(screen.getByText('Confirm'));
+    await fireEvent.press(screen.getByText('Clear session'));
+
+    expect(screen.getByText('guest')).toBeVisible();
+    expect(sessionToken.clearToken).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      'Chưa thể xóa kết quả',
+      'Hãy kiểm tra lại lịch sử chẩn đoán nếu bạn đăng nhập lại.',
+    );
+  } finally {
+    alert.mockRestore();
+  }
 });
