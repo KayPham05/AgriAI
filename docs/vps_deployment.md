@@ -1,138 +1,125 @@
-# Triển khai AgriVision AI trên VPS
+# Triển khai AgriVision AI trên Google Cloud VM (`tomari.id.vn`)
 
-> Phương án demo đã chọn, **chưa triển khai/nghiệm thu VPS thật**.
-> Rút gọn ngày 2026-10-23 từ thiết kế AGRI-79 và cập nhật Cloudflare/R2 AGRI-140.
-> Lịch sử và bằng chứng: [báo cáo AGRI-140](reports/AGRI-129/README.md).
+> Cập nhật: 2026-12-13.
+> **Trạng thái:** [Staging](notes/tomari_staging_deployment.md) đã chạy ứng dụng tại `2aa17884`, tunnel trỏ tới `http://frontend:3000` sau Cloudflare Access. CD vẫn tắt. Production chưa triển khai ứng dụng.
+> Hướng dẫn vận hành chi tiết (lệnh `gcloud`, cấu hình Cloudflare/Access/IAP, xử lý sự cố): [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md).
+> Lịch sử thiết kế R2 và bảo mật: [báo cáo AGRI-129](reports/AGRI-129/README.md).
 
 ## 1. Kiến trúc và luồng service
 
-Sơ đồ kiến trúc production dự kiến; Compose local hiện chưa có Caddy/TLS.
+VM kết nối ra Cloudflare qua `cloudflared`. Các dịch vụ chỉ giao tiếp trên mạng nội bộ của Docker.
 
 ```mermaid
 flowchart TB
-    browser["Trình duyệt"] -->|HTTPS| edge["Cloudflare Free · DNS / proxy / SSL"]
-    edge -->|"HTTPS · Full strict"| caddy
+    browser["Trình duyệt"] -->|HTTPS| edge["Cloudflare Free · DNS / SSL / WAF / Redirect www<br/>+ Cloudflare Access (chỉ staging)"]
+    edge -->|"Cloudflare Tunnel<br/>(VM chủ động kết nối ra)"| cld
 
-    subgraph vps["VPS Ubuntu 24.04 · Docker Compose"]
-        caddy["Caddy · 443"] -->|HTTP| web["Next.js · frontend:3000"]
+    subgraph vm["Google Cloud VM · Ubuntu 24.04 · Docker Compose"]
+        cld["cloudflared"] -->|HTTP nội bộ| web["Next.js · frontend:3000"]
         web -->|"/api/* · rewrite"| api["ASP.NET Core · backend:8080"]
         api -->|SQL| db[("PostgreSQL 16 · postgres:5432")]
         api -->|"POST /predict"| ai["FastAPI · ai-service:8000"]
-        models["Model bundle · chỉ đọc"] -.-> ai
+        models["Checkpoint DINOv2-Base KD · chỉ đọc"] -.-> ai
     end
 
     api -->|"S3 API · upload / read / delete"| r2[("Cloudflare R2 · private")]
 ```
 
-- **Web/API cùng origin:** Caddy chuyển request tới Next.js; Next.js rewrite `/api/*`
-  tới backend. Các port trong sơ đồ là port nội bộ container.
-- **Dự đoán:** API gọi AI chạy mô hình mặc định **DINOv2-Base KD** (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`, hỗ trợ rollback sang ensemble GSMOCNN v8 qua `AGRIVISION_MODEL_VERSION=gsmocnn-v8`) chỉ cho lá cà chua (ảnh ngoài
-  phạm vi trả `422 UNSUPPORTED_SPECIES`) với checkpoint, mapping và preprocessing
-  đã kiểm chứng. Guest không lưu ảnh/history; user đăng nhập lưu ảnh R2 và metadata DB.
-- **Xem ảnh:** trình duyệt gọi API bằng JWT; API kiểm owner/expiry rồi đọc R2,
-  trả bytes với `Cache-Control: private, no-store`. Trình duyệt không gọi R2 trực tiếp.
+- **Web/API cùng origin:** `cloudflared` chuyển request tới `frontend:3000`; Next.js rewrite `/api/*` tới `backend:8080`. Mọi cổng trong sơ đồ chỉ nằm trong mạng Docker nội bộ, không publish ra Internet.
+- **Dự đoán:** API gọi AI chạy mô hình mặc định **DINOv2-Base KD** (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`, hỗ trợ rollback sang ensemble GSMOCNN v8 qua `AGRIVISION_MODEL_VERSION=gsmocnn-v8`) chỉ cho 10 lớp lá cà chua (ảnh ngoài phạm vi trả `422 UNSUPPORTED_SPECIES`). Guest không lưu ảnh/history lâu dài (ảnh lưu tạm trong bộ nhớ 1 giờ); user đăng nhập lưu ảnh trên R2 (hết hạn 30 ngày) và metadata/snapshot trong PostgreSQL.
+- **Xem ảnh:** Trình duyệt gọi API bằng JWT; API kiểm tra quyền sở hữu/hết hạn rồi đọc R2, trả bytes với `Cache-Control: private, no-store`. Trình duyệt không gọi R2 trực tiếp.
 
-## 2. Hạ tầng và cấu hình cần giữ
+## 2. Hạ tầng và cấu hình đang dùng
 
-| Hạng mục | Phương án |
+| Hạng mục | Production | Staging |
+|---|---|---|
+| Domain | `https://tomari.id.vn` (cần xác minh redirect `www` về root) | `https://staging.tomari.id.vn` |
+| Truy cập | Công khai | Chỉ thành viên nhóm qua **Cloudflare Access** (OTP email, policy `team-members`) |
+| GCP Project / VM | `tomari-prod` / `tomari-prod-vm` | `tomari-staging` / `tomari-staging-vm` |
+| Cấu hình VM | `e2-standard-2` (2 vCPU, 8 GB RAM), 40 GB `pd-balanced`, swap 4 GB | `e2-medium` (2 vCPU dùng chung, 4 GB RAM), 40 GB `pd-balanced`, swap 4 GB |
+| Region / OS | `asia-southeast1-a` (Singapore), Ubuntu 24.04 LTS | `asia-southeast1-a` (Singapore), Ubuntu 24.04 LTS |
+| Cloudflare Tunnel | `tomari-prod` | `tomari-staging` |
+| SSH / Firewall | Không mở port 80/443; SSH chỉ qua **Google IAP** (`35.235.240.0/20`) + OS Login | Không mở port 80/443; SSH chỉ qua **Google IAP** (`35.235.240.0/20`) + OS Login |
+| Backup VM | Snapshot schedule `daily-backup` (02:00 giờ VN, giữ 7 ngày) | Snapshot schedule `daily-backup` (02:00 giờ VN, giữ 7 ngày) |
+| Ngân sách cảnh báo | 2.000.000 đ/tháng | 1.000.000 đ/tháng |
+
+- **Đăng ký domain:** `tomari.id.vn` tại Mắt Bão (hết hạn **11/12/2028**), đã chuyển nameserver sang Cloudflare (gói Free, Universal SSL).
+- **Docker Compose production:** Không dùng nguyên `docker-compose.yml` local vì còn publish port và bật Swagger. Dùng `docker-compose.prod.yml` cùng `docker-compose.yml` (`ports: !reset []`, thêm `cloudflared`, tắt Swagger, đặt `Cors__AllowedOrigins`). Xem mẫu cấu hình trong [hướng dẫn khởi tạo VM](notes/tomari_deployment_guide.md#khởi-tạo-môi-trường-mới).
+- **Thư mục triển khai trên VM:** `~/agrivision`.
+- **Backend:** `ASPNETCORE_ENVIRONMENT=Production`, `Swagger__Enabled=false`, `Cors__AllowedOrigins=https://tomari.id.vn` (hoặc `https://staging.tomari.id.vn` cho staging), DB host `postgres`, `AiService__BaseUrl=http://ai-service:8000`.
+- **Frontend:** Build với `API_PROXY_TARGET=http://backend:8080`; thay đổi env lúc runtime không đổi rewrite đã build vào bản standalone.
+- **Secret:** Lưu trong `~/agrivision/.env` ngoài Git/image/log, quyền `chmod 600` (gồm `POSTGRES_PASSWORD`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `R2_*`, cấu hình SMTP mail và `CLOUDFLARE_TUNNEL_TOKEN`).
+- **R2:** Tắt public access (`r2.dev`/custom domain), credential chỉ cấp cho backend và giới hạn đúng bucket. Không fallback local. Xem [hướng dẫn R2](reports/AGRI-129/r2_storage.md).
+- **Model mặc định DINOv2-Base KD:** Gồm `dinov2_base_kd.pth` và `dinov2_base_kd_summary.json` trong `ai/models/checkpoints/dino_base_kd/`, tải bằng `.github/scripts/download_dinov2_base_kd.sh` (khóa revision + kiểm SHA-256, [báo cáo AGRI-222](reports/AGRI-222/README.md)) hoặc copy lên VM qua `gcloud compute scp`; không cần dataset trên VM.
+- **Rollback về GSMOCNN v8 (tùy chọn):** Đặt `AGRIVISION_MODEL_VERSION=gsmocnn-v8` và chuẩn bị `gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json` trong `ai/models/checkpoints/gsmocnn-v8/` bằng `.github/scripts/download_gsmocnn_v8.sh` ([plan v8](plans/AGRI-200-gsmocnn-v8-plan.md)).
+- **Volume và vận hành:** Giữ volume `postgres_data` qua các release. **Không dùng `docker compose down -v`**. Đã tạo kho Artifact Registry `tomari` tại Singapore. Còn phải xác minh publish và pull trên VM staging 4 GB.
+
+## 3. Vận hành
+
+| Công việc | Hướng dẫn |
 |---|---|
-| VPS | DigitalOcean Singapore, Ubuntu 24.04 x86_64; dự trù 4 vCPU / 8 GiB RAM / 160 GiB SSD, inference CPU |
-| Runtime | Caddy + Next.js + .NET 9 + FastAPI + PostgreSQL 16 trên một máy |
-| HTTPS | Cloudflare Free proxy, Universal SSL; Full (strict) tới Caddy dùng Origin CA |
-| Release | GHCR, pin image digest; deploy manual bằng GitHub Actions `workflow_dispatch` |
-| Dữ liệu | Volume PostgreSQL bền vững; R2 private; model bundle mount read-only |
-| Định danh | Project Compose `agrivision-demo`, thư mục `/opt/agrivision` |
+| Kiểm tra VM, tunnel và container | [Lệnh vận hành](notes/tomari_deployment_guide.md#kiểm-tra-staging) |
+| Cập nhật staging | [Phát hành image và rollback](plans/ci_cd_plan.md#cd-staging). Giữ checkout làm mốc so sánh. Với migration một chiều, dùng `update --no-rollback` sau khi xử lý schema trong cửa sổ bảo trì. |
+| Khởi tạo môi trường mới | [Cấu hình Compose, checkpoint và catalog](notes/tomari_deployment_guide.md#khởi-tạo-môi-trường-mới) |
+| Sao lưu và phục hồi | [Kiểm tra bản mã R2 trên DB cô lập](plans/ci_cd_plan.md#diễn-tập-khôi-phục-từ-r2-qua-iap). Snapshot VM và dump DB không khôi phục được ảnh đã xóa khỏi R2. |
+| Dọn ảnh hết hạn | Lệnh `--expire-images` chạy riêng. Chưa xác nhận lịch tự động. Xem [quy trình R2](reports/AGRI-129/r2_storage.md). |
 
-Cấu hình production cần tạo riêng trong `docker-compose.production.yml`, dùng image
-đã publish. Không dùng nguyên Compose local vì còn publish port và bật Swagger.
+### Trước khi mở lưu lượng
 
-- Chỉ Caddy nhận 80/443 từ dải IP Cloudflare; SSH giới hạn nguồn quản trị/deploy
-  đã xác minh. Không publish port frontend/backend/AI/DB; kiểm cả firewall và Docker.
-- Backend: `ASPNETCORE_ENVIRONMENT=Production`, `Swagger__Enabled=false`, DB host
-  `postgres`, `AiService__BaseUrl=http://ai-service:8000`. Chỉ tin forwarded headers
-  từ proxy đã cấu hình; kiểm HTTPS scheme/IP thật qua toàn chuỗi proxy.
-- Frontend **build** với `API_PROXY_TARGET=http://backend:8080`; đổi env runtime
-  không thay rewrite đã build vào image.
-- Secret ở env file ngoài Git/image/log, quyền `0600`. Mount cert/key read-only;
-  theo dõi hạn và thay Origin CA riêng, không dựa vào Caddy tự gia hạn file cert.
-- Domain `agrivision.<domain-của-nhóm>` là placeholder. Bật Proxied, chờ Universal
-  SSL Active, Always Use HTTPS; cache static công khai, bypass API/ảnh/history.
-- R2 tắt public access (`r2.dev`/custom domain), credential chỉ backend và giới hạn
-  bucket. Không fallback local; ảnh legacy chuyển riêng sau backup. Xem [hướng dẫn R2](reports/AGRI-129/r2_storage.md).
-- Model mặc định **DINOv2-Base KD** gồm `dinov2_base_kd.pth` và `dinov2_base_kd_summary.json` tải bằng `.github/scripts/download_dinov2_base_kd.sh` vào `ai/models/checkpoints/dino_base_kd/` theo revision đã chốt và SHA-256 ([báo cáo AGRI-222](reports/AGRI-222/README.md)); không cần dataset trên VPS.
-- Rollback về **GSMOCNN v8** (tùy chọn): đặt `AGRIVISION_MODEL_VERSION=gsmocnn-v8` và chuẩn bị `gsmo.pth`, `pmjdm_inspired.pth`, `ensemble.json` trong `ai/models/checkpoints/gsmocnn-v8/` bằng `.github/scripts/download_gsmocnn_v8.sh` ([plan v8](plans/AGRI-200-gsmocnn-v8-plan.md)). Checkpoint ConvNeXt (59 lớp v1.4) chỉ dùng cho thí nghiệm.
-- Giữ volume qua các release; **không dùng `down -v`**. Có restart policy,
-  health/readiness, log rotation và theo dõi RAM/disk.
+- **Cloudflare.** Kiểm tra Always Use HTTPS, TLS tối thiểu 1.2, Bot Fight Mode, redirect `www` và bypass cache `/api/*` theo từng hostname. Staging dùng policy `team-members`. Thử cả email được cấp quyền và email ngoài nhóm trong phiên riêng tư.
+- **Đăng nhập.** Khai báo đúng Authorized JavaScript origins trên Google OAuth. Đối chiếu Client ID khi build frontend với backend và CORS của từng môi trường.
+- **Bảo mật.** Theo [kết quả kiểm tra bảo mật](notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend), kiểm tra hạn mức bằng hai IP độc lập, xác minh chuỗi proxy tin cậy và xử lý JWT trong log SignalR. Che token khi chia sẻ bằng chứng.
+- **Tài nguyên.** Kiểm tra swap, dung lượng đĩa, `unattended-upgrades` và cảnh báo Tunnel Down. Đo RAM và thời gian dự đoán sau khi làm nóng model CPU trước khi tăng số worker. Ghi riêng độ trễ lúc tải model lần đầu.
 
-## 3. Điều kiện trước deploy
+### Cài ứng dụng lần đầu trên VM mới
 
-Mục tiêu demo: khoảng 5 người dùng web, 1 inference tại một thời điểm; chấp nhận
-ngắt ngắn khi cập nhật. Một VPS không có HA/zero downtime.
+Dùng [mẫu override và lệnh chi tiết](notes/tomari_deployment_guide.md#khởi-tạo-môi-trường-mới) cho máy mới. Với staging đã chạy, xem [cập nhật và rollback](plans/ci_cd_plan.md#cập-nhật-và-rollback).
 
-- FastAPI dùng 1 Uvicorn worker CPU; cần giới hạn hàng chờ tối đa 1 request,
-  quá tải trả 429. Đồng bộ giới hạn upload client/API/AI/proxy (AI hiện 15 MiB/ảnh,
-  tính thêm multipart overhead) và timeout sau benchmark; API hiện mặc định 15 giây.
-- Benchmark image CPU với checkpoint thật: cold start, RAM đỉnh toàn stack,
-  ít nhất 30 warm inference và web chạy đồng thời. Mục tiêu warm p95 ≤ 10 giây,
-  **chưa đo**; chỉ giảm VPS xuống 4 GiB nếu RAM đỉnh ≤ 3 GiB và không OOM/swap kéo dài.
-- Xác minh bucket R2 thật, owner/expiry/lỗi storage, catalog DB có đủ 10 cặp cà chua
-  (`Ca_chua`, index `0–9`) khớp nhãn DINOv2-Base KD (và GSMOCNN v8 khi rollback);
-  nghiệm thu cùng ảnh qua FastAPI → API → web (CLI `ai/predict.py` chạy ConvNeXt, không
-  dùng để đối chiếu DINOv2-Base KD / GSMOCNN v8). Health check/storage fake chưa đủ.
-- Cần hoàn thiện Compose production/Caddy, forwarded headers, publish/deploy,
-  nạp nội dung catalog đã duyệt và script/timer backup/cleanup; checkout chưa có bộ production được kiểm chứng.
-- Chuẩn bị VPS/domain thật, registry, SSH host key/kênh deploy, secret và model/checksum.
-  Giá/khả dụng và quota dịch vụ kiểm lại trước khi thuê hoặc bật billing.
+```mermaid
+flowchart TD
+    A[Kiểm tra commit và checkpoint] --> B[Xác thực Compose và .env]
+    B --> C[Chuẩn bị image và chờ PostgreSQL]
+    C --> D[Backup và xác minh dump]
+    D --> E[Migration riêng]
+    E --> F{Dry-run catalog}
+    F -- Có lỗi hoặc chờ duyệt --> X[Dừng để đối chiếu]
+    F -- Thay đổi đã duyệt --> G[Backup sau migration rồi import]
+    G --> F
+    F -- Đã khớp --> H[AI → backend → frontend]
+    H --> I{Health và dự đoán đạt?}
+    I -- Có --> J[Bật connector và kiểm tra qua domain]
+    I -- Không --> X
+```
 
-## 4. Quy trình release
+1. Dùng deploy key chỉ đọc, kiểm tra commit, hash checkpoint và quyền của `.env`. Chạy `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q` để kiểm tra mà không in cấu hình chứa secret.
+2. Sau khi backup đạt, chạy `--migrate` một lần. Kiểm tra catalog cà chua bằng `--import-catalog-content` với `--dry-run`. Ghi dữ liệu sau khi duyệt và chạy thử lại để xác nhận không còn thay đổi.
+3. Kiểm tra `GET /api/health` và `GET /api/health/deps` từ mạng Docker, sau đó kiểm tra qua Next.js. Chỉ chuyển tunnel khi ứng dụng đã sẵn sàng. Xác minh trên Cloudflare chỉ có connector dự kiến.
+4. Ghi SHA, thời gian, kết quả health, thử đăng nhập và dự đoán vào nhật ký. Đối chiếu riêng truy cập qua Access và xác thực của ứng dụng.
 
-1. Chọn commit đã merge `main`, xác minh CI đạt **đúng SHA** và các kiểm tra ở mục 3.
-2. Build/publish image frontend/backend/AI; ghi manifest gồm commit, image digest,
-   model/checksum, mapping/preprocessing version và migration list. VPS pull đúng digest.
-3. Bootstrap Docker/Compose, firewall, DNS/TLS, secret, volume và model bundle.
-   Serialize deploy; bật maintenance, ngừng writer/cleanup khi thay đổi schema/dữ liệu.
-4. Backup DB, manifest và ảnh cần phục hồi thành bộ nhất quán; xác nhận bản ngoài VPS.
-5. Chờ DB healthy; chạy CLI `--migrate` bằng **image backend release đích** trong
-   container tạm, chỉ sau khi đã có bản `pg_dump` ở bước 4 và restore thử được.
-   Migration `TomatoOnlyCatalog` một chiều (`Down` không dùng được), xóa các cây
-   dataset không phải cà chua; muốn quay lại phải restore bản sao lưu. Lỗi migration
-   thì dừng; HTTP startup chỉ kiểm schema, không tự migrate.
-6. Nạp nội dung catalog cà chua đã duyệt bằng `--import-catalog-content` (chạy
-   `--dry-run` trước; chỉ ghi mục `approved` có `contentHash` khớp); không dựa vào
-   development seed, không chạy lại SQL import dataset v1.4 hoặc sửa migration lịch sử. Khởi động API/AI/web và kiểm readiness/smoke nội bộ.
-7. Mở lại truy cập, kiểm domain theo mục 6; ghi manifest, backup ID và kết quả thực tế.
+### Sao lưu, phục hồi và dọn ảnh
 
-CLI tham khảo: [migration](notes/database_migrations.md).
-Kế hoạch tự động hóa: [CI/CD](plans/ci_cd_plan.md).
+| Dữ liệu | Cách bảo vệ | Điểm cần kiểm tra |
+|---|---|---|
+| Đĩa VM | Snapshot `daily-backup` lúc 02:00 giờ Việt Nam, giữ 7 ngày | Xác nhận snapshot gần nhất thành công và đúng đĩa. |
+| PostgreSQL | Dump mã hóa bằng age và lưu riêng trên R2 | Đối chiếu biên nhận, checksum, khóa giải mã và kết quả restore thử. |
+| Ảnh chẩn đoán | Bucket R2 riêng tư | Đối chiếu object với metadata, kiểm tra quyền truy cập và hạn 30 ngày. |
 
-## 5. Backup, cleanup và rollback
+Tách bản `daily` khỏi `pre-deploy`, `pre-migration` và `manual`. Trước khi bật lịch, khôi phục thử vào PostgreSQL cô lập rồi kiểm tra lịch sử migration, catalog và dữ liệu mẫu. Lưu khóa giải mã tách khỏi VM.
 
-- **Backup:** dự kiến 02:00 giờ Việt Nam mỗi ngày và trước deploy/migration;
-  `pg_dump` custom format + manifest + metadata và bản export ảnh còn hiệu lực.
-  Tạm ngừng writer/cleanup để nhất quán; không chép thư mục PostgreSQL đang chạy.
-- Mã hóa, ghi checksum/timestamp; giữ 7 bộ hàng ngày và 2 bộ trước deploy gần nhất.
-  Lưu khóa riêng, chuyển bản ngoài VPS hàng ngày; R2 private không thay thế backup.
-  Restore thử vào DB/volume riêng. Mục tiêu RPO 24 giờ/RTO 2 giờ **chưa diễn tập**.
-- **Cleanup:** dự kiến timer 03:00 giờ Việt Nam gọi `--expire-images` cho ảnh hết
-  hạn 30 ngày, giữ history/metadata; lỗi xóa cần retry. Chưa có scheduler cấu hình.
-  Backup có thể giữ ảnh hết hạn tới hết vòng retention; sau restore cleanup trước mở app.
-- **Rollback:** giữ ít nhất hai release. Chỉ đổi về image/model cũ khi tương thích
-  schema; không tự migration `Down` hoặc xóa volume. Nếu không tương thích, giữ
-  maintenance, sửa tiến lên hoặc restore bộ DB/ảnh + image/model tương ứng.
-  DB restore không phục hồi object đã xóa ở R2; ghi rõ nguy cơ mất dữ liệu sau backup.
+Khi phát hành lỗi, giữ trạng thái `paused` trong lúc đối chiếu image và schema. Nếu migration một chiều khiến bản cũ không tương thích, dừng ghi và chuẩn bị khôi phục DB cùng phiên bản ứng dụng tương ứng. Giữ volume cũ đến khi nghiệm thu.
 
-## 6. Checklist nghiệm thu
+Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket. Kiểm tra lịch sử chẩn đoán vẫn còn sau khi object hết hạn. Trạng thái lịch thực tế cần đối chiếu trên từng VM.
 
-- [ ] CI đúng SHA; DINOv2-Base KD khớp 10 cặp cà chua trong catalog DB; inference thật
-      xuyên FastAPI–API–web đạt.
-- [ ] Đã backup và restore thử trước `--migrate`; lịch sử cây cũ đọc được qua snapshot.
-- [ ] Benchmark RAM/latency đạt; upload/timeout/hàng chờ và lỗi AI/storage được kiểm.
-- [ ] HTTPS/Full (strict) đúng, không redirect loop/525/526; origin trực tiếp bị chặn,
-      thay cert được kiểm; forwarded headers đúng và không cache dữ liệu riêng tư.
-- [ ] Guest không lưu; user A không đọc/xóa history hoặc ảnh user B; expiry/cleanup/retry đúng.
-- [ ] Recreate/reboot giữ DB/ảnh; migration riêng đạt với DB trống và DB cũ.
-- [ ] Backup ngoài VPS, restore và rollback đã diễn tập; có manifest và bằng chứng thực chạy.
+## 4. Checklist nghiệm thu
 
-Chưa chạy thì ghi **Chưa chạy**. Kết quả local không xác nhận GitHub Actions hoặc VPS.
-Hướng dẫn hiện có: [Docker local](notes/docker_run_guide.md),
-[yêu cầu sản phẩm](system_requirements.md), [báo cáo kỹ thuật](reports/AGRI-129/README.md).
+- [ ] CI (`ci-gate`, `testcase-gate`) pass đúng SHA trên `main`.
+- [ ] Đối chiếu [nhật ký kiểm tra bảo mật](notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend), đặc biệt JWT trong log SignalR và hạn mức từ hai IP độc lập.
+- [ ] Đã backup và chạy `--migrate` thành công (gồm `TomatoOnlyCatalog` và `CatalogReferenceImages`); catalog đủ 10 lớp cà chua + ảnh tham chiếu.
+- [ ] Tunnel `tomari-staging` / `tomari-prod` ở trạng thái **Healthy**, route trỏ `http://frontend:3000`.
+- [ ] Staging (`https://staging.tomari.id.vn`): Cloudflare Access yêu cầu OTP, cho phép email trong `team-members` và chặn email ngoài danh sách.
+- [ ] Production (`https://tomari.id.vn`): `www` redirect `301` về root, HTTPS/TLS ≥ 1.2 hoạt động, `/api/*` không bị cache, Swagger tắt.
+- [ ] Đăng nhập email & Google OAuth, chẩn đoán ảnh cà chua thật (200) và ảnh ngoài phạm vi (422), lưu/xem ảnh R2 và phân quyền chủ sở hữu đạt.
+- [ ] Kiểm tra RAM/swap (`free -h`, `docker stats`) và độ trễ inference trên VM ổn định, không OOM. Xác minh swap và cập nhật bảo mật trên từng VM.
+- [ ] Đã kiểm thử khôi phục `pg_dump` và cấu hình lịch backup/cleanup `--expire-images`.
+
+Tài liệu liên quan: [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md), [Docker local](notes/docker_run_guide.md), [yêu cầu sản phẩm](system_requirements.md), [báo cáo R2](reports/AGRI-129/README.md).
