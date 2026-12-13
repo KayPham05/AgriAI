@@ -8,7 +8,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const plant = SUPPORTED_PLANTS.find((item) => item.id === id);
-  return { title: `${plant?.name ?? 'Chi tiết cây trồng'} | AgriAI` };
+  return { title: `${plant?.name ?? 'Chi tiết cây trồng'} | Tomari` };
 }
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
