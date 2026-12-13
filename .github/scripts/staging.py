@@ -16,7 +16,9 @@ REGISTRY = "asia-southeast1-docker.pkg.dev/tomari-staging/tomari"
 APPS = ("ai-service", "backend", "frontend")
 STATE = Path.home() / ".local/state/tomari-staging"
 BACKUP = Path.home() / "scripts/backup-postgres.sh"
-GUARDED = ("docker-compose.yml", "backend/src/AgriVision.Infrastructure/Persistence/Migrations",
+LOCAL_BASE = "2aa178845069cd52cd4aa9e53e0df1d7a0d671b5"
+MIGRATIONS = "backend/src/AgriVision.Infrastructure/Persistence/Migrations"
+GUARDED = ("docker-compose.yml", MIGRATIONS,
            "database/content/", ".github/scripts/download_dinov2_base_kd.sh")
 GIB = 1024**3
 
@@ -41,7 +43,7 @@ def terminate(signum, frame):
 def output(*args, timeout=60):
     """Keep stdout private (Compose config includes secrets). Kill child pipelines on timeout."""
     label = " ".join(map(str, args[:2]))
-    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           text=True, start_new_session=True) as proc:
         try:
             stdout, stderr = proc.communicate(timeout=timeout)
@@ -52,12 +54,12 @@ def output(*args, timeout=60):
                 proc.communicate(timeout=10)
             except ProcessLookupError:
                 pass
-            except (subprocess.TimeoutExpired, Terminated) as cleanup_error:
+            except (subprocess.TimeoutExpired, Terminated, KeyboardInterrupt) as cleanup_error:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
-                if isinstance(cleanup_error, Terminated):
+                if isinstance(cleanup_error, (Terminated, KeyboardInterrupt)):
                     raise
             if isinstance(exc, subprocess.TimeoutExpired):
                 raise RuntimeError(f"{label} timed out after {timeout}s") from exc
@@ -238,6 +240,7 @@ def check_images(path, *, running=False):
         except RuntimeError as exc:
             if local or "no such image" not in str(exc).lower():
                 raise
+            check_vm(dc, 6)
             output(*dc, "pull", "--policy", "missing", app, timeout=900)
             image_id = output(*inspect)
         ids[app] = image_id
@@ -253,10 +256,17 @@ def check_images(path, *, running=False):
             raise RuntimeError("Local rollback images are unverified or retagged")
 
 
-def guard(sha):
-    if sha == "local":
-        if (STATE / "local-incompatible").exists():
-            raise ValueError("Unversioned images blocked after one-way migration")
+def migrations_changed(sha):
+    baseline = LOCAL_BASE if sha == "local" else sha
+    return bool(output("git", "diff", "--name-only", baseline, "--", MIGRATIONS))
+
+
+def guard(sha, *, fallback=False):
+    if sha == "local" and (STATE / "local-incompatible").exists():
+        raise ValueError("Unversioned images blocked after one-way migration")
+    if fallback or sha == "local":
+        if migrations_changed(sha):
+            raise RuntimeError(f"Review migration compatibility before restoring {sha}")
         return
     try:
         output("git", "diff", "--quiet", sha, "--", *GUARDED)
@@ -288,7 +298,8 @@ def activate(candidate, fallback, event, *, manual=False, no_rollback=False):
     try:
         start(candidate, reverse=manual)
         check_images(candidate, running=True)
-        save(STATE / "previous.json", json.loads(fallback.read_text()))
+        if event["sha"] != event["previous_sha"]:
+            save(STATE / "previous.json", json.loads(fallback.read_text()))
         candidate.replace(active)
     except (Exception, KeyboardInterrupt) as exc:
         event["reason"] = f"{type(exc).__name__}: {exc}"
@@ -303,9 +314,8 @@ def activate(candidate, fallback, event, *, manual=False, no_rollback=False):
             except (Exception, KeyboardInterrupt) as rollback_error:
                 event.update(rollback_status="failed", rollback_error=str(rollback_error))
                 log(f"Rollback failed: {rollback_error}")
-        event["timestamp"] = now()
-        save(paused, event)
         record(event, result="failed")
+        save(paused, event)
         raise
     record(event, reason="manual rollback" if manual else "healthy", result="success",
            rollback_status="success" if manual else "not_needed")
@@ -315,19 +325,20 @@ def activate(candidate, fallback, event, *, manual=False, no_rollback=False):
         paused.unlink()
 
 
-def prepare(target, *, manual=False, no_rollback=False):
+def prepare(target, *, manual=False, no_rollback=False, repair=False):
     active = STATE / "active.json"
     old = json.loads(active.read_text()) if active.exists() else release("local")
     previous_sha = version(old)
     sha = version(target)
-    if old == target:
+    if old == target and not (manual and repair):
         if manual:
             raise ValueError("Rollback target is already active")
         return
     guard(sha)
-    if not manual and not no_rollback:
+    auto_rollback = not manual and not no_rollback
+    if auto_rollback:
         # The checkout might already have been advanced for an operator-led migration.
-        guard(previous_sha)
+        guard(previous_sha, fallback=True)
     candidate = STATE / "candidate.json"
     fallback = STATE / "fallback.json"
     save(candidate, target)
@@ -338,27 +349,29 @@ def prepare(target, *, manual=False, no_rollback=False):
     for name in APPS:
         if services[name]["image"] != target["services"][name]["image"]:
             raise ValueError("Unexpected Compose image")
-    check_vm(dc, 6)
-    check_images(fallback, running=True)
+    check_vm(dc, 2 if manual else 6)
+    if auto_rollback:
+        check_images(fallback, running=True)
+    if not manual and sha != "local":
+        output(*dc, "pull", "--policy", "always", *APPS, timeout=900)
+    check_images(candidate)
     if sha != "local":
-        policy = "missing" if manual else "always"
-        output(*dc, "pull", "--policy", policy, *APPS, timeout=900)
         client = output("docker", "image", "inspect", "--format",
                         '{{index .Config.Labels "tomari.google-client-id"}}', services["frontend"]["image"])
         if client != services["backend"]["environment"]["Google__ClientId"]:
             raise ValueError("OAuth client mismatch")
-    check_images(candidate)
     check_vm(dc, 2)
-    if no_rollback:
+    if no_rollback and migrations_changed("local"):
         save(STATE / "local-incompatible", {"sha": sha, "timestamp": now()})
-    event = dict(sha=sha, previous_sha=previous_sha, backup_ref=None, manual=manual,
+    event = dict(sha=sha, previous_sha=previous_sha, backup_ref=None, manual=manual, repair=repair,
                  no_rollback=no_rollback, rollback_status="not_started")
     try:
         if not manual:
             require_current_main(sha)
         event["backup_ref"] = backup(sha)
         record(event, reason="backup verified")
-        check_images(fallback, running=True)
+        if auto_rollback:
+            check_images(fallback, running=True)
         check_images(candidate)
         if not manual:
             require_current_main(sha)
@@ -393,7 +406,7 @@ def update(no_rollback=False):
     prepare(target, no_rollback=no_rollback)
 
 
-def rollback(sha=None):
+def rollback(sha=None, *, repair=False):
     paused = STATE / "paused"
     pending = dict(timestamp=now(), sha=sha, previous_sha=None, backup_ref=None,
                    reason="manual rollback preflight", rollback_status="pending", manual=True)
@@ -406,14 +419,18 @@ def rollback(sha=None):
     try:
         active = STATE / "active.json"
         pending["previous_sha"] = version(json.loads(active.read_text())) if active.exists() else "local"
-        if sha is None:
+        if repair:
+            if sha is not None:
+                raise ValueError("--repair cannot be combined with a target SHA")
+            target = release(pending["previous_sha"])
+        elif sha is None:
             target = json.loads((STATE / "previous.json").read_text())
         else:
             if sha == "local":
                 raise ValueError("Use previous.json for the first local release")
             target = release(sha)
         pending["sha"] = version(target)
-        prepare(target, manual=True)
+        prepare(target, manual=True, repair=repair)
     except (Exception, KeyboardInterrupt) as exc:
         if json.loads(paused.read_text()) == preflight:
             record(pending, reason=str(exc), rollback_status="failed", result="aborted")
@@ -421,7 +438,7 @@ def rollback(sha=None):
         raise
 
 
-def run_locked(action, sha=None, no_rollback=False):
+def run_locked(action, sha=None, no_rollback=False, repair=False):
     import fcntl
 
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -435,7 +452,7 @@ def run_locked(action, sha=None, no_rollback=False):
             raise RuntimeError("Unexpected host")
         os.chdir(Path.home() / "agrivision")
         if action == "rollback":
-            rollback(sha)
+            rollback(sha, repair=repair)
         else:
             update(no_rollback)
 
@@ -445,7 +462,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("gate")
     commands.add_parser("update").add_argument("--no-rollback", action="store_true")
-    commands.add_parser("rollback").add_argument("sha", nargs="?")
+    target = commands.add_parser("rollback").add_mutually_exclusive_group()
+    target.add_argument("sha", nargs="?")
+    target.add_argument("--repair", action="store_true", help="Restore the active release without rotating previous.json")
     args = parser.parse_args()
     if args.action == "gate":
         passed = gate(os.environ["GITHUB_SHA"])

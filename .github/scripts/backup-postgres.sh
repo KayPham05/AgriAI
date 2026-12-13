@@ -24,7 +24,7 @@ pg=(docker compose -p agrivision -f docker-compose.yml -f docker-compose.prod.ym
 archive="$work/db.dump"
 : > "$archive"
 chmod 600 "$archive"
-"${pg[@]}" pg_dump -U agrivision_user -d agrivision_db -Fc > "$archive"
+"${pg[@]}" sh -c 'pg_dump -U "${POSTGRES_USER:-agrivision_user}" -d "${POSTGRES_DB:-agrivision_db}" -Fc' > "$archive"
 [[ $(head -c 5 "$archive") == PGDMP ]] || { echo "Invalid PostgreSQL archive" >&2; exit 1; }
 "${pg[@]}" pg_restore --list < "$archive" > /dev/null
 age -R "$config/public-key.txt" -o "$archive.age" "$archive"
