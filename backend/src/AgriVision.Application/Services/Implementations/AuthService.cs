@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using AgriVision.Application.Common.Interfaces.Authentication;
@@ -20,8 +19,11 @@ public class AuthService : IAuthService
     private static readonly TimeSpan LockoutDecayWindow = TimeSpan.FromHours(24);
     private static readonly string DummyPasswordHash =
         BCrypt.Net.BCrypt.HashPassword("agrivision-dummy-password-timing-parity", workFactor: 11);
-    private static readonly ConcurrentDictionary<string, UnknownEmailLockoutState> UnknownEmailLockouts =
+    private static readonly TimeSpan UnknownEmailPruneInterval = TimeSpan.FromMinutes(5);
+    private static readonly object UnknownEmailLockoutsGate = new();
+    private static readonly Dictionary<string, UnknownEmailLockoutState> UnknownEmailLockouts =
         new(StringComparer.Ordinal);
+    private static DateTime _nextUnknownEmailPruneUtc;
 
     private sealed class UnknownEmailLockoutState
     {
@@ -254,14 +256,16 @@ public class AuthService : IAuthService
 
     private static Exception HandleMissingCredentialLogin(string email, string password, DateTime now)
     {
-        var key = HashNormalizedEmail(email);
-        if (UnknownEmailLockouts.Count >= MaxTrackedUnknownEmails)
-            PruneExpiredUnknownEmailLockouts(now);
+        var state = GetUnknownEmailLockout(HashNormalizedEmail(email), now);
+        if (state is null)
+        {
+            // Keep the password work for untracked addresses when the table is full.
+            _ = BCrypt.Net.BCrypt.Verify(password, DummyPasswordHash);
+            return new UnauthorizedAccessException("Invalid email or password.");
+        }
 
-        var state = UnknownEmailLockouts.GetOrAdd(key, _ => new UnknownEmailLockoutState { LastSeenUtc = now });
         lock (state)
         {
-            state.LastSeenUtc = now;
             if (state.LockedUntil is { } until && until > now)
                 return new LoginLockedException((long)Math.Ceiling((until - now).TotalSeconds));
 
@@ -278,7 +282,6 @@ public class AuthService : IAuthService
 
         lock (state)
         {
-            state.LastSeenUtc = now;
             if (state.LockedUntil is { } until && until > now)
                 return new LoginLockedException((long)Math.Ceiling((until - now).TotalSeconds));
 
@@ -302,6 +305,30 @@ public class AuthService : IAuthService
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
     }
 
+    private static UnknownEmailLockoutState? GetUnknownEmailLockout(string key, DateTime now)
+    {
+        lock (UnknownEmailLockoutsGate)
+        {
+            if (now >= _nextUnknownEmailPruneUtc)
+            {
+                PruneExpiredUnknownEmailLockouts(now);
+                _nextUnknownEmailPruneUtc = now.Add(UnknownEmailPruneInterval);
+            }
+
+            if (!UnknownEmailLockouts.TryGetValue(key, out var state))
+            {
+                if (UnknownEmailLockouts.Count >= MaxTrackedUnknownEmails)
+                    return null;
+
+                state = new UnknownEmailLockoutState();
+                UnknownEmailLockouts.Add(key, state);
+            }
+
+            state.LastSeenUtc = now;
+            return state;
+        }
+    }
+
     private static void PruneExpiredUnknownEmailLockouts(DateTime now)
     {
         foreach (var (key, entry) in UnknownEmailLockouts)
@@ -311,7 +338,7 @@ public class AuthService : IAuthService
                 if ((entry.LockedUntil is null || entry.LockedUntil <= now) &&
                     now - entry.LastSeenUtc >= LockoutDecayWindow)
                 {
-                    UnknownEmailLockouts.TryRemove(key, out _);
+                    UnknownEmailLockouts.Remove(key);
                 }
             }
         }
