@@ -1,15 +1,14 @@
+import { ArrowRight } from 'lucide-react';
+import Link from 'next/link';
 import type { RecommendedMedicine } from '@/types';
 
-function isHttpUrl(value: string): boolean {
-  try {
-    const { protocol } = new URL(value);
-    return protocol === 'https:' || protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
-
-export function RecommendedMedicines({ medicines }: { medicines: RecommendedMedicine[] }) {
+export function RecommendedMedicines({
+  medicines,
+  onNavigate,
+}: {
+  medicines: RecommendedMedicine[];
+  onNavigate?: () => void;
+}) {
   if (medicines.length === 0) return null;
   return (
     <details data-result-enter className="rounded-xl border border-border bg-surface p-4">
@@ -33,37 +32,18 @@ export function RecommendedMedicines({ medicines }: { medicines: RecommendedMedi
               </div>
               <div>
                 <dt className="font-medium">Công dụng</dt>
-                <dd className="text-muted-foreground">{medicine.targetUse}</dd>
-              </div>
-              <div>
-                <dt className="font-medium">Hướng dẫn theo nhãn</dt>
-                <dd className="whitespace-pre-line text-muted-foreground">
-                  {medicine.labelDirections}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium">Cảnh báo an toàn</dt>
-                <dd className="whitespace-pre-line text-muted-foreground">
-                  {medicine.safetyWarning}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium">Căn cứ đăng ký</dt>
-                <dd className="whitespace-pre-line text-muted-foreground">
-                  {medicine.labelReference}
-                </dd>
+                <dd className="line-clamp-2 text-muted-foreground">{medicine.targetUse}</dd>
               </div>
             </dl>
-            {isHttpUrl(medicine.sourceUrl) && (
-              <a
-                href={medicine.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-block text-sm font-medium text-primary underline underline-offset-4"
-              >
-                Xem nguồn của {medicine.productName}
-              </a>
-            )}
+            <Link
+              href={`/medicines/${encodeURIComponent(medicine.medicineId)}`}
+              onNavigate={onNavigate}
+              aria-label={`Xem chi tiết ${medicine.productName}`}
+              className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full bg-secondary px-3 text-sm font-semibold text-primary transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Xem chi tiết
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
           </li>
         ))}
       </ul>

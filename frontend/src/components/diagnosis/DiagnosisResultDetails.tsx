@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getDetailPath } from '@/lib/appRoutes';
 import type { DiagnosisResult } from '@/types';
 import { PredictionComparison } from './PredictionComparison';
 import { RecommendedMedicines } from './RecommendedMedicines';
@@ -6,16 +7,15 @@ import { RecommendedMedicines } from './RecommendedMedicines';
 export function DiagnosisResultDetails({
   diagnosis,
   disease = diagnosis.diseaseGuidance,
+  onNavigate,
 }: {
   diagnosis: DiagnosisResult;
   disease?: DiagnosisResult['diseaseGuidance'];
+  onNavigate?: () => void;
 }) {
   // A healthy leaf needs no treatment advice or medicine, only care guidance in the knowledge base.
   const isHealthy = diagnosis.isHealthy === true;
-  const knowledgeHref =
-    diagnosis.plantId && diagnosis.diseaseId
-      ? `/knowledge?${new URLSearchParams({ plantId: diagnosis.plantId, diseaseId: diagnosis.diseaseId })}`
-      : null;
+  const diseaseHref = diagnosis.diseaseId ? getDetailPath('diseases', diagnosis.diseaseId) : null;
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div
@@ -63,14 +63,20 @@ export function DiagnosisResultDetails({
           </p>
         </details>
       )}
-      {!isHealthy && <RecommendedMedicines medicines={diagnosis.recommendedMedicines ?? []} />}
-      {knowledgeHref && (
+      {!isHealthy && (
+        <RecommendedMedicines
+          medicines={diagnosis.recommendedMedicines ?? []}
+          onNavigate={onNavigate}
+        />
+      )}
+      {diseaseHref && (
         <p data-result-enter className="text-sm leading-6">
           <Link
-            href={knowledgeHref}
+            href={diseaseHref}
+            onNavigate={onNavigate}
             className="font-medium text-primary underline underline-offset-4"
           >
-            Xem tài liệu kiến thức về {diagnosis.prediction}
+            Xem chi tiết về {diagnosis.prediction}
           </Link>
         </p>
       )}

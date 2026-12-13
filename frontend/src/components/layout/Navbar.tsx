@@ -41,7 +41,6 @@ const publicNavItems: typeof navItems = [
   { id: 'diagnose', label: 'Kiểm tra lá' },
   { id: 'plants', label: 'Cây trồng' },
   { id: 'diseases', label: 'Bệnh thường gặp' },
-  { id: 'knowledge', label: 'Trích xuất' },
   { id: 'medicines', label: 'Thuốc' },
 ];
 

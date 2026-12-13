@@ -61,7 +61,24 @@ test('test_history_detail_modal_fetches_snapshot_by_id', { tag: ['@E2E-HIST-02',
 }) => {
   const user = makeUser();
   const plant = makePlant();
-  const disease = makeDisease();
+  const diseaseId = '22222222-2222-4222-8222-222222222201';
+  const disease = {
+    ...makeDisease({ id: diseaseId }),
+    description: 'Mô tả chi tiết trong bản ghi đã lưu. '.repeat(45).trim(),
+  };
+  const medicine = {
+    id: 'medicine-snapshot',
+    productName: 'Thuốc tham khảo A',
+    activeIngredient: 'Hoạt chất mẫu',
+    targetUse: 'Thông tin đối tượng sử dụng.',
+    sourceUrl: 'https://example.test/medicine-label',
+    safetyWarning: 'Cảnh báo đầy đủ trên trang thuốc.',
+    labelReference: 'Nguồn nhãn sản phẩm mẫu.',
+    uses: [{ plantDiseaseId: 'pair-01', labelDirections: 'Hướng dẫn đầy đủ theo nhãn.' }],
+    isActive: true,
+    isApproved: true,
+    isPublic: true,
+  };
   const item = makeHistoryItem({ predictionId: 'hist-snap-1', confidence: 0.91 });
   const detail = makePredictionDto({
     predictionId: 'hist-snap-1',
@@ -69,10 +86,19 @@ test('test_history_detail_modal_fetches_snapshot_by_id', { tag: ['@E2E-HIST-02',
     plant,
     disease,
   });
+  detail.recommendedMedicines = [
+    {
+      ...medicine,
+      medicineId: medicine.id,
+      plantDiseaseId: 'pair-01',
+      labelDirections: 'Hướng dẫn đầy đủ theo nhãn.',
+    },
+  ];
   const stub = new ApiStub({
     user,
     plants: [plant],
     diseases: [disease],
+    medicines: [medicine],
     history: [item],
     predictionDetails: { 'hist-snap-1': detail },
   });
@@ -82,7 +108,7 @@ test('test_history_detail_modal_fetches_snapshot_by_id', { tag: ['@E2E-HIST-02',
   await page.goto('/history', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).first().click();
 
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'Chi tiết kết quả phân loại' });
   await expect(
     dialog.getByRole('heading', { name: 'Chi tiết kết quả phân loại', exact: true }),
   ).toBeVisible();
@@ -90,13 +116,57 @@ test('test_history_detail_modal_fetches_snapshot_by_id', { tag: ['@E2E-HIST-02',
     dialog.getByRole('heading', { name: 'Bệnh cháy lá sớm', exact: true }),
   ).toBeVisible();
   await expect(dialog.getByRole('paragraph').filter({ hasText: /^91\.0%$/ })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'In / lưu PDF', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'In / lưu PDF', exact: true })).toHaveCount(0);
+  const image = dialog.getByRole('img', { name: 'Ảnh lá đã phân tích' });
+  await expect(image).toHaveJSProperty('complete', true);
+  expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(
+    0,
+  );
+  const body = dialog.getByRole('region', { name: 'Nội dung kết quả' });
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await body.evaluate((element) => {
+      element.scrollTop = 180;
+    });
+    await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+    await expect
+      .poll(() =>
+        image.evaluate((element) => {
+          const scrollAreaTop = element.closest('section')?.getBoundingClientRect().top;
+          return Math.abs(element.getBoundingClientRect().top - (scrollAreaTop ?? 0));
+        }),
+      )
+      .toBeLessThan(16);
+    await expect(image).toBeInViewport();
+    await expect(dialog.getByRole('button', { name: 'Kiểm tra lá mới' })).toBeInViewport();
+  }
 
   const detailRequests = stub.requests.filter(
     (request) => request.method === 'GET' && request.path === '/api/predictions/hist-snap-1',
   );
   expect(detailRequests).toHaveLength(1);
   expect(detailRequests[0].headers.authorization).toBe('Bearer snap-jwt');
+
+  await dialog.getByRole('link', { name: 'Xem chi tiết về Bệnh cháy lá sớm' }).click();
+  await expect(page).toHaveURL(new RegExp(`/diseases/${diseaseId}$`));
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bệnh cháy lá sớm' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/history$/);
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).first().click();
+
+  await dialog.getByText('Thuốc bảo vệ thực vật tham khảo', { exact: true }).click();
+  await expect(dialog.getByText(medicine.activeIngredient)).toBeVisible();
+  await expect(dialog.getByText(medicine.safetyWarning)).toHaveCount(0);
+  await dialog.getByRole('link', { name: 'Xem chi tiết Thuốc tham khảo A' }).click();
+  await expect(page).toHaveURL(/\/medicines\/medicine-snapshot$/);
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: medicine.productName })).toBeVisible();
+  await expect(page.getByText(medicine.safetyWarning)).toBeVisible();
 });
 
 test('test_delete_history_item_with_confirmation_persists_in_stub_across_reload', {

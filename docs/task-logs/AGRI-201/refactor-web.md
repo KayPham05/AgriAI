@@ -232,3 +232,45 @@
 - **Changed:** Prepared the reference-photo ordering fix for PR #122.
 - **Verified:** All 47 focused Vitest tests passed on rerun.
 - **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
+
+### [2026-12-13 18:15 +07:00] Present disease details as illustrated articles
+
+- **Changed:** Reused the knowledge article layout for disease detail, added a reference photo and inline medicine disclosures, and removed the catalog links from the disease detail and its footer.
+- **Verified:** Frontend lint and typecheck, 37 targeted Vitest tests, 40 Playwright UI cases, 195 testcase-workflow tests, and the registry dry run passed. The local Docker build displayed the early blight image and all six matching medicines at 390 and 1440 px.
+- **Remaining:** The disease detail changes are available in the local preview. The P3 follow-up was included in merged PR #122, whose head `cbf9406b` passed [CI](https://github.com/KayPham05/AgriAI/actions/runs/49083485460) and [Testcase workflow](https://github.com/KayPham05/AgriAI/actions/runs/49083485450).
+
+### [2026-12-13 18:28 +07:00] Replace public knowledge pages with disease destinations
+
+- **Changed:** Removed public Knowledge navigation, linked plant, medicine and diagnosis views to disease details, and redirected legacy URLs to the matching disease or the disease list. Preserved the admin catalog and backing API.
+- **Verified:** Lint, typecheck, 73 targeted Vitest tests, 40 Playwright UI cases, 195 workflow tests, and the registry dry run passed. On the local Docker build, the legacy catalog route and a real published document link redirected as expected.
+- **Remaining:** The update is available in the local Docker preview.
+
+### [2026-12-13 18:37 +07:00] Show packaging in medicine details
+
+- **Changed:** Added an explicit expand action for medicines on the disease article and shared the packaging display with the standalone product page. Added attributed photos for five exact formulations, with an empty state for the others.
+- **Verified:** Lint, typecheck and 42 targeted Vitest tests passed. All five public image endpoints returned image content. Chromium loaded the Amistar 250 SC image and inline details at 390 and 1440 px on local Docker.
+- **Remaining:** The local preview relies on the cited image hosts for the five reference photos.
+
+### [2026-12-13 18:42 +07:00] Open leaf and medicine photos in a zoomable viewer
+
+- **Changed:** Added tap-to-open, zoom and fit controls, scroll within the zoomed image, and focus restoration on close for disease and medicine photos.
+- **Verified:** Lint, typecheck and 33 targeted Vitest tests passed. Chromium verified both photo types, zoom and fit controls, and focus restoration at 390 and 1440 px on local Docker.
+- **Remaining:** The viewer is available in the local Docker preview.
+
+### [2026-12-13 18:53 +07:00] Close history result dialog when opening a detail page
+
+- **Changed:** Close the history result dialog when a disease or medicine detail link navigates in the same tab. Extended the existing history browser test to cover both links and browser Back.
+- **Verified:** Reproduced the open dialog before the fix. The rebuilt Docker frontend passed its health check, lint and typecheck passed, and 32 targeted Vitest tests, 40 Playwright UI cases, 195 testcase-workflow tests, and the registry dry run passed.
+- **Remaining:** The fix is available in the local Docker preview. GitHub Actions and live-system E2E were not run for this change.
+
+### [2026-12-13 19:13 +07:00] Add 14 medicine packaging references
+
+- **Changed:** Added 14 source-attributed images to the [shared medicine photo component](../../../frontend/src/components/common/MedicineReferencePhoto.tsx) used by medicine detail pages and disease articles. Four catalog entries still show the empty state.
+- **Verified:** Lint, typecheck and 23 targeted Vitest tests passed. Docker frontend rebuilt and returned healthy. Chromium verified the 19 image URLs and four empty states across the 23 detail pages, and zoomed the Infinito image on its detail page and in the disease article at 390 and 1440 px.
+- **Remaining:** Images are served by their source sites. GitHub Actions and live diagnosis E2E were not run for this change.
+
+### [2026-12-13 19:21 +07:00] Verify the post-merge Tomari catalog update
+
+- **Changed:** Integrated illustrated disease articles, legacy redirects, zoomable medicine photos, and saved result navigation with the current main baseline. Saved results keep the leaf preview in view and provide shorter medicine summaries with product links. Removed the PDF action.
+- **Verified:** Production build, typecheck, lint, changed-file formatting, 658 Vitest tests, 40 Playwright UI cases, 195 workflow tests and the dry run passed. Repository-wide formatting reports four pre-existing test files outside this change.
+- **Remaining:** Follow-up is separate from the merged PR #122. GitHub Actions and live-system E2E were not run for this revision.

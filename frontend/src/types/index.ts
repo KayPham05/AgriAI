@@ -5,7 +5,6 @@ export type NavigationTab =
   | 'plant-detail'
   | 'diseases'
   | 'disease-detail'
-  | 'knowledge'
   | 'medicines'
   | 'history'
   | 'agricultural-profiles'

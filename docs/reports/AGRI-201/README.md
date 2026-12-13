@@ -1,6 +1,6 @@
 # AGRI-201 — Refactor Web UI to Tomari Figma Design
 
-- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. Existing catalogue photos are visible again on the local Compose stack. GitHub Actions verification and reviewer approval are pending.
+- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) merged. The follow-up on the refactor branch consolidates public disease and medicine content, upgrades saved results, and provides zoomable packaging photos for 19 of 23 public medicines.
 - **Branch:** `AGRI-201-refactor-web` (based on `origin/main` `6a2d0d4`)
 - **Figma source:** `0N0FO0kobHiXDFlA4dEC8Q` (`Tomari · Web / Refactor theo mobile` & `Tomari · Landing, xác thực và popup`)
 - **Task log:** [refactor-web.md](../../task-logs/AGRI-201/refactor-web.md)

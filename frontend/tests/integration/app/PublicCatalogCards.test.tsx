@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { PublicCatalogKind } from '@/features/knowledge/catalogUi';
 import { PublicCatalog } from '@/features/knowledge/PublicCatalog';
 import { SUPPORTED_PLANTS } from '@/data/plantData';
 import { LEAF_PHOTOS } from '@/data/leafPhotos';
-import type { CatalogKind, CatalogRecord, PlantDiseasePair } from '@/services/knowledgeApi';
+import type { CatalogRecord, PlantDiseasePair } from '@/services/knowledgeApi';
 import { medicine, pair, page, json } from '../../helpers/knowledge';
 
 vi.hoisted(() => {
@@ -15,7 +16,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-function show(kind: CatalogKind, record: CatalogRecord, pairs: PlantDiseasePair[] = [pair]) {
+function show(kind: PublicCatalogKind, record: CatalogRecord, pairs: PlantDiseasePair[] = [pair]) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -27,7 +28,7 @@ function show(kind: CatalogKind, record: CatalogRecord, pairs: PlantDiseasePair[
 }
 
 function showDetail(
-  kind: CatalogKind,
+  kind: PublicCatalogKind,
   id: string,
   record: CatalogRecord,
   pairs: PlantDiseasePair[] = [pair],
@@ -166,9 +167,9 @@ describe('public catalog card content', () => {
     expect(screen.getByText('Cây lương thực')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Dấu hiệu trên lá tham khảo' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Kiểm tra lá' })).toHaveAttribute('href', '/diagnose');
-    expect(screen.getByRole('link', { name: 'Trích xuất liên quan' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Xem chi tiết bệnh' })).toHaveAttribute(
       'href',
-      `/knowledge?plantId=00000000-0000-0000-0000-000000000001&diseaseId=${pair.diseaseId}`,
+      `/diseases/${pair.diseaseId}`,
     );
   });
 
