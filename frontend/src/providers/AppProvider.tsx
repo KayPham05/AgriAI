@@ -86,7 +86,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pathname === '/diagnose' ? (authSession ?? loginPendingSession)?.token : undefined;
   const activeSessionRef = useRef(authSession);
   activeSessionRef.current = authSession;
-  const profileRefreshRef = useRef(0);
+  const profileRefreshRef = useRef({ version: 0, pending: false });
   const [agriculturalProfiles, setAgriculturalProfiles] = useState<AgriculturalProfile[]>([]);
   const [agriculturalProfilesLoading, setAgriculturalProfilesLoading] = useState(false);
   const [agriculturalProfilesError, setAgriculturalProfilesError] = useState<string | null>(null);
@@ -94,15 +94,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Public diagnosis stays mounted during login; load account choices in the background.
   useEffect(() => {
     if (!diagnosisToken) return;
+    const version = profileRefreshRef.current.version;
     let active = true;
     setAgriculturalProfilesLoading(true);
     setAgriculturalProfilesError(null);
     getAgriculturalProfiles(diagnosisToken)
       .then((profiles) => {
-        if (active) setAgriculturalProfiles(profiles);
+        if (active && version === profileRefreshRef.current.version)
+          setAgriculturalProfiles(profiles);
       })
       .catch((error: unknown) => {
-        if (active)
+        if (active && version === profileRefreshRef.current.version)
           setAgriculturalProfilesError(
             error instanceof Error ? error.message : 'Không thể tải hồ sơ.',
           );
@@ -305,9 +307,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Notification actions
-
   // History Actions
+  const refreshAgriculturalProfiles = useCallback(async (token: string) => {
+    const refresh = { version: profileRefreshRef.current.version + 1, pending: true };
+    profileRefreshRef.current = refresh;
+    try {
+      const profiles = await getAgriculturalProfiles(token);
+      if (activeSessionRef.current?.token !== token || profileRefreshRef.current !== refresh)
+        return;
+      setAgriculturalProfiles(profiles);
+      setAgriculturalProfilesError(null);
+    } catch (error) {
+      if (activeSessionRef.current?.token !== token || profileRefreshRef.current !== refresh)
+        return;
+      setAgriculturalProfilesError(
+        error instanceof Error
+          ? error.message
+          : 'Không thể cập nhật số lượt chẩn đoán. Vui lòng tải lại trang.',
+      );
+    } finally {
+      refresh.pending = false;
+    }
+  }, []);
+
   const handleDeleteHistoryItem = useCallback(
     async (id: string) => {
       try {
@@ -321,24 +343,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? 'Kết quả đã được xóa khỏi tài khoản.'
             : 'Kết quả đã được xóa khỏi trình duyệt.',
         });
-        if (authSession) {
-          const refresh = ++profileRefreshRef.current;
-          try {
-            const profiles = await getAgriculturalProfiles(authSession.token);
-            if (activeSessionRef.current !== authSession || refresh !== profileRefreshRef.current)
-              return;
-            setAgriculturalProfiles(profiles);
-            setAgriculturalProfilesError(null);
-          } catch (error) {
-            if (activeSessionRef.current !== authSession || refresh !== profileRefreshRef.current)
-              return;
-            setAgriculturalProfilesError(
-              error instanceof Error
-                ? error.message
-                : 'Không thể cập nhật số lượt chẩn đoán. Vui lòng tải lại trang.',
-            );
-          }
-        }
+        if (authSession) await refreshAgriculturalProfiles(authSession.token);
       } catch (error) {
         addToast({
           type: 'error',
@@ -347,7 +352,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [authSession, addToast],
+    [authSession, addToast, refreshAgriculturalProfiles],
   );
 
   const handleViewHistoryItem = useCallback(
@@ -529,12 +534,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         await deleteAgriculturalProfile(id, authSession.token);
         if (activeSessionRef.current?.token !== authSession.token) return;
+        const { version, pending } = profileRefreshRef.current;
+        profileRefreshRef.current = { version: version + 1, pending: false };
         setHistory((current) =>
           current.map((item) =>
             item.agriculturalProfileId === id ? { ...item, agriculturalProfileId: null } : item,
           ),
         );
         setAgriculturalProfiles((current) => current.filter((profile) => profile.id !== id));
+        // Replace a stale refresh so other profiles still get their updated counts.
+        if (pending) void refreshAgriculturalProfiles(authSession.token);
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Không thể xóa hồ sơ.';
         setAgriculturalProfilesError(message);
@@ -543,7 +552,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setAgriculturalProfilesLoading(false);
       }
     },
-    [authSession],
+    [authSession, refreshAgriculturalProfiles],
   );
   const openNotifications = useCallback(() => {
     setNotificationPage(1);

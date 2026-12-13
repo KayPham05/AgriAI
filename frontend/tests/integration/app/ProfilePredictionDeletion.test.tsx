@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { AgriculturalProfilesRoute } from '@/features/agricultural-profiles/AgriculturalProfilesRoute';
@@ -79,6 +79,27 @@ function Probe() {
     </>
   );
 }
+const initialProfiles = [
+  {
+    id: 'one',
+    userId: 'owner',
+    name: 'Garden',
+    description: null,
+    createdAt: '2026-01-01',
+    updatedAt: null,
+    predictionCount: 2,
+  },
+  {
+    id: 'two',
+    userId: 'owner',
+    name: 'Field',
+    description: null,
+    createdAt: '2026-01-01',
+    updatedAt: null,
+    predictionCount: 4,
+  },
+];
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getPlants).mockResolvedValue([]);
@@ -95,26 +116,7 @@ beforeEach(() => {
   });
   vi.mocked(getPredictionHistory).mockResolvedValue([successfulPrediction.diagnosis]);
   vi.mocked(deletePrediction).mockResolvedValue(undefined);
-  vi.mocked(getAgriculturalProfiles).mockResolvedValue([
-    {
-      id: 'one',
-      userId: 'owner',
-      name: 'Garden',
-      description: null,
-      createdAt: '2026-01-01',
-      updatedAt: null,
-      predictionCount: 2,
-    },
-    {
-      id: 'two',
-      userId: 'owner',
-      name: 'Field',
-      description: null,
-      createdAt: '2026-01-01',
-      updatedAt: null,
-      predictionCount: 4,
-    },
-  ]);
+  vi.mocked(getAgriculturalProfiles).mockResolvedValue(initialProfiles);
 });
 it('refreshes all profile counts after deleting a saved prediction', async () => {
   render(
@@ -328,5 +330,68 @@ it.each(['unlink', 'delete'] as const)(
     await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
     expect(screen.getByRole('article')).toHaveAttribute('data-prediction-id', 'other');
     expect(getPredictionHistory).toHaveBeenCalledOnce();
+  },
+);
+
+it.each(['standalone', 'linked'] as const)(
+  'keeps a deleted profile out of the list and history filter after a stale refresh of a %s result',
+  async (kind) => {
+    const standalone = successfulPrediction.diagnosis;
+    const deletedResult =
+      kind === 'linked' ? { ...standalone, agriculturalProfileId: 'two' } : standalone;
+    const remainingCount = kind === 'linked' ? 3 : 4;
+    const gardenResult = { ...standalone, id: 'garden-result', agriculturalProfileId: 'one' };
+    const fieldResult = { ...standalone, id: 'field-result', agriculturalProfileId: 'two' };
+    vi.mocked(getPredictionHistory).mockResolvedValue([deletedResult, gardenResult, fieldResult]);
+    vi.mocked(getProfilePredictionHistory).mockResolvedValue({
+      items: [gardenResult],
+      pageNumber: 1,
+      pageSize: 10,
+      totalCount: 1,
+      totalPages: 1,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    });
+    vi.mocked(deleteAgriculturalProfile).mockResolvedValue(undefined);
+    const staleRefresh = Promise.withResolvers<typeof initialProfiles>();
+    const user = userEvent.setup();
+
+    render(
+      <AppProvider>
+        <Probe />
+        <ProfilesToHistory />
+      </AppProvider>,
+    );
+    const gardenCard = (await screen.findByRole('heading', { name: 'Garden' })).closest('article');
+    if (!gardenCard) throw new Error('Missing Garden profile card');
+    const refreshedProfiles = initialProfiles
+      .filter((profile) => profile.id === 'two')
+      .map((profile) => ({ ...profile, predictionCount: remainingCount }));
+    vi.mocked(getAgriculturalProfiles)
+      .mockReturnValueOnce(staleRefresh.promise)
+      .mockResolvedValueOnce(refreshedProfiles);
+    await user.click(screen.getByRole('button', { name: 'Delete result' }));
+    await waitFor(() => expect(getAgriculturalProfiles).toHaveBeenCalledTimes(2));
+
+    await user.click(within(gardenCard).getByRole('button', { name: 'Xem chi tiết' }));
+    await user.click(screen.getByRole('button', { name: 'Xóa hồ sơ' }));
+    await user.click(screen.getByRole('button', { name: 'Xóa hồ sơ' }));
+    await screen.findByText('Đã xóa hồ sơ. Lịch sử chẩn đoán vẫn được giữ.');
+    expect(screen.queryByRole('heading', { name: 'Garden' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Field' })).toBeVisible();
+
+    await screen.findByText(`Field ${remainingCount}`);
+    await act(async () => staleRefresh.resolve(initialProfiles));
+    expect(screen.queryByRole('heading', { name: 'Garden' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Field' })).toBeVisible();
+    expect(screen.getByText(`Field ${remainingCount}`)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Mở lịch sử' }));
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc hồ sơ' }));
+    expect(screen.queryByRole('checkbox', { name: 'Garden' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Field' }));
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    expect(screen.getByRole('article')).toHaveAttribute('data-prediction-id', 'field-result');
   },
 );
