@@ -1,6 +1,6 @@
 # AGRI-213 — Staging CI/CD Pipeline
 
-- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-handoff` | **PR triển khai:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đã merge vào `main` tại `cde40a2b`)
+- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-handoff` | [PR bàn giao #127](https://github.com/KayPham05/AgriAI/pull/127) | **PR triển khai:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đã merge vào `main` tại `cde40a2b`)
 - **Report:** [README.md](../../reports/AGRI-213/README.md) | **Status:** In Progress
 - **Next / Blocker:** Nghiệm thu SHA mới từ push lên `main` đến publish, backup và deploy tự động trên VM.
 
@@ -107,3 +107,8 @@
 - **Changed:** Tách nhánh AGRI-213-staging-ci-cd-handoff từ main tại cde40a2b. Đồng bộ hướng dẫn vận hành, sơ đồ và báo cáo sau PR #125.
 - **Verified:** Đối chiếu lịch cron với staging.py và điều kiện publish với staging.yml. Lượt fetch cùng SHA chưa kiểm chứng việc thay container tự động.
 - **Remaining:** Sau khi PR được duyệt và merge, đối chiếu SHA mới theo [bước 15](../../notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging).
+
+### [2026-12-14 00:19 +07:00] Giới hạn ngoại lệ Gitleaks cho ba mã sản phẩm
+- **Changed:** Thêm ba fingerprint vào [tệp ngoại lệ](../../../.gitleaksignore) cho product_key ở dòng 3, 28 và 33 của MedicinePackagingReferences.v1.json, commit 7e9c3cefeec6d2c02802e0b74f2f8866383463c9. Giữ nguyên quy tắc generic-api-key và phạm vi quét mọi nhánh.
+- **Verified:** [secret-scan #49139317503](https://github.com/KayPham05/AgriAI/actions/runs/49139317503/job/151160296660) trên PR #127 tại 32b9735e14fa4db66570deb810489bd743814e1f báo ba mã sản phẩm. Docker Gitleaks v8.24.2 quét riêng commit AGRI-201 cho 3 cảnh báo trước sửa, 0 sau sửa và đúng 1 ở dòng 33 khi bỏ fingerprint tương ứng trong bản đối chứng.
+- **Remaining:** Kiểm tra lại CI trên commit mới của PR #127 và nghiệm thu sau merge.

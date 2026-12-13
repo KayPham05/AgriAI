@@ -1,6 +1,6 @@
 # AGRI-213 — Staging CI/CD Pipeline
 
-- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-handoff` | **PR triển khai:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đã merge vào `main` tại `cde40a2b`)
+- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-handoff` | [PR bàn giao #127](https://github.com/KayPham05/AgriAI/pull/127) | **PR triển khai:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đã merge vào `main` tại `cde40a2b`)
 - **Status:** In Progress — Đã diễn tập restore qua IAP, staging đã trở lại `cde40a2b`. Đã bật publish và cron 5 phút. Lúc 00:10 ngày 14/12 (+07), VM fetch đúng SHA đang chạy.
 - **Next / Blocker:** Nghiệm thu SHA mới từ push lên `main` đến publish, backup và deploy tự động trên VM.
 - [Task log](../../task-logs/AGRI-213/AGRI-213-staging-ci-cd-pipeline.md) · [Kế hoạch CI/CD](../../plans/ci_cd_plan.md) · [Sơ đồ và hướng dẫn vận hành](../../notes/tomari_deployment_guide.md) · [Nhật ký staging](../../notes/tomari_staging_deployment.md)
@@ -14,6 +14,7 @@
 | [Triển khai trên VM](../../../.github/scripts/staging.py) | VM pull đủ ba image, digest khớp. Lệnh `update` chuyển từ local sang registry, `result=success`, không cần rollback. Website và API qua domain đạt theo xác nhận của người vận hành. Cả 5 container có 0 lần restart. |
 | [Rollback hai chiều](../../notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) | Registry → local → registry, cả hai lượt báo thành công và có backup riêng. Website đạt sau mỗi lượt. Kiểm tra lại ngày 14/12 xác nhận ID image đang chạy và dự phòng khớp, 20 migration và website đạt. Đã lưu bằng chứng và gỡ pause ngày 14/12 (+07). |
 | [Backup](../../../.github/scripts/backup-postgres.sh) | Khôi phục bản mã thử nghiệm từ R2 vào PostgreSQL 16 cô lập trên Windows. Khớp SHA-256, 20 ID migration và số lượng bản ghi ở 10 bảng. Trên VM qua IAP, PostgreSQL cô lập có 19 bảng, đạt 12/12 kiểm tra. Đã dọn container thử. |
+| [Gitleaks](../../../.gitleaksignore) | PR #127 giới hạn ngoại lệ ở ba mã sản phẩm của commit AGRI-201 `7e9c3cef`. Gitleaks v8.24.2 tái hiện 3 cảnh báo, còn 0 sau sửa và 1 khi bỏ ngoại lệ dòng 33 trong bản thử. |
 | [Kiểm thử local](../../../.github/scripts/test_staging.py) | Linux x86_64, Python 3.12.16 đạt 91/91. Windows đạt 90, bỏ qua `test_command_timeout` dành cho POSIX. Đã tái hiện và kiểm tra lại rollback từ cache ở 3 GiB, sửa container lệch phiên bản và cập nhật một chiều khi backend cũ đã dừng. |
 
 [Kiến trúc staging](../../system_design_diagrams.md) · [Quy trình rollback](../../plans/ci_cd_plan.md#diễn-tập-rollback-lần-đầu-trên-staging) · [Restore qua IAP](../../plans/ci_cd_plan.md#diễn-tập-khôi-phục-từ-r2-qua-iap)
