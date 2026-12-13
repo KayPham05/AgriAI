@@ -220,7 +220,9 @@ SELECT max("MigrationId") FROM "__EFMigrationsHistory";
 '@ | docker compose exec -T postgres psql -U agrivision_user -d agrivision_db -At
 ```
 
-Kết quả phải là migration mới nhất trong thư mục Migrations (hiện tại `20261206110000_TomatoOnlyCatalog`). Migration dừng mà không đổi gì nếu cây bị xóa còn ảnh lưu hoặc lượt chẩn đoán chưa có snapshot: đọc lỗi và báo người phụ trách, không tự sửa dữ liệu.
+Kết quả phải là migration mới nhất trong thư mục Migrations. Migration `TomatoOnlyCatalog` dừng mà giữ nguyên dữ liệu nếu cây bị xóa còn ảnh lưu hoặc lượt chẩn đoán chưa có snapshot. Nếu gặp lỗi, đọc thông báo và báo người phụ trách trước khi sửa dữ liệu.
+
+**Ảnh bao bì thuốc sau khi cập nhật.** Nếu database đã có catalog cà chua, migration `MedicineCatalogImages` tự điền URL ảnh và nguồn cho 19 thuốc đã khớp tên. Bản cài mới nhận các ảnh này khi nhập catalog cà chua ở bước 5 sau khi migrate. Bốn thuốc còn lại hiện “Chưa có ảnh bao bì”. Trình duyệt tải ảnh tham khảo từ website nguồn qua URL do API trả về. Ảnh Admin tải lên dùng kho R2 đã cấu hình cho từng môi trường. Trên staging, thực hiện quy trình sao lưu và migration thủ công trước khi kích hoạt bản phát hành. [Hướng dẫn triển khai Tomari](notes/tomari_deployment_guide.md)
 
 **Bước 4 — Dry-run nạp nội dung (không ghi gì).**
 

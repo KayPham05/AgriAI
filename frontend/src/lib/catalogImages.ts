@@ -1,5 +1,15 @@
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') ?? '';
 
+export function safeHttpsUrl(value?: string | null): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function catalogImageSource(path?: string | null): string | undefined {
   return path?.startsWith('/api/catalog/') ? `${baseUrl}${path}` : undefined;
 }

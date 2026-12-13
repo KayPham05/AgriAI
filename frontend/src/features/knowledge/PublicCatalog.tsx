@@ -32,6 +32,7 @@ import {
 } from './catalogUi';
 import { PublicCatalogCard, diseaseIllustration } from './PublicCatalogCard';
 import { DiseaseArticleContent } from './DiseaseArticleContent';
+import { MedicineCatalogTable } from './MedicineCatalogTable';
 import type { DiseaseSummary } from '@/types';
 
 function PlantDetailContent({
@@ -323,7 +324,11 @@ function CatalogContent({
         <DiseaseArticleContent key={record.id} disease={record} pairs={linkedPairs} />
       ) : (
         <div className="grid max-w-5xl items-start gap-6 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
-          <MedicineReferencePhoto name={recordName(record)} imageUrl={record.imageUrl} />
+          <MedicineReferencePhoto
+            name={recordName(record)}
+            imageUrl={record.imageUrl}
+            imageSourceUrl={record.imageSourceUrl}
+          />
           <dl className="flex min-w-0 flex-col gap-6">
             {[{ key: 'targetUse', label: 'Công dụng' } as const, ...contentFields.medicines]
               .filter(
@@ -548,14 +553,19 @@ export function PublicCatalog({ kind, id }: { kind: PublicCatalogKind; id?: stri
       )}
       {page && (
         <>
-          <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {page.items.map((item) => (
-              <li key={item.id} className="min-w-0">
-                <PublicCatalogCard kind={kind} record={item} pairs={pairs} />
-              </li>
-            ))}
-          </ul>
-          {page.items.length === 0 && <p>Chưa có nội dung phù hợp được công khai.</p>}
+          {page.items.length === 0 ? (
+            <p>Chưa có nội dung phù hợp được công khai.</p>
+          ) : kind === 'medicines' ? (
+            <MedicineCatalogTable medicines={page.items} />
+          ) : (
+            <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {page.items.map((item) => (
+                <li key={item.id} className="min-w-0">
+                  <PublicCatalogCard kind={kind} record={item} pairs={pairs} />
+                </li>
+              ))}
+            </ul>
+          )}
           <CatalogPager
             page={page.pageNumber}
             totalPages={page.totalPages}

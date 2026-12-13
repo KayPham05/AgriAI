@@ -9,6 +9,45 @@ vi.hoisted(() => {
 });
 
 describe('knowledge administration with real API adapter', () => {
+  it('opens the shared packaging editor and replaces the reference through the catalog image API', async () => {
+    const initialUrl = 'https://images.example.com/packaging.jpg';
+    const imagePath = `/api/catalog/medicines/${medicine.id}/image`;
+    const uploadedUrl = `${imagePath}?v=upload.png`;
+    let imageUrl = initialUrl;
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === imagePath && init?.method === 'PUT') {
+        imageUrl = uploadedUrl;
+        return json({ imageUrl });
+      }
+      if (url === uploadedUrl) return new Response(new Blob(['png'], { type: 'image/png' }));
+      if (url.includes('plant-diseases')) return json(page([pair]));
+      const record = { ...medicine, imageUrl };
+      return json(url.endsWith(medicine.id) ? record : page([record]));
+    });
+    vi.stubGlobal('fetch', fetch);
+    const user = userEvent.setup();
+    render(<KnowledgeAdmin kind="medicines" token="admin" />);
+
+    await user.click(await screen.findByRole('button', { name: `Mở ${medicine.productName}` }));
+    const editor = within(await screen.findByRole('region', { name: 'Ảnh bao bì danh mục' }));
+    expect(editor.getByRole('img', { name: 'Ảnh bao bì đã lưu' })).toHaveAttribute(
+      'src',
+      initialUrl,
+    );
+    expect(fetch.mock.calls.some(([url]) => url === initialUrl)).toBe(false);
+
+    await user.upload(
+      editor.getByLabelText('Chọn ảnh bao bì'),
+      new File(['png'], 'packaging.png', { type: 'image/png' }),
+    );
+    await user.click(editor.getByRole('button', { name: 'Lưu ảnh' }));
+    expect(await editor.findByText(/Đã lưu ảnh/)).toBeVisible();
+    expect(fetch).toHaveBeenCalledWith(
+      uploadedUrl,
+      expect.objectContaining({ headers: { Authorization: 'Bearer admin' } }),
+    );
+  });
+
   it.each(['plants', 'diseases', 'medicines'] as const)(
     'permanently deletes %s only after confirmation and returns to the list',
     async (kind) => {

@@ -59,7 +59,8 @@ public static class ImageExpiryCleanup
                     || await database.Predictions.AnyAsync(prediction => prediction.ImagePublicId == item.Key, cancellationToken)
                     || await database.Users.AnyAsync(user => user.AvatarUrl == ImageStorageKey.AvatarUrlPrefix + item.Key, cancellationToken)
                     || await database.Plants.AnyAsync(plant => plant.ImageKey == item.Key, cancellationToken)
-                    || await database.Diseases.AnyAsync(disease => disease.ImageKey == item.Key, cancellationToken);
+                    || await database.Diseases.AnyAsync(disease => disease.ImageKey == item.Key, cancellationToken)
+                    || await database.Medicines.AnyAsync(medicine => medicine.ImageKey == item.Key, cancellationToken);
                 if (!referenced)
                 {
                     if (!ImageStorageKey.IsSupported(item.Key) || !(item.Key.StartsWith("users/", StringComparison.Ordinal) || item.Key.StartsWith("category/", StringComparison.Ordinal)))

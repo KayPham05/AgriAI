@@ -15,7 +15,7 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
 {
     public const int MaxBytes = 5 * 1024 * 1024;
     private IImageStorage Storage => services.GetRequiredService<IImageStorage>();
-    private sealed record Metadata(string? Key, bool IsActive);
+    private sealed record Metadata(string? Key, bool IsVisible, bool HasReference = false);
 
     public async Task<CatalogImageDto> UploadAsync(string kind, Guid id, Guid actorId, IFormFile file, CancellationToken ct)
     {
@@ -61,7 +61,7 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var metadata = await MetadataAsync(kind, id, true, ct)
                 ?? throw new KeyNotFoundException("Không tìm thấy mục danh mục.");
-            if (metadata.Key != null)
+            if (metadata.Key != null || metadata.HasReference)
             {
                 previous = BundledCatalogImages.IsBundled(metadata.Key) ? null : metadata.Key;
                 if (previous != null) await journal.RetireCatalogAsync(actorId, kind, id, previous, ct);
@@ -81,7 +81,7 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
     {
         ValidateKind(kind);
         var metadata = await MetadataAsync(kind, id, false, ct);
-        if (metadata?.Key == null || (!metadata.IsActive && !isAdmin)) return null;
+        if (metadata?.Key == null || (!metadata.IsVisible && !isAdmin)) return null;
         if (BundledCatalogImages.IsBundled(metadata.Key))
             return await BundledCatalogImages.ReadAsync(metadata.Key, ct);
         if (!ImageStorageKey.IsCatalogImage(metadata.Key, kind, id)) throw new InvalidOperationException("Invalid catalog image metadata.");
@@ -90,18 +90,35 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
 
     private Task<Metadata?> MetadataAsync(string kind, Guid id, bool forUpdate, CancellationToken ct)
     {
+        if (kind == "medicines")
+        {
+            var records = forUpdate
+                ? db.Medicines.FromSqlInterpolated($"SELECT * FROM medicines WHERE id = {id} FOR UPDATE")
+                : db.Medicines;
+            return records.AsNoTracking().Where(m => m.Id == id)
+                .Select(m => new Metadata(m.ImageKey, m.IsActive && m.IsPublic &&
+                    (!m.Uses.Any() || m.Uses.Any(u => u.PlantDisease.IsActive &&
+                        u.PlantDisease.Plant.IsActive && u.PlantDisease.Disease.IsActive)),
+                    m.ReferenceImageUrl != null)).SingleOrDefaultAsync(ct);
+        }
         if (kind == "plants")
         {
             var plants = forUpdate ? db.Plants.FromSqlInterpolated($"SELECT * FROM plants WHERE id = {id} FOR UPDATE") : db.Plants;
-            return plants.AsNoTracking().Where(p => p.Id == id).Select(p => new Metadata(p.ImageKey, p.IsActive)).SingleOrDefaultAsync(ct);
+            return plants.AsNoTracking().Where(p => p.Id == id).Select(p => new Metadata(p.ImageKey, p.IsActive, false)).SingleOrDefaultAsync(ct);
         }
         var diseases = forUpdate ? db.Diseases.FromSqlInterpolated($"SELECT * FROM diseases WHERE id = {id} FOR UPDATE") : db.Diseases;
-        return diseases.AsNoTracking().Where(d => d.Id == id).Select(d => new Metadata(d.ImageKey, d.IsActive)).SingleOrDefaultAsync(ct);
+        return diseases.AsNoTracking().Where(d => d.Id == id).Select(d => new Metadata(d.ImageKey, d.IsActive, false)).SingleOrDefaultAsync(ct);
     }
 
     private Task<int> SetKeyAsync(string kind, Guid id, string? key, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
+        if (kind == "medicines")
+            return db.Medicines.Where(m => m.Id == id).ExecuteUpdateAsync(update => update
+                .SetProperty(m => m.ImageKey, key)
+                .SetProperty(m => m.ReferenceImageUrl, (string?)null)
+                .SetProperty(m => m.ReferenceImageSourceUrl, (string?)null)
+                .SetProperty(m => m.UpdatedAt, now), ct);
         return kind == "plants"
             ? db.Plants.Where(p => p.Id == id).ExecuteUpdateAsync(update => update.SetProperty(p => p.ImageKey, key).SetProperty(p => p.UpdatedAt, now), ct)
             : db.Diseases.Where(d => d.Id == id).ExecuteUpdateAsync(update => update.SetProperty(d => d.ImageKey, key).SetProperty(d => d.UpdatedAt, now), ct);
@@ -125,7 +142,7 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
 
     private static void ValidateKind(string kind)
     {
-        if (kind is not ("plants" or "diseases")) throw new ArgumentException("Loại danh mục không hợp lệ.");
+        if (kind is not ("plants" or "diseases" or "medicines")) throw new ArgumentException("Loại danh mục không hợp lệ.");
     }
 
     private static async Task<(byte[] Bytes, string Extension)> ReadUploadAsync(IFormFile file, CancellationToken ct)

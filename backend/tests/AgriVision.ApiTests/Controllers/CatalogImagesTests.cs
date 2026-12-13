@@ -212,7 +212,8 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
     [Theory]
     [InlineData("plants", HttpStatusCode.NotFound)]
     [InlineData("diseases", HttpStatusCode.NotFound)]
-    [InlineData("medicines", HttpStatusCode.BadRequest)]
+    [InlineData("medicines", HttpStatusCode.NotFound)]
+    [InlineData("knowledge-documents", HttpStatusCode.BadRequest)]
     [Trait("ApiCase", "catalog.images.missing-record")]
     public async Task MissingRecordOrUnsupportedKind_RejectsReadsAndWritesWithoutStorageUpload(string kind, HttpStatusCode expected)
     {
@@ -234,6 +235,68 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         read.StatusCode.Should().Be(expected);
         storage.Uploads.Should().Be(0);
         storage.Objects.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MedicinePackaging_ComesFromTheCatalogAndSharesTheAdminImageLifecycle()
+    {
+        const string reference = "https://images.example.test/packaging.jpg";
+        const string source = "https://example.test/medicine-label";
+        var storage = new StorageDouble();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IImageStorage>();
+            services.AddSingleton<IImageStorage>(storage);
+        }));
+        using var admin = host.CreateClient();
+        using var guest = host.CreateClient();
+        await ApiTestClient.Admin(admin, factory);
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var pairId = await db.PlantDiseases.Select(p => p.Id).FirstAsync();
+        var medicine = new Medicine
+        {
+            ProductName = $"Packaging-{Guid.NewGuid():N}", ActiveIngredient = "ingredient",
+            SourceUrl = source, LabelReference = "label", SafetyWarning = "warning",
+            ReferenceImageUrl = reference, ReferenceImageSourceUrl = source, IsPublic = true,
+            Uses = [new MedicineUse { PlantDiseaseId = pairId, LabelDirections = "directions" }]
+        };
+        db.Medicines.Add(medicine);
+        await db.SaveChangesAsync();
+        var id = medicine.Id;
+        db.ChangeTracker.Clear();
+        await db.Medicines.Where(m => m.Id == id).ExecuteUpdateAsync(u => u.SetProperty(m => m.IsPublic, true));
+        var medicinePath = $"/api/medicines/{id:D}";
+        var imagePath = $"/api/catalog/medicines/{id:D}/image";
+
+        using var listing = await guest.GetAsync($"/api/medicines?search={medicine.ProductName}");
+        listing.EnsureSuccessStatusCode();
+        var item = (await ApiTestClient.Json(listing)).GetProperty("items").EnumerateArray().Should().ContainSingle().Which;
+        item.GetProperty("imageUrl").GetString().Should().Be(reference);
+        item.GetProperty("imageSourceUrl").GetString().Should().Be(source);
+
+        (await guest.DeleteAsync(imagePath)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await admin.DeleteAsync(imagePath)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var removed = await guest.GetAsync(medicinePath);
+        (await ApiTestClient.Json(removed)).GetProperty("imageUrl").GetString().Should().BeNull();
+        storage.DeleteRequests.Should().BeEmpty();
+
+        using var body = FileBody(Png);
+        using var upload = await admin.PutAsync(imagePath, body);
+        upload.EnsureSuccessStatusCode();
+        var uploadedUrl = (await ApiTestClient.Json(upload)).GetProperty("imageUrl").GetString();
+        using var detail = await guest.GetAsync(medicinePath);
+        var dto = await ApiTestClient.Json(detail);
+        dto.GetProperty("imageUrl").GetString().Should().Be(uploadedUrl);
+        dto.GetProperty("imageSourceUrl").GetString().Should().BeNull();
+        (await guest.GetByteArrayAsync(uploadedUrl)).Should().Equal(Png);
+
+        await db.Medicines.Where(m => m.Id == id).ExecuteUpdateAsync(u => u.SetProperty(m => m.IsPublic, false));
+        (await guest.GetAsync(imagePath)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await admin.GetByteArrayAsync(uploadedUrl)).Should().Equal(Png);
+        (await admin.DeleteAsync($"/api/admin/catalog/medicines/{id:D}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        storage.Objects.Should().BeEmpty();
+        (await db.Medicines.AnyAsync(m => m.Id == id)).Should().BeFalse();
     }
 
     [Theory]

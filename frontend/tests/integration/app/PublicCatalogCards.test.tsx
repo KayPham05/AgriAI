@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { PublicCatalogKind } from '@/features/knowledge/catalogUi';
 import { PublicCatalog } from '@/features/knowledge/PublicCatalog';
@@ -233,14 +233,36 @@ describe('public catalog card content', () => {
   });
 
   it('shows medicine identity and active ingredient with an honest missing product image', async () => {
-    show('medicines', medicine);
-    expect(await screen.findByText('Chưa có ảnh sản phẩm')).toBeVisible();
-    expect(screen.getByRole('heading', { name: medicine.productName })).toBeVisible();
+    show('medicines', { ...medicine, productName: 'Amistar 250 SC' });
+    const table = await screen.findByRole('table', { name: 'Danh sách thuốc' });
+    expect(within(table).getByRole('columnheader', { name: 'Ảnh bao bì' })).toBeVisible();
+    expect(within(table).getByRole('cell', { name: 'Chưa có ảnh bao bì' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Amistar 250 SC' })).toBeVisible();
     expect(screen.getByText('Hoạt chất kiểm thử')).toBeVisible();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Xem chi tiết' })).toHaveAttribute(
       'href',
       '/medicines/medicine-a',
     );
+  });
+
+  it('shows the photo returned by the medicine catalog and falls back if it fails to load', async () => {
+    const imageUrl = '/api/catalog/medicines/medicine-a/image?v=packaging.png';
+    show('medicines', {
+      ...medicine,
+      imageUrl,
+      imageSourceUrl: 'https://example.com/original-packaging',
+    });
+
+    const table = await screen.findByRole('table', { name: 'Danh sách thuốc' });
+    const image = within(table).getByRole('img', { name: `Ảnh bao bì ${medicine.productName}` });
+    expect(image).toHaveAttribute('src', expect.stringContaining(imageUrl));
+    expect(within(table).getByRole('link', { name: 'Nguồn ảnh' })).toHaveAttribute(
+      'href',
+      'https://example.com/original-packaging',
+    );
+
+    fireEvent.error(image);
+    expect(within(table).getByText('Chưa có ảnh bao bì')).toBeVisible();
   });
 });

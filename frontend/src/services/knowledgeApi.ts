@@ -10,6 +10,7 @@ export interface CatalogRecord {
   id: string;
   name?: string;
   imageUrl?: string | null;
+  imageSourceUrl?: string | null;
   vietnameseName?: string | null;
   scientificName?: string | null;
   category?: string | null;

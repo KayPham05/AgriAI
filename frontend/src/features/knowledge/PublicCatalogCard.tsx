@@ -13,12 +13,7 @@ import {
   CardFooter,
 } from '@/components/ui/card';
 import { findPlantTemplate, leafConditionAliases } from '@/services/catalogApi';
-import {
-  recordName,
-  type CatalogKind,
-  type CatalogRecord,
-  type PlantDiseasePair,
-} from '@/services/knowledgeApi';
+import { recordName, type CatalogRecord, type PlantDiseasePair } from '@/services/knowledgeApi';
 import { LEAF_PHOTOS, LEAF_PHOTO_NOTE } from '@/data/leafPhotos';
 import { catalogImageCandidates, catalogImageSource } from '@/lib/catalogImages';
 import { plantCategory } from '@/lib/plantCategories';
@@ -64,7 +59,7 @@ export function PublicCatalogCard({
   record,
   pairs,
 }: {
-  kind: Exclude<CatalogKind, 'knowledge-documents'>;
+  kind: 'plants' | 'diseases';
   record: CatalogRecord;
   pairs: PlantDiseasePair[];
 }) {
@@ -76,33 +71,21 @@ export function PublicCatalogCard({
           vietnameseName: record.vietnameseName ?? null,
         })
       : undefined;
-  const storedPath = kind === 'plants' || kind === 'diseases' ? record.imageUrl : undefined;
+  const storedPath = record.imageUrl;
   const illustration = kind === 'diseases' ? diseaseIllustration(record, pairs) : undefined;
   const reference = plant?.imageUrl ?? illustration?.src;
   const src = catalogImageCandidates(storedPath, reference).find(
     (candidate) => candidate && !failedImages.includes(candidate),
   );
   const showsIllustration = Boolean(src && src === illustration?.src);
-  const missingImage =
-    kind === 'plants'
-      ? 'Chưa có ảnh cây trồng'
-      : kind === 'diseases'
-        ? 'Chưa có ảnh đối chiếu'
-        : 'Chưa có ảnh sản phẩm';
+  const missingImage = kind === 'plants' ? 'Chưa có ảnh cây trồng' : 'Chưa có ảnh đối chiếu';
   const subtitle =
     kind === 'plants'
       ? record.scientificName || plant?.scientificName
-      : kind === 'medicines'
-        ? record.activeIngredient
-        : showsIllustration
-          ? illustration?.plant
-          : undefined;
-  const description =
-    record.targetUse ||
-    record.description ||
-    (kind === 'medicines'
-      ? 'Xem đối tượng sử dụng và hướng dẫn đã được công khai.'
-      : 'Thông tin đang được cập nhật.');
+      : showsIllustration
+        ? illustration?.plant
+        : undefined;
+  const description = record.targetUse || record.description || 'Thông tin đang được cập nhật.';
   const href = `${publicPath(kind)}/${record.id}`;
 
   return (

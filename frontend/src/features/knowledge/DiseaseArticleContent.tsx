@@ -157,7 +157,11 @@ function DiseaseMedicines({ diseaseId, pairs }: { diseaseId: string; pairs: Plan
                   </span>
                 </summary>
                 <div className="grid items-start gap-4 border-t border-border p-4 text-sm md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
-                  <MedicineReferencePhoto name={recordName(record)} imageUrl={record.imageUrl} />
+                  <MedicineReferencePhoto
+                    name={recordName(record)}
+                    imageUrl={record.imageUrl}
+                    imageSourceUrl={record.imageSourceUrl}
+                  />
                   <div className="min-w-0 space-y-3">
                     <dl className="space-y-3">
                       {[

@@ -37,6 +37,8 @@ describe('public knowledge catalog', () => {
             {
               ...medicine,
               productName: 'Amistar 250 SC',
+              imageUrl: 'https://images.example.com/amistar.jpg',
+              imageSourceUrl: 'https://example.com/amistar-label',
               uses: [
                 ...(medicine.uses ?? []),
                 { plantDiseaseId: 'different-pair', labelDirections: 'Hướng dẫn khác bệnh' },
@@ -75,10 +77,12 @@ describe('public knowledge catalog', () => {
     expect(list.getByText('Sản phẩm trang hai')).toBeVisible();
     const matchingMedicine = within(items[0]);
     await user.click(matchingMedicine.getByText('Amistar 250 SC'));
-    expect(matchingMedicine.getByRole('img', { name: 'Ảnh bao bì Amistar 250 SC' })).toBeVisible();
+    expect(
+      matchingMedicine.getByRole('img', { name: 'Ảnh bao bì Amistar 250 SC' }),
+    ).toHaveAttribute('src', 'https://images.example.com/amistar.jpg');
     expect(matchingMedicine.getByRole('link', { name: 'Nguồn ảnh' })).toHaveAttribute(
       'href',
-      expect.stringContaining('quocvietagri.com'),
+      'https://example.com/amistar-label',
     );
     const photoButton = matchingMedicine.getByRole('button', {
       name: 'Xem ảnh lớn: Ảnh bao bì Amistar 250 SC',

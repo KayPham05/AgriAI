@@ -23,6 +23,8 @@ public sealed class CatalogDeletionService(AppDbContext db, IImageUploadJournal 
             {
                 var medicine = await db.Medicines.FromSqlInterpolated($"SELECT * FROM medicines WHERE id = {id} FOR UPDATE").SingleOrDefaultAsync(ct)
                     ?? throw new KeyNotFoundException("Không tìm thấy thuốc.");
+                imageKey = medicine.ImageKey;
+                if (imageKey != null) await journal.RetireCatalogAsync(actorId, kind, id, imageKey, ct);
                 db.Medicines.Remove(medicine);
             }
             else

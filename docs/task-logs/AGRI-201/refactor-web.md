@@ -1,9 +1,9 @@
 # AGRI-201 — Refactor Web Task Log
 
-- **Branch:** `AGRI-201-refactor-web`
-- **Status:** Ready for PR | **Pull request:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122)
+- **Branch:** `AGRI-201-medicine-catalog-images`
+- **Status:** Ready for PR | **Predecessor:** [PR #123](https://github.com/KayPham05/AgriAI/pull/123)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
-- **Next:** Publish the verified reference-photo ordering fix and verify GitHub Actions.
+- **Next:** Review the medicine packaging draft after PR #123 lands.
 
 ### [2026-12-11 10:33 +07:00] Branch switch and Tomari Figma Web refactor
 
@@ -274,3 +274,27 @@
 - **Changed:** Integrated illustrated disease articles, legacy redirects, zoomable medicine photos, and saved result navigation with the current main baseline. Saved results keep the leaf preview in view and provide shorter medicine summaries with product links. Removed the PDF action.
 - **Verified:** Production build, typecheck, lint, changed-file formatting, 658 Vitest tests, 40 Playwright UI cases, 195 workflow tests and the dry run passed. Repository-wide formatting reports four pre-existing test files outside this change.
 - **Remaining:** Follow-up is separate from the merged PR #122. GitHub Actions and live-system E2E were not run for this revision.
+
+### [2026-12-13 22:00 +07:00] Add packaging thumbnails to the medicine list
+
+- **Changed:** Added the `Ảnh bao bì` column to [the public medicine list](../../../frontend/src/features/knowledge/MedicineCatalogTable.tsx). It uses existing photo references and shows `Chưa có ảnh bao bì` for missing or failed images. Updated `E2E-CAT-03` to verify the column at desktop and mobile widths.
+- **Verified:** Next.js build, typecheck, lint, changed frontend file formatting, 661 Vitest tests, 40 Chromium E2E cases, 195 workflow tests, and the registry dry run passed. The local Playwright workflow run `c5e178a963414e4c8d0dcb1666d83c7b` recorded 40/40.
+- **Remaining:** The change is local. GitHub Actions and live-system E2E were not run for this revision.
+
+### [2026-12-13 22:22 +07:00] Store medicine packaging images in the catalog
+
+- **Changed:** The [medicine image migration](../../../backend/src/AgriVision.Infrastructure/Persistence/Migrations/20261213152000_MedicineCatalogImages.cs) backfills 19 existing packaging URLs and their attribution per product. The web reads the image fields from the catalog API. Admin uses the shared upload and removal flow, with storage cleanup and public visibility checks for medicine images.
+- **Verified:** 288 .NET unit, 336 API and 109 integration tests passed, including the isolated PostgreSQL backfill and image lifecycle. Next.js build and type checking, lint, changed-file formatting, 662 Vitest tests with two workers, and 40 Chromium E2E cases passed.
+- **Remaining:** Apply the migration before starting the updated API in the target environment. GitHub Actions, live-system E2E and real R2 tests were not run for this revision.
+
+### [2026-12-13 22:26 +07:00] Merge current main into the local medicine image branch
+
+- **Changed:** Merged `origin/main` at `cde40a2b` into local `AGRI-201-medicine-catalog-images` with merge commit `b3e61bcb`. Kept the pending feature and review edits out of the merge commit.
+- **Verified:** Git confirms both merge parents and that the pending file contents matched before and after the merge. The staging controller suite had 47 passing tests and one Linux-only skip on Windows. All 41 targeted catalog and Admin Vitest tests passed after the merge.
+- **Remaining:** Review and commit the pending work before PR delivery. No push or new PR was made. Full application suites were not rerun after the merge.
+
+### [2026-12-13 22:38 +07:00] Verify medicine packaging delivery after main merge
+
+- **Changed:** Blocked schema rollback while any medicine has an uploaded image key and documented the image setup for existing and fresh databases. Prepared the packaging change for its own draft PR based on PR #123.
+- **Verified:** 62 focused .NET tests, 39 frontend tests from the staged feature, 195 testcase-workflow tests and a 133-case registry dry run passed. Fresh PostgreSQL migration and canonical import produced 23 public medicines with 19 attributed images. A repeated import reported zero changes. All 19 image sources responded to HTTP HEAD with an image content type.
+- **Remaining:** Merge PR #123 first. Back up and run the migration before activating the updated backend. Real R2, live-system E2E and GitHub Actions were not part of these local checks.

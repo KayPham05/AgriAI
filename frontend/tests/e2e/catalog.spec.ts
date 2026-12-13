@@ -200,6 +200,10 @@ test('test_medicines_catalog_filter_pagination_and_detail', {
   await stub.mount(page);
   await page.goto('/medicines', { waitUntil: 'networkidle' });
 
+  const medicineTable = page.getByRole('table', { name: 'Danh sách thuốc' });
+  await expect(medicineTable.getByRole('columnheader', { name: 'Ảnh bao bì' })).toBeVisible();
+  await expect(medicineTable.getByText('Chưa có ảnh bao bì').first()).toBeVisible();
+
   await expect(page.getByText('24 kết quả · Trang 1/2', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Thuốc Mẫu 01', exact: true })).toBeVisible();
 
@@ -233,10 +237,12 @@ test('test_medicines_catalog_filter_pagination_and_detail', {
     'The medicine search must retain the selected crop filter',
   ).toBe(true);
 
-  const medicineCard = page
-    .getByRole('listitem')
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(medicineTable.getByRole('columnheader', { name: 'Ảnh bao bì' })).toBeInViewport();
+  const medicineRow = medicineTable
+    .getByRole('row')
     .filter({ has: page.getByRole('heading', { name: 'Thuốc Mẫu 01', exact: true }) });
-  await medicineCard.getByRole('link', { name: 'Xem chi tiết', exact: true }).click();
+  await medicineRow.getByRole('link', { name: 'Xem chi tiết', exact: true }).click();
   await expect(page).toHaveURL(/\/medicines\/33333333-3333-4333-8333-000000000001$/);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Thuốc Mẫu 01', exact: true }),
