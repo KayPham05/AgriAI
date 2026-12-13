@@ -2,7 +2,7 @@
 
 - **Owner:** phamtan606 | **Branch:** `AGRI-212-google-login-existing-account` | **Pull request:** [#121](https://github.com/KayPham05/AgriAI/pull/121)
 - **Report:** [README.md](../../reports/AGRI-212/README.md) | **Status:** In Review
-- **Next / Blocker:** Await fresh CI checks and `@kats205` re-review approval on PR #121 before merging to `main`.
+- **Next / Blocker:** Await fresh PR checks and reviewer feedback.
 
 ---
 
@@ -22,3 +22,8 @@
 - **Changed:** `backend/src/AgriVision.Infrastructure/Authentication/GoogleAccountLogin.cs`, `backend/tests/AgriVision.IntegrationTests/Services/GoogleAccountLoginTests.cs`, `docs/reports/AGRI-212/README.md` - restricted linking to `Role == User`, cleared `PasswordHash` + revoked active sessions + consumed pending action tokens atomically when `EmailVerifiedAt` is null, added best-effort "Đã liên kết tài khoản Google" email notification, and expanded integration regression coverage to 6 cases.
 - **Verified:** `dotnet build backend/AgriVision.sln` (0 warnings, 0 errors), `AgriVision.UnitTests` (287/287 passed), `git diff --check` (0 issues); Unrun/Blocked: `AgriVision.ApiTests` & `AgriVision.IntegrationTests` (Docker daemon unavailable locally; delegated to GitHub Actions CI).
 - **Remaining:** Push to `origin/AGRI-212-google-login-existing-account`, await green CI and `@kats205` approval, then merge to `main`.
+
+### [2026-12-13 10:18 +07:00] Address PR #121 re-review
+- **Changed:** Removed the non-relational branch in `GoogleAccountLogin.cs`. Session and token revocation and identity linking share a PostgreSQL transaction.
+- **Verified:** `GoogleAccountLoginTests` passed (6/6) using PostgreSQL via Testcontainers. Full API and integration suites were not run.
+- **Remaining:** Commit and push after authorization, then await fresh PR checks.

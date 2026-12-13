@@ -3,6 +3,7 @@
 - **Status:** In Review
 - **Jira:** `AGRI-212`
 - **Branch:** `AGRI-212-google-login-existing-account`
+- **Re-review:** Google account linking uses a PostgreSQL transaction. Local `GoogleAccountLoginTests` passed (6/6).
 
 ## Summary
 

@@ -116,16 +116,9 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
 
         try
         {
-            if (_database.Database.IsRelational())
-            {
-                await using var transaction = await _database.Database.BeginTransactionAsync(cancellationToken);
-                await ApplyLinkChangesAsync(account, subject, now, clearedUnverifiedPassword, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            }
-            else
-            {
-                await ApplyLinkChangesAsync(account, subject, now, clearedUnverifiedPassword, cancellationToken);
-            }
+            await using var transaction = await _database.Database.BeginTransactionAsync(cancellationToken);
+            await ApplyLinkChangesAsync(account, subject, now, clearedUnverifiedPassword, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
             { SqlState: PostgresErrorCodes.UniqueViolation })
