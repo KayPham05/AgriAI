@@ -14,6 +14,7 @@ type StartupSession = {
   retry: () => void;
   startAuthenticatedSession: (user: { userId: string; fullName: string }) => void;
   clearSession: (userId: string, notice: GuestNotice) => Promise<boolean>;
+  registerBeforeSessionEnd: (flush: () => Promise<boolean>) => () => void;
   signOut: () => Promise<boolean>;
   isEndingSession: boolean;
   signOutError: boolean;
@@ -36,6 +37,13 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
   const current = useRef<StartupSession['session']>({ status: 'loading' });
   const generation = useRef(0);
   const ending = useRef(false);
+  const beforeSessionEnd = useRef<(() => Promise<boolean>) | null>(null);
+  const registerBeforeSessionEnd = useCallback((flush: () => Promise<boolean>) => {
+    beforeSessionEnd.current = flush;
+    return () => {
+      if (beforeSessionEnd.current === flush) beforeSessionEnd.current = null;
+    };
+  }, []);
   const applySession = useCallback((next: StartupSession['session']) => {
     current.current = next;
     setSession(next);
@@ -82,6 +90,7 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
     generation.current++;
     setIsEndingSession(true);
     try {
+      await beforeSessionEnd.current?.();
       await sessionToken.clearToken();
       setGuestNotice(notice);
       applySession({ status: 'guest' });
@@ -98,6 +107,10 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
     setIsEndingSession(true);
     setSignOutError(false);
     try {
+      if (await beforeSessionEnd.current?.() === false) {
+        setSignOutError(true);
+        return false;
+      }
       const result = await signOutAccount({ ...sessionToken, request: fetch,
         apiOrigin: process.env.EXPO_PUBLIC_API_URL, allowHttp: __DEV__ });
       if (result.kind === 'error') { setSignOutError(true); return false; }
@@ -111,7 +124,7 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
   const canRetry = session.status === 'retry' || (session.status === 'loading' && attempt > 0);
   return (
     <StartupSessionContext.Provider value={{ session, isStartupWelcomePending, canRetry, retry, startAuthenticatedSession,
-      clearSession, signOut, isEndingSession, signOutError, guestNotice, farewell, dismissFarewell }}>
+      clearSession, registerBeforeSessionEnd, signOut, isEndingSession, signOutError, guestNotice, farewell, dismissFarewell }}>
       {children}
     </StartupSessionContext.Provider>
   );
