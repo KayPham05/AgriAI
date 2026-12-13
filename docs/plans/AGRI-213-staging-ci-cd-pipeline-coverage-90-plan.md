@@ -76,8 +76,6 @@ Mỗi bước (B-x) đi theo chuỗi sau:
 
 Nhiều script kiểm cứng kết quả audit. Ví dụ `build_v1_4_dataset.py` yêu cầu đúng 469 ảnh Ớt cũ, 6396 dòng batch Ớt mới và 59 lớp, nên một fixture nhỏ dùng chung không vượt qua được các kiểm tra này. Chia ngân sách theo nhóm script:
 
-| Nhóm | Script (nhánh thiếu) | Cách tạo fixture | Ngân sách |
-|---|---|---|---|
 **Nhóm 1 — script kiểm cứng số liệu audit (163 nhánh thiếu).** Không sửa production code. Các bất biến được đáp ứng bằng fixture sinh bằng code, hoặc bằng `unittest.mock.patch` trên hằng số và hàm hash trong namespace của module khi chạy test:
 
 | Script (thiếu) | Bất biến chặn | Fixture / mock | Ước lượng đạt được |

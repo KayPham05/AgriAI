@@ -28,22 +28,25 @@ Bản staging thủ công từ PR #122 chạy Next.js, .NET 9, PostgreSQL 16, DI
 flowchart TD
     M[Push main] --> C[CI]
     M --> T[Testcase workflow]
-    C --> G{Đúng SHA đầu main và đạt cả hai gate?}
-    T --> G
-    R[Run workflow trên main] --> G
-    G -- Không --> X[Dừng phát hành]
-    G -- Có --> E{Đã bật STAGING_PUBLISH_ENABLED?}
-    E -- Chưa --> X
-    E -- Rồi --> B[Build ba image]
+    C --> W[workflow_run]
+    T --> W
+    W --> E{STAGING_PUBLISH_ENABLED = true và đúng nguồn main?}
+    R[workflow_dispatch trên main] --> E
+    E -- Không --> X[Bỏ qua phát hành]
+    E -- Có --> G{Job check · SHA đầu main và cả hai gate đạt?}
+    G -- Không --> X
+    G -- Có --> P1[Job publish · xác minh cấu hình và kiểm tra lại gate]
+    P1 -->|Đạt| B[Build ba image]
     B --> V{Kiểm tra lại SHA và gate}
     V -- Lỗi --> X
     V -- Đạt --> A[OIDC qua WIF]
-    A --> P[Đẩy AI và backend]
-    P --> F[Đẩy frontend cuối cùng]
+    A --> P[Đẩy backend]
+    P --> AI[Đẩy ai-service]
+    AI --> F[Đẩy frontend cuối cùng]
     F --> S[Ghi SHA và digest vào Summary]
 ```
 
-[Workflow](../../.github/workflows/staging.yml) chỉ nhận push qua `workflow_run` của repo này hoặc Run workflow tại `main`. [Gate](../../.github/scripts/staging.py) so SHA với đầu nhánh và kiểm tra lượt push mới nhất của từng workflow. CI phải thành công. Testcase phải hoàn tất và có đúng một job `testcase-gate` thành công. Nếu chỉ `sheets-sync` lỗi thì vẫn được publish, xử lý đồng bộ Sheets riêng. Thiếu job, hủy run hoặc lỗi khác đều chặn.
+Biến `STAGING_PUBLISH_ENABLED=false` chặn job `check` và `publish`, kể cả khi chạy `workflow_dispatch` thủ công. [Workflow](../../.github/workflows/staging.yml) chỉ nhận push qua `workflow_run` của repo này hoặc Run workflow tại `main`. [Gate](../../.github/scripts/staging.py) so SHA với đầu nhánh và kiểm tra lượt push mới nhất của từng workflow. CI phải thành công. Testcase phải hoàn tất và có đúng một job `testcase-gate` thành công. Nếu chỉ `sheets-sync` lỗi thì vẫn được publish, xử lý đồng bộ Sheets riêng. Thiếu job, hủy run hoặc lỗi khác đều chặn.
 
 - Đặt `STAGING_WIF_PROVIDER`, `STAGING_PUBLISHER_SA` và `STAGING_GOOGLE_CLIENT_ID` trong Environment. Client ID công khai phải trùng `GOOGLE_CLIENT_ID` trên VM. Chỉ bật repository variable `STAGING_PUBLISH_ENABLED=true` sau review và merge. Không cấp quyền SSH cho runner.
 - Job publish kiểm tra biến và gate trước build, kiểm tra lại sau build trước khi lấy token OIDC. Nếu gate đầu chưa đạt, đọc lý do bỏ qua trong Summary và log. Nếu kiểm tra sau build thất bại, job báo lỗi. Tag là SHA Git đầy đủ, giữ tag cũ khi chạy lại và push frontend cuối cùng. Muốn đổi build hoặc client ID, dùng commit mới.
@@ -77,10 +80,13 @@ python3 -m py_compile ~/scripts/staging.py.new
 bash -n ~/scripts/backup-postgres.sh.new
 install -m 700 ~/scripts/backup-postgres.sh.new ~/scripts/backup-postgres.sh
 install -m 700 ~/scripts/staging.py.new ~/scripts/staging.py
+rm -f -- ~/scripts/backup-postgres.sh.new ~/scripts/staging.py.new
+rm -f -- ~/scripts/__pycache__/staging.py.*.pyc
+rmdir --ignore-fail-on-non-empty ~/scripts/__pycache__ 2>/dev/null || true
 timeout -k 10s 900s ~/scripts/backup-postgres.sh pre-deploy "$approved"
 ```
 
-Mẫu tạo `pg_dump -Fc` trong thư mục tạm riêng, file 600, kiểm tra `PGDMP` và `pg_restore --list`, mã hóa age, tải lên và so SHA-256 của ciphertext đọc lại. Trap dọn file khi thoát. Sau mất điện hoặc SIGKILL cần kiểm tra file tạm còn sót khi đã khóa lịch. Không ghi nội dung dump, khóa hoặc cấu hình Compose vào log. Lưu JSON `object`, `sha256` và diễn tập restore bên dưới trước khi triển khai.
+`pg_dump` dùng `POSTGRES_USER` và `POSTGRES_DB` trong container PostgreSQL, mặc định `agrivision_user` và `agrivision_db`. Mẫu tạo `pg_dump -Fc` trong thư mục tạm riêng, file 600, kiểm tra `PGDMP` và `pg_restore --list`, mã hóa age, tải lên và so SHA-256 của ciphertext đọc lại. Trap dọn file khi thoát. Sau mất điện hoặc SIGKILL cần kiểm tra file tạm còn sót khi đã khóa lịch. Không ghi nội dung dump, khóa hoặc cấu hình Compose vào log. Lưu JSON `object`, `sha256` và diễn tập restore bên dưới trước khi triển khai.
 
 ### Cập nhật và rollback
 
@@ -102,11 +108,16 @@ flowchart TD
 ```
 
 - Chạy `python3 ~/scripts/staging.py update`. Cron và thao tác tay dùng chung `flock`. Đang khóa, đang `paused`, SHA không đổi hoặc chưa có manifest frontend thì bỏ qua. Lỗi quyền và mạng phải được điều tra. Timeout fetch 120 giây, ls-remote 45 giây, pull và backup mỗi lệnh 900 giây. VM lấy đầu main, không tự checkout.
-- PostgreSQL phải healthy, tunnel đang chạy. Ngưỡng mặc định trên phân vùng Docker và thư mục trạng thái là 6 GiB trước pull, 2 GiB trước backup. Đánh giá lại theo dung lượng image và dump thực tế. Script xác minh cả ba image dự phòng và ID container đang chạy trước khi thay. Có thể kéo lại tag registry nếu cache trên VM bị dọn. Ba tag local phải khớp ID ban đầu lưu trong `local-images.json`. Sai lệch thì dừng và đối chiếu thủ công.
+- **Dung lượng và dịch vụ nền.** PostgreSQL phải healthy, tunnel phải chạy. Cần 6 GiB trống trên cả phân vùng Docker và thư mục trạng thái trước khi tải image. Nếu rollback đã có đủ image trong cache, chỉ cần 2 GiB như trước backup. Khi thiếu image registry, script kiểm tra lại ngưỡng 6 GiB rồi chỉ kéo service thiếu bằng `--policy missing`. Đánh giá lại hai ngưỡng theo dung lượng dump thực tế.
+- **Bản đích.** Với SHA registry, `guard(sha)` đối chiếu checkout trên VM với cả bốn nhóm `GUARDED` gồm Compose, EF Migrations, `database/content/` và script tải DINOv2. Review và cập nhật checkout có kiểm soát trước khi triển khai các thay đổi này. Vẫn phải xác minh label OAuth, image đích và bản sao lưu `pre-deploy` kể cả khi khôi phục thủ công.
+- **Bản dự phòng.** Update thường đối chiếu image đang chạy với bản dự phòng trước và sau backup. Để kiểm tra tương thích schema, script chỉ so thư mục EF Migrations của bản dự phòng với checkout. Thay đổi riêng Compose, catalog hoặc script tải checkpoint không buộc tắt rollback tự động. Đánh giá tương thích của cấu hình và dữ liệu trước khi cập nhật.
+- **Lần đầu từ local.** Mốc build thủ công là `2aa178845069cd52cd4aa9e53e0df1d7a0d671b5` (`LOCAL_BASE`). Giữ commit này trên VM. Nếu thiếu commit hoặc EF Migrations khác checkout, dừng để kiểm tra. Ba image local phải khớp ID đã xác minh trong `local-images.json`. Không tự tạo ID từ container đang lệch phiên bản.
 - Thay AI → backend → frontend, có thể gián đoạn ngắn. Sau health check Compose, thử proxy tối đa ba lần. Kiểm tra thêm đăng nhập và chẩn đoán thật qua Access. `active.json` là override đã xác minh, `previous.json` là bản trước. Khi vận hành dùng đủ ba file `docker compose -p agrivision -f docker-compose.yml -f docker-compose.prod.yml -f "$state/active.json" ps` nếu đã có active.
-- Xem `$state/history.jsonl` để truy vết thời gian UTC, SHA đích, SHA trước và `backup_ref`. Backup pre-deploy chụp DB **trước** khi thay container. `local` chỉ ba tag mặc định ban đầu. Khi có lỗi hoặc SIGTERM trong lúc thay, đọc JSON `$state/paused`. Rollback thử lần lượt frontend → backend → AI kể cả khi một bước lỗi. `rollback_status=failed` hoặc `pending` có thể còn lẫn phiên bản. Dừng lưu lượng, đối chiếu từng image ID và DB trước khi can thiệp. Giữ cả lỗi gốc và `rollback_error` để điều tra.
-- Khi cần quay lại thủ công, tắt cron, đợi khóa được nhả, xác nhận schema và tag tương thích. Dùng **một** trong hai lệnh `python3 ~/scripts/staging.py rollback` (previous) hoặc `python3 ~/scripts/staging.py rollback <SHA-40-ky-tu>` (commit phải có trên VM). Lệnh tự pause, kiểm tra bản đang chạy và backup trước khi thay, giữ pause cả khi thành công. Nếu máy đã lệch active, cần sửa từng dịch vụ trong cửa sổ bảo trì. Không xóa volume.
-- Thay đổi Compose, EF Migrations, `database/content/` hoặc script tải DINOv2 phải review riêng. Dừng lịch, sao lưu `pre-migration` trước khi [migrate thủ công](../docker_database_guide.md), lưu SHA cũ và biên nhận riêng. Cập nhật checkout làm mốc đã duyệt sau khi xử lý catalog/checkpoint/schema. Với EF một chiều, cô lập lưu lượng, bảo đảm main vẫn đúng SHA đã migrate và dùng `python3 ~/scripts/staging.py update --no-rollback`. Cờ này không bỏ kiểm tra diff của bản đích, không tự migrate và không tự chạy backend cũ khi lỗi. Giữ bảo trì nếu chưa hoàn tất, ưu tiên sửa tiến lên. Không rollback bằng image cũ khi schema chưa tương thích. Cờ `local-incompatible` chặn quay về tag local chưa định phiên bản.
+- Xem `$state/history.jsonl` để truy vết thời gian UTC, SHA đích, SHA trước và `backup_ref`. Backup pre-deploy chụp DB **trước** khi thay container. `local` chỉ ba tag mặc định ban đầu. Khi có lỗi hoặc SIGTERM trong lúc thay, đọc JSON `$state/paused`. Rollback thử lần lượt frontend → backend → AI kể cả khi một bước lỗi thông thường. SIGTERM hoặc Ctrl+C dừng vòng lặp ngay. `rollback_status=failed` hoặc `pending` có thể còn lẫn phiên bản. Dừng lưu lượng, đối chiếu từng image ID và DB trước khi can thiệp. Giữ cả lỗi gốc và `rollback_error` để điều tra.
+- **Khôi phục thủ công.** Tắt cron, chờ nhả khóa, cô lập lưu lượng và đối chiếu schema. Dùng `python3 ~/scripts/staging.py rollback` để về `previous.json` hoặc `python3 ~/scripts/staging.py rollback <SHA-40-ky-tu>` để chọn commit có trên VM. Không truyền chuỗi `local`. Container ứng dụng cũ có thể đã dừng hoặc lệch phiên bản. Lệnh lưu trạng thái pause cũ vào `prior_pause` và giữ pause sau khi chạy.
+- **Sửa trạng thái lệch.** Nếu `rollback_status=failed` hoặc một service bị crash, dùng `python3 ~/scripts/staging.py rollback --repair` để tạo lại các service theo `active.json` và giữ nguyên `previous.json`. Không kèm SHA. Nếu lần triển khai đầu thất bại trước khi có active, chỉ dùng được bộ image local có ID đã xác minh và schema tương thích. Sau lỗi kích hoạt, đối chiếu `result`, `timestamp` và `backup_ref` trong `paused` với dòng cuối của `history.jsonl`.
+- **Migration một chiều.** Khi thấy EF Migrations thay đổi, script không tự suy ra tính đảo ngược của schema. Dừng lịch, sao lưu `pre-migration`, [migrate thủ công](../docker_database_guide.md), lưu SHA cũ và biên nhận riêng. Khi checkout đã khớp SHA được duyệt và main vẫn đúng bản vừa migrate, chạy `python3 ~/scripts/staging.py update --no-rollback` trong cửa sổ bảo trì. Backend cũ có thể đã dừng. Lệnh bỏ kiểm tra bản dự phòng, vẫn kiểm tra bản đích, PostgreSQL, tunnel và backup. Lệnh không tự migrate hoặc chạy lại backend cũ khi lỗi. Giữ bảo trì và ưu tiên sửa tiến lên nếu chưa hoàn tất.
+- **Chặn local.** Khi dùng `--no-rollback`, script chỉ tạo `local-incompatible` nếu EF Migrations khác `LOCAL_BASE`. Cờ đã tồn tại tiếp tục chặn image local. Đừng xóa volume hoặc bỏ cờ để ép chạy bản không tương thích.
 - Trước khi tiếp tục, đối chiếu ba container, schema, proxy, Access và SHA mong muốn trên main. Lưu bằng chứng rồi đổi tên `paused` sang tệp có thời gian riêng. Nếu main vẫn là bản lỗi, giữ pause để tránh deploy lại. Tắt biến GitHub chỉ dừng publish mới, không dừng VM pull tag đã có.
 
 ### Diễn tập khôi phục từ R2 qua IAP

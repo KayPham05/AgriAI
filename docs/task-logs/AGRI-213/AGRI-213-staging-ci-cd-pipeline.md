@@ -1,8 +1,8 @@
 # AGRI-213 — Staging CI/CD Pipeline
 
-- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-pipeline` | **Pull request:** pending
+- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-pipeline` | **Pull request:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đang review)
 - **Report:** [README.md](../../reports/AGRI-213/README.md) | **Status:** In Progress
-- **Next / Blocker:** Review backup và rollback, merge rồi xác minh publish và restore trên staging. Giữ `STAGING_PUBLISH_ENABLED=false` trong lúc chuẩn bị.
+- **Next / Blocker:** Chờ reviewer xác nhận bản sửa trước khi merge và nghiệm thu trên staging. Giữ `STAGING_PUBLISH_ENABLED=false`.
 
 ---
 
@@ -52,3 +52,8 @@
 - **Changed:** Tách mã CI/CD (`9d863e1`) và tài liệu kiểm thử (`aa76d58`). Tài liệu vận hành trỏ đến [nhật ký bảo mật](../../notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend). Giữ bản bàn giao nội bộ trên máy theo quy tắc repo.
 - **Verified:** Kiểm tra diff và quét Gitleaks cho hai commit trên. Kết quả 72/72 trên Linux thuộc lần chạy lúc 21:20.
 - **Remaining:** Review và merge trước khi nghiệm thu publish, pull, backup và rollback trên staging.
+
+### [2026-12-13 21:55 +07:00] Xử lý review PR #125 trên nền b3b6bf38
+- **Changed:** Thêm [rollback --repair](../../plans/ci_cd_plan.md#cập-nhật-và-rollback), tách kiểm tra migration, hỗ trợ cache còn 3 GiB và cập nhật một chiều khi backend đã dừng. Đồng bộ trạng thái lỗi, xử lý ngắt tiến trình, đọc cấu hình PostgreSQL trong container, nâng checkout v7.0.1 và sửa sơ đồ cùng hướng dẫn cài đặt.
+- **Verified:** Tái hiện hai P2 của reviewer trước khi sửa. [Bộ test](../../../.github/scripts/test_staging.py) cùng các test khác trong `.github/scripts` đạt 91/91 trên Linux, Windows đạt 90 và bỏ qua timeout POSIX. Bash syntax, actionlint, ba sơ đồ Mermaid, LF của các script đã sửa và `git diff --check` đạt. Đọc GitHub xác nhận biến publish là `false`.
+- **Remaining:** Chưa commit, push, chạy CI cho bản sửa, publish hoặc deploy. Bổ sung bối cảnh `aa76d58` vào PR Summary và yêu cầu KayPham05 review lại sau khi cập nhật nhánh. Chưa nghiệm thu VM, registry hay R2 thật.

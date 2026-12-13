@@ -1,8 +1,8 @@
 # AGRI-213 — Staging CI/CD Pipeline
 
-- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-pipeline` | **Pull request:** pending
-- **Status:** In Progress — Linux đạt 72/72 test sau review, gồm timeout POSIX. Chưa nghiệm thu trên VM, `STAGING_PUBLISH_ENABLED=false`.
-- **Next / Blocker:** Review và merge, sau đó thử publish, pull và diễn tập khôi phục trước khi bật lịch VM.
+- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-pipeline` | **Pull request:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đang review)
+- **Status:** In Progress — Bản sửa sau review đạt 91/91 test Linux cục bộ. Chưa nghiệm thu trên VM, `STAGING_PUBLISH_ENABLED=false`.
+- **Next / Blocker:** Cần reviewer xác nhận hai trường hợp rollback từ cache và cập nhật khi backend đã dừng. Sau khi merge, nghiệm thu publish, pull và restore trước khi bật lịch.
 - [Task log](../../task-logs/AGRI-213/AGRI-213-staging-ci-cd-pipeline.md) · [Kế hoạch CI/CD](../../plans/ci_cd_plan.md) · [Sơ đồ và hướng dẫn vận hành](../../notes/tomari_deployment_guide.md) · [Nhật ký staging](../../notes/tomari_staging_deployment.md)
 
 ## CI/CD staging — 13/12/2026
@@ -13,7 +13,7 @@
 | [Artifact Registry](https://console.cloud.google.com/artifacts/docker/tomari-staging/asia-southeast1/tomari?project=tomari-staging) | Kho `tomari` dùng tag bất biến. [Provider OIDC](https://console.cloud.google.com/iam-admin/workload-identity-pools/pool/tomari-github?project=tomari-staging) liên kết repo với publisher có quyền Writer. Tài khoản VM có quyền Reader trên kho. |
 | [Triển khai trên VM](../../../.github/scripts/staging.py) | Ảnh SSH xác nhận `devstorage.read_only`, Docker helper `gcloud` và script backup qua `bash -n`, có chế độ `pre-deploy`. Lệnh liệt kê image lỗi `ACCESS_TOKEN_SCOPE_INSUFFICIENT` tại `GetRepository`. Chưa thử Docker pull. |
 | [Backup](../../../.github/scripts/backup-postgres.sh) | PostgreSQL 16 cô lập đã dump, đọc mục lục và restore được bản ghi mẫu vào DB khác. Mô phỏng age và R2. Biên nhận gồm object và SHA-256 gắn với release trong `history.jsonl`. |
-| [Kiểm thử local](../../../.github/scripts/test_staging.py) | Linux x86_64, Python 3.12.16 đạt 72/72, gồm `test_command_timeout`. Windows đạt 71, bỏ qua test POSIX. Bốn test mới kiểm tra cache, SIGTERM trong rollback và lúc dọn tiến trình, cùng biên nhận backup khi hủy. |
+| [Kiểm thử local](../../../.github/scripts/test_staging.py) | Linux x86_64, Python 3.12.16 đạt 91/91. Windows đạt 90, bỏ qua `test_command_timeout` dành cho POSIX. Đã tái hiện và kiểm tra lại rollback từ cache ở 3 GiB, sửa container lệch phiên bản và cập nhật một chiều khi backend cũ đã dừng. |
 
 Để nghiệm thu, ghi lại run, SHA và digest khi publish qua OIDC. Kiểm tra pull trên VM, [restore bản mã từ R2 qua IAP](../../plans/ci_cd_plan.md#diễn-tập-khôi-phục-từ-r2-qua-iap), proxy và rollback trước khi bật lịch. Migration vẫn thực hiện thủ công.
 
