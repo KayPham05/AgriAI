@@ -1,6 +1,6 @@
 # AGRI-201 — Refactor Web UI to Tomari Figma Design
 
-- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. The P2-07 fix and tomato catalogue image backfill passed local checks. GitHub Actions and reviewer approval are pending.
+- **Status:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122) is in review. Existing catalogue photos are visible again on the local Compose stack. GitHub Actions verification and reviewer approval are pending.
 - **Branch:** `AGRI-201-refactor-web` (based on `origin/main` `6a2d0d4`)
 - **Figma source:** `0N0FO0kobHiXDFlA4dEC8Q` (`Tomari · Web / Refactor theo mobile` & `Tomari · Landing, xác thực và popup`)
 - **Task log:** [refactor-web.md](../../task-logs/AGRI-201/refactor-web.md)
@@ -176,3 +176,9 @@
 - **Changed:** Prepared the profile loading fix and tomato reference images for PR #122.
 - **Verified:** Reran 15 frontend regression tests, two image API cases and one PostgreSQL migration case. All passed.
 - **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
+
+### [2026-12-13 14:42 +07:00] Restore existing catalogue reference photos
+
+- **Changed:** Rebuilt the local API to read the bundled references, kept existing frontend photos ahead of bundled defaults, and fell back to matching references after an upload URL fails. Applied the frontend change to a separate copy of the existing local frontend source.
+- **Verified:** Confirmed the old API returned HTTP 400 and the updated API serves all 11 stored image URLs. Chromium at port 3000 verified 10 disease cards, one plant card and both detail routes use the existing static photos. Focused Vitest 47/47, typecheck, lint and build passed.
+- **Remaining:** The frontend change has not been committed or pushed. This follow-up did not write to the database.

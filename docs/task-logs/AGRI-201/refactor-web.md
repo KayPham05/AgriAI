@@ -3,7 +3,7 @@
 - **Branch:** `AGRI-201-refactor-web`
 - **Status:** Ready for PR | **Pull request:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
-- **Next:** Verify GitHub Actions for P2-07 and the tomato catalogue images, then await reviewer approval.
+- **Next:** Publish the verified reference-photo ordering fix and verify GitHub Actions.
 
 ### [2026-12-11 10:33 +07:00] Branch switch and Tomari Figma Web refactor
 
@@ -221,4 +221,14 @@
 ### [2026-12-13 14:29 +07:00] Verify P2-07 and catalogue images before push
 - **Changed:** Prepared the profile loading fix and tomato reference images for PR #122.
 - **Verified:** Reran 15 frontend regression tests, two image API cases and one PostgreSQL migration case. All passed.
+- **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
+
+### [2026-12-13 14:42 +07:00] Restore existing catalogue reference photos
+- **Changed:** Restored the local catalogue images and kept bundled references as a fallback for missing photos.
+- **Verified:** Chromium on port 3000 loaded 11 existing catalogue photos and both detail images. Focused Vitest 47/47, typecheck, lint and build passed. [Technical report](../../reports/AGRI-201/README.md)
+- **Remaining:** Publish the frontend fix. No database writes were made in this follow-up.
+
+### [2026-12-13 14:45 +07:00] Verify catalogue photo restoration before push
+- **Changed:** Prepared the reference-photo ordering fix for PR #122.
+- **Verified:** All 47 focused Vitest tests passed on rerun.
 - **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
