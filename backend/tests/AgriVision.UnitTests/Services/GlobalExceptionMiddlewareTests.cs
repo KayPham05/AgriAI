@@ -11,6 +11,26 @@ namespace AgriVision.UnitTests.Services;
 public class GlobalExceptionMiddlewareTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LostDatabaseConnection_ReturnsSafeTemporaryError(bool wrapped)
+    {
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+        Exception failure = new Npgsql.NpgsqlException("synthetic-sensitive-detail", new EndOfStreamException());
+        if (wrapped) failure = new InvalidOperationException("synthetic-sensitive-wrapper", failure);
+        var middleware = new GlobalExceptionMiddleware(
+            _ => throw failure, NullLogger<GlobalExceptionMiddleware>.Instance);
+
+        await middleware.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        context.Response.Body.Position = 0;
+        using var body = await JsonDocument.ParseAsync(context.Response.Body);
+        body.RootElement.GetProperty("message").GetString().Should().Contain("Check").And.NotContain("synthetic-sensitive");
+    }
+
+    [Theory]
     [InlineData("ix_plants_name", 400)]
     [InlineData("ix_diseases_name", 400)]
     [InlineData("other_unique_constraint", 500)]
