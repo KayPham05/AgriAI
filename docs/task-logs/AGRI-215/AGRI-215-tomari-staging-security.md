@@ -3,7 +3,7 @@
 - Branch `AGRI-215-tomari-staging-security` · [PR #129](https://github.com/KayPham05/AgriAI/pull/129)
 - Report [AGRI-215](../../reports/AGRI-215/README.md)
 - Status In Progress
-- Next / Blocker Verify CI, Testcase, Migration Check and code-owner approval on the updated PR. One window covers isolated restore and rollout.
+- Next / Blocker Commit and push the uncommitted SignalR and Python fixes, rerun CI, then code-owner review, live proxy and log checks and window approval.
 
 ## Log
 
@@ -90,3 +90,69 @@
 - **Changed** Clarified the controller scope, PostgreSQL volume preservation and cron restart conditions in the [runbook](../../notes/tomari_security_rollout.md).
 - **Verified** Only the workflow display name changed in YAML. The 22-ID digest matched. Offline staging tests passed 47/49 with two POSIX skips on Windows.
 - **Remaining** Verify checks and code-owner approval on the new SHA. Merge and the combined maintenance window await authorization.
+
+### [2026-12-14 18:20 +07:00] Check the running release before maintenance
+
+- **Changed** Recorded [redacted staging observations](../../reports/AGRI-215/README.md) for a6ae3b68 and the PR checks for d60e4050.
+- **Verified** Matched 3/3 published digests, repeated the checkpoint read and counted 8 historical SignalR log matches. Local tests passed 99/99 Linux scripts, 17/17 API and 15/15 isolated integration cases.
+- **Remaining** Resolve SEC-12 exposure and review gates. Restore, merge, rollout, real storage and post-release acceptance unrun.
+
+### [2026-12-14 18:26 +07:00] Revoke the remaining exposed session
+
+- **Changed** With operator approval, set revoked_at for the single active staging session identified in the 8 SignalR lines. Preserved logs.
+- **Verified** [Read-only DB recheck](../../reports/AGRI-215/README.md) at 18:26:02 found 2 matched sessions, both revoked and 0 active. No tokens or identifiers exported.
+- **Remaining** Review retained copies and require zero new JWT or access_token values during SignalR tests through Cloudflare and Next.js after deployment.
+
+### [2026-12-14 18:29 +07:00] Verify SEC-01 and SEC-09 on the running release
+
+- **Changed** Added [read-only staging evidence](../../reports/AGRI-215/README.md) for a6ae3b68. No deployment or ACL changes.
+- **Verified** Matched 3/3 digests, .NET 9.0.23, 22/22 EF IDs and the ordered digest. Checked all three service roles against SEC-09A, observed tomari_runtime on the backend connection and checked backup passfile metadata.
+- **Remaining** Rehearse restore and denial tests in isolation after approval. Verify backup and cleanup execution identities, the narrow image_key grant and protected cleanup passfile. Confirm .NET 10 and new digests after rollout.
+
+### [2026-12-14 18:34 +07:00] Restore the post-SEC-09A backup in isolation
+
+- **Changed** Recorded the separately approved [restore rehearsal](../../reports/AGRI-215/README.md) and applied the SEC-09 delta only to the disposable clone. No staging DB, cron or R2 changes.
+- **Verified** The first restore succeeded but a metadata query failed during name resolution. Switched the check to relation OIDs and repeated from R2 on a fresh cluster. Receipt, age, list, restore, 22-ID digest, sample, ownership and backup dump/list passed. Denials matched 42501 in 28/28 snapshot and 27/27 post-grant checks. Both tmpfs containers removed.
+- **Remaining** Code-owner review and maintenance approval. Revalidate release, schema and backup evidence in the window before any separately authorized merge. Live ACL, overlay, backup and cleanup verification remain pending.
+
+### [2026-12-14 18:40 +07:00] Check SEC-03 through SEC-06, SEC-08 and SEC-13 before rollout
+
+- **Changed** Added [VM preflight and disposable PostgreSQL results](../../reports/AGRI-215/README.md). No VM, cron, backup script or deployment changes.
+- **Verified** Existing controller matches a6ae3b68 and omits the overlay. Validation failed without TOMARI_RUNTIME_DB_CONNECTION and passed with a process-only value. Compared all five services, networks, mounts, proxy addresses and passive usage. Local hardened DB retained data across replacement and supported two-file backup exec with SCRAM.
+- **Remaining** Approve downtime before changing networks. Install the reviewed controller and supply the protected setting before overlay activation. Verify five live services, backup readback, restart, rotation, rollback and resource limits under measured load.
+
+### [2026-12-14 18:51 +07:00] Rehearse authentication, cleanup and proxy limits
+
+- **Changed** Added [read-only VM observations and local evidence](../../reports/AGRI-215/README.md) for SEC-07, SEC-10 and SEC-11. No staging, cron or remote storage changes.
+- **Verified** 27/27 API tests passed. Fixed a missing timestamp in the disposable fixture and rebuilt Next.js directly from the Git archive to preserve Unicode paths. Repeated login across backend replacement, CLI exit 1/0/1 and protected-object checks on local Miniflare. Reproduced shared quotas without X-Forwarded-For and separate quotas with two synthetic client addresses. Removed the disposable containers, networks, test image tags and temporary source copies.
+- **Remaining** Recheck login on the deployed release and verify two real client IPs through Cloudflare. Confirm cleanup installation, passfile and effective role only under separate approval. No real R2 deletion tested.
+
+### [2026-12-14 19:05 +07:00] Compare SEC-14 through SEC-16 artifacts and exercise SignalR and inference
+
+- **Changed** Recorded [read-only VM and isolated local checks](../../reports/AGRI-215/README.md). No PR code edits. Middleware experiment built from an in-memory copy only. Removed test containers, networks and image tags.
+- **Verified** 3/3 release digests, compiled ws hash, two clean pnpm audits and 64 Python distributions per local image. Both AI images passed 63 requests each. Kestrel returned 401 for query authentication on the PR. Only the experimental middleware order passed the full local WebSocket sequence.
+- **Remaining** Fix and retest the Kestrel path. Review filelock, setuptools and vendored ws. Repeat latency and verify deployed artifacts, Cloudflare reconnect and clean logs in the approved window.
+
+### [2026-12-14 19:38 +07:00] Fix SignalR Kestrel 401 and Python advisories, recheck AI
+
+- **Changed** `backend/src/AgriVision.API/Program.cs` (`UseWebSockets` before authentication), `backend/tests/AgriVision.ApiTests/Controllers/SessionEventsLoggingTests.cs` (real Kestrel regression test), `ai/requirements.txt` (filelock and setuptools floors). Uncommitted. Report updated with the root cause and evidence.
+- **Verified** Regression test failed before and passed after the fix. ApiTests 358/358 and IntegrationTests 110/110 (RealCheckpoint, RealR2 excluded). Production backend and Next.js images: query token 101 and reconnect 101, 401 for no token, bad token, plain GET and after logout, 0 token lines in logs. AI image: pip check clean, 64/64 distributions without OSV advisories, 180/180 inference correct per image, no p95 regression against a6ae3b68. Unrun/Blocked: unit tests, CI on the new source, Cloudflare path, VM load, staging.
+- **Remaining** Review and commit, rerun CI on the new HEAD, then repeat the SignalR sequence and log counts in the approved window. Track the Next.js vendored ws upstream.
+
+### [2026-12-14 19:50 +07:00] Add per-item SEC-01–SEC-16 status
+
+- **Changed** Added the acceptance table to the [report](../../reports/AGRI-215/README.md) separating local, CI and real rollout evidence. No source change.
+- **Verified** PR head still `d60e4050`, account `kats205`, `git diff --check` clean. No fresh test run in this entry; counts come from the 19:38 entry.
+- **Remaining** Same as the 19:38 entry. SEC-15 stays unremediated until upstream ships a patched ws.
+
+### [2026-12-14 20:10 +07:00] Independent review, SEC-03–13 split and SEC-15 options
+
+- **Changed** [Report](../../reports/AGRI-215/README.md): SEC-03–06, 08, 13 rows split by control, SEC-15 scope and options, review notes. No source change.
+- **Verified** `/code-review` medium: 6 nits, 0 blocking. Mutation check (Hosting log filter removed) failed both logging tests, then restored. Kestrel test 3/3 repeated runs. Rebuilt AI image: filelock 4.5.3, setuptools 84.2.1, pip check clean. `next@16.5.1` ships the same compiled ws hash as 16.4.5.
+- **Remaining** Owner decides SEC-15 acceptance and the SEC-03–13 ID mapping. Commit, push and CI on the new HEAD, then rollout checks.
+
+### [2026-12-14 20:25 +07:00] Record SEC-15 acceptance, add CI floors, rerun backend tests
+
+- **Changed** `ai/requirements_ci.txt` gets `filelock>=4.3.0` and `setuptools>=84.1.0`. [Report](../../reports/AGRI-215/README.md) records SEC-15 accepted until 2027-01-13, reviewed at each Next.js release and before expiry, upgrade at once if upstream patches ws. SEC-03–06, 08, 13 keep four control rows. No upstream package edited.
+- **Verified** ApiTests 358/358 and IntegrationTests 110/110 (RealCheckpoint, RealR2 excluded), `git diff --check` clean on the working tree. Unrun/Blocked: unit tests, CI on the new source, Cloudflare path, VM load, staging.
+- **Remaining** Sync SEC-03, 04, 05, 06, 08, 13 codes with Jira later. Open nits, not fixed by decision: query token overrides Bearer header, no `AllowedOrigins` pin, no test that closes an open socket on revocation, no `ApiCase` trait, floors without an upper bound. Commit, push, CI, code-owner review, then rollout checks in the approved window.
