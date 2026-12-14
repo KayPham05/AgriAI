@@ -1,4 +1,4 @@
-name: Publish staging images
+name: Staging CD
 
 on:
   workflow_run:

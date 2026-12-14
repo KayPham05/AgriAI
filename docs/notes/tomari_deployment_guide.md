@@ -52,7 +52,7 @@
 | **Cloudflare Tunnel** (`cloudflared`) | Đường hầm mã hóa từ VM ra Cloudflare | 2 tunnel: `tomari-staging`, `tomari-prod`. |
 | **Cloudflare Zero Trust – Access** | Bắt đăng nhập trước khi vào staging | Đăng nhập bằng One-time PIN qua email, chỉ thành viên nhóm. |
 | **Cloudflare R2** | Hai bucket riêng cho ảnh và backup | API đọc/ghi ảnh riêng tư. Script backup gửi bản mã age vào `agrivision-backups-staging`. |
-| **GitHub Actions** | Kiểm tra CI và Testcase, build image trên runner | [Workflow staging](../../.github/workflows/staging.yml) xác minh SHA trước và sau build. |
+| **GitHub Actions** | Kiểm tra CI và Testcase, build image trên runner | [Staging CD](../../.github/workflows/staging.yml) xác minh SHA trước và sau build. |
 | **Google Workload Identity Federation** | Đổi token OIDC lấy quyền ngắn hạn | Job publish sử dụng tài khoản `tomari-publisher`. |
 | **Google Artifact Registry** | Kho Docker `tomari` tại Singapore | Tag bất biến theo SHA Git. VM có quyền đọc. |
 | **Google Cloud – Compute Engine** | Chạy VM | 2 project: `tomari-prod`, `tomari-staging`. |

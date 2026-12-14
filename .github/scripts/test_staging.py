@@ -607,12 +607,20 @@ class BackupTests(unittest.TestCase):
 set -eu
 export HOME="$PWD"
 unset POSTGRES_USER POSTGRES_DB
-mkdir -p agrivision
+mkdir -p agrivision .config/tomari-backup
+if [[ "$mode" != missing ]]; then echo fixture > .config/tomari-backup/pgpass; fi
+if [[ "$mode" == custom ]]; then touch agrivision/docker-compose.security.local.yml; fi
 hostname() { echo tomari-staging-vm; }
 docker() {
-    if [[ " $* " == *" postgres sh -c "* ]]; then
+    if [[ "$mode" == custom && " $* " != *" -f docker-compose.security.local.yml "* ]]; then return 4; fi
+    if [[ " $* " == *" postgres sh -ec "* ]]; then
         [[ "$mode" != custom ]] || export POSTGRES_USER="test user" POSTGRES_DB="test db"
-        sh -c 'pg_dump() { printf "%s\n" "$@" > "$HOME/args"; }; '"${!#}"
+        mode="$mode" sh -ec 'pg_dump() {
+            test "$PGREQUIREAUTH" = scram-sha-256
+            test "$(cat "$PGPASSFILE")" = fixture
+            if [ "$mode" = term ]; then echo "$PGPASSFILE" > "$HOME/passfile"; kill -TERM $$; fi
+            printf "%s\n" "$@" > "$HOME/args"
+        }; '"${!#}"
     elif [[ " $* " != *" pg_dump "* && " $* " != *" pg_restore --list "* ]]; then
         return 3
     fi
@@ -643,24 +651,67 @@ rclone() {
     fi
 }
 """
-        for mode in ("ok", "custom", "header", "dump", "list", "age", "upload", "corrupt", "readback"):
+        for mode in ("ok", "custom", "missing", "header", "dump", "list", "age", "upload", "corrupt", "readback", "term"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 result = subprocess.run([bash, "--noprofile", "--norc", "-s", "--", "pre-deploy", SHA],
-                                        cwd=root, input=harness + f"\nmode={mode}\n" + script,
+                                        cwd=root, input=f"mode={mode}\n" + harness + script,
                                         capture_output=True, text=True, timeout=20)
                 self.assertEqual(result.returncode == 0, mode in ("ok", "custom"), result.stderr)
                 self.assertFalse(list(root.rglob("dump.*")))
-                self.assertEqual((root / "encrypt").exists(), mode not in ("header", "dump", "list"))
+                self.assertEqual((root / "encrypt").exists(), mode not in ("missing", "header", "dump", "list", "term"))
+                if mode == "term":
+                    # The passfile path is from the simulated container's /tmp.
+                    self.assertFalse(Path((root / "passfile").read_text().strip()).exists())
                 self.assertEqual((root / "upload").exists(), mode in ("ok", "custom", "upload", "corrupt", "readback"))
                 if mode in ("ok", "custom"):
-                    user, db = ("test user", "test db") if mode == "custom" else ("agrivision_user", "agrivision_db")
-                    self.assertTrue((root / "args").exists())
-                    self.assertEqual((root / "args").read_text().splitlines(), ["-U", user, "-d", db, "-Fc"])
+                    self.assertEqual((root / "args").read_text().splitlines(),
+                                     ["-w", "-h", "postgres", "-U", "tomari_backup", "-d", "agrivision_db", "-Fc"])
                     with patch.object(cd, "output", return_value=result.stdout):
                         self.assertTrue(cd.backup(SHA)["object"].startswith("pre-deploy/" + SHA))
                 else:
                     self.assertEqual(result.stdout, "")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "POSIX flock")
+    def test_cleanup_requires_private_passfile_and_deploy_lock(self):
+        import fcntl
+
+        script = Path(__file__).with_name("expire-images-staging.sh").read_text()
+
+        harness = r"""
+export HOME="$PWD"
+mkdir -p agrivision .config/tomari-cleanup .local/state/tomari-staging
+touch agrivision/docker-compose.security.local.yml .local/state/tomari-staging/active.json
+hostname() { echo tomari-staging-vm; }
+docker() {
+    [[ " $* " == *" -f docker-compose.security.local.yml -f $HOME/.local/state/tomari-staging/active.json run --rm --no-deps --pull never -T --entrypoint sh backend -ec "* ]] || return 3
+    sh -ec 'dotnet() {
+        test "$1 $2" = "AgriVision.API.dll --expire-images"
+        case "$ConnectionStrings__DefaultConnection" in
+            "Host=postgres;Database=agrivision_db;Username=tomari_cleanup;Passfile="*) ;;
+            *) exit 4 ;;
+        esac
+        test "$(cat "${ConnectionStrings__DefaultConnection##*Passfile=}")" = fixture
+        touch "$HOME/ran"
+    }; '"${!#}"
+}
+
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def run():
+                return subprocess.run(["bash", "-c", harness + script], cwd=root, capture_output=True)
+
+            self.assertNotEqual(run().returncode, 0)
+            self.assertFalse((root / "ran").exists())
+            (root / ".config/tomari-cleanup/pgpass").write_text("fixture")
+            with (root / ".local/state/tomari-staging/lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                self.assertEqual(run().returncode, 0)
+                self.assertFalse((root / "ran").exists())
+            self.assertEqual(run().returncode, 0)
+            self.assertTrue((root / "ran").exists())
 
     def test_command_has_no_terminal_input(self):
         with patch.object(subprocess, "Popen") as popen:

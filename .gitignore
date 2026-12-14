@@ -147,3 +147,5 @@ tools/testcase-workflow/__pycache__/
 angelic-tracer-477405-b6-4e7d814654bf.json
 *service-account*.json
 *google-credentials*.json
+
+/docker-compose.security.local.yml

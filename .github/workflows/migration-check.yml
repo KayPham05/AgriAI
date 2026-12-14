@@ -53,7 +53,9 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: |
+            9.0.x
+            10.0.x
 
       - name: Prepare base worktree and install dotnet-ef
         id: prep
@@ -69,7 +71,7 @@ jobs:
           mkdir -p .cache/migration-check
           git worktree add --detach .cache/base-src "$BASE_SHA"
           git diff --name-only "$BASE_SHA" "$HEAD_SHA" > .cache/migration-check/changed_files.txt
-          dotnet tool install dotnet-ef --tool-path .cache/dotnet-tools --version 9.0.2
+          dotnet tool install dotnet-ef --tool-path .cache/dotnet-tools --version 10.0.16
 
       - name: Build base schema on temporary PostgreSQL 16 and generate SQL
         id: sql
@@ -84,9 +86,10 @@ jobs:
           echo "last_base_id=$LAST_BASE_ID" >> "$GITHUB_OUTPUT"
 
           dotnet build backend/AgriVision.sln --verbosity quiet
-          if .cache/dotnet-tools/dotnet-ef migrations list --no-build \
+          .cache/dotnet-tools/dotnet-ef migrations list --no-build \
               --project backend/src/AgriVision.Infrastructure \
-              --startup-project backend/src/AgriVision.API | grep -q "(Pending)"; then
+              --startup-project backend/src/AgriVision.API > .cache/migration-check/ef_list.txt
+          if grep -q "(Pending)" .cache/migration-check/ef_list.txt; then
             .cache/dotnet-tools/dotnet-ef migrations script "$LAST_BASE_ID" --no-transactions --no-build \
               --project backend/src/AgriVision.Infrastructure \
               --startup-project backend/src/AgriVision.API \

@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -6,6 +7,7 @@ using AgriVision.API.Middleware;
 using AgriVision.API.Hubs;
 using AgriVision.Application.Services.Interfaces;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.HttpOverrides;
 using AgriVision.Application;
 using AgriVision.Infrastructure;
 using AgriVision.Infrastructure.Persistence;
@@ -33,6 +35,27 @@ var builder = WebApplication.CreateBuilder(migrateOnly || processDeletionsOnly |
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
+// Hosting request diagnostics can include SignalR access tokens from the query string.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting", LogLevel.Warning);
+
+// A blank entry drops that proxy (e.g. ForwardLimit 1 on staging) instead of failing startup.
+var trustedForwarders = (builder.Configuration.GetSection("TrustedForwarders:KnownProxies").Get<string[]>() ?? [])
+    .Where(proxy => !string.IsNullOrWhiteSpace(proxy))
+    .ToArray();
+if (trustedForwarders.Length > 0)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        options.ForwardLimit = trustedForwarders.Length;
+        foreach (var proxy in trustedForwarders)
+        {
+            options.KnownProxies.Add(IPAddress.Parse(proxy));
+        }
+    });
+}
 
 // 1. Add Application & Infrastructure Services
 builder.Services.AddApplicationServices();
@@ -249,6 +272,11 @@ if (expireImagesOnly || processDeletionsOnly)
     return;
 }
 
+if (trustedForwarders.Length > 0)
+{
+    app.UseForwardedHeaders();
+}
+
 // 5. Global Exception Middleware
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
@@ -263,6 +291,8 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 app.UseCors("Frontend");
+// Kestrel exposes the WebSocket feature only after this middleware; JWT OnMessageReceived reads IsWebSocketRequest.
+app.UseWebSockets();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
