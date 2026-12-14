@@ -288,6 +288,8 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 app.UseCors("Frontend");
+// Kestrel exposes the WebSocket feature only after this middleware; JWT OnMessageReceived reads IsWebSocketRequest.
+app.UseWebSockets();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
