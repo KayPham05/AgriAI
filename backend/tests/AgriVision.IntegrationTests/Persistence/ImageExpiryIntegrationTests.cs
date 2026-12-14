@@ -42,7 +42,7 @@ public class ImageExpiryIntegrationTests : IClassFixture<AgriVisionFactory>
     }
 
     [Fact]
-    public async Task ExpiryCleanup_ShouldRetainImageMetadataAndHistory_WhenStorageDeletionFails()
+    public async Task ExpiryCleanup_ShouldQueueRetryAndKeepHistory_WhenStorageDeletionFails()
     {
         using var owner = _factory.CreateClient();
         await LoginAsync(owner);
@@ -68,8 +68,10 @@ public class ImageExpiryIntegrationTests : IClassFixture<AgriVisionFactory>
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var image = await db.PredictionImages.SingleAsync(image => image.PredictionId == result.Id);
-            image.DeletedAt.Should().BeNull();
-            image.ImagePath.Should().NotBeNull();
+            image.DeletedAt.Should().NotBeNull();
+            image.ImagePath.Should().BeNull();
+            image.ImagePublicId.Should().BeNull();
+            (await db.Database.ExecuteSqlAsync($"UPDATE pending_image_deletions SET next_attempt = now() WHERE image_id = {image.Id} AND attempts = 1 AND status = 'pending'")).Should().Be(1);
             (await db.Predictions.AnyAsync(prediction => prediction.Id == result.Id)).Should().BeTrue();
         }
         (await ImageExpiryCleanup.RunAsync(_factory.Services)).Should().Be(0);

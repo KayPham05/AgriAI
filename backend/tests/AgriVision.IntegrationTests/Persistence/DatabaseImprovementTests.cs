@@ -533,7 +533,7 @@ public class DatabaseImprovementTests : IAsyncLifetime
         var userId = await CreateUserAsync(database);
         var predictionId = await CreatePredictionAsync(database, userId, null);
 
-        var repository = new PredictionRepository(database);
+        var repository = new PredictionRepository(database, new ImageDeletionTarget(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()));
 
         // Pass dates with DateTimeKind.Unspecified (mimicking ASP.NET Core query parameter model binding)
         var fromDate = DateTime.SpecifyKind(DateTime.UtcNow.AddDays(-1), DateTimeKind.Unspecified);

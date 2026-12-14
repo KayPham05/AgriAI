@@ -125,10 +125,30 @@ public class R2ImageStorageTests
         var storage = new R2ImageStorage(_client.Object, _configuration);
         _client.Setup(client => client.DeleteObjectAsync(It.IsAny<DeleteObjectRequest>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new AmazonS3Exception("missing") { StatusCode = HttpStatusCode.NotFound });
+        await FluentActions.Invoking(() => storage.DeleteImageAsync("r2/predictions/leaf.png")).Should().ThrowAsync<ImageStorageException>();
+        _client.Setup(client => client.DeleteObjectAsync(It.IsAny<DeleteObjectRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AmazonS3Exception("missing") { StatusCode = HttpStatusCode.NotFound, ErrorCode = "NoSuchKey" });
         (await storage.DeleteImageAsync("r2/predictions/leaf.png")).Should().BeTrue();
         _client.Setup(client => client.DeleteObjectAsync(It.IsAny<DeleteObjectRequest>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new AmazonS3Exception("unavailable") { StatusCode = HttpStatusCode.ServiceUnavailable });
         await FluentActions.Invoking(() => storage.DeleteImageAsync("r2/predictions/leaf.png")).Should().ThrowAsync<ImageStorageException>();
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, true)]
+    [InlineData(HttpStatusCode.NotFound, true)]
+    [InlineData(HttpStatusCode.RequestTimeout, false)]
+    [InlineData(HttpStatusCode.TooManyRequests, false)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, false)]
+    public async Task Delete_ClassifiesProviderErrorsWithoutExposingResponse(HttpStatusCode status, bool permanent)
+    {
+        var storage = new R2ImageStorage(_client.Object, _configuration);
+        _client.Setup(client => client.DeleteObjectAsync(It.IsAny<DeleteObjectRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AmazonS3Exception("synthetic provider detail") { StatusCode = status });
+        var failure = await FluentActions.Invoking(() => storage.DeleteImageAsync("r2/predictions/leaf.png"))
+            .Should().ThrowAsync<ImageStorageException>();
+        failure.Which.Permanent.Should().Be(permanent);
+        failure.Which.Message.Should().NotContain("synthetic provider detail");
     }
 
     [Fact]
