@@ -104,10 +104,13 @@ Android Emulator truy cập máy host qua địa chỉ `10.0.2.2`:
 EXPO_PUBLIC_API_URL=http://10.0.2.2:5080
 ```
 
-Khởi chạy trực tiếp trên emulator:
+Khởi chạy Android Emulator portable (cài trong `reactNative/.tools/`, không tốn ổ C) hoặc mở trực tiếp app:
 
 ```powershell
+.\reactNative\pnpm.ps1 emulator:setup   # Chỉ cần chạy 1 lần đầu
+.\reactNative\pnpm.ps1 emulator:start
 .\reactNative\pnpm.ps1 android
+.\reactNative\pnpm.ps1 emulator:stop
 ```
 
 ### 4.4. Điện thoại thật qua mạng LAN / iOS Simulator
@@ -135,12 +138,16 @@ Chạy tuần tự từ thư mục gốc repo:
 ```powershell
 .\reactNative\pnpm.ps1 run typecheck
 .\reactNative\pnpm.ps1 run lint
-.\reactNative\pnpm.ps1 test
+.\reactNative\pnpm.ps1 test:coverage
+.\reactNative\pnpm.ps1 test:integration:local
+.\reactNative\pnpm.ps1 test:e2e:maestro:validate
 .\reactNative\pnpm.ps1 exec expo install --check
 .\reactNative\pnpm.ps1 dlx expo-doctor
 .\reactNative\pnpm.ps1 run export:android
 .\reactNative\pnpm.ps1 run export:ios
 ```
+
+- **Chi tiết toàn bộ bộ test (Unit/Component/Integration/Maestro E2E):** Xem [reactNative/tests/README.md](../tests/README.md) và [reactNative/tests/e2e/maestro/README.md](../tests/e2e/maestro/README.md).
 
 - **Lưu ý về bundle export:** `export:android` và `export:ios` chỉ kiểm tra việc đóng gói JS/Hermes bundle, không tạo APK/IPA và không thay thế kiểm thử trên thiết bị thật.
 - **Kiểm thử danh mục có dữ liệu QA cô lập:**

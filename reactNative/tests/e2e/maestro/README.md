@@ -61,7 +61,7 @@ tests/e2e/maestro/
   - Nhóm `guest` (`MOB-E2E-01`..`05`) chạy tự động hoàn toàn từ trạng thái sạch (`clearState: true`).
   - Nhóm `authenticated` (`MOB-E2E-06`..`15`) giữ nguyên phiên SecureStore đã đăng nhập sẵn bằng tài khoản QA trên thiết bị/emulator (`clearState: false`), và xác nhận `shell-tab-bar` + `home-screen` ngay đầu flow. Lưu ý `MOB-E2E-12` xóa bản ghi lịch sử mới nhất (nên chạy sau `MOB-E2E-11`), còn `MOB-E2E-15` mang tag `logout` và đăng xuất ở cuối flow.
   - Các bước nhập mã OTP / khôi phục mật khẩu từ hộp thư thật chạy qua suite tích hợp có SMTP giả (`pnpm.ps1 test:password-recovery:integration`) hoặc kiểm thử tương tác có người dùng.
-- **Dữ liệu tổng hợp & ảnh mẫu:** `MOB-E2E-08` tạo hồ sơ có tiền tố `E2E Vuon Ca Chua` và tự xóa ở cuối flow; `MOB-E2E-11` / `MOB-E2E-15` dùng 2 ảnh mẫu trong `fixtures/` (`tomato_leaf_sample.jpg`, `non_tomato_sample.jpg`); `MOB-E2E-14` đổi tên hiển thị rồi khôi phục lại. Chỉ chạy trên API/DB phát triển hoặc QA dùng một lần, không chạy trên tài khoản thật.
+- **Dữ liệu tổng hợp & ảnh mẫu:** `MOB-E2E-08` tạo hồ sơ có tiền tố `E2E Vuon Ca Chua` và tự xóa ở cuối flow; `MOB-E2E-11` / `MOB-E2E-15` dùng 2 ảnh mẫu trong `fixtures/` (`tomato_leaf_sample.jpg`, `non_tomato_sample.jpg`); `MOB-E2E-14` đổi tên hiển thị rồi khôi phục lại qua biến tùy chọn `QA_TEMP_NAME` / `QA_RESTORE_NAME` (mặc định trung tính `AgriVision QA` / `AgriVision User`). Chỉ chạy trên API/DB phát triển hoặc QA dùng một lần, không chạy trên tài khoản thật.
 
 ## Cài đặt môi trường chạy thật
 
@@ -75,7 +75,7 @@ tests/e2e/maestro/
    - Windows (PowerShell / Scoop / WSL): tải bản phát hành chính thức từ [maestro.mobile.dev](https://maestro.mobile.dev) và thêm `maestro` vào `PATH`.
 4. **Kiểm tra sẵn sàng** từ thư mục `reactNative/`:
    ```powershell
-   .\pnpm.ps1 exec node scripts/run-maestro.mjs --check
+   .\pnpm.ps1 test:e2e:maestro:check
    ```
 
 ## Cách chạy
@@ -159,3 +159,9 @@ Chạy các bộ kiểm thử (báo cáo JUnit mặc định xuất ra `dist/mae
 # Xem trước lệnh Maestro mà không thực thi
 .\pnpm.ps1 test:e2e:maestro -- --suite smoke --dry-run
 ```
+
+### 3. Lưu ý khi dùng Maestro Studio Desktop (UI mode & Recording)
+
+- **Tránh lỗi `Streaming failed (Failed to run adb at adb.exe)`:** Khi mở **Maestro Studio Desktop** trực tiếp từ biểu tượng Windows, cần đặt `ANDROID_HOME=D:\AgriAI\reactNative\.tools\android-sdk` và thêm `D:\AgriAI\reactNative\.tools\platform-tools` vào User `PATH` của Windows (sau đó khởi động lại Maestro Studio).
+- **Tránh lỗi `Recording unavailable`:** Khung quay video tích hợp của Maestro Studio cần lệnh `/system/bin/screenrecord` trên thiết bị Android. Hãy chạy trên **Android Emulator** (`.\pnpm.ps1 emulator:start` → chọn `emulator-5554`) hoặc máy Android hỗ trợ `screenrecord`; một số máy OEM (ví dụ OPPO A17k) đã gỡ `screenrecord` khỏi ROM (trên các máy đó dùng `.\pnpm.ps1 test:e2e:maestro:smoke:record` hoặc `test:e2e:maestro:mirror` qua `scrcpy`).
+- **Giới hạn thời lượng video:** `adb screenrecord` mặc định giới hạn tối đa **180 giây/video**, nên khi quay trên Studio hãy chạy từng flow hoặc nhóm nhỏ (như `smoke`) rồi chờ bài test kết thúc hoàn toàn để tải file `.mp4`.
