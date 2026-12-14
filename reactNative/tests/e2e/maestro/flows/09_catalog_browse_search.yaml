@@ -1,0 +1,121 @@
+appId: host.exp.exponent
+name: "MOB-E2E-09 - Catalog Search, Categories, and Saved Bookmarks"
+tags:
+  - authenticated
+  - catalog
+  - p1
+---
+- runFlow: ../subflows/launch_authenticated_session.yaml
+
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-catalog"
+      SCREEN_ID: "catalog-screen"
+
+- assertVisible: "Tra cứu"
+- assertVisible:
+    id: "catalog-search-input"
+- assertVisible:
+    id: "catalog-plants-card"
+- takeScreenshot: "09_01_catalog_home"
+
+# Search catalog using accent-insensitive ASCII input (much faster over Android ADB) and clear search
+- tapOn:
+    id: "catalog-search-input"
+- inputText: "Ca chua"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Cà chua"
+    timeout: 10000
+- takeScreenshot: "09_02_catalog_search_tomato"
+- tapOn:
+    id: "catalog-search-clear-button"
+
+# Verify empty-match search feedback
+- tapOn:
+    id: "catalog-search-input"
+- inputText: "khongtondaunhe_e2e_xyz"
+- hideKeyboard
+- assertVisible: "Không có kết quả phù hợp"
+- takeScreenshot: "09_03_catalog_search_empty"
+- tapOn:
+    id: "catalog-search-clear-button"
+
+# Open Saved bookmarks view and return (while single catalog screen is mounted)
+- extendedWaitUntil:
+    visible:
+      id: "catalog-saved-button"
+    timeout: 10000
+- tapOn:
+    id: "catalog-saved-button"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-back-button"
+    timeout: 10000
+- assertVisible: "Đã lưu"
+- takeScreenshot: "09_04_catalog_saved"
+- tapOn:
+    id: "catalog-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-screen"
+    timeout: 10000
+
+# Navigate to Diseases category and back
+- extendedWaitUntil:
+    visible:
+      id: "catalog-diseases-tile"
+    timeout: 10000
+- tapOn:
+    id: "catalog-diseases-tile"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-back-button"
+    timeout: 10000
+- tapOn:
+    id: "catalog-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-screen"
+    timeout: 10000
+
+# Navigate to Documents category and back
+- scrollUntilVisible:
+    element:
+      id: "catalog-documents-tile"
+    direction: DOWN
+    visibilityPercentage: 50
+    timeout: 12000
+- tapOn:
+    id: "catalog-documents-tile"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-back-button"
+    timeout: 10000
+- tapOn:
+    id: "catalog-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-screen"
+    timeout: 10000
+
+# Navigate to Medicines category and back
+- scrollUntilVisible:
+    element:
+      id: "catalog-medicines-card"
+    direction: DOWN
+    visibilityPercentage: 50
+    timeout: 12000
+- tapOn:
+    id: "catalog-medicines-card"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-back-button"
+    timeout: 10000
+- tapOn:
+    id: "catalog-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-screen"
+    timeout: 10000

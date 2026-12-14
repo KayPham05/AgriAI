@@ -1,0 +1,118 @@
+appId: host.exp.exponent
+name: "MOB-E2E-13 - Catalog Detail View and Bookmark Persistence"
+tags:
+  - authenticated
+  - catalog
+  - bookmarks
+  - p1
+---
+- runFlow: ../subflows/launch_authenticated_session.yaml
+
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-catalog"
+      SCREEN_ID: "catalog-screen"
+
+# Open Plants category and inspect the first plant detail
+- tapOn:
+    id: "catalog-plants-card"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-list-screen"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "catalog-item-0"
+    timeout: 15000
+- takeScreenshot: "13_01_catalog_plants_list"
+
+- tapOn:
+    id: "catalog-item-0"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-detail-screen"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "catalog-bookmark-button"
+    timeout: 10000
+
+# Ensure clean starting state if already bookmarked from an earlier run
+- runFlow:
+    when:
+      visible: "Bỏ lưu mục này"
+    commands:
+      - tapOn:
+          id: "catalog-bookmark-button"
+      - extendedWaitUntil:
+          visible: "Lưu để xem lại"
+          timeout: 10000
+
+- assertVisible: "Lưu để xem lại"
+- takeScreenshot: "13_02_catalog_detail_unsaved"
+
+# Save bookmark and verify state updates
+- tapOn:
+    id: "catalog-bookmark-button"
+- extendedWaitUntil:
+    visible: "Bỏ lưu mục này"
+    timeout: 10000
+- takeScreenshot: "13_03_catalog_detail_bookmarked"
+
+# Return to Catalog root and verify Saved bookmarks list contains the item
+- tapOn:
+    id: "catalog-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-list-screen"
+    timeout: 10000
+- tapOn:
+    id: "catalog-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-screen"
+    timeout: 10000
+
+- tapOn:
+    id: "catalog-saved-button"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-saved-screen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "catalog-saved-item-0"
+    timeout: 10000
+- takeScreenshot: "13_04_catalog_saved_with_item"
+
+# Re-open from Saved and remove bookmark to restore clean state
+- tapOn:
+    id: "catalog-saved-item-0"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-detail-screen"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Bỏ lưu mục này"
+    timeout: 10000
+- tapOn:
+    id: "catalog-bookmark-button"
+- extendedWaitUntil:
+    visible: "Lưu để xem lại"
+    timeout: 10000
+- takeScreenshot: "13_05_catalog_bookmark_removed"
+
+# Return cleanly to Catalog root so subsequent warm-start flows stay on tab shell
+- tapOn:
+    id: "catalog-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-saved-screen"
+    timeout: 10000
+- tapOn:
+    id: "catalog-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "catalog-screen"
+    timeout: 10000

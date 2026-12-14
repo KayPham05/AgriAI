@@ -1,0 +1,55 @@
+appId: host.exp.exponent
+name: "MOB-E2E-02 - Guest Diagnosis Trial Camera Entry and Return"
+tags:
+  - smoke
+  - guest
+  - diagnosis
+  - p0
+---
+- runFlow: ../subflows/launch_guest_session.yaml
+- runFlow: ../subflows/assert_welcome_screen.yaml
+- takeScreenshot: "02_01_welcome_before_trial"
+
+# Open Guest Diagnosis Trial flow from Welcome primary CTA
+- tapOn:
+    id: "welcome-diagnose-button"
+
+- extendedWaitUntil:
+    visible:
+      id: "trial-camera-screen"
+    timeout: 12000
+
+- assertVisible: "Quét lá AI"
+- assertVisible:
+    id: "trial-camera-back-button"
+
+# Handle both live camera preview and emulator/device permission fallback gracefully
+- runFlow:
+    when:
+      visible:
+        id: "camera-capture-frame"
+    commands:
+      - assertVisible: "Căn lá trong khung"
+      - assertVisible:
+          id: "trial-camera-capture-button"
+      - assertVisible:
+          id: "trial-camera-library-button"
+      - assertVisible:
+          id: "trial-camera-torch-button"
+
+- runFlow:
+    when:
+      notVisible:
+        id: "camera-capture-frame"
+    commands:
+      - assertVisible:
+          id: "trial-camera-library-button"
+
+- takeScreenshot: "02_02_trial_camera_screen"
+
+# Navigate back cleanly to Welcome
+- tapOn:
+    id: "trial-camera-back-button"
+
+- runFlow: ../subflows/assert_welcome_screen.yaml
+- takeScreenshot: "02_03_welcome_after_trial_back"
