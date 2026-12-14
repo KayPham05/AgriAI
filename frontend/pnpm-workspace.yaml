@@ -3,3 +3,12 @@ useNodeVersion: 24.15.0
 nodeVersion: 24.15.0
 engineStrict: true
 savePrefix: ''
+
+# GHSA-37g9-w4hg-h9qr
+overrides:
+  "@microsoft/signalr>ws": 7.5.15
+  # GHSA-587h-7wmj-h5pm and related Vite advisories
+  "vitest>vite": 8.3.3
+
+patchedDependencies:
+  next@16.4.5: patches/next@16.4.5.patch

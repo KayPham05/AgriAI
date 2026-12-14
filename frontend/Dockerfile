@@ -3,6 +3,7 @@ FROM node:24.15.0-bookworm-slim AS build
 WORKDIR /app
 RUN npm install -g pnpm@10.34.5
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches ./patches
 RUN pnpm install --frozen-lockfile
 COPY . .
 ARG API_PROXY_TARGET=http://backend:8080
