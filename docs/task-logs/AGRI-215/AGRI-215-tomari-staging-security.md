@@ -1,6 +1,6 @@
 # AGRI-215 · Tomari staging security
 
-- Branch `AGRI-215-record-staging-rollout` · [PR #129](https://github.com/KayPham05/AgriAI/pull/129) merged as `a2b17fc0`
+- Branch `AGRI-215-record-staging-rollout` · [PR #133](https://github.com/KayPham05/AgriAI/pull/133) · [PR #129](https://github.com/KayPham05/AgriAI/pull/129) merged as `a2b17fc0`
 - Report [AGRI-215](../../reports/AGRI-215/README.md)
 - Status In Progress
 - Next / Blocker SEC-10 cleanup install and schedule in a separate approved session. cloudflared token logging on failed WebSocket upgrades.
