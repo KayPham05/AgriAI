@@ -131,7 +131,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         if: ${{ steps.ci-evidence.outputs.found != 'true' }}
         with:
-          dotnet-version: "9.0.x"
+          dotnet-version: "10.0.x"
       - name: Restore and run API tests
         if: ${{ steps.ci-evidence.outputs.found != 'true' }}
         run: |
