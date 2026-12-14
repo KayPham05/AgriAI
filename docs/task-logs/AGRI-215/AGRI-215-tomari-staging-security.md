@@ -48,3 +48,9 @@
 - **Changed** Added a UID/GID 10001 checkpoint read probe to the rollout guide. Clarified same-SHA VM script installation, the conditions for resuming cron, and redacted collection of the forwarded hop chain.
 - **Verified** The documented probe passed with the checkpoint mounted read-only in Docker. The missing-checkpoint probe failed as expected. Four targeted API tests passed, shell syntax passed, and Git tracks the cleanup script as mode 100755.
 - **Remaining** Run the checkpoint probe against the staging mount before merge or pause auto-deploy. Validate the effective forwarding chain on staging before changing the trusted proxies.
+
+### [2026-12-14 15:23 +07:00] Isolate the medicine rollback guard test
+
+- **Changed** Targeted the immediate predecessor of MedicineCatalogImages so the test exercises its SQL guard against dropping uploaded image keys.
+- **Verified** The 21 PostgreSQL migration integration tests passed locally with 0 skipped. The previous backend CI failure on 16d359c0 is linked in the report.
+- **Remaining** Verify GitHub CI on the new commit and complete the staging acceptance checks.

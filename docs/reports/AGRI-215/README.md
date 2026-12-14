@@ -2,6 +2,7 @@
 
 - Branch `AGRI-215-tomari-staging-security` from `1b4e31d6`. Status **Ready for PR**.
 - Scope **SEC-01–SEC-16** from the 14 December handoff.
+- After merging PR #126, the medicine rollback test now targets the immediate predecessor migration. All 21 PostgreSQL migration integration tests passed locally. Earlier failure on `16d359c0` is recorded in [CI](https://github.com/KayPham05/AgriAI/actions/runs/49241958519/job/151490577293).
 - Evidence in the [task log](../../task-logs/AGRI-215/AGRI-215-tomari-staging-security.md). Staging acceptance follows the [rollout guide](../../notes/tomari_security_rollout.md).
 
 | Scope | Local evidence | Staging acceptance |

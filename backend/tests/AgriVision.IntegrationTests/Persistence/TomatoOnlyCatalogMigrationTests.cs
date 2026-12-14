@@ -125,7 +125,8 @@ public class TomatoOnlyCatalogMigrationTests
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        var downgrade = () => db.GetService<IMigrator>().MigrateAsync("20261213073000_CatalogReferenceImages");
+        // Roll back only MedicineCatalogImages so its database guard is exercised.
+        var downgrade = () => db.GetService<IMigrator>().MigrateAsync("20261213120000_PendingImageDeletions");
 
         await downgrade.Should().ThrowAsync<PostgresException>().WithMessage("*Remove uploaded medicine images*");
         (await db.Medicines.Where(m => m.Id == medicine.Id).Select(m => m.ImageKey).SingleAsync()).Should().Be(key);
