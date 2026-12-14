@@ -124,6 +124,12 @@ public class MedicineService(IMedicineRepository repository, IPlantDiseaseReposi
         var sourceUrl = CatalogValidation.Source(source);
         var safetyWarning = CatalogValidation.Text(warning, "SafetyWarning");
         var labelReference = CatalogValidation.Text(label, "LabelReference");
+        if (!string.Equals(medicine.ProductName.Trim(), name, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(medicine.ActiveIngredient.Trim(), activeIngredient, StringComparison.OrdinalIgnoreCase))
+        {
+            medicine.ReferenceImageUrl = null;
+            medicine.ReferenceImageSourceUrl = null;
+        }
         medicine.ProductName = name;
         medicine.ActiveIngredient = activeIngredient;
         medicine.TargetUse = targetUse;

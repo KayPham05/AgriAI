@@ -125,6 +125,34 @@ public class KnowledgeMedicineServiceTests
         repository.Verify(r => r.SaveAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData("Other product", "Original ingredient", false)]
+    [InlineData("Original product", "Other ingredient", false)]
+    [InlineData(" original product ", " original ingredient ", true)]
+    public async Task MedicineEdit_ShouldExposeReferencePackagingOnlyForTheSameProduct(
+        string name, string ingredient, bool keepPackaging)
+    {
+        const string imageUrl = "https://example.test/packaging.png";
+        const string sourceUrl = "https://example.test/packaging-source";
+        var medicine = new Medicine
+        {
+            ProductName = "Original product", ActiveIngredient = "Original ingredient", IsPublic = true,
+            ReferenceImageUrl = imageUrl, ReferenceImageSourceUrl = sourceUrl
+        };
+        var repository = new Mock<IMedicineRepository>();
+        repository.Setup(r => r.GetAsync(medicine.Id, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(medicine);
+        var service = new MedicineService(repository.Object, Mock.Of<IPlantDiseaseRepository>());
+
+        await service.UpdateAsync(medicine.Id, new(name, ingredient, "Changed use", sourceUrl, "Warning", "Label"));
+
+        var item = await service.GetAsync(medicine.Id, publicOnly: true);
+        item.ImageUrl.Should().Be(keepPackaging ? imageUrl : null);
+        item.ImageSourceUrl.Should().Be(keepPackaging ? sourceUrl : null);
+        medicine.ReferenceImageUrl.Should().Be(keepPackaging ? imageUrl : null);
+        medicine.ReferenceImageSourceUrl.Should().Be(keepPackaging ? sourceUrl : null);
+    }
+
     [Fact]
     public async Task LabelDirectionsEdit_ShouldPersistDirections_WhenFlagsAreOmitted()
     {
