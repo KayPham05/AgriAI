@@ -20,6 +20,7 @@ interface ReferenceImageProps {
   className?: string;
   emptyLabel?: string;
   zoomable?: boolean;
+  onError?: () => void;
 }
 
 /** Never substitute a healthy crop photograph for a missing disease reference. */
@@ -31,6 +32,7 @@ export function ReferenceImage({
   className,
   emptyLabel = 'Chưa có ảnh đối chiếu',
   zoomable = false,
+  onError,
 }: ReferenceImageProps) {
   const [failedSources, setFailedSources] = useState<string[]>([]);
   const [zoomed, setZoomed] = useState(false);
@@ -54,7 +56,13 @@ export function ReferenceImage({
 
   const activeIllustration = illustration?.src === imageSource ? illustration : undefined;
   const imageAlt = activeIllustration?.alt ?? alt;
-  const markImageFailed = () => setFailedSources((failed) => [...failed, imageSource]);
+  const markImageFailed = () => {
+    const nextFailed = [...failedSources, imageSource];
+    setFailedSources(nextFailed);
+    if (![src, fallbackSrc].some((source) => source && !nextFailed.includes(source))) {
+      onError?.();
+    }
+  };
 
   const image = (
     <Image
