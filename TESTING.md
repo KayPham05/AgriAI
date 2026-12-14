@@ -1,6 +1,6 @@
 # TESTING — Quy chuẩn kiểm thử AgriVision AI
 
-Quy chuẩn chung cho người phát triển và agent, áp dụng cho Next.js → ASP.NET Core (.NET 9) → PostgreSQL, FastAPI (mô hình mặc định DINOv2-Base KD `dinov2-base-kd`, rollback `gsmocnn-v8`) và các ranh giới storage (Cloudflare R2). Tài liệu quy định cách thiết kế, viết, chạy và đánh giá test; không phải báo cáo mọi chức năng đã được nghiệm thu.
+Quy chuẩn chung cho người phát triển và agent, áp dụng cho Next.js → ASP.NET Core (.NET 10) → PostgreSQL, FastAPI (mô hình mặc định DINOv2-Base KD `dinov2-base-kd`, rollback `gsmocnn-v8`) và các ranh giới storage (Cloudflare R2). Tài liệu quy định cách thiết kế, viết, chạy và đánh giá test; không phải báo cáo mọi chức năng đã được nghiệm thu.
 
 **Bắt buộc** là điều kiện phải đáp ứng trong phạm vi thay đổi. **Khuyến nghị** có thể điều chỉnh nếu ghi rõ lý do. Chỉ dẫn trực tiếp của người dùng được ưu tiên; tài liệu này không tự cấp quyền commit, deploy, migrate DB ứng dụng, chạy scanner/load test hoặc thay đổi nghiệp vụ.
 

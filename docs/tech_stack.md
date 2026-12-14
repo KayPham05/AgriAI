@@ -36,7 +36,7 @@ Khi xem lại ảnh, API kiểm tra chủ sở hữu và thời hạn trước k
 | Phần | Công nghệ | Vai trò / trạng thái |
 |---|---|---|
 | Web | Next.js 16.4.5, React 19.2.0, TypeScript, Tailwind CSS 4, pnpm 10.34.5 | Giao diện Tomari và proxy `/api/*` (`output: 'standalone'`). |
-| Backend | ASP.NET Core Web API trên .NET 9, Entity Framework Core 9, Npgsql | API nghiệp vụ, xác thực, hồ sơ nông nghiệp, danh mục, lịch sử, R2 storage; cấu hình trong `backend/src/` và `backend/Dockerfile`. |
+| Backend | ASP.NET Core Web API trên .NET 10, Entity Framework Core 10, Npgsql | API nghiệp vụ, xác thực, hồ sơ nông nghiệp, danh mục, lịch sử, R2 storage; cấu hình trong `backend/src/` và `backend/Dockerfile`. |
 | Cơ sở dữ liệu | PostgreSQL 16 | Lưu dữ liệu ứng dụng, 10 lớp cà chua và snapshot chẩn đoán; dùng `postgres:16-alpine` trong Compose, migration riêng qua `--migrate`. |
 | Lưu trữ ảnh | Cloudflare R2 (private) | Lưu ảnh chẩn đoán của người dùng đăng nhập (hết hạn sau 30 ngày, dọn bằng `--expire-images`); ảnh khách lưu tạm trong bộ nhớ 1 giờ. |
 | AI service | FastAPI, PyTorch CPU, DINOv2-Base KD (rollback GSMOCNN v8) | `ai-service` trong Compose gốc và CI, checkpoint mặc định từ `ai/models/checkpoints/dino_base_kd` (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`, rollback `gsmocnn-v8`) mount read-only; ảnh ngoài phạm vi trả `422 UNSUPPORTED_SPECIES`. |
