@@ -3,7 +3,7 @@
 - Branch `AGRI-215-tomari-staging-security` · [PR #129](https://github.com/KayPham05/AgriAI/pull/129)
 - Report [AGRI-215](../../reports/AGRI-215/README.md)
 - Status In Progress
-- Next / Blocker CI, Testcase, Migration Check and domain approval on the updated PR
+- Next / Blocker Verify CI, Testcase, Migration Check and code-owner approval on the updated PR. One window covers isolated restore and rollout.
 
 ## Log
 
@@ -72,3 +72,21 @@
 - **Changed** Clarified maintenance order, CLI flags and the scope of the medicine grant in the [rollout guide](../../notes/tomari_security_rollout.md) and [report](../../reports/AGRI-215/README.md).
 - **Verified** Local Linux script tests passed 99/99 and worker, JWT logging and proxy tests passed 17/17. The four AGRI-213 guarded paths match main at `a6ae3b68`.
 - **Remaining** Check CI, Testcase and Migration Check on the pushed SHA and obtain domain approval. Staging rollout and restore require separate authorization.
+
+### [2026-12-14 17:51 +07:00] Plan the combined restore and rollout window
+
+- **Changed** Updated two Staging CD link labels and [gated rollout on isolated restore](../../notes/tomari_security_rollout.md#restore-gate). Kept the workflow name pending WIF verification.
+- **Verified** Checked both rulesets and required contexts. CI, Testcase and Migration Check passed on `93790f40094bca8ee121da9c1681d60e9ad85643` ([runs](../../reports/AGRI-215/README.md)). Local YAML, labels and 22-ID hash matched. Staging tests passed 47/49 with two POSIX skips on Windows. Docker Desktop unavailable.
+- **Remaining** Review required. Await separate push and merge authorization and one maintenance window approval. Restore, rollout and live acceptance pending.
+
+### [2026-12-14 17:58 +07:00] Confirm WIF binding and rename the staging workflow
+
+- **Changed** Set the display name in `.github/workflows/staging.yml` to Staging CD and recorded [WIF evidence](../../reports/AGRI-215/README.md).
+- **Verified** Cloud Shell output confirms workflow_ref uses the unchanged file path and main ref. YAML comparison found only the name change. Three links passed. Offline staging tests passed 47/49 with two POSIX skips on Windows.
+- **Remaining** Await commit/push authorization, checks and code-owner approval on the new SHA. The combined maintenance window and merge remain pending.
+
+### [2026-12-14 18:00 +07:00] Review the staging workflow and maintenance sequence
+
+- **Changed** Clarified the controller scope, PostgreSQL volume preservation and cron restart conditions in the [runbook](../../notes/tomari_security_rollout.md).
+- **Verified** Only the workflow display name changed in YAML. The 22-ID digest matched. Offline staging tests passed 47/49 with two POSIX skips on Windows.
+- **Remaining** Verify checks and code-owner approval on the new SHA. Merge and the combined maintenance window await authorization.
