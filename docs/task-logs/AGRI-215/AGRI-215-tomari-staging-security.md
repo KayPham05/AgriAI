@@ -1,9 +1,9 @@
 # AGRI-215 · Tomari staging security
 
-- Branch `AGRI-215-tomari-staging-security` · [PR #129](https://github.com/KayPham05/AgriAI/pull/129)
+- Branch `AGRI-215-record-staging-rollout` · [PR #133](https://github.com/KayPham05/AgriAI/pull/133) · [PR #129](https://github.com/KayPham05/AgriAI/pull/129) merged as `a2b17fc0`
 - Report [AGRI-215](../../reports/AGRI-215/README.md)
-- Status In Progress
-- Next / Blocker Push the PR #129 review fixes, obtain code-owner re-review and schedule the approved window for live proxy and log checks.
+- Status Done
+- Next / Blocker SEC-10 cleanup install and schedule in a separate approved session. cloudflared token logging on failed WebSocket upgrades.
 
 ## Log
 
@@ -168,3 +168,21 @@
 - **Changed** The inner `sh` in [backup](../../../.github/scripts/backup-postgres.sh) and [cleanup](../../../.github/scripts/expire-images-staging.sh) now traps TERM/INT/HUP so the passfile is removed. Cleanup now runs in a one-off `docker compose run --rm --no-deps --pull never` backend container from `active.json`, so the HTTP backend (`tomari_runtime`) can no longer read the passfile. The backend ignores blank `TrustedForwarders:KnownProxies` entries. The [runbook](../../notes/tomari_security_rollout.md) now says both scripts need `TOMARI_RUNTIME_DB_CONNECTION`. The Testcase workflow uses `setup-dotnet@v6`.
 - **Verified** `test_staging` passed 49/49 on Windows with 2 skipped. `BackupTests` passed 6/6 on Linux (`python:3.12-slim`, dash), including the flock cleanup test. The new TERM case fails when the inner trap is removed. `TrustedForwardersTests` passed 4/4 with Docker, including the blank-proxy case.
 - **Remaining** Real `docker compose run` with `--pull never` and stdin on the staging VM's Compose version is unverified. This requires a push and re-review.
+
+### [2026-12-14 22:25 +07:00] Run the maintenance window and resume cron
+
+- **Changed** On the staging VM (operator-run, screenshots reviewed): cron paused, restore gate passed, fresh backup, SEC-09 ACL delta applied, controller and overlay installed, `TOMARI_RUNTIME_DB_CONNECTION` added to the 0600 `.env`, PostgreSQL and cloudflared recreated, `staging.py update` deployed `a2b17fc0`, cloudflared recreated twice more (once to drop the token logged by the failed 21:39 upgrade, once as a precaution after the public-path curl test), cron resumed 22:15:33. [Report](../../reports/AGRI-215/README.md#maintenance-window-2026-12-14-0700) and [runbook](../../notes/tomari_security_rollout.md) updated.
+- **Verified** Digests match [Staging CD 49306695314](https://github.com/KayPham05/AgriAI/actions/runs/49306695314), five services healthy, DB identity unchanged, tomato 200 and rice 422, SEC-09 grants and denials, SEC-07 JWT survives backend replacement, SignalR 101 directly, through Next.js, through Cloudflare with curl and in the browser after the cloudflared recreate. Next poll at 22:20:03 fetched `a2b17fc0` without redeploying.
+- **Remaining** The first browser upgrade at 21:39 failed in cloudflared and logged the query token (session logged out, log removed). Cause unproven. SEC-11, SEC-10 schedule, resource limits and log rotation not checked.
+
+### [2026-12-14 22:50 +07:00] Check SEC-11, log rotation and resource limits on staging
+
+- **Changed** On the VM (operator-run): appended five `TOMARI_*_MEMORY_LIMIT` and `*_CPU_LIMIT` pairs to `.env` (backup `.env.before-limits`) and recreated all five services. [Report](../../reports/AGRI-215/README.md#follow-up-checks-2026-12-14-22302250-0700) and [runbook](../../notes/tomari_security_rollout.md) updated, the runbook no longer suggests blanking `KnownProxies__1` on the VM.
+- **Verified** Log driver json-file 10m×3 on five containers. SEC-11 with two real client IPs through Cloudflare: separate `auth` quotas, spoofed `X-Forwarded-For` ignored, no internal proxy IP in the forwarded chain. `docker compose run --pull never` works on Compose v5.8.1. Load before and after limits: 21/21 inferences each, AI peak 959 MiB, no OOM, DB identity unchanged.
+- **Remaining** SEC-10 cleanup passfile and schedule deferred by the owner. Log rotation not observed (no file reached 10M). cloudflared still logs the query token if an upgrade fails.
+
+### [2026-12-14 23:00 +07:00] Close AGRI-215 on Jira
+
+- **Changed** Jira AGRI-215 description gained a per-SEC result section and the issue moved to Done at 22:53 on the owner's request. Report and task log status set to Done. Review findings on [PR #133](https://github.com/KayPham05/AgriAI/pull/133) addressed in `d9e69b4d`.
+- **Verified** Jira shows status Done with resolution Done.
+- **Remaining** SEC-10 passfile and schedule deferred to a separate approved session, noted in the Jira description. Archived SEC-12 log copies not reviewed. PR #133 needs review.
