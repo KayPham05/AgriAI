@@ -29,13 +29,13 @@ export function AgriculturalProfilesScreen({
   onBack,
 }: AgriculturalProfilesScreenProps) {
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+    <SafeAreaView testID="profiles-screen" edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.backBtn}>
+        <Pressable testID="profiles-back-button" accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.backBtn}>
           <Text style={styles.backText}>← Quay lại</Text>
         </Pressable>
         <Text accessibilityRole="header" style={styles.headerTitle}>Hồ sơ nông nghiệp</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Thêm hồ sơ" onPress={onCreate} style={styles.addBtn}>
+        <Pressable testID="profiles-add-button" accessibilityRole="button" accessibilityLabel="Thêm hồ sơ" onPress={onCreate} style={styles.addBtn}>
           <Text style={styles.addText}>+ Thêm</Text>
         </Pressable>
       </View>
@@ -80,7 +80,7 @@ export function AgriculturalProfilesScreen({
                   );
                 })}
               </View>
-              <ActionButton label="Tạo hồ sơ mới" onPress={onCreate} />
+              <ActionButton testID="profiles-create-button" label="Tạo hồ sơ mới" onPress={onCreate} />
             </>
           )}
         </View>

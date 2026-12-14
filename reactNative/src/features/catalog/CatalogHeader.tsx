@@ -3,7 +3,7 @@ import { theme } from '@/theme/tokens';
 
 export function CatalogHeader({ title, backLabel, onBack }: { title: string; backLabel: string; onBack: () => void }) {
   return <View style={styles.header}>
-    <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack}
+    <Pressable testID="catalog-back-button" accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack}
       style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
       <Image accessible={false} source={require('../../../assets/login/back.png')} style={styles.icon} />
     </Pressable>

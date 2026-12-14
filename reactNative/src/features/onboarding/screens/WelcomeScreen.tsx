@@ -79,7 +79,7 @@ export function WelcomeScreen({ onNavigate, availableIntents }: WelcomeScreenPro
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView testID="welcome-screen" style={styles.screen}>
       <StatusBar style="dark" />
       <View style={[styles.width, styles.header]}>
         <View accessible accessibilityLabel="AgriAI" style={styles.brand}>
@@ -93,6 +93,7 @@ export function WelcomeScreen({ onNavigate, availableIntents }: WelcomeScreenPro
         </View>
         <View style={styles.headerActions}>
           <Pressable
+            testID="welcome-login-button"
             accessibilityRole="button"
             accessibilityLabel="Đăng nhập"
             disabled={!login}
@@ -103,6 +104,7 @@ export function WelcomeScreen({ onNavigate, availableIntents }: WelcomeScreenPro
             <Text style={[styles.loginLabel, !login && styles.disabledLabel]}>Đăng nhập</Text>
           </Pressable>
           <Pressable
+            testID="welcome-settings-button"
             accessibilityRole="button"
             accessibilityLabel="Cài đặt"
             disabled={!settings}
@@ -138,6 +140,7 @@ export function WelcomeScreen({ onNavigate, availableIntents }: WelcomeScreenPro
 
           <Animated.View style={[styles.actions, actionsMotionStyle]}>
             <Pressable
+              testID="welcome-diagnose-button"
               accessibilityRole="button"
               accessibilityLabel="Dùng thử quét AI"
               accessibilityHint="Mở màn hình quét lá bằng AI."
@@ -155,6 +158,7 @@ export function WelcomeScreen({ onNavigate, availableIntents }: WelcomeScreenPro
             </Pressable>
 
             <Pressable
+              testID="welcome-catalog-button"
               accessibilityRole="button"
               accessibilityLabel="Tra cứu"
               accessibilityState={{ disabled: !catalog }}

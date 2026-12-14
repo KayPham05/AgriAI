@@ -27,9 +27,9 @@ const icons = {
   medicines: require('../../../assets/shell/pill.png'), documents: require('../../../assets/shell/file-text.png'),
 };
 
-function CatalogItemRow({ item, category }: { item: CatalogItem; category: CatalogCategory }) {
+function CatalogItemRow({ item, category, index }: { item: CatalogItem; category: CatalogCategory; index: number }) {
   const reference = category === 'plants' ? plantReferencePhoto(item.photoName ?? '', item.title) : localDiseasePhoto(item.id);
-  return <Pressable accessibilityRole="button" accessibilityLabel={[item.title, item.subtitle].filter(Boolean).join('. ')}
+  return <Pressable testID={`catalog-item-${index}`} accessibilityRole="button" accessibilityLabel={[item.title, item.subtitle].filter(Boolean).join('. ')}
     onPress={() => router.push({ pathname: `/catalog/${category}/[id]`, params: { id: item.id } })}
     style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
     <View style={styles.thumbnail}>
@@ -56,11 +56,11 @@ export function CatalogList({ category }: { category: CatalogCategory }) {
   const visible = hasNumberedPages ? list.items.slice(offset, offset + photoListPageSize) : list.items;
   const selection = { plant: list.plantId, disease: list.diseaseId, group: list.plantGroup, condition: list.conditionType };
   const hasQuery = Boolean(list.appliedSearch.trim() || Object.values(selection).some(Boolean));
-  return <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
+  return <SafeAreaView testID="catalog-list-screen" style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
     <CatalogHeader title={titles[category]} backLabel="Về Tra cứu" onBack={() => router.replace('/(tabs)/catalog')} />
     <FlatList ref={listRef} data={visible} keyExtractor={(item) => item.id} contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-      renderItem={({ item }) => <CatalogItemRow item={item} category={category} />}
+      renderItem={({ item, index }) => <CatalogItemRow item={item} category={category} index={index} />}
       ItemSeparatorComponent={() => <View style={styles.separator} />}
       ListHeaderComponent={<View style={styles.controls}>
         <TextField label={searchLabels[category]} placeholder="Nhập tên, số hoặc đặc điểm…" value={list.search} onChangeText={list.changeSearch} autoCapitalize="none" autoCorrect={false} returnKeyType="search" />

@@ -100,9 +100,10 @@ export function PredictionDetailScreen({
   }
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+    <SafeAreaView testID="prediction-detail-screen" edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
         <Pressable
+          testID="prediction-detail-back-button"
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
           hitSlop={8}
@@ -114,6 +115,7 @@ export function PredictionDetailScreen({
         <Text accessibilityRole="header" style={styles.headerTitle}>Kết quả chẩn đoán</Text>
         {detail && onDelete && (
           <Pressable
+            testID="prediction-detail-delete-button"
             accessibilityRole="button"
             accessibilityLabel="Xóa"
             onPress={() => setDeleteVisible(true)}

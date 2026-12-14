@@ -53,11 +53,12 @@ function FilterSheetContent({
   return (
     <View style={styles.backdrop}>
       <Pressable accessibilityRole="button" accessibilityLabel={cancelLabel} onPress={onCancel} style={styles.scrim} />
-      <SafeAreaView edges={['bottom']} style={styles.sheet}>
+      <SafeAreaView testID="filter-sheet" edges={['bottom']} style={styles.sheet}>
         {selectionMode === 'multiple' && <View accessible={false} style={styles.handle} />}
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.title}>{title}</Text>
           <Pressable
+            testID="filter-sheet-close-button"
             accessibilityRole="button"
             accessibilityLabel={cancelLabel}
             onPress={onCancel}
@@ -92,10 +93,10 @@ function FilterSheetContent({
         </ScrollView>
         <View style={styles.footer}>
           <View style={styles.footerItem}>
-            <ActionButton label={resetLabel} variant="ghost" onPress={handleReset} />
+            <ActionButton testID="filter-sheet-reset-button" label={resetLabel} variant="ghost" onPress={handleReset} />
           </View>
           <View style={styles.footerItem}>
-            <ActionButton label={applyLabel} variant="primary" onPress={() => onApply(draft)} />
+            <ActionButton testID="filter-sheet-apply-button" label={applyLabel} variant="primary" onPress={() => onApply(draft)} />
           </View>
         </View>
       </SafeAreaView>

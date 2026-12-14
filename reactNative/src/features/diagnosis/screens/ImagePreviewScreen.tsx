@@ -61,9 +61,9 @@ export function ImagePreviewScreen({
   }, [image, validFormat]);
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+    <SafeAreaView testID="image-preview-screen" edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.backBtn}>
+        <Pressable testID="image-preview-back-button" accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.backBtn}>
           <Text style={styles.backText}>← Quay lại</Text>
         </Pressable>
         <Text style={styles.badge}>Một ảnh</Text>
@@ -94,6 +94,7 @@ export function ImagePreviewScreen({
                   )}
                   {quality === 'acceptable' && (
                     <Pressable
+                      testID="image-preview-confirm-checkbox"
                       accessibilityRole="checkbox"
                       accessibilityLabel={framingConfirmation}
                       accessibilityState={{ checked: confirmed }}
@@ -119,6 +120,7 @@ export function ImagePreviewScreen({
 
               {isAuthenticated && (
                 <Pressable
+                  testID="image-preview-profile-button"
                   accessibilityRole="button"
                   accessibilityLabel="Hồ sơ nông nghiệp"
                   onPress={() => setPickerVisible(true)}
@@ -145,6 +147,7 @@ export function ImagePreviewScreen({
 
       <View style={styles.footer}>
         <ActionButton
+          testID="image-preview-analyze-button"
           label="Phân tích ảnh"
           disabled={!canAnalyze}
           onPress={canAnalyze && image ? () => onAnalyze({ image, profileId: isAuthenticated ? selectedProfileId : null }) : undefined}

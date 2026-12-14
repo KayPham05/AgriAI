@@ -269,7 +269,7 @@ function ScanWorkPanel({ step, motionEnabled, onConfirm, onRetake, onPhotoPositi
           )}
         </View>
       </View>
-      {step.kind === 'review' && <TomatoPillButton label="Xác nhận và phân tích" onPress={onConfirm} />}
+      {step.kind === 'review' && <TomatoPillButton testID="diagnosis-confirm-analyze-button" label="Xác nhận và phân tích" onPress={onConfirm} />}
       {step.kind === 'error' && (
         <StatePanel kind="error" title={step.title} message={step.message}
           actionLabel={step.retryable ? 'Thử lại' : 'Chụp lại'}

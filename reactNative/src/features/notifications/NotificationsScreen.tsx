@@ -256,11 +256,12 @@ export function NotificationsScreen({
   ).length;
 
   return (
-    <SafeAreaView edges={['top', 'bottom']}>
+    <SafeAreaView testID="notifications-screen" edges={['top', 'bottom']}>
       <Box className="px-5 pt-2 pb-2 border-b border-border bg-background">
         {selectionMode ? (
           <HStack className="items-center justify-between min-h-12">
             <Pressable
+              testID="notifications-cancel-select-button"
               accessibilityRole="button"
               accessibilityLabel="Hủy chọn"
               onPress={handleExitSelection}
@@ -289,6 +290,7 @@ export function NotificationsScreen({
             <HStack space="sm" className="items-center flex-1">
               {onBack && (
                 <Pressable
+                  testID="notifications-back-button"
                   accessibilityRole="button"
                   accessibilityLabel="Quay lại"
                   onPress={onBack}
@@ -310,6 +312,7 @@ export function NotificationsScreen({
             </HStack>
             {page && page.items.length > 0 && (
               <Pressable
+                testID="notifications-select-button"
                 accessibilityRole="button"
                 accessibilityLabel="Chọn"
                 disabled={busy}
@@ -377,6 +380,7 @@ export function NotificationsScreen({
               <>
                 {!selectionMode && (
                   <ActionButton
+                    testID="notifications-mark-all-read-button"
                     label="Đánh dấu tất cả đã đọc"
                     variant="secondary"
                     onPress={() => onUpdateAll(false)}

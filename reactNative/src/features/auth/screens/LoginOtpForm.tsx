@@ -75,11 +75,12 @@ export function LoginOtpForm({ initialChallengeId, actions, requestRef, onVerifi
   }
 
   return (
-    <View style={styles.form}>
+    <View testID="otp-form" style={styles.form}>
       <Text style={styles.description}>Nhập mã 8 số đã gửi đến email của bạn để đăng nhập.</Text>
       <View style={styles.field}>
         <Text style={styles.label}>Mã xác minh 8 số</Text>
         <TextInput
+          testID="otp-code-input"
           accessibilityLabel="Mã xác minh 8 số"
           accessibilityHint={invalid ? invalidCode : help}
           autoComplete="one-time-code"
@@ -109,11 +110,13 @@ export function LoginOtpForm({ initialChallengeId, actions, requestRef, onVerifi
       )}
       {sent && <Text accessibilityLiveRegion="polite" style={styles.sent}>Đã gửi mã mới đến email của bạn.</Text>}
       <ActionButton
+        testID="otp-verify-button"
         label="Xác minh mã"
         busy={pending === 'verify'}
         onPress={!pending && !restartRequired && code.length === loginOtpLength ? () => void run('verify') : undefined}
       />
       <ActionButton
+        testID="otp-resend-button"
         label="Gửi lại mã"
         variant="secondary"
         busy={pending === 'resend'}

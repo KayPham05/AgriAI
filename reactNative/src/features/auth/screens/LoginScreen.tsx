@@ -229,12 +229,12 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
   if (completion?.kind === 'authenticated') title = registering ? 'Đã tạo tài khoản' : 'Đã đăng nhập';
 
   return (
-    <SafeAreaView style={styles.screen} {...swipeBack}>
+    <SafeAreaView testID="login-screen" style={styles.screen} {...swipeBack}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
           <View style={styles.form}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={back} style={styles.backButton}>
+            <Pressable testID="login-back-button" accessibilityRole="button" accessibilityLabel="Quay lại" onPress={back} style={styles.backButton}>
               <Image source={require('../../../../assets/login/back.png')} accessible={false} style={styles.icon} />
             </Pressable>
             <Animated.View style={[styles.panel, panelStyle]}>
@@ -268,6 +268,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                       {modes.map(({ id, label }) => (
                         <Pressable
                           key={id}
+                          testID={`login-tab-${id}`}
                           accessibilityRole="tab"
                           accessibilityLabel={label}
                           accessibilityState={{ selected: mode === id, disabled: pending }}
@@ -286,6 +287,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                         <Text style={styles.label}>Họ và tên</Text>
                         <View style={[styles.outline, focus === 'fullName' && styles.focused, fields.fullName && styles.invalid]}>
                           <TextInput
+                            testID="login-fullname-input"
                             accessibilityLabel="Họ và tên"
                             accessibilityHint={fields.fullName ? nameMessages[fields.fullName] : undefined}
                             autoComplete="name"
@@ -309,6 +311,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                       <View style={[styles.outline, focus === 'email' && styles.focused, fields.email && styles.invalid]}>
                         <TextInput
                           ref={emailInput}
+                          testID="login-email-input"
                           accessibilityLabel="Email"
                           accessibilityHint={fields.email ? emailMessages[fields.email] : undefined}
                           autoCapitalize="none"
@@ -335,6 +338,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                       <View style={[styles.outline, focus === 'password' && styles.focused, fields.password && styles.invalid]}>
                         <TextInput
                           ref={passwordInput}
+                          testID="login-password-input"
                           accessibilityLabel="Mật khẩu"
                           accessibilityHint={fields.password ? passwordMessages[fields.password] : undefined}
                           autoCapitalize="none"
@@ -354,6 +358,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                           style={styles.input}
                         />
                         <Pressable
+                          testID="login-password-toggle"
                           accessibilityRole="button"
                           accessibilityLabel={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                           accessibilityState={{ disabled: pending }}
@@ -373,6 +378,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                           <View style={[styles.outline, focus === 'confirmPassword' && styles.focused, Boolean(registrationErrors.confirmPassword) && styles.invalid]}>
                             <TextInput
                               ref={confirmPasswordInput}
+                              testID="login-confirm-password-input"
                               accessibilityLabel="Nhập lại mật khẩu"
                               accessibilityHint={registrationErrors.confirmPassword}
                               autoCapitalize="none"
@@ -420,6 +426,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                       <View style={styles.loginOptions}>
                         {rememberLogin && (
                           <Pressable
+                            testID="login-remember-checkbox"
                             accessibilityRole="checkbox"
                             accessibilityLabel="Lưu đăng nhập"
                             accessibilityHint="Giữ phiên đăng nhập cho lần mở ứng dụng tiếp theo."
@@ -436,6 +443,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                         )}
                         {onRequestPasswordReset && (
                           <Pressable
+                            testID="login-forgot-password-button"
                             accessibilityRole="button"
                             accessibilityLabel="Quên mật khẩu"
                             disabled={pending}
@@ -453,10 +461,11 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                         <Text style={styles.label}>Mã xác nhận</Text>
                         <View style={styles.captchaRow}>
                           <View style={styles.captchaChallenge}>
-                            <Text accessibilityLabel={`Mã CAPTCHA: ${captchaCode}`} style={styles.captchaCode}>
+                            <Text testID="login-captcha-code" accessibilityLabel={`Mã CAPTCHA: ${captchaCode}`} style={styles.captchaCode}>
                               {captchaCode}
                             </Text>
                             <Pressable
+                              testID="login-captcha-refresh-button"
                               accessibilityRole="button"
                               accessibilityLabel="Tạo mã CAPTCHA mới"
                               accessibilityState={{ disabled: pending }}
@@ -469,6 +478,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                           </View>
                           <TextInput
                             ref={captchaInput}
+                            testID="login-captcha-input"
                             accessibilityLabel="Mã xác nhận"
                             accessibilityHint={captchaError ? 'Mã CAPTCHA chưa chính xác.' : 'Nhập mã 5 ký tự đang hiển thị.'}
                             autoCapitalize="characters"
@@ -494,7 +504,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                       </View>
                     )}
                     {error && (
-                      <View accessibilityLiveRegion="polite" style={styles.notice}>
+                      <View testID="login-error-notice" accessibilityLiveRegion="polite" style={styles.notice}>
                         <Image source={require('../../../../assets/login/error.png')} accessible={false} style={styles.icon} />
                         <Text style={styles.noticeText}>{registering && error === 'service'
                           ? 'Chưa thể tạo tài khoản. Vui lòng thử lại sau.'
@@ -502,7 +512,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                             ? ` Thử lại sau ${Math.ceil(retryAfterSeconds / 60)} phút.` : ''}</Text>
                       </View>
                     )}
-                    <TomatoPillButton label={registering ? 'Tạo tài khoản' : 'Đăng nhập'} onPress={() => void submit()} busy={pending} />
+                    <TomatoPillButton testID="login-submit-button" label={registering ? 'Tạo tài khoản' : 'Đăng nhập'} onPress={() => void submit()} busy={pending} />
                   </Animated.View>
                 </>
               )}

@@ -39,15 +39,15 @@ function failureMessage(result:SettingsFailure):string {
   return 'Phiên không còn khả dụng. Vui lòng đăng nhập lại.';
 }
 
-function Field({label,value,onChange,secure=false,code=false,disabled=false,helper}: {
-  label:string;value:string;onChange:(value:string)=>void;secure?:boolean;code?:boolean;disabled?:boolean;helper?:string;
+function Field({testID,label,value,onChange,secure=false,code=false,disabled=false,helper}: {
+  testID?:string;label:string;value:string;onChange:(value:string)=>void;secure?:boolean;code?:boolean;disabled?:boolean;helper?:string;
 }) {
   const [visible,setVisible]=useState(false);
   const [focused,setFocused]=useState(false);
   return <View style={styles.field}>
     <Text style={styles.label}>{label}</Text>
     <View style={[styles.inputRow,focused&&styles.focused]}>
-      <TextInput accessibilityLabel={label} accessibilityHint={helper} value={value} editable={!disabled}
+      <TextInput testID={testID} accessibilityLabel={label} accessibilityHint={helper} value={value} editable={!disabled}
         onChangeText={onChange} secureTextEntry={secure&&!visible} autoCapitalize="none" autoCorrect={false}
         autoComplete={code?'one-time-code':secure?(label==='Mật khẩu hiện tại'?'current-password':'new-password'):'name'}
         textContentType={code?'oneTimeCode':secure?'password':'name'} keyboardType={code?'number-pad':'default'}
@@ -63,9 +63,9 @@ function Field({label,value,onChange,secure=false,code=false,disabled=false,help
 
 function Page({section,onBack,children,footer}: {section:AccountSection;onBack:()=>void;children:ReactNode;footer?:ReactNode}) {
   const swipeBack = useNavigationSwipe('back', onBack);
-  return <SafeAreaView style={styles.page} {...swipeBack}>
+  return <SafeAreaView testID="account-settings-screen" style={styles.page} {...swipeBack}>
     <View style={styles.header}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.back}>
+      <Pressable testID="account-settings-back-button" accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.back}>
         <Image accessible={false} source={require('../../../../assets/login/back.png')} style={styles.icon}/>
       </Pressable>
       <Text accessibilityRole="header" style={styles.title}>{titles[section]}</Text>
@@ -211,7 +211,7 @@ export function AccountSettingsScreen({section,userId,dependencies,selectAvatar,
 
   const initialLoading=pending.includes('load')||pending.includes('status');
   const canEdit=section==='edit'&&Boolean(profile);
-  return <Page section={section} onBack={onBack} footer={canEdit?<ActionButton label="Lưu tên" onPress={saveName} busy={pending.includes('name')}/>:undefined}>
+  return <Page section={section} onBack={onBack} footer={canEdit?<ActionButton testID="account-save-name-button" label="Lưu tên" onPress={saveName} busy={pending.includes('name')}/>:undefined}>
     {initialLoading&&<ActivityIndicator accessibilityLabel="Đang tải" color={theme.colors.primary}/>}
     {error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {notice&&<Text accessibilityLiveRegion="polite" style={styles.body}>{notice}</Text>}
@@ -228,7 +228,7 @@ export function AccountSettingsScreen({section,userId,dependencies,selectAvatar,
       {pending.includes('avatar')&&<View accessibilityRole="progressbar" accessibilityLabel="Đang tải ảnh đại diện"><ActivityIndicator color={theme.colors.primary}/><Text style={styles.caption}>Đang xử lý ảnh đại diện…</Text></View>}
       {avatarNotice&&<Text accessibilityLiveRegion="polite" style={styles.body}>{avatarNotice}</Text>}
       {avatarError&&<Text accessibilityRole="alert" style={styles.error}>{avatarError}</Text>}
-      <Field label="Họ và tên" value={name} onChange={setName} disabled={pending.includes('name')} helper="Từ 1 đến 60 ký tự."/>
+      <Field testID="account-name-input" label="Họ và tên" value={name} onChange={setName} disabled={pending.includes('name')} helper="Từ 1 đến 60 ký tự."/>
       <View style={styles.field}><Text style={styles.label}>Email</Text><View style={styles.readonly}><Text selectable style={styles.body}>{profile.email}</Text></View><Text style={styles.caption}>Địa chỉ email chỉ đọc.</Text></View>
     </>}
     {(section==='security'||section==='two-factor')&&enabled!==null&&<>
