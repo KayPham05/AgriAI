@@ -1,6 +1,6 @@
 # AGRI-214 · Tự động hóa migration staging
 
-**Owner:** Chưa xác nhận | **Branch:** `AGRI-214-staging-auto-migration` | **Pull request:** Chưa mở
+**Owner:** Chưa xác nhận | **Branch:** `AGRI-214-staging-auto-migration` | **Pull request:** [#130](https://github.com/KayPham05/AgriAI/pull/130)
 **Status:** Ready for PR · Hoàn tất 5/5 mục Đợt 1 trên local/cô lập (giữ SEC-09A bước 2, mục 8 và HTTP 503) | **Report:** [AGRI-214](../../reports/AGRI-214/README.md)
 **Next / Blocker:** Đã hoàn thành 5/5 mục Đợt 1 trên local/cô lập. Chờ rà soát trước khi commit/mở PR hoặc thao tác staging được duyệt; Đợt 2 hoãn.
 
@@ -113,3 +113,9 @@
 - **Changed:** Cập nhật bằng chứng phục hồi `age` từ R2 vào [mục 4 kế hoạch](../../plans/AGRI-214-staging-auto-migration-plan.md#4-phục-hồi-bản-mã-từ-r2) và [báo cáo](../../reports/AGRI-214/README.md).
 - **Verified:** Lượt `agri214-r2-restore-b234d37b79` giải mã `.dump.age` (`c2e32ad0...249eeff`) bằng `age` (exit `0`), `pg_restore --list` (exit `0`, `128` TOC), `pg_restore --single-transaction` (exit `0`) vào PostgreSQL `16.15` (`template0`, worker tắt): `20/20` ID EF, `19/19` bảng, `8` hàm, `0` lỗi constraint, `PUBLIC` `f|f`, `3/3` ca `42501`; đã xóa file `.dump` giải mã và container. Unrun: đối chiếu biên nhận VM, chạy CI trên GitHub Actions, áp dụng staging.
 - **Remaining:** Hoàn thành 5/5 mục Đợt 1 trên local/cô lập; chờ quyết định commit/PR và cửa sổ staging được duyệt.
+
+### [2026-12-14 12:46 +07:00] Xử lý review PR #130
+
+- **Changed:** Khắc phục đủ 3 điểm `Request Changes`, các mục nhỏ và ẩn đường dẫn cá nhân theo review trên [PR #130](https://github.com/KayPham05/AgriAI/pull/130); cập nhật [báo cáo](../../reports/AGRI-214/README.md) và [kế hoạch](../../plans/AGRI-214-staging-auto-migration-plan.md).
+- **Verified:** `.github/scripts` `98` tests OK (`1` skip POSIX); `UnitTests` `299/299`, `ApiTests` `351/351`, `IntegrationTests` `108/108` (`Category!=RealCheckpoint&Category!=RealR2`).
+- **Remaining:** Push lên PR #130, phản hồi review và xác nhận toàn bộ check CI xanh.

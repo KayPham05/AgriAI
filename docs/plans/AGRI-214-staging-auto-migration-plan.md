@@ -66,10 +66,10 @@ Kết quả đọc lại 5/5 bản mã và restore dump local 20/20 bảng ở m
 > **Điểm dừng xác nhận:** Trước khi thực thi trên bản backup thật, cần người vận hành xác nhận: (1) tên object/biên nhận được phép đọc trên R2, (2) máy/nơi giữ khóa giải mã `age`, và (3) DB PostgreSQL 16 đích riêng. Không gửi khóa vào chat.
 
 **Kết quả diễn tập phục hồi từ R2 (14/12/2026 12:17 +07:00).** Lượt `agri214-r2-restore-b234d37b79` trên Docker PostgreSQL **16.15** cô lập (`--network none`, `tmpfs`, không mở cổng host, app và worker tắt):
-- **Bản mã & giải mã:** Object `pre-deploy/1b4e31d6560166af94850b3818d8011c8bded1f4-20261213T182606Z-hWT8ShHE.dump.age` (`111.499` byte), SHA-256 bản mã `c2e32ad00c8c33329c3d0d092a46899126657d6891096eb9d6adf6a2e249eeff` (cần đối chiếu chéo với biên nhận gốc trong `history.jsonl` trên VM nếu muốn xác nhận từ phía VM). Giải mã bằng `age -d` tại `C:\Users\Admin\.tomari-backup\staging` trả exit code `0` (`109.824` byte, header `PGDMP`).
+- **Bản mã & giải mã:** Object `pre-deploy/1b4e31d6560166af94850b3818d8011c8bded1f4-20261213T182606Z-hWT8ShHE.dump.age` (`111.499` byte), SHA-256 bản mã `c2e32ad00c8c33329c3d0d092a46899126657d6891096eb9d6adf6a2e249eeff` (cần đối chiếu chéo với biên nhận gốc trong `history.jsonl` trên VM nếu muốn xác nhận từ phía VM). Giải mã bằng `age -d` tại `<local-backup-key-dir>/staging` trả exit code `0` (`109.824` byte, header `PGDMP`).
 - **Kiểm tra & phục hồi:** `pg_restore --list` trả exit code `0` (`128` mục TOC). Dựng DB trống từ `template0` và 4 role SEC-09A (`REVOKE ALL` từ `PUBLIC`), chạy `pg_restore --single-transaction` trả exit code `0`.
 - **Đối chiếu sau phục hồi:** Khớp **20/20 ID EF** (chốt `20261213073000_CatalogReferenceImages`), **19/19 bảng `public`** (`agrivision_user|19`), **0 sequence**, **8/8 hàm**, **12 cột** bảng `medicines`, **0 constraint** chưa xác thực (`NOT convalidated = 0`). Tổng số dòng hợp lệ theo thời điểm backup (`plants: 1`, `diseases: 10`, `plant_diseases: 10`, `medicines: 23`, `medicine_uses: 23`, `knowledge_documents: 10`, `knowledge_document_plant_diseases: 10`, `predictions: 8`, `prediction_details: 24`, `prediction_images: 8`, `users: 2`, `user_sessions: 14`, `user_action_tokens: 8`, `agricultural_profiles: 2`, `user_identities: 1`; các bảng còn lại `0`), không in dữ liệu người dùng. `PUBLIC` không có `TEMP`/`CREATE` (`f|f`), `3/3` ca kiểm tra quyền từ chối (`tomari_runtime`, `tomari_backup`) trả `42501`.
-- **Dọn dẹp:** Đã xóa file `.dump` giải mã tạm khỏi `C:\Users\Admin\.tomari-backup\staging` và xóa container `agri214-r2-restore-b234d37b79`.
+- **Dọn dẹp:** Đã xóa file `.dump` giải mã tạm khỏi `<local-backup-key-dir>/staging` và xóa container `agri214-r2-restore-b234d37b79`.
 
 ## 5. Runbook migration thủ công trên staging
 
@@ -94,6 +94,7 @@ TARGET_SHA="<40-hex-main-sha>"
 ~/scripts/backup-postgres.sh pre-migration "$TARGET_SHA"
 
 # 3) Dự báo trước DDL/DML bằng phiên quản trị hoặc owner riêng (không mật khẩu trên CLI)
+#    Nếu tự sinh từ dotnet-ef để chạy với psql --single-transaction, luôn thêm --no-transactions.
 #    Áp dụng đúng file SQL đã rà trong 1 transaction, dừng ngay khi có lỗi:
 docker compose -p agrivision -f docker-compose.yml -f docker-compose.prod.yml exec postgres \
   psql -X -h 127.0.0.1 -U <admin_or_owner_role> -d agrivision_db -v ON_ERROR_STOP=1 --single-transaction -f /path/to/reviewed_migration.sql
@@ -101,7 +102,7 @@ docker compose -p agrivision -f docker-compose.yml -f docker-compose.prod.yml ex
 # 4) Đối chiếu EF, schema, dữ liệu và đồng bộ checkout + cập nhật thủ công giữ guard AGRI-213
 docker compose -p agrivision -f docker-compose.yml -f docker-compose.prod.yml exec -T postgres \
   psql -X -w -h 127.0.0.1 -U tomari_runtime -d agrivision_db -qAt -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"'
-git checkout --ff-only "$TARGET_SHA"   # giữ nguyên cấu hình riêng trên VM
+git merge --ff-only "$TARGET_SHA"   # giữ nguyên cấu hình riêng trên VM
 python3 ~/.local/bin/staging.py update --no-rollback   # chỉ dùng --no-rollback sau khi đã rà tính tương thích ngược; guard AGRI-213 vẫn kiểm tra đích
 ```
 

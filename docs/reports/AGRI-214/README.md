@@ -1,6 +1,6 @@
 # AGRI-214 · Staging Database Migration Automation
 
-**Owner:** Chưa xác nhận | **Branch:** `AGRI-214-staging-auto-migration` | **Pull request:** Chưa mở
+**Owner:** Chưa xác nhận | **Branch:** `AGRI-214-staging-auto-migration` | **Pull request:** [#130](https://github.com/KayPham05/AgriAI/pull/130)
 **Status:** Ready for PR · Hoàn tất 5/5 mục Đợt 1 trên local/cô lập (giữ SEC-09A bước 2, mục 8 và HTTP 503) | **Report:** [AGRI-214](README.md) | [Task log](../../task-logs/AGRI-214/AGRI-214-staging-auto-migration.md)
 **Next / Blocker:** Đã hoàn thành 5/5 mục Đợt 1 trên local/cô lập. Chờ rà soát trước khi commit/mở PR hoặc thao tác staging được duyệt; Đợt 2 hoãn.
 
@@ -113,3 +113,9 @@
 - **Changed:** Ghi nhận kết quả diễn tập mục 3 và cập nhật checklist tại [mục 4 kế hoạch](../../plans/AGRI-214-staging-auto-migration-plan.md#4-phục-hồi-bản-mã-từ-r2). Không thay đổi source code.
 - **Verified:** Lượt `agri214-r2-restore-b234d37b79` trên object `pre-deploy/1b4e31d6560166af94850b3818d8011c8bded1f4-20261213T182606Z-hWT8ShHE.dump.age` (`111.499` B, SHA-256 `c2e32ad00c8c33329c3d0d092a46899126657d6891096eb9d6adf6a2e249eeff`) giải mã `age` exit `0` (`109.824` B, `PGDMP`), `pg_restore --list` exit `0` (`128` TOC), `pg_restore --single-transaction` exit `0` vào DB `template0` PostgreSQL `16.15` (worker tắt): khớp `20/20` EF ID, `19/19` bảng, `8` hàm, `0` constraint lỗi, `PUBLIC` `f|f`, `3/3` ca `42501`; đã dọn file `.dump` tạm và container. Unrun: đối chiếu trực tiếp `history.jsonl` trên VM, chạy CI trên GitHub Actions, áp dụng staging.
 - **Remaining:** Đã đủ 5/5 mục Đợt 1 trên local/cô lập; chờ rà soát để commit/PR hoặc triển khai staging có duyệt.
+
+### [2026-12-14 12:46 +07:00] Xử lý review PR #130 (Request Changes)
+
+- **Changed:** Sửa fail-open trên `migration-check`, thu hẹp allowlist `AUTO` và nâng trùng tên thuốc thành `BLOCK` trong [check_migrations.py](../../../.github/scripts/check_migrations.py); thêm `--no-transactions` trong [migration-check.yml](../../../.github/workflows/migration-check.yml); giữ `upload_pending` và `lease_lost` ở [ImageDeletionWorker.cs](../../../backend/src/AgriVision.Infrastructure/Persistence/ImageDeletionWorker.cs) không bị block vĩnh viễn, thêm `DbUpdateException` 503 ở [GlobalExceptionMiddleware.cs](../../../backend/src/AgriVision.API/Middleware/GlobalExceptionMiddleware.cs), đồng bộ [ImageDeletionTarget.cs](../../../backend/src/AgriVision.Infrastructure/Persistence/ImageDeletionTarget.cs), sửa runbook và ẩn đường dẫn cá nhân.
+- **Verified:** `.github/scripts` đạt `98` tests OK (`1` skip POSIX); build `0` lỗi/cảnh báo; `UnitTests` `299/299` (`8 s`), `ApiTests` `351/351` (`2 m 10 s`), `IntegrationTests` `108/108` (`2 m 44 s`) với `Category!=RealCheckpoint&Category!=RealR2`.
+- **Remaining:** Push bản sửa lên PR #130 và xác nhận CI xanh.
