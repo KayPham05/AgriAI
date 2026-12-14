@@ -14,12 +14,15 @@ namespace AgriVision.API.Controllers;
 public class CatalogImagesController : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> Read(string kind, Guid id, [FromServices] ICatalogImageService images, CancellationToken ct)
+    public async Task<IActionResult> Read(string kind, Guid id, [FromQuery] string? v, [FromServices] ICatalogImageService images, CancellationToken ct)
     {
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         var image = await images.ReadAsync(kind, id, User.IsInRole(UserRole.Admin), ct);
-        return image == null ? NotFound() : File(image.Content, image.ContentType);
+        if (image == null) return NotFound();
+        if (image.IsPublic && string.Equals(v, image.Version, StringComparison.Ordinal))
+            Response.Headers.CacheControl = "public, max-age=3600";
+        return File(image.Content, image.ContentType);
     }
 
     [HttpPut]

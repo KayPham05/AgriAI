@@ -343,9 +343,21 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         using var image = await guest.GetAsync(firstUrl);
         image.StatusCode.Should().Be(HttpStatusCode.OK);
         (await image.Content.ReadAsByteArrayAsync()).Should().Equal(Png);
-        image.Headers.CacheControl!.NoStore.Should().BeTrue();
+        image.Headers.CacheControl!.Public.Should().BeTrue();
+        image.Headers.CacheControl.MaxAge.Should().Be(TimeSpan.FromHours(1));
+        image.Headers.CacheControl.NoStore.Should().BeFalse();
         image.Headers.GetValues("X-Content-Type-Options").Should().ContainSingle().Which.Should().Be("nosniff");
         image.Content.Headers.ContentType!.MediaType.Should().Be("image/png");
+
+        using var unversioned = await guest.GetAsync(path);
+        unversioned.StatusCode.Should().Be(HttpStatusCode.OK);
+        unversioned.Headers.CacheControl!.Private.Should().BeTrue();
+        unversioned.Headers.CacheControl.NoStore.Should().BeTrue();
+
+        using var staleVersion = await guest.GetAsync($"{path}?v=stale-version.png");
+        staleVersion.StatusCode.Should().Be(HttpStatusCode.OK);
+        staleVersion.Headers.CacheControl!.Private.Should().BeTrue();
+        staleVersion.Headers.CacheControl.NoStore.Should().BeTrue();
 
         storage.Missing = true;
         (await guest.GetAsync(firstUrl)).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -362,11 +374,15 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         using var replacementBody = FileBody(Png);
         using var replaced = await admin.PutAsync(path, replacementBody);
         replaced.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ApiTestClient.Json(replaced)).GetProperty("imageUrl").GetString().Should().NotBe(firstUrl);
+        var replacedUrl = (await ApiTestClient.Json(replaced)).GetProperty("imageUrl").GetString()!;
+        replacedUrl.Should().NotBe(firstUrl);
         storage.Objects.Should().ContainSingle();
         (await admin.DeleteAsync($"/api/{kind}/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await guest.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await admin.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var adminHiddenPreview = await admin.GetAsync(replacedUrl);
+        adminHiddenPreview.StatusCode.Should().Be(HttpStatusCode.OK);
+        adminHiddenPreview.Headers.CacheControl!.Private.Should().BeTrue();
+        adminHiddenPreview.Headers.CacheControl.NoStore.Should().BeTrue();
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

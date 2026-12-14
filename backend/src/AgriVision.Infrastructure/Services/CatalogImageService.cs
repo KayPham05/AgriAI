@@ -77,23 +77,28 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
         }
     }
 
-    public async Task<ImageDownloadResult?> ReadAsync(string kind, Guid id, bool isAdmin, CancellationToken ct)
+    public async Task<CatalogImageContent?> ReadAsync(string kind, Guid id, bool isAdmin, CancellationToken ct)
     {
         ValidateKind(kind);
         var metadata = await MetadataAsync(kind, id, false, ct);
         if (metadata == null || (!metadata.IsVisible && !isAdmin)) return null;
+        string? storageKey;
         if (metadata.Key is not { } key)
         {
-            var reference = MedicineReferenceObjects.Find(metadata.ReferenceProduct);
-            return reference == null ? null : await Storage.ReadImageAsync(reference, ct);
+            storageKey = MedicineReferenceObjects.Find(metadata.ReferenceProduct);
         }
-        if (TomatoReferenceObjects.IsReference(key))
+        else if (TomatoReferenceObjects.IsReference(key))
         {
-            var reference = TomatoReferenceObjects.Find(key);
-            return reference == null ? null : await Storage.ReadImageAsync(reference, ct);
+            storageKey = TomatoReferenceObjects.Find(key);
         }
-        if (!ImageStorageKey.IsCatalogImage(key, kind, id)) throw new InvalidOperationException("Invalid catalog image metadata.");
-        return await Storage.ReadImageAsync(key, ct);
+        else
+        {
+            if (!ImageStorageKey.IsCatalogImage(key, kind, id)) throw new InvalidOperationException("Invalid catalog image metadata.");
+            storageKey = key;
+        }
+        if (storageKey == null) return null;
+        var image = await Storage.ReadImageAsync(storageKey, ct);
+        return image == null ? null : new(image.Content, image.ContentType, metadata.IsVisible, Path.GetFileName(storageKey));
     }
 
     private Task<Metadata?> MetadataAsync(string kind, Guid id, bool forUpdate, CancellationToken ct)
