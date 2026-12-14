@@ -33,6 +33,11 @@ public sealed class ImageUploadJournal(AppDbContext database, IConfiguration con
             await transaction.CommitAsync(cancellationToken);
             return;
         }
+        if (!context.IsAvatar && await database.Database.SqlQuery<int>($"""
+            SELECT 1 AS "Value" FROM pending_image_deletions WHERE object_key = {key}
+            UNION ALL SELECT 1 FROM prediction_images WHERE id = {context.ImageId}
+            """).AnyAsync(cancellationToken))
+            throw new InvalidOperationException("Image identity is already reserved or retired.");
         var limit = configuration.GetValue("StorageLimits:MaxImagesPerUser", 100);
         if (limit < 1) throw new InvalidOperationException("Storage quota must be positive.");
         var stored = await database.PredictionImages.CountAsync(image => image.Prediction.UserId == context.UserId && image.DeletedAt == null, cancellationToken);

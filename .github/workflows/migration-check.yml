@@ -1,0 +1,169 @@
+name: Migration Check
+
+on:
+  pull_request:
+    paths:
+      - 'backend/src/AgriVision.Infrastructure/Persistence/Migrations/**'
+      - 'backend/src/AgriVision.Infrastructure/Assets/**'
+      - 'database/content/**'
+      - '.github/workflows/migration-check.yml'
+      - '.github/scripts/check_migrations.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migration-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: agrivision_db
+          POSTGRES_USER: agrivision_user
+          POSTGRES_PASSWORD: ci_migration_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agrivision_user -d agrivision_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://127.0.0.1:5089
+      Swagger__Enabled: 'false'
+      ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=agrivision_db;Username=agrivision_user;Password=ci_migration_password
+      JwtSettings__Secret: ci-migration-check-dummy-jwt-secret-32-bytes
+      AiService__BaseUrl: http://127.0.0.1:59999
+      R2__ServiceUrl: https://ci-test.r2.cloudflarestorage.com
+      R2__BucketName: agriai-ci-migration
+      R2__AccessKeyId: ci-mig-access
+      R2__SecretAccessKey: ci-mig-secret
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Prepare base worktree and install dotnet-ef
+        id: prep
+        run: |
+          set -euo pipefail
+          BASE_SHA="${{ github.event.pull_request.base.sha || '' }}"
+          if [ -z "$BASE_SHA" ]; then
+            BASE_SHA="$(git rev-parse HEAD^)"
+          fi
+          HEAD_SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          mkdir -p .cache/migration-check
+          git worktree add --detach .cache/base-src "$BASE_SHA"
+          git diff --name-only "$BASE_SHA" "$HEAD_SHA" > .cache/migration-check/changed_files.txt
+          dotnet tool install dotnet-ef --tool-path .cache/dotnet-tools --version 9.0.2
+
+      - name: Build base schema on temporary PostgreSQL 16 and generate SQL
+        id: sql
+        run: |
+          set -euo pipefail
+          dotnet build .cache/base-src/backend/AgriVision.sln --verbosity quiet
+          dotnet run --no-build --no-launch-profile --project .cache/base-src/backend/src/AgriVision.API -- --migrate
+          PGPASSWORD=ci_migration_password psql -h 127.0.0.1 -U agrivision_user -d agrivision_db -X -w -qAt \
+            -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"' \
+            > .cache/migration-check/ef_base_ids.txt
+          LAST_BASE_ID="$(tail -n 1 .cache/migration-check/ef_base_ids.txt)"
+          echo "last_base_id=$LAST_BASE_ID" >> "$GITHUB_OUTPUT"
+
+          dotnet build backend/AgriVision.sln --verbosity quiet
+          if .cache/dotnet-tools/dotnet-ef migrations list --no-build \
+              --project backend/src/AgriVision.Infrastructure \
+              --startup-project backend/src/AgriVision.API | grep -q "(Pending)"; then
+            .cache/dotnet-tools/dotnet-ef migrations script "$LAST_BASE_ID" --no-transactions --no-build \
+              --project backend/src/AgriVision.Infrastructure \
+              --startup-project backend/src/AgriVision.API \
+              --output .cache/migration-check/migration.sql
+          else
+            : > .cache/migration-check/migration.sql
+          fi
+
+      - name: Apply SQL and test base backend compatibility
+        id: compat
+        run: |
+          set -euo pipefail
+          APPLY_OK=true
+          if [ -s .cache/migration-check/migration.sql ]; then
+            if ! PGPASSWORD=ci_migration_password psql -h 127.0.0.1 -U agrivision_user -d agrivision_db \
+                -X -w -v ON_ERROR_STOP=1 --single-transaction -f .cache/migration-check/migration.sql \
+                > .cache/migration-check/apply.log 2>&1; then
+              APPLY_OK=false
+            fi
+          fi
+          echo "apply_ok=$APPLY_OK" >> "$GITHUB_OUTPUT"
+
+          PGPASSWORD=ci_migration_password psql -h 127.0.0.1 -U agrivision_user -d agrivision_db -X -w -qAt \
+            -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"' \
+            > .cache/migration-check/ef_head_ids.txt
+
+          dotnet run --no-build --no-launch-profile --project .cache/base-src/backend/src/AgriVision.API \
+            > .cache/migration-check/base_backend.log 2>&1 &
+          API_PID=$!
+          trap 'kill "$API_PID" 2>/dev/null || true; wait "$API_PID" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5089/api/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          EXTRA_ARGS=()
+          REF_JSON="backend/src/AgriVision.Infrastructure/Assets/MedicinePackagingReferences.v1.json"
+          if [ -f "$REF_JSON" ]; then
+            PGPASSWORD=ci_migration_password psql -h 127.0.0.1 -U agrivision_user -d agrivision_db -X -w -qAt \
+              -c "SELECT COALESCE(json_agg(product_name), '[]'::json) FROM medicines" \
+              > .cache/migration-check/medicines.json
+            EXTRA_ARGS+=(--medicines-json .cache/migration-check/medicines.json --ref-json "$REF_JSON")
+          fi
+
+          if ! python3 .github/scripts/check_migrations.py probe-compat \
+              --base-url http://127.0.0.1:5089 \
+              --out .cache/migration-check/compat.json \
+              "${EXTRA_ARGS[@]}"; then
+            echo "::warning::Base backend compatibility probe failed"
+          fi
+
+      - name: Classify migration and publish summary
+        if: always() && steps.prep.outcome == 'success'
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/check_migrations.py analyze \
+            --base-sha "${{ steps.prep.outputs.base_sha }}" \
+            --head-sha "${{ steps.prep.outputs.head_sha }}" \
+            --base-migrations-dir ".cache/base-src/backend/src/AgriVision.Infrastructure/Persistence/Migrations" \
+            --head-migrations-dir "backend/src/AgriVision.Infrastructure/Persistence/Migrations" \
+            --sql-file ".cache/migration-check/migration.sql" \
+            --apply-ok "${{ steps.compat.outputs.apply_ok || 'false' }}" \
+            --compat-file ".cache/migration-check/compat.json" \
+            --changed-files ".cache/migration-check/changed_files.txt" \
+            --summary-out ".cache/migration-check/summary.md" \
+            --report-out ".cache/migration-check/report.json"
+
+      - name: Cleanup base worktree
+        if: always()
+        run: git worktree remove --force .cache/base-src 2>/dev/null || rm -rf .cache/base-src
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: migration-check-report
+          path: .cache/migration-check/
+          retention-days: 14

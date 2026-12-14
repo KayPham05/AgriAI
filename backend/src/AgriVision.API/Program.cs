@@ -15,6 +15,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var migrateOnly = args.SequenceEqual(new[] { "--migrate" });
+var processDeletionsOnly = args.SequenceEqual(new[] { "--process-image-deletions" });
 var expireImagesOnly = args.SequenceEqual(new[] { "--expire-images" });
 var migrateCatalogImagesOnly = args.SequenceEqual(new[] { "--migrate-catalog-images" });
 var importCatalogContent = args.Length > 0 && args[0] == CatalogContentImport.Command;
@@ -25,7 +26,7 @@ if (importCatalogContent && !CatalogContentImport.TryParseArguments(args, out im
     Environment.ExitCode = 2;
     return;
 }
-var builder = WebApplication.CreateBuilder(migrateOnly || expireImagesOnly || migrateCatalogImagesOnly || importCatalogContent ? Array.Empty<string>() : args);
+var builder = WebApplication.CreateBuilder(migrateOnly || processDeletionsOnly || expireImagesOnly || migrateCatalogImagesOnly || importCatalogContent ? Array.Empty<string>() : args);
 
 // The Windows Event Log provider can require elevated permissions and must not
 // turn ordinary application warnings into request failures during local runs.
@@ -239,9 +240,11 @@ if (importCatalogContent)
     return;
 }
 
-if (expireImagesOnly)
+if (expireImagesOnly || processDeletionsOnly)
 {
-    Environment.ExitCode = await ImageExpiryCleanup.RunAsync(app.Services);
+    Environment.ExitCode = processDeletionsOnly
+        ? await ImageDeletionWorker.RunAsync(app.Services)
+        : await ImageExpiryCleanup.RunAsync(app.Services);
     await app.DisposeAsync();
     return;
 }

@@ -380,15 +380,6 @@ public class PredictionService : IPredictionService
             !prediction.Images.Any(image => image.ImagePublicId == prediction.ImagePublicId))
             throw new InvalidOperationException("Primary image storage key does not match its metadata.");
 
-        var publicIds = prediction.Images.Where(image => image.DeletedAt == null)
-            .Select(image => image.ImagePublicId).Append(prediction.ImagePublicId)
-            .Where(publicId => !string.IsNullOrEmpty(publicId)).Distinct();
-        foreach (var publicId in publicIds)
-        {
-            if (!await _imageStorage.DeleteImageAsync(publicId!, cancellationToken))
-                throw new InvalidOperationException("Image deletion failed; the history record has been retained.");
-        }
-
         await _predictionRepository.DeleteAsync(prediction, cancellationToken);
     }
 
