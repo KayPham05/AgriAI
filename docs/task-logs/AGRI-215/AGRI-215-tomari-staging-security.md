@@ -1,9 +1,9 @@
 # AGRI-215 · Tomari staging security
 
-- Branch `AGRI-215-tomari-staging-security`
+- Branch `AGRI-215-tomari-staging-security` · [PR #129](https://github.com/KayPham05/AgriAI/pull/129)
 - Report [AGRI-215](../../reports/AGRI-215/README.md)
-- Status Ready for PR · Draft requested
-- Remaining review CI and verify staging acceptance
+- Status In Progress
+- Next / Blocker CI, Testcase, Migration Check and domain approval on the updated PR
 
 ## Log
 
@@ -54,3 +54,21 @@
 - **Changed** Targeted the immediate predecessor of MedicineCatalogImages so the test exercises its SQL guard against dropping uploaded image keys.
 - **Verified** The 21 PostgreSQL migration integration tests passed locally with 0 skipped. The previous backend CI failure on 16d359c0 is linked in the report.
 - **Remaining** Verify GitHub CI on the new commit and complete the staging acceptance checks.
+
+### [2026-12-14 16:30 +07:00] Align PR #129 with SEC-09A and the 22-ID baseline
+
+- **Changed** Restricted the ACL delta to medicines.image_key, isolated backup and cleanup passfiles, shared medicine reference checks, updated EF tooling and documented the pre-merge gate and rollback.
+- **Verified** Local unit 303/303, integration 110/110, API 357/357 on retry, scripts 99/99. PostgreSQL 16 SCRAM dump, both empty-queue CLI commands, invalid passfile denial, simulated storage with queued work, 8/8 probes and five-service Compose config passed. See [report](../../reports/AGRI-215/README.md).
+- **Remaining** New CI, domain review, VM checkpoint and overlay checks, incident and staging acceptance. RealCheckpoint, RealR2 and restore unrun.
+
+### [2026-12-14 16:43 +07:00] Verify the upgrade sequence and close the SEC-02 checkpoint gate
+
+- **Changed** Asserted the historical baseline and ordered queue and medicine migrations, then compared latest history to EF discovery. Retained the accepted 22-ID staging baseline in the [runbook](../../notes/tomari_security_rollout.md).
+- **Verified** Isolated PG16 reproduced the 22 vs 23 failure and passed after the fix with the extra test migration. Normal build passed 13/13 ImageDeletionWorkerTests. Operator evidence saved at 16:37 +07:00 confirms UID/GID 10001 can read DINOv2 for deploy and image rollback. GSMOCNN absent and excluded.
+- **Remaining** Await push authorization, checks and domain approval on the new SHA. Full suites and live inference were not repeated.
+
+### [2026-12-14 16:45 +07:00] Review the SEC-09A follow-up for PR #129
+
+- **Changed** Clarified maintenance order, CLI flags and the scope of the medicine grant in the [rollout guide](../../notes/tomari_security_rollout.md) and [report](../../reports/AGRI-215/README.md).
+- **Verified** Local Linux script tests passed 99/99 and worker, JWT logging and proxy tests passed 17/17. The four AGRI-213 guarded paths match main at `a6ae3b68`.
+- **Remaining** Check CI, Testcase and Migration Check on the pushed SHA and obtain domain approval. Staging rollout and restore require separate authorization.
