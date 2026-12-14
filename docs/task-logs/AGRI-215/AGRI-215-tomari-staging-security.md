@@ -42,3 +42,9 @@
 - **Changed** Recorded fresh API test verification after Docker became available.
 - **Verified** `dotnet test backend/tests/AgriVision.ApiTests/AgriVision.ApiTests.csproj --filter "Category!=RealCheckpoint&Category!=RealR2"` passed (`338/338`, 0 failed, 0 skipped, including all three `TrustedForwardersTests` cases and `SessionEventsLoggingTests`). Unrun: `RealCheckpoint` and `RealR2` categories (excluded by default).
 - **Remaining** Commit/push review fixes when requested, then complete staging rollout checks.
+
+### [2026-12-14 15:07 +07:00] Rehearse the review preflight
+
+- **Changed** Added a UID/GID 10001 checkpoint read probe to the rollout guide. Clarified same-SHA VM script installation, the conditions for resuming cron, and redacted collection of the forwarded hop chain.
+- **Verified** The documented probe passed with the checkpoint mounted read-only in Docker. The missing-checkpoint probe failed as expected. Four targeted API tests passed, shell syntax passed, and Git tracks the cleanup script as mode 100755.
+- **Remaining** Run the checkpoint probe against the staging mount before merge or pause auto-deploy. Validate the effective forwarding chain on staging before changing the trusted proxies.
