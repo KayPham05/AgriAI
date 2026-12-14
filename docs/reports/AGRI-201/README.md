@@ -1,8 +1,8 @@
 # AGRI-201 — Refactor Web UI to Tomari Figma Design
 
-- **Status:** [PR #126](https://github.com/KayPham05/AgriAI/pull/126) serves 11 tomato catalog photos and 19 medicine packaging photos from private R2 through the catalog API. The same R2 bucket or a copy of its catalog objects is required for fresh Docker setups. [Setup guide](../../docker_database_guide.md#5-chạy-lại-db-chính-khi-đã-đổi-catalog-và-migration)
+- **Status:** [PR #126](https://github.com/KayPham05/AgriAI/pull/126) serves 11 tomato catalog photos and 19 medicine packaging photos from private R2 through the catalog API (`public, max-age=3600` for versioned public reads; `private, no-store` for unversioned/hidden admin previews). All 30 objects were uploaded and verified on the shared R2 bucket; fresh Docker setups without `R2__*` return `503` on image reads and render empty states. [Setup guide](../../docker_database_guide.md#5-chạy-lại-db-chính-khi-đã-đổi-catalog-và-migration)
 - **Branch:** [PR #126](https://github.com/KayPham05/AgriAI/pull/126) consolidates the catalog and saved diagnosis work from [PR #123](https://github.com/KayPham05/AgriAI/pull/123), its P2/P3 review fixes, and medicine packaging images. It includes `origin/main` at `cde40a2b`.
-- **Review follow-up:** Clear the seeded packaging image and its attribution after a material medicine identity edit. Show the saved source link in diagnosis history after URL validation.
+- **Review follow-up:** Enabled versioned public caching on `GET /api/catalog/{kind}/{id}/image`, hid attribution caption when `MedicineReferencePhoto` fails to load, and aligned `docs/docker_database_guide.md` with R2-only delivery.
 - **Figma source:** `0N0FO0kobHiXDFlA4dEC8Q` (`Tomari · Web / Refactor theo mobile` & `Tomari · Landing, xác thực và popup`)
 - **Task log:** [refactor-web.md](../../task-logs/AGRI-201/refactor-web.md)
 

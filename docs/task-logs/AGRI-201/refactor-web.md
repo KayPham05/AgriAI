@@ -322,3 +322,15 @@
 - **Changed:** Route the 11 tomato and 19 medicine reference photos through the catalog API and private R2. Removed packaged photo serving and external photo requests. Existing catalog metadata and admin uploads use their original lifecycle.
 - **Verified:** All 30 R2 object uploads were read back and matched their source hashes. Local checks passed 19/19 API cases, 291/291 backend unit cases and 59/59 focused frontend cases.
 - **Remaining:** Verify PR CI and Testcase workflow. Staging publication follows a successful main build.
+
+### [2026-12-14 14:18 +07:00] Address R2-only PR #126 review findings
+
+- **Changed:** Set `Cache-Control: public, max-age=3600` on `GET /api/catalog/{kind}/{id}/image` when the item is public and `?v=` matches the current object version, preserving `private, no-store` for unversioned, stale-version, or hidden admin previews (`CatalogImagesController.cs`, `CatalogImageService.cs`, `ICatalogImageService.cs`, `CatalogImagesTests.cs`). Hid the attribution caption in `MedicineReferencePhoto.tsx` when image loading fails (`ReferenceImage.tsx`, `CatalogImages.test.tsx`). Aligned `docs/docker_database_guide.md` and `docs/reports/AGRI-201/README.md` with R2-only delivery, 30-object staging prerequisites, local `503` behavior, and `Assets/Catalog/` source role.
+- **Verified:** `CatalogImagesTests` passed (15/15), `AgriVision.UnitTests` passed (291/291), focused Vitest suites (`CatalogImages`, `PublicKnowledge`, `KnowledgeAdmin`) passed (36/36), `pnpm run typecheck` passed, and `pnpm run lint` passed (307 files, 0 warnings). Unrun: full `AgriVision.ApiTests`, full Vitest, Playwright E2E, and PR #126 description edit.
+- **Remaining:** Commit and push review fixes when requested, update PR #126 description's database section to match `docs/docker_database_guide.md`, and verify GitHub CI.
+
+### [2026-12-14 14:29 +07:00] Verify full backend and frontend test suites
+
+- **Changed:** Recorded full backend and frontend test verification results.
+- **Verified:** `AgriVision.UnitTests` passed (`291/291`), `AgriVision.ApiTests` (`Category!=RealCheckpoint&Category!=RealR2`) passed (`336/336`), and `AgriVision.IntegrationTests` (`Category!=RealCheckpoint&Category!=RealR2`) passed (`110/110`). Full Vitest (`--maxWorkers=3`) passed `667/668` while running concurrently with Docker Testcontainers (`App.adminEntrance.test.tsx` hit 10s timeout), and `App.adminEntrance.test.tsx` passed `2/2` on isolated rerun. Unrun: `RealCheckpoint`, `RealR2`, and Playwright E2E.
+- **Remaining:** Commit/push review fixes and update PR #126 description when requested.
