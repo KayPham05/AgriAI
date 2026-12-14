@@ -4,7 +4,7 @@ import { ActionButton } from '@/components/ui/ActionButton';
 import { theme } from '@/theme/tokens';
 import { matchesBookmark, readCatalogBookmarks, toggleCatalogBookmark, type CatalogBookmark } from './catalogBookmarks';
 
-export function CatalogBookmarkButton({ category, id }: CatalogBookmark) {
+export function CatalogBookmarkButton({ category, id, title }: CatalogBookmark) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -30,7 +30,8 @@ export function CatalogBookmarkButton({ category, id }: CatalogBookmark) {
     setBusy(true);
     setError('');
     try {
-      const result = await toggleCatalogBookmark({ category, id });
+      const trimmedTitle = title?.trim();
+      const result = await toggleCatalogBookmark(trimmedTitle ? { category, id, title: trimmedTitle } : { category, id });
       if (active.current) {
         if (result === 'full') setError('Bạn đã lưu 25 mục. Hãy bỏ lưu một mục trước khi thêm.');
         else setSaved(result);
@@ -44,7 +45,7 @@ export function CatalogBookmarkButton({ category, id }: CatalogBookmark) {
   }
 
   return <>
-    <ActionButton label={saved ? 'Bỏ lưu mục này' : 'Lưu để xem lại'} variant="secondary" busy={busy} onPress={() => void toggle()} />
+    <ActionButton testID="catalog-bookmark-button" label={saved ? 'Bỏ lưu mục này' : 'Lưu để xem lại'} variant="secondary" busy={busy} onPress={() => void toggle()} />
     {error ? <Text accessibilityRole="alert" style={{ ...theme.typography.caption, color: theme.colors.error }}>{error}</Text> : null}
   </>;
 }

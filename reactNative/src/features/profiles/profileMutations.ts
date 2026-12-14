@@ -3,7 +3,7 @@ import {
   profilesBaseUrl,
   type AgriculturalProfileItem,
   type ProfilesRequestDeps,
-} from '@/features/profiles/fetchAgriculturalProfiles';
+} from './fetchAgriculturalProfiles.ts';
 
 export const MAX_PROFILE_NAME_LENGTH = 150;
 

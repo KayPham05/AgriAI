@@ -1,7 +1,7 @@
 import { getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 
 export type BookmarkCategory = 'plants' | 'diseases';
-export type CatalogBookmark = { category: BookmarkCategory; id: string };
+export type CatalogBookmark = { category: BookmarkCategory; id: string; title?: string };
 
 const key = 'agrivision.catalog.bookmarks';
 const limit = 25;
@@ -11,7 +11,8 @@ function isBookmark(value: unknown): value is CatalogBookmark {
   if (!value || typeof value !== 'object') return false;
   const item = value as Record<string, unknown>;
   return (item.category === 'plants' || item.category === 'diseases') && typeof item.id === 'string'
-    && /^[a-z0-9-]{1,64}$/.test(item.id);
+    && /^[a-z0-9-]{1,64}$/i.test(item.id)
+    && (item.title === undefined || (typeof item.title === 'string' && item.title.trim().length > 0 && item.title.length <= 120));
 }
 
 export async function readCatalogBookmarks(): Promise<CatalogBookmark[]> {

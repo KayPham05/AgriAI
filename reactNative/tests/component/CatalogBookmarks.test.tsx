@@ -42,3 +42,11 @@ it('reopens the bookmarked offline record from the saved list', async () => {
   await userEvent.setup().press(await screen.findByRole('button', { name: 'Đốm vi khuẩn' }));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/catalog/diseases/[id]', params: { id: 'tomato-bacterial-spot' } });
 });
+
+it('displays and reopens a live API UUID bookmark using its saved title', async () => {
+  const liveId = 'c249a312-90f8-4f6a-9a77-0123456789ab';
+  await toggleCatalogBookmark({ category: 'plants', id: liveId, title: 'Cà chua' });
+  await render(<SavedCatalogRoute />);
+  await userEvent.setup().press(await screen.findByRole('button', { name: 'Cà chua' }));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/catalog/plants/[id]', params: { id: liveId } });
+});
