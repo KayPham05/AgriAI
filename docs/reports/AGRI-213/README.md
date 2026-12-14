@@ -1,21 +1,24 @@
 # AGRI-213 — Staging CI/CD Pipeline
 
-- **Owner:** kats205 | **Branch:** `AGRI-213-staging-ci-cd-pipeline` | **Pull request:** [#124](https://github.com/KayPham05/AgriAI/pull/124) (đã đóng) → [#125](https://github.com/KayPham05/AgriAI/pull/125) (đang review)
-- **Status:** In Progress — Bản sửa sau review đạt 91/91 test Linux cục bộ. Chưa nghiệm thu trên VM, `STAGING_PUBLISH_ENABLED=false`.
-- **Next / Blocker:** Cần reviewer xác nhận hai trường hợp rollback từ cache và cập nhật khi backend đã dừng. Sau khi merge, nghiệm thu publish, pull và restore trước khi bật lịch.
+- **Owner:** kats205 | **Branch:** `AGRI-213-staging-auto-deploy-acceptance` | **Pull request:** [#128](https://github.com/KayPham05/AgriAI/pull/128) | **Đã merge vào main:** [#125](https://github.com/KayPham05/AgriAI/pull/125) (`cde40a2b`), [#127](https://github.com/KayPham05/AgriAI/pull/127) (`39236ddd`)
+- **Status:** In Progress — Staging tự động chuyển từ `cde40a2b` sang `39236ddd` sau khi merge PR #127.
+- **Next / Blocker:** Đã nghiệm thu triển khai tự động trên staging. Tiếp theo là bàn giao tài liệu AGRI-213.
 - [Task log](../../task-logs/AGRI-213/AGRI-213-staging-ci-cd-pipeline.md) · [Kế hoạch CI/CD](../../plans/ci_cd_plan.md) · [Sơ đồ và hướng dẫn vận hành](../../notes/tomari_deployment_guide.md) · [Nhật ký staging](../../notes/tomari_staging_deployment.md)
 
-## CI/CD staging — 13/12/2026
+## CI/CD staging — 13–14/12/2026
 
 | Phạm vi | Kết quả và bằng chứng |
 |---|---|
-| [GitHub Actions](../../../.github/workflows/staging.yml) | Environment `staging` chỉ cho phép `main`, tắt bypass. Kiểm tra CI và `testcase-gate` theo SHA trước và sau build. Chỉ lỗi riêng `sheets-sync` được bỏ qua. Đã kiểm tra actionlint, ShellCheck và Summary với Docker giả. |
+| [GitHub Actions](../../../.github/workflows/staging.yml) | Trên `main` tại `cde40a2b43205468c8a86e5a871140272dfba7dc`, [CI](https://github.com/KayPham05/AgriAI/actions/runs/49126056216), [Testcase](https://github.com/KayPham05/AgriAI/actions/runs/49126056249) và [publish thủ công qua OIDC](https://github.com/KayPham05/AgriAI/actions/runs/49126948135) đều đạt. |
+| [Triển khai tự động](../../notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) | 00:56:59 ngày 14/12 (+07), ba dịch vụ healthy trên `39236ddd`. Controller xác minh backup, không cần rollback. Hai tệp release khớp cả ba dịch vụ. Người vận hành xác nhận website đạt. Cả năm container có 0 lần restart, không có cờ OOM. |
 | [Artifact Registry](https://console.cloud.google.com/artifacts/docker/tomari-staging/asia-southeast1/tomari?project=tomari-staging) | Kho `tomari` dùng tag bất biến. [Provider OIDC](https://console.cloud.google.com/iam-admin/workload-identity-pools/pool/tomari-github?project=tomari-staging) liên kết repo với publisher có quyền Writer. Tài khoản VM có quyền Reader trên kho. |
-| [Triển khai trên VM](../../../.github/scripts/staging.py) | Ảnh SSH xác nhận `devstorage.read_only`, Docker helper `gcloud` và script backup qua `bash -n`, có chế độ `pre-deploy`. Lệnh liệt kê image lỗi `ACCESS_TOKEN_SCOPE_INSUFFICIENT` tại `GetRepository`. Chưa thử Docker pull. |
-| [Backup](../../../.github/scripts/backup-postgres.sh) | PostgreSQL 16 cô lập đã dump, đọc mục lục và restore được bản ghi mẫu vào DB khác. Mô phỏng age và R2. Biên nhận gồm object và SHA-256 gắn với release trong `history.jsonl`. |
+| [Triển khai trên VM](../../../.github/scripts/staging.py) | VM pull đủ ba image, digest khớp. Lệnh `update` chuyển từ local sang registry, `result=success`, không cần rollback. Website và API qua domain đạt theo xác nhận của người vận hành. Cả 5 container có 0 lần restart. |
+| [Rollback hai chiều](../../notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) | Registry → local → registry, cả hai lượt báo thành công và có backup riêng. Website đạt sau mỗi lượt. Kiểm tra lại ngày 14/12 xác nhận ID image đang chạy và dự phòng khớp, 20 migration và website đạt. Đã lưu bằng chứng và gỡ pause ngày 14/12 (+07). |
+| [Backup](../../../.github/scripts/backup-postgres.sh) | Khôi phục bản mã thử nghiệm từ R2 vào PostgreSQL 16 cô lập trên Windows. Khớp SHA-256, 20 ID migration và số lượng bản ghi ở 10 bảng. Trên VM qua IAP, PostgreSQL cô lập có 19 bảng, đạt 12/12 kiểm tra. Đã dọn container thử. |
+| [Gitleaks](../../../.gitleaksignore) | PR #127 giới hạn ngoại lệ ở ba mã sản phẩm của commit AGRI-201 `7e9c3cef`. Gitleaks v8.24.2 tái hiện 3 cảnh báo, còn 0 sau sửa và 1 khi bỏ ngoại lệ dòng 33 trong bản thử. |
 | [Kiểm thử local](../../../.github/scripts/test_staging.py) | Linux x86_64, Python 3.12.16 đạt 91/91. Windows đạt 90, bỏ qua `test_command_timeout` dành cho POSIX. Đã tái hiện và kiểm tra lại rollback từ cache ở 3 GiB, sửa container lệch phiên bản và cập nhật một chiều khi backend cũ đã dừng. |
 
-Để nghiệm thu, ghi lại run, SHA và digest khi publish qua OIDC. Kiểm tra pull trên VM, [restore bản mã từ R2 qua IAP](../../plans/ci_cd_plan.md#diễn-tập-khôi-phục-từ-r2-qua-iap), proxy và rollback trước khi bật lịch. Migration vẫn thực hiện thủ công.
+[Kiến trúc staging](../../system_design_diagrams.md) · [Quy trình rollback](../../plans/ci_cd_plan.md#diễn-tập-rollback-lần-đầu-trên-staging) · [Restore qua IAP](../../plans/ci_cd_plan.md#diễn-tập-khôi-phục-từ-r2-qua-iap)
 
 ## Lịch sử tài liệu kiểm thử — 11/12/2026
 

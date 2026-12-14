@@ -1,8 +1,8 @@
 # Tài liệu triển khai hệ thống AgriVision AI — `tomari.id.vn`
 
-> Cập nhật: 2026-12-13
+> Cập nhật: 2026-12-14
 > Phạm vi: hạ tầng domain, Cloudflare, Google Cloud (VM), luồng request và các bước deploy.
-> Ngày 13/12/2026, staging tại `2aa17884` đã phục vụ Tomari qua Cloudflare Access. Xem [nhật ký vận hành](tomari_staging_deployment.md#vận-hành-sau-triển-khai) và [kết quả kiểm tra bảo mật](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend). Ưu tiên xử lý JWT trong log SignalR.
+> Ngày 14/12/2026, staging chạy image registry `39236ddd` qua Cloudflare Access. Xem [nhật ký vận hành](tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) và [kết quả kiểm tra bảo mật](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend). Ưu tiên xử lý JWT trong log SignalR.
 > Tài liệu **không** chứa bí mật (token, mật khẩu, key). Các giá trị đó chỉ nằm trong file `.env` trên từng VM.
 
 | Mục đích | Hướng dẫn |
@@ -51,7 +51,10 @@
 | **Cloudflare Proxy / SSL** | HTTPS, chứng chỉ tự động, chống DDoS, ẩn IP server | Chứng chỉ Universal SSL miễn phí. |
 | **Cloudflare Tunnel** (`cloudflared`) | Đường hầm mã hóa từ VM ra Cloudflare | 2 tunnel: `tomari-staging`, `tomari-prod`. |
 | **Cloudflare Zero Trust – Access** | Bắt đăng nhập trước khi vào staging | Đăng nhập bằng One-time PIN qua email, chỉ thành viên nhóm. |
-| **Cloudflare R2** | Lưu ảnh dự đoán (private) | Đã có từ trước trong dự án. |
+| **Cloudflare R2** | Hai bucket riêng cho ảnh và backup | API đọc/ghi ảnh riêng tư. Script backup gửi bản mã age vào `agrivision-backups-staging`. |
+| **GitHub Actions** | Kiểm tra CI và Testcase, build image trên runner | [Workflow staging](../../.github/workflows/staging.yml) xác minh SHA trước và sau build. |
+| **Google Workload Identity Federation** | Đổi token OIDC lấy quyền ngắn hạn | Job publish sử dụng tài khoản `tomari-publisher`. |
+| **Google Artifact Registry** | Kho Docker `tomari` tại Singapore | Tag bất biến theo SHA Git. VM có quyền đọc. |
 | **Google Cloud – Compute Engine** | Chạy VM | 2 project: `tomari-prod`, `tomari-staging`. |
 | **Google Cloud – IAP** (Identity-Aware Proxy) | SSH vào VM mà không mở port 22 ra Internet | `gcloud compute ssh ... --tunnel-through-iap`. |
 | **Google Cloud – Snapshot schedule** | Backup ổ đĩa VM hằng ngày | 02:00 giờ VN, giữ 7 ngày. |
@@ -86,6 +89,7 @@ flowchart LR
         BE[backend<br/>ASP.NET Core :8080]
         AI[ai-service<br/>FastAPI :8000<br/>DINOv2-Base KD]
         DB[(postgres:16)]
+        DB -->|pg_dump| Backup[backup-postgres.sh trên VM · mã hóa bằng age]
         CLD --> FE
         FE -->|proxy /api/*| BE
         BE --> AI
@@ -93,6 +97,9 @@ flowchart LR
     end
 
     BE -->|lưu / đọc ảnh| R2[(Cloudflare R2)]
+    RUN[GitHub Actions · OIDC/WIF] -->|Push| GAR[(Artifact Registry · tomari)]
+    GAR -->|Pull từ VM staging| GCP
+    Backup -->|rclone| BR[(R2 · backup staging)]
     DEV[Lập trình viên] -->|SSH qua IAP| GCP
 ```
 
@@ -153,6 +160,43 @@ flowchart TB
 | Lộ IP thật, kẻ tấn công có thể bỏ qua Cloudflare | IP gốc không nhận kết nối web từ bên ngoài |
 | Phải tự cài và gia hạn chứng chỉ SSL trên VM | Cloudflare lo SSL, tunnel đã được mã hóa |
 | Phải giữ firewall cho dải IP Cloudflare luôn đúng | Firewall chỉ cần mở SSH qua IAP |
+
+---
+
+### 3.5. Phát hành và triển khai image
+
+Kho Docker staging là `asia-southeast1-docker.pkg.dev/tomari-staging/tomari`. Mỗi bản gồm `backend`, `ai-service` và `frontend`, cùng tag SHA Git đủ 40 ký tự. Digest SHA-256 xác định nội dung từng image. Checkpoint AI được mount riêng trên VM.
+
+```mermaid
+sequenceDiagram
+    participant Repo as GitHub Git
+    participant GH as GitHub Actions
+    participant G as Google WIF
+    participant R as Artifact Registry
+    participant VM as staging.py trên VM
+    participant B as R2 backup
+    GH->>GH: Kiểm tra gate, build, xác minh lại SHA
+    GH->>G: OIDC từ environment staging
+    G-->>GH: Token ngắn hạn cho tomari-publisher
+    GH->>R: Push backend rồi ai-service
+    GH->>R: Push frontend cuối cùng
+    R-->>GH: Digest từng image
+    VM->>Repo: Cron kiểm tra SHA main mỗi 5 phút
+    opt SHA mới
+        VM->>R: Kiểm tra manifest frontend theo SHA
+        opt Manifest frontend đã có
+            VM->>R: Pull bằng quyền Reader
+            R-->>VM: Ba image cùng SHA
+            VM->>B: Gửi bản dump đã mã hóa
+            B-->>VM: Đọc lại để kiểm tra SHA-256
+            VM->>VM: Thay AI, backend, frontend và kiểm tra proxy
+        end
+    end
+```
+
+- **Ghi image.** Pool `tomari-github` và provider `github-actions` giới hạn quyền theo repo, nhánh, environment và workflow. Runner ghi image bằng quyền Writer, không SSH vào VM. Tag frontend xuất hiện cuối để VM biết khi nào có thể bắt đầu tải bản mới.
+- **Đọc image.** Docker trên VM dùng credential helper `gcloud` với tài khoản Compute Engine có quyền Reader. Lệnh `update` kiểm tra đầu `main` và tải image. Cron được đặt lịch 5 phút một lần. Lượt kiểm tra đầu thấy SHA không đổi.
+- **Phục hồi.** `active.json` chọn image cho Compose. `previous.json` lưu phiên bản trước, `local-images.json` giữ ID bản build tại VM. Mỗi lượt rollback thủ công tạo backup, thay frontend → backend → AI và giữ `paused`. Xem [quy trình kiểm tra trước khi tiếp tục](../plans/ci_cd_plan.md#cập-nhật-và-rollback).
 
 ---
 
@@ -670,7 +714,7 @@ Các con số trên là ước lượng. Cần kiểm tra lại bằng Google Cl
 - [x] Đã tắt cả hai VM sau đợt thử tunnel. Ngày 13/12 đã bật lại VM staging.
 - [x] Hợp nhất code frontend mới nhất lên `main` (PR #122 `AGRI-201-refactor-web`, commit `2aa17884`) — đã triển khai thủ công trên staging
 
-### Staging ngày 13/12/2026
+### Staging ngày 13–14/12/2026
 
 - [x] Deploy key chỉ đọc, checkpoint đã kiểm SHA-256, 17 biến môi trường và 5 image đã sẵn sàng.
 - [x] PostgreSQL healthy, 20 migration, 2 bản dump và 66 mục catalog đã duyệt. Dry-run sau import còn 0 thay đổi.
@@ -679,7 +723,16 @@ Các con số trên là ước lượng. Cần kiểm tra lại bằng Google Cl
 - [x] Qua frontend nội bộ, ảnh cà chua trả HTTP 200 kèm token khách và lá lúa trả HTTP 422.
 - [x] Đã chuyển tunnel sang frontend và thử chẩn đoán trên tên miền staging.
 - [x] Người triển khai xác nhận đã thay token R2.
-- [x] Người triển khai xác nhận đã [sao lưu PostgreSQL thủ công lên R2](tomari_staging_deployment.md#13-sao-lưu-postgresql-thủ-công-lên-r2). Đợt staging này dừng ở bản thủ công, chưa thử restore database hoặc đặt lịch tự động.
+- [x] [Đã khôi phục bản mã R2 trên Windows](tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) và đối chiếu 20 migration cùng số lượng bản ghi của 10 bảng.
+- [x] Đã chạy `staging.py update` trên VM. Website và API qua domain đạt theo xác nhận của người vận hành.
+- [x] [Rollback hai chiều](tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) giữa bản registry và bản local, website đạt ở cả hai lượt.
+- [x] Khôi phục qua IAP vào PostgreSQL cô lập, đạt 12/12 kiểm tra và đã dọn container thử.
+- [x] Đối chiếu release, ID image, migration và kiểm tra website sau rollback.
+- [x] Lưu bằng chứng và gỡ pause sau rollback.
+- [x] Cài cấu hình xoay log và kiểm tra bằng logrotate -d.
+- [x] Bật cron và xác nhận VM fetch khi SHA không đổi.
+- [x] VM tự động triển khai `39236ddd` sau PR #127.
+- [x] Đã đối chiếu cả ba dịch vụ trong hai tệp release. Người vận hành xác nhận website đạt.
 - [x] [Kiểm tra hạn mức dự đoán của khách](tomari_staging_deployment.md#14-ip-và-giới-hạn-yêu-cầu). Backend trả 429 ở yêu cầu thứ 11. Chưa xác nhận cách tách hạn mức giữa hai IP.
 - [x] [Ghi nhận kết quả kiểm tra 15.1–15.8](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) trên staging và kết quả test phân quyền cục bộ.
 - [x] [Đối chiếu dependency bước 15.9](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) trên mã nguồn, lockfile và tập gói AI phân giải lại. Đã bổ sung SEC-14 đến SEC-16.
@@ -711,7 +764,7 @@ Các con số trên là ước lượng. Cần kiểm tra lại bằng Google Cl
 - [ ] Đánh giá giới hạn đăng nhập trước production. Rule Cloudflare hiện có áp dụng cho `/api/predictions` trên cả zone, tính chung GET và POST.
 - [ ] Cấu hình bỏ qua cache cho `/api/*` trên production. Quy tắc đã bật ngày 13/12 chỉ áp dụng cho `staging.tomari.id.vn`.
 - [ ] Production đã có bucket `agrivision-backups-prod`. Chưa triển khai lịch sao lưu PostgreSQL cho production.
-- [ ] Nghiệm thu [publish và pull trên staging](../plans/ci_cd_plan.md#cd-staging) trước khi thiết kế CD production
+- [x] Đã xác minh [publish và pull trên staging](../plans/ci_cd_plan.md#cd-staging) với ba image của `cde40a2b`.
 - [ ] (Tùy chọn) DNSSEC, HSTS
 - [ ] Nhắc gia hạn domain trước 11/12/2028
 
