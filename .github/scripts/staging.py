@@ -155,8 +155,12 @@ def validate(services):
 
 
 def compose(override):
-    return ["docker", "compose", "-p", "agrivision", "-f", "docker-compose.yml",
-            "-f", "docker-compose.prod.yml", "-f", override]
+    command = ["docker", "compose", "-p", "agrivision", "-f", "docker-compose.yml",
+               "-f", "docker-compose.prod.yml"]
+    security_override = Path("docker-compose.security.local.yml")
+    if security_override.is_file():
+        command.extend(("-f", str(security_override)))
+    return [*command, "-f", override]
 
 
 PROBE = """

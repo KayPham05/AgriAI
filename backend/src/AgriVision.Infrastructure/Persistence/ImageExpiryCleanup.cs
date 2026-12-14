@@ -41,12 +41,7 @@ public static class ImageExpiryCleanup
         {
             try
             {
-                var referenced = await database.PredictionImages.AnyAsync(image => image.ImagePublicId == item.Key, cancellationToken)
-                    || await database.Predictions.AnyAsync(prediction => prediction.ImagePublicId == item.Key, cancellationToken)
-                    || await database.Users.AnyAsync(user => user.AvatarUrl == ImageStorageKey.AvatarUrlPrefix + item.Key, cancellationToken)
-                    || await database.Plants.AnyAsync(plant => plant.ImageKey == item.Key, cancellationToken)
-                    || await database.Diseases.AnyAsync(disease => disease.ImageKey == item.Key, cancellationToken)
-                    || await database.Medicines.AnyAsync(medicine => medicine.ImageKey == item.Key, cancellationToken);
+                var referenced = await ImageDeletionWorker.IsReferencedAsync(database, item.Key, cancellationToken);
                 if (!referenced && !await database.Database.SqlQuery<int>(
                     $"SELECT 1 AS \"Value\" FROM pending_image_deletions WHERE object_key = {item.Key}").AnyAsync(cancellationToken))
                 {

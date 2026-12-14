@@ -25,9 +25,15 @@ public class ImageDeletionWorkerTests(AgriVisionFactory factory) : IClassFixture
         await postgres.StartAsync();
         var connection = postgres.GetConnectionString();
         await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
-        await db.GetService<IMigrator>().MigrateAsync("20261213073000_CatalogReferenceImages");
+        const string catalog = "20261213073000_CatalogReferenceImages";
+        const string queue = "20261213120000_PendingImageDeletions";
+        const string medicines = "20261213152000_MedicineCatalogImages";
+        var migrations = db.Database.GetMigrations().ToArray();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(catalog);
         var baseline = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
-        baseline.Should().HaveCount(20);
+        baseline.Should().Equal(migrations.Take(20));
+        baseline.Last().Should().Be(catalog);
         await db.Database.ExecuteSqlRawAsync("""
             CREATE ROLE tomari_runtime;
             CREATE ROLE tomari_cleanup;
@@ -35,8 +41,13 @@ public class ImageDeletionWorkerTests(AgriVisionFactory factory) : IClassFixture
             GRANT SELECT, DELETE ON prediction_details TO tomari_runtime;
             GRANT SELECT ON predictions, prediction_images, pending_image_uploads, users, plants, diseases TO tomari_cleanup;
             """);
-        await db.GetService<IMigrator>().MigrateAsync("20261213120000_PendingImageDeletions");
-        (await db.Database.GetAppliedMigrationsAsync()).Should().Equal(baseline.Append("20261213120000_PendingImageDeletions"));
+        await migrator.MigrateAsync(queue);
+        (await db.Database.GetAppliedMigrationsAsync()).Should().Equal(baseline.Append(queue));
+        await migrator.MigrateAsync(medicines);
+        (await db.Database.GetAppliedMigrationsAsync()).Should().Equal(baseline.Append(queue).Append(medicines));
+        await db.Database.MigrateAsync();
+        (await db.Database.GetAppliedMigrationsAsync()).Should().Equal(migrations);
+        await db.Database.ExecuteSqlRawAsync("GRANT DELETE ON pending_image_uploads TO tomari_cleanup");
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["R2:ServiceUrl"] = "https://test.invalid", ["R2:BucketName"] = "test-bucket"
@@ -65,12 +76,55 @@ public class ImageDeletionWorkerTests(AgriVisionFactory factory) : IClassFixture
                 AS "Value"
             """).SingleAsync()).Should().BeFalse();
 
+        await AssertDeniedAsync("DELETE FROM pending_image_deletions");
+        await AssertDeniedAsync("UPDATE pending_image_deletions SET attempts = 1");
+        await db.Database.ExecuteSqlRawAsync("RESET ROLE");
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO pending_image_uploads(object_key, user_id, created_at)
+            VALUES ({key}, {owner}, now() - interval '2 hours')
+            """);
+        db.Medicines.Add(new AgriVision.Domain.Entities.Medicine
+        {
+            ProductName = "Referenced", ImageKey = key, ActiveIngredient = "Example", TargetUse = "Test",
+            SourceUrl = "https://example.test", SafetyWarning = "Test only", LabelReference = "Fixture"
+        });
+        await db.SaveChangesAsync();
+
         var storage = new StorageDouble();
         storage.Objects[key] = [1];
         var services = new ServiceCollection().AddLogging().AddSingleton(target).AddSingleton<IImageStorage>(storage);
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connection + ";Options=-c role=tomari_cleanup"));
         await using var provider = services.BuildServiceProvider();
+        (await ImageExpiryCleanup.RunAsync(provider)).Should().Be(1);
+        storage.DeleteRequests.Should().BeEmpty();
+        (await db.PendingImageUploads.AnyAsync()).Should().BeTrue();
+        await db.Database.ExecuteSqlRawAsync("""
+            GRANT SELECT(image_key) ON medicines TO tomari_cleanup;
+            SET ROLE tomari_cleanup;
+            """);
+        await AssertDeniedAsync("SELECT product_name FROM medicines");
+        await AssertDeniedAsync("UPDATE medicines SET image_key = NULL");
+        await AssertDeniedAsync("UPDATE pending_image_deletions SET object_key = 'changed'");
+        await db.Database.ExecuteSqlRawAsync("RESET ROLE");
+        await db.Database.ExecuteSqlRawAsync("UPDATE pending_image_deletions SET next_attempt = now()");
+        (await ImageExpiryCleanup.RunAsync(provider)).Should().Be(1);
+        (await db.PendingImageUploads.AnyAsync()).Should().BeFalse();
+        storage.DeleteRequests.Should().BeEmpty();
+        (await db.Database.SqlQueryRaw<string>("SELECT last_error AS \"Value\" FROM pending_image_deletions")
+            .SingleAsync()).Should().Be("referenced");
+
+        await db.Database.ExecuteSqlRawAsync("""
+            UPDATE medicines SET image_key = NULL;
+            UPDATE pending_image_deletions SET status = 'pending', next_attempt = now();
+            """);
         (await ImageDeletionWorker.RunAsync(provider)).Should().Be(0);
+
+        async Task AssertDeniedAsync(string statement)
+        {
+            var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlRawAsync(statement));
+            error.SqlState.Should().Be("42501");
+        }
+
         storage.DeleteRequests.Should().Equal(key);
         storage.Objects.Should().BeEmpty();
     }

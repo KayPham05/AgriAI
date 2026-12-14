@@ -12,10 +12,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 COPY requirements.txt /app/ai/requirements.txt
 RUN python -m pip install --upgrade pip \
-    && python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu \
+    && python -m pip install torch==2.14.0+cpu torchvision==0.29.0+cpu --index-url https://download.pytorch.org/whl/cpu \
     && python -m pip install -r /app/ai/requirements.txt
 
+RUN groupadd --gid 10001 agrivision \
+    && useradd --uid 10001 --gid agrivision --create-home --shell /usr/sbin/nologin agrivision \
+    && mkdir -p /app/ai/models/checkpoints /app/ai/models/outputs
+
 COPY . /app/ai
+USER 10001:10001
 
 EXPOSE 8000
 

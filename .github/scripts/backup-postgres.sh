@@ -20,11 +20,28 @@ trap 'exit 143' TERM
 trap 'exit 130' INT
 trap 'exit 129' HUP
 
-pg=(docker compose -p agrivision -f docker-compose.yml -f docker-compose.prod.yml exec -T postgres)
+dc=(docker compose -p agrivision -f docker-compose.yml -f docker-compose.prod.yml)
+if [[ -f docker-compose.security.local.yml ]]; then
+  dc+=(-f docker-compose.security.local.yml)
+fi
+pg=("${dc[@]}" exec -T postgres)
 archive="$work/db.dump"
 : > "$archive"
 chmod 600 "$archive"
-"${pg[@]}" sh -c 'pg_dump -U "${POSTGRES_USER:-agrivision_user}" -d "${POSTGRES_DB:-agrivision_db}" -Fc' > "$archive"
+"${pg[@]}" sh -ec '
+    umask 077
+    passfile=$(mktemp /tmp/tomari-XXXXXXXX)
+    remove_passfile() { rm -f -- "$passfile"; }
+    trap remove_passfile EXIT
+    trap "exit 143" TERM
+    trap "exit 130" INT
+    trap "exit 129" HUP
+    cat > "$passfile"
+    test -s "$passfile"
+    unset PGPASSWORD
+    export PGPASSFILE="$passfile" PGREQUIREAUTH=scram-sha-256
+    pg_dump -w -h postgres -U tomari_backup -d agrivision_db -Fc
+' < "$config/pgpass" > "$archive"
 [[ $(head -c 5 "$archive") == PGDMP ]] || { echo "Invalid PostgreSQL archive" >&2; exit 1; }
 "${pg[@]}" pg_restore --list < "$archive" > /dev/null
 age -R "$config/public-key.txt" -o "$archive.age" "$archive"
