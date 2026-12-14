@@ -2,7 +2,7 @@
 
 - Branch `AGRI-215-record-staging-rollout` · [PR #133](https://github.com/KayPham05/AgriAI/pull/133) · [PR #129](https://github.com/KayPham05/AgriAI/pull/129) merged as `a2b17fc0`
 - Report [AGRI-215](../../reports/AGRI-215/README.md)
-- Status In Progress
+- Status Done
 - Next / Blocker SEC-10 cleanup install and schedule in a separate approved session. cloudflared token logging on failed WebSocket upgrades.
 
 ## Log
@@ -180,3 +180,9 @@
 - **Changed** On the VM (operator-run): appended five `TOMARI_*_MEMORY_LIMIT` and `*_CPU_LIMIT` pairs to `.env` (backup `.env.before-limits`) and recreated all five services. [Report](../../reports/AGRI-215/README.md#follow-up-checks-2026-12-14-22302250-0700) and [runbook](../../notes/tomari_security_rollout.md) updated, the runbook no longer suggests blanking `KnownProxies__1` on the VM.
 - **Verified** Log driver json-file 10m×3 on five containers. SEC-11 with two real client IPs through Cloudflare: separate `auth` quotas, spoofed `X-Forwarded-For` ignored, no internal proxy IP in the forwarded chain. `docker compose run --pull never` works on Compose v5.8.1. Load before and after limits: 21/21 inferences each, AI peak 959 MiB, no OOM, DB identity unchanged.
 - **Remaining** SEC-10 cleanup passfile and schedule deferred by the owner. Log rotation not observed (no file reached 10M). cloudflared still logs the query token if an upgrade fails.
+
+### [2026-12-14 23:00 +07:00] Close AGRI-215 on Jira
+
+- **Changed** Jira AGRI-215 description gained a per-SEC result section and the issue moved to Done at 22:53 on the owner's request. Report and task log status set to Done. Review findings on [PR #133](https://github.com/KayPham05/AgriAI/pull/133) addressed in `d9e69b4d`.
+- **Verified** Jira shows status Done with resolution Done.
+- **Remaining** SEC-10 passfile and schedule deferred to a separate approved session, noted in the Jira description. Archived SEC-12 log copies not reviewed. PR #133 needs review.

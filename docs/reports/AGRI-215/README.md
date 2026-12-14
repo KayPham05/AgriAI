@@ -1,6 +1,6 @@
 # AGRI-215 · Tomari staging security
 
-- [PR #129](https://github.com/KayPham05/AgriAI/pull/129) merged as `a2b17fc0` · **In Progress**. Staging runs `a2b17fc0` with the security overlay since 2026-12-14 21:31 +07:00; cron resumed 22:15 +07:00.
+- [PR #129](https://github.com/KayPham05/AgriAI/pull/129) merged as `a2b17fc0` · **Done** (Jira closed 2026-12-14 22:53 +07:00, SEC-10 schedule still open). Staging runs `a2b17fc0` with the security overlay since 2026-12-14 21:31 +07:00; cron resumed 22:15 +07:00.
 - [CI 49301722975](https://github.com/KayPham05/AgriAI/actions/runs/49301722975) and [Testcase 49301722995](https://github.com/KayPham05/AgriAI/actions/runs/49301722995) passed on `a2b17fc0`, [Staging CD 49306695314](https://github.com/KayPham05/AgriAI/actions/runs/49306695314) published the three images.
 - Window accepted: restore gate, SEC-09 delta, overlay, deploy, inference, SignalR 101 through Cloudflare, SEC-07 replacement. See [maintenance window](#maintenance-window-2026-12-14-0700).
 - Follow-up 22:30–22:50 +07:00: SEC-11 accepted with two client IPs, log driver and rotation config confirmed (no rotation observed yet), resource limits measured and set. Open: SEC-10 cleanup install and schedule (deferred by owner), cloudflared logs the query token when a WebSocket upgrade fails, archived SEC-12 log copies from before the fix not reviewed.
