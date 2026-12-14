@@ -3,7 +3,7 @@
 - Branch `AGRI-215-tomari-staging-security` · [PR #129](https://github.com/KayPham05/AgriAI/pull/129)
 - Report [AGRI-215](../../reports/AGRI-215/README.md)
 - Status In Progress
-- Next / Blocker Check the documentation push, obtain code-owner review and schedule the approved window for live proxy and log checks.
+- Next / Blocker Push the PR #129 review fixes, obtain code-owner re-review and schedule the approved window for live proxy and log checks.
 
 ## Log
 
@@ -162,3 +162,9 @@
 - **Changed** Clarified the [runbook](../../notes/tomari_security_rollout.md) for query-only authentication on two ordinary GET requests and a WebSocket upgrade after logout. This follow-up preserves the preceding 20:25 entry. Its recorded time is ahead of the current clock.
 - **Verified** Local pre-commit rerun passed 303/303 unit tests and 5/5 targeted API tests (`SessionEventsLoggingTests` and `TrustedForwardersTests`). The [report](../../reports/AGRI-215/README.md) links the successful CI, Testcase and Migration Check runs for `00a0eb88`.
 - **Remaining** Check the documentation push and obtain code-owner approval. Verify SignalR through Cloudflare and Next.js in the approved window.
+
+### [2026-12-14 20:41 +07:00] Address PR #129 review on staging passfiles
+
+- **Changed** The inner `sh` in [backup](../../../.github/scripts/backup-postgres.sh) and [cleanup](../../../.github/scripts/expire-images-staging.sh) now traps TERM/INT/HUP so the passfile is removed. Cleanup now runs in a one-off `docker compose run --rm --no-deps --pull never` backend container from `active.json`, so the HTTP backend (`tomari_runtime`) can no longer read the passfile. The backend ignores blank `TrustedForwarders:KnownProxies` entries. The [runbook](../../notes/tomari_security_rollout.md) now says both scripts need `TOMARI_RUNTIME_DB_CONNECTION`. The Testcase workflow uses `setup-dotnet@v6`.
+- **Verified** `test_staging` passed 49/49 on Windows with 2 skipped. `BackupTests` passed 6/6 on Linux (`python:3.12-slim`, dash), including the flock cleanup test. The new TERM case fails when the inner trap is removed. `TrustedForwardersTests` passed 4/4 with Docker, including the blank-proxy case.
+- **Remaining** Real `docker compose run` with `--pull never` and stdin on the staging VM's Compose version is unverified. This requires a push and re-review.
