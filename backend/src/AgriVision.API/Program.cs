@@ -38,7 +38,10 @@ builder.Logging.AddDebug();
 // Hosting request diagnostics can include SignalR access tokens from the query string.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting", LogLevel.Warning);
 
-var trustedForwarders = builder.Configuration.GetSection("TrustedForwarders:KnownProxies").Get<string[]>() ?? [];
+// A blank entry drops that proxy (e.g. ForwardLimit 1 on staging) instead of failing startup.
+var trustedForwarders = (builder.Configuration.GetSection("TrustedForwarders:KnownProxies").Get<string[]>() ?? [])
+    .Where(proxy => !string.IsNullOrWhiteSpace(proxy))
+    .ToArray();
 if (trustedForwarders.Length > 0)
 {
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
