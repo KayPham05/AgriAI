@@ -78,7 +78,7 @@ docker compose build backend &&
 | `ai-checkpoint-tests` | Kiểm tra mô hình với checkpoint thật. |
 | `backend-tests`, `frontend`, `python-tests` | Ngưỡng branch coverage lần lượt là 70%, 65% và 40%. Mục tiêu mỗi thành phần là 80%. |
 
-[Testcase workflow](../../.github/workflows/testcase-workflow.yml) có `testcase-gate` riêng. [Workflow staging](../../.github/workflows/staging.yml) kiểm tra kết quả cùng SHA trên `main` trước khi phát hành. Lỗi riêng của `sheets-sync` không chặn bước này.
+[Testcase workflow](../../.github/workflows/testcase-workflow.yml) có `testcase-gate` riêng. [Staging CD](../../.github/workflows/staging.yml) kiểm tra kết quả cùng SHA trên `main` trước khi phát hành. Lỗi riêng của `sheets-sync` không chặn bước này.
 
 ## Sơ đồ pipeline GitHub Actions
 
