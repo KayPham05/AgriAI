@@ -3,7 +3,7 @@
 - Branch `AGRI-215-tomari-staging-security` · [PR #129](https://github.com/KayPham05/AgriAI/pull/129)
 - Report [AGRI-215](../../reports/AGRI-215/README.md)
 - Status In Progress
-- Next / Blocker Commit and push the uncommitted SignalR and Python fixes, rerun CI, then code-owner review, live proxy and log checks and window approval.
+- Next / Blocker Check the documentation push, obtain code-owner review and schedule the approved window for live proxy and log checks.
 
 ## Log
 
@@ -156,3 +156,9 @@
 - **Changed** `ai/requirements_ci.txt` gets `filelock>=4.3.0` and `setuptools>=84.1.0`. [Report](../../reports/AGRI-215/README.md) records SEC-15 accepted until 2027-01-13, reviewed at each Next.js release and before expiry, upgrade at once if upstream patches ws. SEC-03–06, 08, 13 keep four control rows. No upstream package edited.
 - **Verified** ApiTests 358/358 and IntegrationTests 110/110 (RealCheckpoint, RealR2 excluded), `git diff --check` clean on the working tree. Unrun/Blocked: unit tests, CI on the new source, Cloudflare path, VM load, staging.
 - **Remaining** Sync SEC-03, 04, 05, 06, 08, 13 codes with Jira later. Open nits, not fixed by decision: query token overrides Bearer header, no `AllowedOrigins` pin, no test that closes an open socket on revocation, no `ApiCase` trait, floors without an upper bound. Commit, push, CI, code-owner review, then rollout checks in the approved window.
+
+### [2026-12-14 20:14 +07:00] Record the pre-commit rerun and narrow SEC-12 checks
+
+- **Changed** Clarified the [runbook](../../notes/tomari_security_rollout.md) for query-only authentication on two ordinary GET requests and a WebSocket upgrade after logout. This follow-up preserves the preceding 20:25 entry. Its recorded time is ahead of the current clock.
+- **Verified** Local pre-commit rerun passed 303/303 unit tests and 5/5 targeted API tests (`SessionEventsLoggingTests` and `TrustedForwardersTests`). The [report](../../reports/AGRI-215/README.md) links the successful CI, Testcase and Migration Check runs for `00a0eb88`.
+- **Remaining** Check the documentation push and obtain code-owner approval. Verify SignalR through Cloudflare and Next.js in the approved window.
