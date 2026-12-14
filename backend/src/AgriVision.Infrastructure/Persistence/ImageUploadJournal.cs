@@ -23,6 +23,7 @@ public sealed class ImageUploadJournal(AppDbContext database, IConfiguration con
             var ownerPattern = $"category/%/%/{context.UserId:D}/%";
             var catalogCount = await database.Plants.CountAsync(p => p.ImageKey != null && (p.ImageKey.StartsWith(prefix) || EF.Functions.Like(p.ImageKey, ownerPattern)), cancellationToken)
                 + await database.Diseases.CountAsync(d => d.ImageKey != null && (d.ImageKey.StartsWith(prefix) || EF.Functions.Like(d.ImageKey, ownerPattern)), cancellationToken)
+                + await database.Medicines.CountAsync(m => m.ImageKey != null && EF.Functions.Like(m.ImageKey, ownerPattern), cancellationToken)
                 + await database.PendingImageUploads.CountAsync(p => p.UserId == context.UserId && (p.Key.StartsWith(prefix) || p.Key.StartsWith("category/")), cancellationToken);
             var catalogLimit = configuration.GetValue("StorageLimits:MaxCatalogImagesPerAdmin", 1000);
             if (catalogLimit < 1) throw new InvalidOperationException("Catalog image quota must be positive.");

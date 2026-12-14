@@ -21,7 +21,7 @@ export function CatalogImageEditor({
   onBusyChange,
   onDirtyChange,
 }: {
-  kind: 'plants' | 'diseases';
+  kind: 'plants' | 'diseases' | 'medicines';
   record: CatalogRecord;
   token: string;
   disabled: boolean;
@@ -40,6 +40,9 @@ export function CatalogImageEditor({
   const [pending, setPending] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const source = catalogImageSource(record.imageUrl);
+  const packaging = kind === 'medicines';
+  const imageLabel = packaging ? 'Ảnh bao bì' : 'Ảnh minh họa';
+  const missingImageLabel = packaging ? 'Chưa có ảnh bao bì' : 'Chưa tải ảnh minh họa';
   useEffect(() => {
     if (!file) {
       setPreview('');
@@ -120,7 +123,11 @@ export function CatalogImageEditor({
       onChange(remove ? null : result.imageUrl);
       clearFile();
       setNotice(
-        remove ? 'Đã gỡ ảnh tải lên.' : 'Đã lưu ảnh. Ảnh sẽ hiển thị tại danh mục phía người dùng.',
+        remove
+          ? packaging
+            ? 'Đã gỡ ảnh bao bì.'
+            : 'Đã gỡ ảnh tải lên.'
+          : 'Đã lưu ảnh. Ảnh sẽ hiển thị tại danh mục phía người dùng.',
       );
     } catch (failure) {
       if (!controller.signal.aborted) setError(catalogError(failure));
@@ -132,16 +139,19 @@ export function CatalogImageEditor({
       }
     }
   }
-  const previewSource = file ? preview : saved?.source === source ? saved?.url : undefined;
+  const savedPreview = saved?.source === source ? saved?.url : undefined;
+  const previewSource = file ? preview : savedPreview;
   return (
     <section
-      aria-label="Ảnh minh họa danh mục"
+      aria-label={`${imageLabel} danh mục`}
       className="flex flex-col gap-4 border-t border-border pt-5"
     >
       <div className="flex flex-col gap-1">
-        <h3 className="text-lg font-semibold">Ảnh minh họa</h3>
+        <h3 className="text-lg font-semibold">{imageLabel}</h3>
         <p id={`${id}-help`} className="text-sm text-muted-foreground">
-          JPG hoặc PNG, tối đa 5 MB. Nên chọn ảnh ngang, rõ nét. Ảnh được lưu riêng với nội dung.
+          JPG hoặc PNG, tối đa 5 MB.{' '}
+          {packaging ? 'Nên chọn ảnh thấy rõ bao bì.' : 'Nên chọn ảnh ngang, rõ nét.'} Ảnh được lưu
+          riêng với nội dung.
         </p>
       </div>
       {!record.id ? (
@@ -154,7 +164,8 @@ export function CatalogImageEditor({
             {previewSource ? (
               <ReferenceImage
                 src={previewSource}
-                alt={file ? 'Xem trước ảnh đã chọn' : 'Ảnh minh họa đã lưu'}
+                alt={file ? 'Xem trước ảnh đã chọn' : `${imageLabel} đã lưu`}
+                emptyLabel={packaging ? missingImageLabel : undefined}
               />
             ) : (
               <div className="flex aspect-[4/3] items-center justify-center gap-2 bg-surface-muted p-4 text-sm text-muted-foreground">
@@ -163,12 +174,14 @@ export function CatalogImageEditor({
                   ? saved?.source === source
                     ? 'Không tải được ảnh đã lưu'
                     : 'Đang tải ảnh...'
-                  : 'Chưa tải ảnh minh họa'}
+                  : missingImageLabel}
               </div>
             )}
           </div>
           <div className="flex min-w-0 flex-col gap-3">
-            <Label htmlFor={id}>Chọn ảnh {kind === 'plants' ? 'cây trồng' : 'bệnh cây'}</Label>
+            <Label htmlFor={id}>
+              Chọn ảnh {packaging ? 'bao bì' : kind === 'plants' ? 'cây trồng' : 'bệnh cây'}
+            </Label>
             <Input
               ref={input}
               id={id}
@@ -209,13 +222,15 @@ export function CatalogImageEditor({
                   disabled={disabled || pending}
                   onClick={() => setConfirmRemove(true)}
                 >
-                  Gỡ ảnh đã tải
+                  {packaging ? 'Gỡ ảnh bao bì' : 'Gỡ ảnh đã tải'}
                 </Button>
               )}
             </div>
-            <p className="text-sm text-muted-foreground">
-              Nếu chưa có ảnh tải lên, trang người dùng giữ ảnh mặc định nếu có.
-            </p>
+            {!packaging && (
+              <p className="text-sm text-muted-foreground">
+                Nếu chưa có ảnh tải lên, trang người dùng giữ ảnh mặc định nếu có.
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -231,7 +246,7 @@ export function CatalogImageEditor({
       )}
       {confirmRemove && (
         <ConfirmAction
-          text="Gỡ ảnh minh họa đã tải lên? Nội dung danh mục được giữ nguyên."
+          text={`${packaging ? 'Gỡ ảnh bao bì?' : 'Gỡ ảnh minh họa đã tải lên?'} Nội dung danh mục được giữ nguyên.`}
           onClose={() => setConfirmRemove(false)}
           onConfirm={() => void mutate(true)}
         />

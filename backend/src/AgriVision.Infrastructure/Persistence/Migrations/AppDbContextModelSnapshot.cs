@@ -273,6 +273,11 @@ namespace AgriVision.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("ImageKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("image_key");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -301,6 +306,14 @@ namespace AgriVision.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("product_name");
+
+                    b.Property<string>("ReferenceImageSourceUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("reference_image_source_url");
+
+                    b.Property<string>("ReferenceImageUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("reference_image_url");
 
                     b.Property<string>("SafetyWarning")
                         .IsRequired()

@@ -1,4 +1,5 @@
 using System.Net;
+using AgriVision.Application.Common;
 using AgriVision.Application.Common.Interfaces.Services;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -47,7 +48,8 @@ public sealed class R2ImageStorage(IAmazonS3 client, IConfiguration configuratio
 
     public async Task<ImageDownloadResult?> ReadImageAsync(string publicId, CancellationToken cancellationToken = default)
     {
-        ValidateKey(publicId);
+        if (!TomatoReferenceObjects.Contains(publicId) && !MedicineReferenceObjects.Contains(publicId))
+            ValidateKey(publicId);
         try
         {
             using var response = await client.GetObjectAsync(new GetObjectRequest { BucketName = Bucket, Key = publicId }, cancellationToken);

@@ -82,6 +82,57 @@ public class TomatoOnlyCatalogMigrationTests
     }
 
     [Fact]
+    public async Task MedicinePackagingMigration_BackfillsOnlyTheNineteenMatchingProducts()
+    {
+        await using var postgres = NewPostgres();
+        await postgres.StartAsync();
+        await using var db = NewContext(postgres);
+        await db.GetService<IMigrator>().MigrateAsync("20261213073000_CatalogReferenceImages");
+
+        string[] withPhoto =
+        [
+            "Dithane M-45 80WP", "Insuran 50WG", "Infinito 687.5SC", "Danjiri 10SC", "Newtracon 70WP",
+            "Revus Opti 440SC", "BM Bordeaux M 25WP", "Profiler 711.1WG", "Amistar 250 SC",
+            "Ortiva 600SC", "Cevya 400SC", "Polyram 80WG", "Antracol 70WP", "Anti-xo 200WP",
+            "Anmite 40SC", "Prev-AM 5.4ME", "Mallot 50DC", "Movento 150OD", "Oshin 20WP"
+        ];
+        string[] withoutPhoto = ["Agrovertin 50EC", "Perolis 170SC", "Regalia 12SL", "Triforce 500WG", "Amistar 250 WP"];
+        foreach (var name in withPhoto.Concat(withoutPhoto))
+            await InsertLegacyMedicine(db, Medicine(name));
+
+        await db.Database.MigrateAsync();
+        await db.Database.MigrateAsync();
+
+        var medicines = await db.Medicines.ToListAsync();
+        medicines.Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName).Should().BeEquivalentTo(withPhoto);
+        medicines.Where(m => m.ReferenceImageUrl == null).Select(m => m.ProductName).Should().BeEquivalentTo(withoutPhoto);
+        medicines.Where(m => m.ReferenceImageUrl != null).Should().OnlyContain(m =>
+            m.ReferenceImageUrl!.StartsWith("https://") && m.ReferenceImageSourceUrl!.StartsWith("https://"));
+        medicines.Should().OnlyContain(m => m.ImageKey == null);
+    }
+
+    [Fact]
+    public async Task MedicinePackagingDowngrade_PreservesUploadedImageKeys()
+    {
+        await using var postgres = NewPostgres();
+        await postgres.StartAsync();
+        await using var db = NewContext(postgres);
+        await db.Database.MigrateAsync();
+        var medicine = Medicine("Medicine with packaging");
+        var key = $"category/medicine/{medicine.Id:D}/{Guid.NewGuid():D}/{Guid.NewGuid():D}.png";
+        medicine.ImageKey = key;
+        db.Medicines.Add(medicine);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var downgrade = () => db.GetService<IMigrator>().MigrateAsync("20261213073000_CatalogReferenceImages");
+
+        await downgrade.Should().ThrowAsync<PostgresException>().WithMessage("*Remove uploaded medicine images*");
+        (await db.Medicines.Where(m => m.Id == medicine.Id).Select(m => m.ImageKey).SingleAsync()).Should().Be(key);
+        (await db.Database.GetAppliedMigrationsAsync()).Should().Contain("20261213152000_MedicineCatalogImages");
+    }
+
+    [Fact]
     public async Task Up_RemovesOtherPlantsAndTheirLinks_ButKeepsTomatoHistoryAndCustomRows()
     {
         await using var postgres = NewPostgres();
@@ -102,8 +153,10 @@ public class TomatoOnlyCatalogMigrationTests
         var dropped = Medicine("Dropped");
         var shared = Document("Shared with tomato");
         var coffeeOnly = Document("Coffee only");
-        db.AddRange(custom, kept, dropped, shared, coffeeOnly);
+        db.AddRange(custom, shared, coffeeOnly);
         await db.SaveChangesAsync();
+        await InsertLegacyMedicine(db, kept);
+        await InsertLegacyMedicine(db, dropped);
         db.MedicineUses.AddRange(
             new MedicineUse { MedicineId = kept.Id, PlantDiseaseId = coffee.Id, LabelDirections = "d" },
             new MedicineUse { MedicineId = kept.Id, PlantDiseaseId = tomato.Id, LabelDirections = "d" },
@@ -322,6 +375,15 @@ public class TomatoOnlyCatalogMigrationTests
         ProductName = name, ActiveIngredient = "x", TargetUse = "y", SourceUrl = "https://example.org",
         SafetyWarning = "w", LabelReference = "l", IsApproved = true, IsPublic = true
     };
+
+    private static Task<int> InsertLegacyMedicine(AppDbContext db, Medicine medicine) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO medicines (id, product_name, active_ingredient, target_use, source_url, safety_warning,
+                label_reference, is_approved, is_public, is_active, created_at, updated_at)
+            VALUES ({medicine.Id}, {medicine.ProductName}, {medicine.ActiveIngredient}, {medicine.TargetUse},
+                {medicine.SourceUrl}, {medicine.SafetyWarning}, {medicine.LabelReference},
+                {medicine.IsApproved}, {medicine.IsPublic}, {medicine.IsActive}, {medicine.CreatedAt}, {medicine.UpdatedAt});
+            """);
 
     private static KnowledgeDocument Document(string title) =>
         new() { Title = title, Content = "c", SourceUrl = "https://example.org" };

@@ -465,7 +465,7 @@ export function KnowledgeAdmin({ kind, token }: { kind: CatalogKind; token: stri
             onDirtyChange={setDirty}
             disabled={pending}
           />
-          {(kind === 'plants' || kind === 'diseases') && (
+          {kind !== 'knowledge-documents' && (
             <CatalogImageEditor
               key={`${kind}-${record.id}`}
               kind={kind}
@@ -478,7 +478,9 @@ export function KnowledgeAdmin({ kind, token }: { kind: CatalogKind; token: stri
                 setUsePending(value);
               }}
               onChange={(imageUrl) => {
-                setRecord((current) => (current ? { ...current, imageUrl } : current));
+                setRecord((current) =>
+                  current ? { ...current, imageUrl, imageSourceUrl: null } : current,
+                );
                 setRevision((value) => value + 1);
               }}
             />

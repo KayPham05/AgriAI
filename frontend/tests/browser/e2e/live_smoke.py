@@ -26,6 +26,10 @@ def run_catalog(route: str, base_url: str = DEFAULT_BASE_URL) -> None:
             page = browser.new_page()
             response = page.goto(f"{base_url.rstrip('/')}/{route}", wait_until="networkidle")
             assert response is not None and response.ok, f"Cannot open {route}"
+            if route == "knowledge":
+                expect(page).to_have_url(re.compile(r"/diseases$"))
+                expect(page.get_by_role("heading", level=1, name="Bệnh cây", exact=True)).to_be_visible()
+                return
             card = page.get_by_role("listitem").filter(has=page.get_by_role("link", name="Xem chi tiết")).first
             heading = card.get_by_role("heading")
             expect(heading).to_be_visible()

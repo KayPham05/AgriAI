@@ -142,14 +142,7 @@ async function fetchImageBlob(
   }
 }
 
-export function PrivateImage({
-  src,
-  alt,
-  onSettledChange,
-  onLoad,
-  onError,
-  ...props
-}: ImageProps & { onSettledChange?: (settled: boolean) => void }) {
+export function PrivateImage({ src, alt, ...props }: ImageProps) {
   const session = use(AuthContext)?.session;
   const token = session?.token;
   const account = session?.user.id ?? token;
@@ -157,10 +150,9 @@ export function PrivateImage({
     typeof src === 'string' && (protectedPath.test(src) || avatarPath.test(src)) ? src : null;
   const [loaded, setLoaded] = useState<{ path: string; token: string; url: string } | null>(null);
   // Only callers that ask for loading="lazy" wait for the viewport; every other caller (avatar,
-  // report preview, modals) keeps loading right away, still through the shared request queue.
+  // modals) keeps loading right away, still through the shared request queue.
   const lazy = props.loading === 'lazy';
   const [nearViewport, setNearViewport] = useState(false);
-  const [doneSrc, setDoneSrc] = useState<ImageProps['src'] | null>(null);
   const ready = !lazy || nearViewport;
   const placeholderRef = useRef<HTMLSpanElement>(null);
 
@@ -214,12 +206,6 @@ export function PrivateImage({
 
   const loadedForPath = loaded?.path === path && loaded.token === token;
   const imageSrc = path ? (loadedForPath ? loaded.url : '') : src;
-  // Settled = nothing left to wait for: a placeholder that is final, or an <img> that fired load/error.
-  const settled = imageSrc ? doneSrc === imageSrc : !path || !token || loadedForPath;
-  useEffect(() => {
-    onSettledChange?.(settled);
-    return () => onSettledChange?.(false);
-  }, [settled, onSettledChange]);
 
   if (!imageSrc) {
     const pending = path && token && !(loaded?.path === path && loaded.token === token);
@@ -232,19 +218,5 @@ export function PrivateImage({
       </span>
     );
   }
-  // Load/error handlers are only attached for callers that track settling, so every other
-  // caller renders exactly the <img> it did before.
-  const settleHandlers = onSettledChange
-    ? {
-        onLoad: (event: Parameters<NonNullable<ImageProps['onLoad']>>[0]) => {
-          setDoneSrc(imageSrc);
-          onLoad?.(event);
-        },
-        onError: (event: Parameters<NonNullable<ImageProps['onError']>>[0]) => {
-          setDoneSrc(imageSrc);
-          onError?.(event);
-        },
-      }
-    : { onLoad, onError };
-  return <Image {...props} {...settleHandlers} src={imageSrc} alt={alt} unoptimized />;
+  return <Image {...props} src={imageSrc} alt={alt} unoptimized />;
 }

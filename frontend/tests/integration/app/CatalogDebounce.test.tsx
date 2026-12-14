@@ -19,7 +19,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function setup(admin: boolean, kind: 'plants' | 'knowledge-documents') {
+async function setup(admin: boolean, kind: 'plants' | 'medicines' | 'knowledge-documents') {
   const fetch = vi.fn(async (url: string) => {
     if (url.includes('plant-diseases')) return json(page([pair]));
     if (kind === 'plants') return json([{ id: 'plant', name: 'Cà chua', isActive: true }]);
@@ -28,7 +28,11 @@ async function setup(admin: boolean, kind: 'plants' | 'knowledge-documents') {
   });
   vi.stubGlobal('fetch', fetch);
   const view = render(
-    admin ? <KnowledgeAdmin kind={kind} token="admin" /> : <PublicCatalog kind={kind} />,
+    admin ? (
+      <KnowledgeAdmin kind={kind} token="admin" />
+    ) : (
+      <PublicCatalog kind={kind === 'knowledge-documents' ? 'medicines' : kind} />
+    ),
   );
   await act(async () => {});
   vi.useFakeTimers();
@@ -41,7 +45,7 @@ async function setup(admin: boolean, kind: 'plants' | 'knowledge-documents') {
 
 describe.each([
   { admin: false, kind: 'plants' as const },
-  { admin: false, kind: 'knowledge-documents' as const },
+  { admin: false, kind: 'medicines' as const },
   { admin: true, kind: 'plants' as const },
   { admin: true, kind: 'knowledge-documents' as const },
 ])('catalog debounce: admin=$admin kind=$kind', ({ admin, kind }) => {
@@ -81,10 +85,10 @@ describe.each([
 });
 
 it('cancels a pending search on browser query navigation and preserves its page', async () => {
-  const { input, view } = await setup(false, 'knowledge-documents');
+  const { input, view } = await setup(false, 'medicines');
   fireEvent.change(input, { target: { value: 'stale' } });
   navigation.query = 'search=restored&pageNumber=2';
-  view.rerender(<PublicCatalog kind="knowledge-documents" />);
+  view.rerender(<PublicCatalog kind="medicines" />);
   await act(async () => {
     vi.advanceTimersByTime(500);
   });
@@ -94,7 +98,7 @@ it('cancels a pending search on browser query navigation and preserves its page'
 
 it('resets the page after debouncing while retaining the selected crop', async () => {
   navigation.query = 'pageNumber=2&plantId=plant-a';
-  const { input } = await setup(false, 'knowledge-documents');
+  const { input } = await setup(false, 'medicines');
   fireEvent.change(input, { target: { value: '  chăm sóc  ' } });
   await act(async () => {
     vi.advanceTimersByTime(500);

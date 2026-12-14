@@ -188,6 +188,12 @@ dotnet ef migrations remove --project backend/src/AgriVision.Infrastructure --st
 
 ## 5. Chạy lại DB chính khi đã đổi catalog và migration
 
+Ảnh catalog mặc định gồm 11 ảnh cà chua và 19 ảnh bao bì thuốc. Backend đọc các ảnh này từ R2 private và trả về qua `/api/catalog/{kind}/{id}/image?v=...` (có cache `public, max-age=3600` cho bản ghi công khai khớp `?v=`, giữ `private, no-store` cho preview admin/bản ghi ẩn). Web chỉ dùng URL nguồn (`imageSourceUrl`) để ghi công, không tải ảnh trực tiếp từ website ngoài.
+Dùng cùng bucket R2 đã cấu hình của dự án, hoặc sao chép đủ 30 đối tượng sang bucket riêng trước khi triển khai (trên Docker local chưa cấu hình `R2__*`, endpoint ảnh trả `503` và giao diện hiện trạng thái rỗng mà không chặn điều hướng).
+Ảnh cà chua dùng tiền tố `category/tomato/reference/v1/` với 11 tệp nguồn upload trong [catalog cà chua](../backend/src/AgriVision.Infrastructure/Assets/Catalog) (thư mục này chỉ là nguồn đồng bộ lên R2, không còn nhúng vào runtime).
+Khóa của 19 ảnh thuốc nằm trong [catalog đối tượng thuốc](../backend/src/AgriVision.Application/Common/medicine_reference_objects.json).
+DB mới nhận liên kết ảnh khi chạy migration và nạp nội dung đã duyệt theo các bước dưới đây.
+
 Dùng khi pull code có migration catalog mới (ví dụ `TomatoOnlyCatalog`) hoặc file nội dung [tomato_catalog_content.json](../database/content/tomato_catalog_content.json) đã được ký lại. DB chính là volume `postgres_data` của project Compose gốc (`agriai`, cổng `5432`). Làm tuần tự; bước nào lỗi thì dừng, không bỏ qua.
 
 ```mermaid
@@ -220,7 +226,9 @@ SELECT max("MigrationId") FROM "__EFMigrationsHistory";
 '@ | docker compose exec -T postgres psql -U agrivision_user -d agrivision_db -At
 ```
 
-Kết quả phải là migration mới nhất trong thư mục Migrations (hiện tại `20261206110000_TomatoOnlyCatalog`). Migration dừng mà không đổi gì nếu cây bị xóa còn ảnh lưu hoặc lượt chẩn đoán chưa có snapshot: đọc lỗi và báo người phụ trách, không tự sửa dữ liệu.
+Kết quả phải là migration mới nhất trong thư mục Migrations. Migration `TomatoOnlyCatalog` dừng mà giữ nguyên dữ liệu nếu cây bị xóa còn ảnh lưu hoặc lượt chẩn đoán chưa có snapshot. Nếu gặp lỗi, đọc thông báo và báo người phụ trách trước khi sửa dữ liệu.
+
+**Ảnh bao bì thuốc sau khi cập nhật.** Nếu database đã có catalog cà chua, migration `MedicineCatalogImages` tự điền khóa tham chiếu và URL nguồn cho 19 thuốc đã khớp tên. Bản cài mới nhận các liên kết này khi nhập catalog cà chua ở bước 5 sau khi migrate. Bốn thuốc còn lại hiện “Chưa có ảnh bao bì”. Trình duyệt tải toàn bộ ảnh bao bì (cả ảnh mặc định lẫn ảnh Admin tải lên) từ kho R2 private qua `/api/catalog/medicines/{id}/image?v=...`; URL nguồn chỉ dùng cho liên kết ghi công. Trước khi triển khai lên staging, xác nhận bucket R2 đích đã có đủ 30 đối tượng tham chiếu, rồi thực hiện quy trình sao lưu và migration thủ công trước khi kích hoạt bản phát hành. [Hướng dẫn triển khai Tomari](notes/tomari_deployment_guide.md)
 
 **Bước 4 — Dry-run nạp nội dung (không ghi gì).**
 
