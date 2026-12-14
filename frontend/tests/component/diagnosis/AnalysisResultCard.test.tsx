@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AnalysisResultCard } from '@/components/diagnosis/AnalysisResultCard';
+import { RecommendedMedicines } from '@/components/diagnosis/RecommendedMedicines';
 import { mapPredictionResult } from '@/services/predictionApi';
 import { successfulPrediction } from '../../helpers/prediction';
 
@@ -30,6 +31,26 @@ function withMedicines(overrides: Record<string, unknown> = {}, medicines = [med
 }
 
 describe('AnalysisResultCard', () => {
+  it.each([
+    ['https://example.test/registry', true],
+    ['http://example.test/registry', true],
+    ['javascript:alert(1)', false],
+    ['https://user:pass@example.test/registry', false],
+    ['/medicines/current', false],
+  ] as const)(
+    'shows the saved source %s only when it is a safe external link',
+    async (sourceUrl, visible) => {
+      const user = userEvent.setup();
+      render(<RecommendedMedicines medicines={[{ ...medicine, sourceUrl }]} showSavedDetails />);
+      await user.click(screen.getByText('Thuốc bảo vệ thực vật tham khảo'));
+      await user.click(screen.getByText('Thông tin đã lưu'));
+
+      const source = screen.queryByRole('link', { name: 'Xem nguồn đã lưu' });
+      if (visible) expect(source).toHaveAttribute('href', sourceUrl);
+      else expect(source).not.toBeInTheDocument();
+    },
+  );
+
   it('uses available catalog advice and does not invent extra predictions', async () => {
     const result = {
       ...successfulPrediction,

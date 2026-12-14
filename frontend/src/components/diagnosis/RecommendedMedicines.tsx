@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
+import { safeSource } from '@/features/knowledge/catalogUi';
 import type { RecommendedMedicine } from '@/types';
 
 function SavedMedicineDetails({ medicine }: { medicine: RecommendedMedicine }) {
@@ -9,7 +10,8 @@ function SavedMedicineDetails({ medicine }: { medicine: RecommendedMedicine }) {
     { label: 'Cảnh báo an toàn', text: medicine.safetyWarning },
     { label: 'Tham chiếu nhãn', text: medicine.labelReference },
   ].filter(({ text }) => text.trim());
-  if (fields.length === 0) return null;
+  const source = safeSource(medicine.sourceUrl);
+  if (fields.length === 0 && !source) return null;
 
   return (
     <details className="mt-3 border-t border-border pt-2">
@@ -23,6 +25,21 @@ function SavedMedicineDetails({ medicine }: { medicine: RecommendedMedicine }) {
             <dd className="whitespace-pre-wrap break-words text-muted-foreground">{text}</dd>
           </div>
         ))}
+        {source && (
+          <div>
+            <dt className="font-medium">Nguồn tham khảo</dt>
+            <dd>
+              <a
+                href={source}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-primary underline underline-offset-4"
+              >
+                Xem nguồn đã lưu
+              </a>
+            </dd>
+          </div>
+        )}
       </dl>
     </details>
   );

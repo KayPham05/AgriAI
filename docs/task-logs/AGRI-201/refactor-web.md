@@ -3,7 +3,7 @@
 - **Branch:** `AGRI-201-medicine-catalog-images`
 - **Status:** Ready for PR | **Pull request:** [PR #126](https://github.com/KayPham05/AgriAI/pull/126)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
-- **Next:** Verify CI on the consolidated PR and close [PR #123](https://github.com/KayPham05/AgriAI/pull/123) after the required checks pass.
+- **Next:** Review the packaging and saved-source fixes on PR #126 after CI completes. [PR #123](https://github.com/KayPham05/AgriAI/pull/123) was closed after the consolidated checks passed.
 
 ### [2026-12-11 10:33 +07:00] Branch switch and Tomari Figma Web refactor
 
@@ -304,3 +304,15 @@
 - **Changed:** Added the saved medicine guidance for P2 and corrected the displayed image description and caption for P3. Scoped the Gitleaks exception to the three public packaging identifiers in their seed file.
 - **Verified:** Next.js build, type checking, lint, 45 focused Vitest tests, two Chromium cases, 195 workflow tests, and the 133-case dry run passed. Gitleaks 8.24.2 scanned 418 commits without findings and still detected all three samples outside the allowed path.
 - **Remaining:** Confirm the consolidated PR checks before closing PR #123. The updated backend still requires the medicine image migration before deployment.
+
+### [2026-12-14 08:37 +07:00] Address medicine identity and saved source review
+
+- **Changed:** Clear both seeded packaging reference fields when an Admin edit changes the medicine name or active ingredient. Show the validated source from the saved diagnosis snapshot for a hidden medicine.
+- **Verified:** Reproduced both issues before the fix. Passed 291 .NET unit tests, 667 Vitest tests, Chromium `E2E-HIST-02`, build and type checking, lint, changed-file formatting, 195 workflow tests and a 133-case dry run.
+- **Remaining:** Review the local changes before PR delivery. Backend API and Docker integration suites were not rerun for this follow-up.
+
+### [2026-12-14 09:22 +07:00] Prepare the P2 and P3 review commits
+
+- **Changed:** Prepared separate commits for packaging invalidation and the saved source link for PR #126.
+- **Verified:** Reran 22 medicine service unit tests and 40 frontend tests. All passed.
+- **Remaining:** Confirm GitHub Actions on the new PR head.

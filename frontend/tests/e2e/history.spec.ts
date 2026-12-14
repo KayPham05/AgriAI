@@ -180,6 +180,10 @@ test('test_history_detail_modal_fetches_snapshot_by_id', { tag: ['@E2E-HIST-02',
   await expect(hiddenMedicineCard.getByText(hiddenMedicine.labelDirections)).toBeVisible();
   await expect(hiddenMedicineCard.getByText(hiddenMedicine.safetyWarning)).toBeVisible();
   await expect(hiddenMedicineCard.getByText(hiddenMedicine.labelReference)).toBeVisible();
+  await expect(hiddenMedicineCard.getByRole('link', { name: 'Xem nguồn đã lưu' })).toHaveAttribute(
+    'href',
+    hiddenMedicine.sourceUrl,
+  );
 
   const missingResponse = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/medicines/medicine-hidden',
