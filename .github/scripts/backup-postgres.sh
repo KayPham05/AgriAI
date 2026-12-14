@@ -33,6 +33,9 @@ chmod 600 "$archive"
     passfile=$(mktemp /tmp/tomari-XXXXXXXX)
     remove_passfile() { rm -f -- "$passfile"; }
     trap remove_passfile EXIT
+    trap "exit 143" TERM
+    trap "exit 130" INT
+    trap "exit 129" HUP
     cat > "$passfile"
     test -s "$passfile"
     unset PGPASSWORD

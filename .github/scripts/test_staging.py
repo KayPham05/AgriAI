@@ -615,9 +615,10 @@ docker() {
     if [[ "$mode" == custom && " $* " != *" -f docker-compose.security.local.yml "* ]]; then return 4; fi
     if [[ " $* " == *" postgres sh -ec "* ]]; then
         [[ "$mode" != custom ]] || export POSTGRES_USER="test user" POSTGRES_DB="test db"
-        sh -ec 'pg_dump() {
+        mode="$mode" sh -ec 'pg_dump() {
             test "$PGREQUIREAUTH" = scram-sha-256
             test "$(cat "$PGPASSFILE")" = fixture
+            if [ "$mode" = term ]; then echo "$PGPASSFILE" > "$HOME/passfile"; kill -TERM $$; fi
             printf "%s\n" "$@" > "$HOME/args"
         }; '"${!#}"
     elif [[ " $* " != *" pg_dump "* && " $* " != *" pg_restore --list "* ]]; then
@@ -650,7 +651,7 @@ rclone() {
     fi
 }
 """
-        for mode in ("ok", "custom", "missing", "header", "dump", "list", "age", "upload", "corrupt", "readback"):
+        for mode in ("ok", "custom", "missing", "header", "dump", "list", "age", "upload", "corrupt", "readback", "term"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 result = subprocess.run([bash, "--noprofile", "--norc", "-s", "--", "pre-deploy", SHA],
@@ -658,7 +659,10 @@ rclone() {
                                         capture_output=True, text=True, timeout=20)
                 self.assertEqual(result.returncode == 0, mode in ("ok", "custom"), result.stderr)
                 self.assertFalse(list(root.rglob("dump.*")))
-                self.assertEqual((root / "encrypt").exists(), mode not in ("missing", "header", "dump", "list"))
+                self.assertEqual((root / "encrypt").exists(), mode not in ("missing", "header", "dump", "list", "term"))
+                if mode == "term":
+                    # The passfile path is from the simulated container's /tmp.
+                    self.assertFalse(Path((root / "passfile").read_text().strip()).exists())
                 self.assertEqual((root / "upload").exists(), mode in ("ok", "custom", "upload", "corrupt", "readback"))
                 if mode in ("ok", "custom"):
                     self.assertEqual((root / "args").read_text().splitlines(),
@@ -676,11 +680,11 @@ rclone() {
 
         harness = r"""
 export HOME="$PWD"
-mkdir -p agrivision .config/tomari-cleanup
-touch agrivision/docker-compose.security.local.yml
+mkdir -p agrivision .config/tomari-cleanup .local/state/tomari-staging
+touch agrivision/docker-compose.security.local.yml .local/state/tomari-staging/active.json
 hostname() { echo tomari-staging-vm; }
 docker() {
-    [[ " $* " == *" -f docker-compose.security.local.yml exec -T backend sh -ec "* ]] || return 3
+    [[ " $* " == *" -f docker-compose.security.local.yml -f $HOME/.local/state/tomari-staging/active.json run --rm --no-deps --pull never -T --entrypoint sh backend -ec "* ]] || return 3
     sh -ec 'dotnet() {
         test "$1 $2" = "AgriVision.API.dll --expire-images"
         case "$ConnectionStrings__DefaultConnection" in
