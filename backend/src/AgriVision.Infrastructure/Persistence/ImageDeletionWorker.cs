@@ -130,17 +130,21 @@ public static class ImageDeletionWorker
         if (!ImageDeletionTarget.Valid(job.Key, job.Owner, job.Prediction, job.Image)) return ("invalid_key", null);
         if (await db.PendingImageUploads.AnyAsync(x => x.Key == job.Key, ct))
             return ("upload_pending", TimeSpan.Zero);
-        if (await db.PredictionImages.AnyAsync(x => x.ImagePublicId == job.Key, ct) ||
-            await db.Predictions.AnyAsync(x => x.ImagePublicId == job.Key, ct) ||
-            await db.Users.AnyAsync(x => x.AvatarUrl == ImageStorageKey.AvatarUrlPrefix + job.Key, ct) ||
-            await db.Plants.AnyAsync(x => x.ImageKey == job.Key, ct) ||
-            await db.Diseases.AnyAsync(x => x.ImageKey == job.Key, ct)) return ("referenced", null);
+        if (await IsReferencedAsync(db, job.Key, ct)) return ("referenced", null);
         var stillHeld = await db.Database.SqlQuery<int>($"""
             SELECT 1 AS "Value" FROM pending_image_deletions
             WHERE id = {job.Id} AND lease_token = {job.Token} AND lease_until > {clock.GetUtcNow().AddSeconds(10)}
             """).AnyAsync(ct);
         return stillHeld ? (null, null) : ("lease_lost", TimeSpan.Zero);
     }
+
+    internal static async Task<bool> IsReferencedAsync(AppDbContext db, string key, CancellationToken ct) =>
+        await db.PredictionImages.AnyAsync(x => x.ImagePublicId == key, ct) ||
+        await db.Predictions.AnyAsync(x => x.ImagePublicId == key, ct) ||
+        await db.Users.AnyAsync(x => x.AvatarUrl == ImageStorageKey.AvatarUrlPrefix + key, ct) ||
+        await db.Plants.AnyAsync(x => x.ImageKey == key, ct) ||
+        await db.Diseases.AnyAsync(x => x.ImageKey == key, ct) ||
+        await db.Medicines.AnyAsync(x => x.ImageKey == key, ct);
 
     private static async Task<(string? Error, TimeSpan? Retry)> DeleteAsync(IImageStorage storage, string key, CancellationToken ct)
     {
