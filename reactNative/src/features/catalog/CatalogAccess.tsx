@@ -17,7 +17,7 @@ export function CatalogAccess({ children, returnTo }: { children: ReactNode; ret
         <StatePanel
           kind="empty"
           title="Đăng nhập để tra cứu"
-          message="Đăng nhập để xem danh mục cây trồng, bệnh, thuốc tham khảo và tài liệu."
+          message="Đăng nhập để tra cứu cây trồng, bệnh và thuốc tham khảo."
           actionLabel="Đăng nhập"
           onAction={() => router.push({ pathname: '/login', params: { returnTo } })}
         />

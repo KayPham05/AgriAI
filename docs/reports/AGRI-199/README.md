@@ -3,8 +3,11 @@
 ## Status and scope
 
 - Branch: `AGRI-199-initial-mobile-app` | [PR #120](https://github.com/KayPham05/AgriAI/pull/120) | Status: In Review.
+- Local Tomari follow-up: tomato-only photo guidance, dedicated recovery for an unsupported species, and disease and medicine links from saved results. Existing document routes remain available through legacy links.
 - Re-review: a full 4,096-entry email tracker gives credential failures a shared 60-second retry response. Forced session cleanup reports unconfirmed prediction deletions.
-- Local verification: Backend unit tests with coverage 300/300, backend API tests 354/354, mobile Jest 424/424 across 62 suites, typecheck and lint passed. See the [task log](../../task-logs/AGRI-199/initial-mobile-app.md).
+- Mobile verification on 2026-12-14: Jest 433/433 across 64 suites, TypeScript and lint passed. Latest Android/iOS exports and API checks are recorded in the task log.
+
+- Mobile catalog follow-up: crop, disease and medicine photos now load through the catalog API and R2. Missing photos show an empty state on mobile.
 
 ## Changes
 

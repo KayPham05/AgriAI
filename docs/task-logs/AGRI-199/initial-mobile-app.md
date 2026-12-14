@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-199-initial-mobile-app` | **Pull request:** [#120](https://github.com/KayPham05/AgriAI/pull/120)
 - **Report:** [README.md](../../reports/AGRI-199/README.md) | **Status:** In Progress
-- **Next / Blocker:** Await fresh PR checks and reviewer feedback.
+- **Next / Blocker:** Verify R2 catalog photos and live diagnosis on a mobile device.
 
 ## 2026-11-20 — Project-local runtime
 
@@ -80,3 +80,27 @@
 - **Changed:** Moved unknown-email tracking to a DI singleton with isolated test instances and a uniform retry response when full. Added a warning for unconfirmed deletes after forced session cleanup.
 - **Verified:** Both new tests reproduced their findings before the fix. Backend unit tests with coverage 300/300, backend API tests 354/354, mobile Jest 424/424 across 62 suites, typecheck and lint passed. See the [technical report](../../reports/AGRI-199/README.md).
 - **Remaining:** Await fresh PR checks. Full backend integration and device E2E were not run locally.
+
+### [2026-12-14 09:02 +07:00] Align mobile diagnosis and references with Tomari
+
+- **Changed:** Handle the unsupported-species response in both analysis flows. Show tomato-only capture guidance, link disease and medicine details from saved results, and remove the document tile from the catalog landing while keeping legacy links.
+- **Verified:** Jest 430/430 across 63 suites, focused rerun 32/32, TypeScript, lint, and the Expo dependency check against its local compatibility map passed.
+- **Remaining:** Device and live inference checks were not run.
+
+### [2026-12-14 09:11 +07:00] Verify mobile release bundles
+
+- **Changed:** Updated the report with export evidence from the mobile checkout.
+- **Verified:** Expo export with two Metro workers completed and produced Android and iOS Hermes bundles.
+- **Remaining:** Device testing and live inference were not run.
+
+### [2026-12-14 10:51 +07:00] Load mobile catalog photos through the R2-backed API
+
+- **Changed:** Catalog lists, detail screens, the tomato shortcut and related rows use versioned same-origin image URLs. Missing or failed images show an empty state. Local catalog text remains available.
+- **Verified:** Full Jest passed 431/431 before the new flow suite, which passed in the 17/17 focused rerun. TypeScript, lint and Android/iOS Hermes exports passed. Docker returned all 11 tomato and 19 medicine photos.
+- **Remaining:** Device and emulator testing were not run. The online Expo compatibility check reported eight newer dependency versions.
+
+
+### [2026-12-14 10:57 +07:00] Verify the mobile changes for PR delivery
+
+- **Verified:** Complete mobile Jest passed 433/433 across 64 suites. TypeScript, ESLint and diff checks passed.
+- **Remaining:** Review PR #120 and verify catalog images on a device against the R2-enabled catalog backend.

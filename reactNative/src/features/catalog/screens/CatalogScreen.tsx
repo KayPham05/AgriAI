@@ -5,19 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '@/theme/tokens';
 import { fetchCatalogList, matchCatalogName, type CatalogCategory, type CatalogItem } from '../catalogApi';
 import { catalogSize, localCatalogList } from '../localCatalog';
-import { plantReferencePhoto } from '../catalogPhotos';
+import { CatalogPhoto } from '../CatalogPhoto';
 import { liveCatalogOrigin } from '../useCatalogList';
 
 export type { CatalogCategory } from '../catalogApi';
 
 type BrowseCategory = 'plants' | 'diseases';
 
-const tiles = [
-  { id: 'diseases', title: 'Bệnh và tình trạng', subtitle: 'Triệu chứng và cách chăm sóc',
-    icon: require('../../../../assets/shell/bug.png'), tint: theme.colors.primary },
-  { id: 'documents', title: 'Tài liệu', subtitle: 'Hướng dẫn và kiến thức',
-    icon: require('../../../../assets/shell/tab-catalog.png'), tint: theme.colors.primary },
-] as const;
 const searchCategories = [
   { id: 'plants', title: 'Cây trồng' },
   { id: 'diseases', title: 'Bệnh và tình trạng' },
@@ -28,7 +22,6 @@ const featured = [
   { id: 'durian', label: 'Sầu riêng' },
   { id: 'rice', label: 'Lúa' },
 ].filter(crop => availableCropIds.has(crop.id));
-const tomatoPhoto = plantReferencePhoto('tomato')?.source;
 const chevron = require('../../../../assets/shell/chevron-right.png');
 
 type CatalogScreenProps = {
@@ -86,6 +79,7 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
   const medicineCount = isLive && liveData ? (liveData.hasMedicines ? 1 : 0) : catalogSize('medicines');
   const medicineSubtitle = medicineCount === 0 ? 'Đang bổ sung dữ liệu hoạt chất' : 'Thông tin tham khảo và nguồn';
   const otherCrops = Math.max(0, plantCount - featuredCrops.length);
+  const tomato = liveData?.plants.find(item => item.photoName === 'Ca_chua' || item.title === 'Cà chua');
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
@@ -148,7 +142,9 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
               <View style={[styles.card, styles.plantCard]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Cây trồng. ${plantCount} loại cây quen thuộc`}
                   onPress={() => onSelectCategory('plants')} style={({ pressed }) => [styles.plantLink, pressed && styles.pressed]}>
-                  <Image accessible={false} source={tomatoPhoto} resizeMode="cover" style={styles.plantPhoto} />
+                  <View style={styles.plantPhoto}>
+                    <CatalogPhoto category="plants" id={tomato?.id ?? ''} title="Cà chua" imageUrl={tomato?.imageUrl} thumbnail />
+                  </View>
                   <View style={styles.copy}>
                     <Text style={styles.featureTitle}>Cây trồng</Text>
                     <Text style={styles.subtitle}>{plantCount} loại cây quen thuộc</Text>
@@ -172,24 +168,18 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
                 </View>
               </View>
 
-              <View style={[styles.tiles, stack && styles.stack]}>
-                {tiles.map(tile => (
-                  <Pressable key={tile.id} accessibilityRole="button" accessibilityLabel={`${tile.title}. ${tile.subtitle}`}
-                    onPress={() => onSelectCategory(tile.id)}
-                    style={({ pressed }) => [styles.card, styles.tile, stack && styles.stackedTile, pressed && styles.pressed]}>
-                    <View style={styles.tileHeader}>
-                      <View style={styles.iconTile}>
-                        <Image accessible={false} source={tile.icon} style={[styles.icon, { tintColor: tile.tint }]} />
-                      </View>
-                      <Text accessible={false} allowFontScaling={false} style={styles.tileArrow}>↗</Text>
-                    </View>
-                    <View style={styles.copy}>
-                      <Text style={styles.categoryTitle}>{tile.title}</Text>
-                      <Text style={styles.subtitle}>{tile.subtitle}</Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Bệnh và tình trạng. Triệu chứng và cách chăm sóc"
+                onPress={() => onSelectCategory('diseases')}
+                style={({ pressed }) => [styles.card, styles.medicine, pressed && styles.pressed]}>
+                <View style={styles.iconTile}>
+                  <Image accessible={false} source={require('../../../../assets/shell/bug.png')} style={[styles.icon, { tintColor: theme.colors.primary }]} />
+                </View>
+                <View style={styles.copy}>
+                  <Text style={styles.categoryTitle}>Bệnh và tình trạng</Text>
+                  <Text style={styles.subtitle}>Triệu chứng và cách chăm sóc</Text>
+                </View>
+                <Image accessible={false} source={chevron} style={styles.chevron} />
+              </Pressable>
 
               <Pressable accessibilityRole="button" accessibilityLabel={`Thuốc tham khảo. ${medicineSubtitle}`}
                 onPress={() => onSelectCategory('medicines')}
@@ -248,23 +238,18 @@ const styles = StyleSheet.create({
   card: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.media },
   plantCard: { padding: theme.spacing.control, paddingBottom: theme.spacing.xs },
   plantLink: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.control, minHeight: theme.layout.touchMin },
-  plantPhoto: { width: theme.catalog.relationPhotoSize, height: theme.catalog.relationPhotoSize, borderRadius: theme.radius.input, backgroundColor: theme.colors.surfaceMuted },
+  plantPhoto: { width: theme.catalog.relationPhotoSize, height: theme.catalog.relationPhotoSize, borderRadius: theme.radius.input, backgroundColor: theme.colors.surfaceMuted, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, minWidth: 0, gap: theme.spacing.xs },
   featureTitle: { ...theme.typography.section, color: theme.colors.text },
   categoryTitle: { ...theme.typography.label, fontWeight: '700', color: theme.colors.text },
   subtitle: { ...theme.typography.caption, color: theme.colors.textMuted },
   chevron: { width: theme.spacing.md, height: theme.spacing.md, flexShrink: 0, tintColor: theme.colors.textMuted },
-  tileArrow: { ...theme.typography.label, color: theme.colors.textMuted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, marginTop: theme.spacing.sm },
   chipTarget: { minHeight: theme.layout.touchMin, minWidth: theme.layout.touchMin, justifyContent: 'center', alignItems: 'center' },
   chip: { ...theme.typography.caption, paddingHorizontal: theme.spacing.sm, paddingVertical: theme.spacing.xs,
     borderRadius: theme.radius.pill, overflow: 'hidden', backgroundColor: theme.colors.surfaceMuted, color: theme.colors.onSecondary },
   primaryChip: { backgroundColor: theme.colors.secondary, color: theme.colors.primary },
-  tiles: { flexDirection: 'row', gap: theme.spacing.control },
-  tile: { flex: 1, gap: theme.spacing.control, padding: theme.spacing.md },
-  stackedTile: { flex: 0 },
-  tileHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconTile: { width: theme.spacing.xxl, height: theme.spacing.xxl, alignItems: 'center', justifyContent: 'center',
     backgroundColor: theme.colors.surfaceMuted, borderRadius: theme.radius.input },
   icon: { width: theme.shell.iconSize, height: theme.shell.iconSize },

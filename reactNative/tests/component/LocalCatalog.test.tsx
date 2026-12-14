@@ -33,11 +33,11 @@ describe('bundled web catalog without a backend', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('renders disease text and a bundled photo with no HTTP image URL or relation scan', async () => {
+  it('renders disease text and a missing image state without a server', async () => {
     await render(<CatalogDetail category="diseases" id="coffee-leaf-rust" />);
     expect(await screen.findByRole('header', { name: /rỉ sắt/i })).toBeVisible();
-    const photo = screen.getByLabelText(/Ảnh .*rỉ sắt/i);
-    expect(photo.props.source).not.toHaveProperty('uri');
+    expect(screen.queryByLabelText(/Ảnh .*rỉ sắt/i)).toBeNull();
+    expect(screen.getByText('Ảnh chưa có hoặc không thể tải.')).toBeVisible();
     expect(screen.queryByText('Nội dung đã được duyệt')).toBeNull();
     const user = userEvent.setup();
     expect(screen.getByRole('header', { name: 'Triệu chứng' })).toBeVisible();

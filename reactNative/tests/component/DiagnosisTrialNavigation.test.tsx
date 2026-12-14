@@ -183,6 +183,20 @@ it('submits the original trial library image only after quality and framing conf
   expect(submitPrediction).toHaveBeenCalledWith(expect.objectContaining({ uri: 'file:///trial-leaf.jpg' }));
 });
 
+it('offers to replace an unsupported photo without sending it again', async () => {
+  jest.mocked(submitPrediction).mockResolvedValueOnce({ kind: 'error', reason: 'unsupported-species' });
+  await renderRouter({ _layout: Layout, 'diagnosis/trial': TrialRoute }, { initialUrl: '/diagnosis/trial' });
+
+  const user = userEvent.setup();
+  await user.press(screen.getByRole('button', { name: 'Chọn thư viện' }));
+  await user.press(await screen.findByRole('button', { name: 'Xác nhận và phân tích' }));
+  expect(await screen.findByText('Chỉ hỗ trợ lá cà chua')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
+  await user.press(screen.getByRole('button', { name: 'Chọn ảnh khác' }));
+  expect(screen.getByRole('button', { name: 'Chọn thư viện' })).toBeVisible();
+  expect(submitPrediction).toHaveBeenCalledTimes(1);
+});
+
 it.each([
   { reducedMotion: false, responseMs: 0 },
   { reducedMotion: false, responseMs: 4000 },

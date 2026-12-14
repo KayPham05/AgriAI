@@ -35,7 +35,6 @@ describe('S26 signed-in catalog entry points', () => {
     [/^Cây trồng\./, '/catalog/plants'],
     [/^Bệnh và tình trạng\./, '/catalog/diseases'],
     [/^Thuốc tham khảo\./, '/catalog/medicines'],
-    [/^Tài liệu\./, '/catalog/documents'],
   ])('opens the correct list for %s after authentication', async (label, pathname) => {
     await render(<CatalogRoute />);
     const entry = screen.getByRole('button', { name: label });
@@ -44,6 +43,12 @@ describe('S26 signed-in catalog entry points', () => {
     expect(router.push).toHaveBeenCalledWith(pathname);
     expect(screen.getByLabelText('Tìm cây trồng, sâu bệnh')).toBeVisible();
   });
+});
+
+it('uses the disease catalog as the entry point for symptoms and care guidance', async () => {
+  await render(<CatalogRoute />);
+  expect(screen.queryByRole('button', { name: /^Tài liệu\./ })).toBeNull();
+  expect(screen.getByText('Triệu chứng và cách chăm sóc')).toBeVisible();
 });
 
 it('counts the available bookmarks and navigates from the catalog shortcuts', async () => {

@@ -93,8 +93,8 @@ export function DiagnosisScreen({
           <View style={styles.guidance}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>Chụp hoặc chọn ảnh lá</Text>
             <Text style={styles.description}>{trial
-              ? 'Chạm vào khung để mở máy ảnh. Chọn một lá rõ nét và đủ sáng.'
-              : 'Chọn một lá rõ nét, đủ sáng và nằm trọn trong ảnh.'}</Text>
+              ? 'Chạm vào khung để mở máy ảnh. Chọn một lá cà chua rõ nét và đủ sáng.'
+              : 'Chọn một lá cà chua rõ nét, đủ sáng và nằm trọn trong ảnh.'}</Text>
           </View>
           <View style={trial ? styles.trialActions : styles.card}>
             {trial ? (

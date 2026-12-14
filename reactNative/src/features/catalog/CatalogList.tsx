@@ -10,7 +10,6 @@ import { theme } from '@/theme/tokens';
 
 import type { CatalogCategory, CatalogItem } from './catalogApi';
 import { CatalogPhoto } from './CatalogPhoto';
-import { localDiseasePhoto, plantReferencePhoto, LEAF_PHOTO_NOTE } from './catalogPhotos';
 import { CatalogFilters } from './CatalogFilters';
 import { useCatalogList } from './useCatalogList';
 import { CatalogHeader } from './CatalogHeader';
@@ -22,20 +21,16 @@ const medicineLookupUrl = 'https://sansangxuatkhau.ppd.gov.vn/hoi-dap/lam-the-na
 const titles = { plants: 'Cây trồng', diseases: 'Bệnh và tình trạng', medicines: 'Thuốc tham khảo', documents: 'Tài liệu' };
 const searchLabels = { plants: 'Tìm cây trồng', diseases: 'Tìm bệnh và tình trạng', medicines: 'Tìm thuốc tham khảo', documents: 'Tìm tài liệu' };
 const countLabels = { plants: 'cây trồng', diseases: 'tình trạng', medicines: 'thuốc tham khảo', documents: 'tài liệu' };
-const icons = {
-  plants: require('../../../assets/shell/sprout.png'), diseases: require('../../../assets/shell/bug.png'),
-  medicines: require('../../../assets/shell/pill.png'), documents: require('../../../assets/shell/file-text.png'),
-};
+const documentIcon = require('../../../assets/shell/file-text.png');
 
 function CatalogItemRow({ item, category }: { item: CatalogItem; category: CatalogCategory }) {
-  const reference = category === 'plants' ? plantReferencePhoto(item.photoName ?? '', item.title) : localDiseasePhoto(item.id);
   return <Pressable accessibilityRole="button" accessibilityLabel={[item.title, item.subtitle].filter(Boolean).join('. ')}
     onPress={() => router.push({ pathname: `/catalog/${category}/[id]`, params: { id: item.id } })}
     style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
     <View style={styles.thumbnail}>
-      {category === 'plants' || category === 'diseases'
-        ? <CatalogPhoto key={`${item.id}:${reference?.key}`} category={category} id={item.id} title={item.title} imageUrl={item.imageUrl} reference={reference} local={item.local} thumbnail />
-        : <Image accessible={false} source={icons[category]} style={styles.icon} />}
+      {category === 'documents'
+        ? <Image accessible={false} source={documentIcon} style={styles.icon} />
+        : <CatalogPhoto category={category} id={item.id} title={item.title} imageUrl={item.imageUrl} thumbnail />}
     </View>
     <View style={styles.copy}>
       <Text style={styles.title}>{item.title}</Text>
@@ -90,7 +85,6 @@ export function CatalogList({ category }: { category: CatalogCategory }) {
           listRef.current?.scrollToOffset({ offset: 0, animated: false });
         }} />}
         {list.hasMore && <ActionButton label="Tải thêm" variant="secondary" onPress={list.loadMore} />}
-        {category === 'diseases' && <Text style={styles.referenceNote}>{LEAF_PHOTO_NOTE}</Text>}
       </View>} />
   </SafeAreaView>;
 }
@@ -111,6 +105,5 @@ const styles = StyleSheet.create({
   count: { ...theme.typography.caption, color: theme.colors.textMuted, marginTop: theme.spacing.sm },
   subtitle: { ...theme.typography.caption, color: theme.colors.textMuted },
   note: { ...theme.typography.body, color: theme.colors.textMuted },
-  referenceNote: { ...theme.typography.caption, color: theme.colors.textMuted },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
 });

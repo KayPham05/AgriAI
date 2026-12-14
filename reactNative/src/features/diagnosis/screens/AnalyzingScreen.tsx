@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { StatePanel } from '@/components/ui/StatePanel';
 import type { SelectedLeafImage } from '@/features/diagnosis/diagnosisDraft';
+import { unsupportedSpeciesMessage } from '@/features/diagnosis/photoQualityMessages';
 import type { PredictionResult, SubmitPredictionResult } from '@/features/diagnosis/submitPrediction';
 import { theme } from '@/theme/tokens';
 
@@ -25,7 +26,7 @@ export function AnalyzingScreen({
   onCancel,
   onOpenHistory,
 }: AnalyzingScreenProps) {
-  const [status, setStatus] = useState<'analyzing' | 'timeout' | 'error'>('analyzing');
+  const [status, setStatus] = useState<'analyzing' | 'timeout' | 'error' | 'unsupported-species'>('analyzing');
   const inFlightRef = useRef<AbortController | null>(null);
   const completedRef = useRef(false);
 
@@ -41,6 +42,8 @@ export function AnalyzingScreen({
         onCompleted(outcome.result);
       } else if (outcome.kind === 'error' && outcome.reason === 'timeout') {
         setStatus('timeout');
+      } else if (outcome.kind === 'error' && outcome.reason === 'unsupported-species') {
+        setStatus('unsupported-species');
       } else {
         setStatus('error');
       }
@@ -117,6 +120,13 @@ export function AnalyzingScreen({
               onAction={isAuthenticated && onOpenHistory ? onOpenHistory : handleRetry}
               secondaryActionLabel={isAuthenticated && onOpenHistory ? 'Gửi lại chủ ý' : 'Quay lại'}
               onSecondaryAction={isAuthenticated && onOpenHistory ? handleRetry : onCancel}
+            />
+          ) : status === 'unsupported-species' ? (
+            <StatePanel
+              kind="error"
+              {...unsupportedSpeciesMessage}
+              actionLabel="Quay lại để đổi ảnh"
+              onAction={onCancel}
             />
           ) : (
             <StatePanel
