@@ -31,12 +31,19 @@ public static class ImageDeletionWorker
             {
                 var job = await ClaimAsync(db, clock.GetUtcNow(), ct);
                 if (job == null) break;
-                var error = await ValidateAsync(db, job, target, clock, ct);
-                TimeSpan? retryAfter = null;
+                TimeSpan? retryAfter;
+                string? error;
+                (error, retryAfter) = await ValidateAsync(db, job, target, clock, ct);
                 if (job.Token == Guid.Empty)
                 {
                     failed = true;
                     logger.LogWarning("Deletion {Id} exhausted its last lease.", job.Id);
+                    continue;
+                }
+                if (error == "lease_lost")
+                {
+                    failed = true;
+                    logger.LogWarning("Deletion {Id} lost its lease margin; keeping for next claim.", job.Id);
                     continue;
                 }
                 if (error == null)
@@ -115,22 +122,24 @@ public static class ImageDeletionWorker
             """).ToListAsync(ct)).SingleOrDefault();
     }
 
-    private static async Task<string?> ValidateAsync(AppDbContext db, Claim job, string target, TimeProvider clock, CancellationToken ct)
+    private static async Task<(string? Error, TimeSpan? Retry)> ValidateAsync(
+        AppDbContext db, Claim job, string target, TimeProvider clock, CancellationToken ct)
     {
-        if (job.Token == Guid.Empty) return "lease_exhausted";
-        if (job.Target != target) return "wrong_target";
-        if (!ImageDeletionTarget.Valid(job.Key, job.Owner, job.Prediction, job.Image)) return "invalid_key";
-        if (await db.PendingImageUploads.AnyAsync(x => x.Key == job.Key, ct) ||
-            await db.PredictionImages.AnyAsync(x => x.ImagePublicId == job.Key, ct) ||
+        if (job.Token == Guid.Empty) return ("lease_exhausted", null);
+        if (job.Target != target) return ("wrong_target", null);
+        if (!ImageDeletionTarget.Valid(job.Key, job.Owner, job.Prediction, job.Image)) return ("invalid_key", null);
+        if (await db.PendingImageUploads.AnyAsync(x => x.Key == job.Key, ct))
+            return ("upload_pending", TimeSpan.Zero);
+        if (await db.PredictionImages.AnyAsync(x => x.ImagePublicId == job.Key, ct) ||
             await db.Predictions.AnyAsync(x => x.ImagePublicId == job.Key, ct) ||
             await db.Users.AnyAsync(x => x.AvatarUrl == ImageStorageKey.AvatarUrlPrefix + job.Key, ct) ||
             await db.Plants.AnyAsync(x => x.ImageKey == job.Key, ct) ||
-            await db.Diseases.AnyAsync(x => x.ImageKey == job.Key, ct)) return "referenced";
+            await db.Diseases.AnyAsync(x => x.ImageKey == job.Key, ct)) return ("referenced", null);
         var stillHeld = await db.Database.SqlQuery<int>($"""
             SELECT 1 AS "Value" FROM pending_image_deletions
             WHERE id = {job.Id} AND lease_token = {job.Token} AND lease_until > {clock.GetUtcNow().AddSeconds(10)}
             """).AnyAsync(ct);
-        return stillHeld ? null : "lease_lost";
+        return stillHeld ? (null, null) : ("lease_lost", TimeSpan.Zero);
     }
 
     private static async Task<(string? Error, TimeSpan? Retry)> DeleteAsync(IImageStorage storage, string key, CancellationToken ct)

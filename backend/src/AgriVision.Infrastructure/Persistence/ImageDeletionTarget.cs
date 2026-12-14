@@ -7,9 +7,10 @@ namespace AgriVision.Infrastructure.Persistence;
 public sealed class ImageDeletionTarget(IConfiguration configuration)
 {
     private readonly string? _value = Uri.TryCreate(configuration["R2:ServiceUrl"], UriKind.Absolute, out var uri)
-        && uri.Scheme == "https" && uri.IsDefaultPort && uri.AbsolutePath == "/" &&
-        configuration["R2:BucketName"] is { Length: > 0 } bucket
-            ? $"{uri.Host}/{bucket}"
+        && uri.Scheme == "https" && uri.IsDefaultPort && uri.AbsolutePath == "/"
+        && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment) && string.IsNullOrEmpty(uri.UserInfo)
+        && !string.IsNullOrWhiteSpace(configuration["R2:BucketName"])
+            ? $"{uri.Host}/{configuration["R2:BucketName"]!.Trim()}"
             : null;
 
     public string Value => _value ?? throw new ImageStorageException("Missing deletion target.");

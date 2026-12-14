@@ -37,7 +37,8 @@ public class GlobalExceptionMiddleware
 
         // EF may wrap a connection failure, including a lost COMMIT acknowledgement.
         var databaseUnavailable = exception is NpgsqlException { IsTransient: true }
-            or InvalidOperationException { InnerException: NpgsqlException { IsTransient: true } };
+            or InvalidOperationException { InnerException: NpgsqlException { IsTransient: true } }
+            or DbUpdateException { InnerException: NpgsqlException { IsTransient: true } };
         var statusCode = exception switch
         {
             _ when databaseUnavailable => HttpStatusCode.ServiceUnavailable,

@@ -1,9 +1,12 @@
 using System.Net;
 using System.Text.Json;
 using AgriVision.API.Middleware;
+using AgriVision.Infrastructure.Persistence;
 using AgriVision.Infrastructure.Services;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AgriVision.UnitTests.Services;
@@ -11,14 +14,16 @@ namespace AgriVision.UnitTests.Services;
 public class GlobalExceptionMiddlewareTests
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task LostDatabaseConnection_ReturnsSafeTemporaryError(bool wrapped)
+    [InlineData("direct")]
+    [InlineData("wrapped")]
+    [InlineData("dbupdate")]
+    public async Task LostDatabaseConnection_ReturnsSafeTemporaryError(string shape)
     {
         var context = new DefaultHttpContext();
         context.Response.Body = new MemoryStream();
         Exception failure = new Npgsql.NpgsqlException("synthetic-sensitive-detail", new EndOfStreamException());
-        if (wrapped) failure = new InvalidOperationException("synthetic-sensitive-wrapper", failure);
+        if (shape == "wrapped") failure = new InvalidOperationException("synthetic-sensitive-wrapper", failure);
+        if (shape == "dbupdate") failure = new DbUpdateException("synthetic-sensitive-dbupdate", failure);
         var middleware = new GlobalExceptionMiddleware(
             _ => throw failure, NullLogger<GlobalExceptionMiddleware>.Instance);
 
@@ -28,6 +33,23 @@ public class GlobalExceptionMiddlewareTests
         context.Response.Body.Position = 0;
         using var body = await JsonDocument.ParseAsync(context.Response.Body);
         body.RootElement.GetProperty("message").GetString().Should().Contain("Check").And.NotContain("synthetic-sensitive");
+    }
+
+    [Theory]
+    [InlineData("https://r2.example.com/?x=1", "bucket")]
+    [InlineData("https://r2.example.com/#frag", "bucket")]
+    [InlineData("https://user@r2.example.com/", "bucket")]
+    [InlineData("https://r2.example.com/", "   ")]
+    public void ImageDeletionTarget_RejectsInvalidUrlPartsAndWhitespaceBucket(string serviceUrl, string bucket)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["R2:ServiceUrl"] = serviceUrl,
+            ["R2:BucketName"] = bucket
+        }).Build();
+        var target = new ImageDeletionTarget(config);
+        var act = () => target.Value;
+        act.Should().Throw<ImageStorageException>();
     }
 
     [Theory]

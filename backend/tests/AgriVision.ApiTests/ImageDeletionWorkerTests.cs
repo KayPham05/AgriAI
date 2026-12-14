@@ -78,7 +78,12 @@ public class ImageDeletionWorkerTests(AgriVisionFactory factory) : IClassFixture
     private sealed class Clock : TimeProvider
     {
         public DateTimeOffset Now = DateTimeOffset.UtcNow;
-        public override DateTimeOffset GetUtcNow() => Now;
+        public Func<DateTimeOffset, DateTimeOffset>? OnRead;
+        public override DateTimeOffset GetUtcNow()
+        {
+            if (OnRead != null) Now = OnRead(Now);
+            return Now;
+        }
     }
 
     [Theory]
@@ -86,6 +91,7 @@ public class ImageDeletionWorkerTests(AgriVisionFactory factory) : IClassFixture
     [InlineData("bucket")]
     [InlineData("legacy")]
     [InlineData("lease")]
+    [InlineData("lease_expiring")]
     [InlineData("concurrent")]
     [InlineData("pending")]
     [InlineData("denied")]
@@ -120,7 +126,36 @@ public class ImageDeletionWorkerTests(AgriVisionFactory factory) : IClassFixture
         try
         {
             if (scenario == "pending")
+            {
                 await db.Database.ExecuteSqlAsync($"INSERT INTO pending_image_uploads(object_key, user_id, created_at) VALUES ({key}, {owner}, now())");
+                (await Run()).Should().Be(1);
+                storage.DeleteRequests.Should().BeEmpty();
+                (await db.Database.SqlQueryRaw<string>("SELECT status AS \"Value\" FROM pending_image_deletions").SingleAsync()).Should().Be("pending");
+                await db.Database.ExecuteSqlAsync($"DELETE FROM pending_image_uploads WHERE object_key = {key}");
+                clock.Now = clock.Now.AddMinutes(1);
+                (await Run()).Should().Be(0);
+                storage.DeleteRequests.Should().Equal(key);
+                storage.Objects.Should().BeEmpty();
+                return;
+            }
+            if (scenario == "lease_expiring")
+            {
+                var reads = 0;
+                clock.OnRead = current =>
+                {
+                    reads++;
+                    return reads == 2 ? current.AddSeconds(115) : current;
+                };
+                (await Run()).Should().Be(1);
+                clock.OnRead = null;
+                storage.DeleteRequests.Should().BeEmpty();
+                (await db.Database.SqlQueryRaw<string>("SELECT status AS \"Value\" FROM pending_image_deletions").SingleAsync()).Should().Be("leased");
+                clock.Now = clock.Now.AddSeconds(10);
+                (await Run()).Should().Be(0);
+                storage.DeleteRequests.Should().Equal(key);
+                storage.Objects.Should().BeEmpty();
+                return;
+            }
             if (scenario == "expired_last_lease")
                 await db.Database.ExecuteSqlAsync($"""
                     UPDATE pending_image_deletions SET status = 'leased', attempts = 6,
@@ -128,7 +163,7 @@ public class ImageDeletionWorkerTests(AgriVisionFactory factory) : IClassFixture
                     """);
             if (scenario == "wrong_owner")
                 await db.Database.ExecuteSqlAsync($"UPDATE pending_image_deletions SET owner_id = gen_random_uuid() WHERE image_id = {image}");
-            if (scenario is "bucket" or "legacy" or "pending" or "expired_last_lease" or "wrong_owner")
+            if (scenario is "bucket" or "legacy" or "expired_last_lease" or "wrong_owner")
             {
                 (await Run()).Should().Be(1);
                 storage.DeleteRequests.Should().BeEmpty();
