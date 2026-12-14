@@ -322,6 +322,11 @@ public class PredictionService : IPredictionService
             throw new ArgumentException("Page number and page size must be positive.");
         }
 
+        if (filterParams.PageNumber > 1_000_000 || filterParams.PageSize > 100)
+        {
+            throw new ArgumentException("Page number must not exceed 1000000 and page size must not exceed 100.");
+        }
+
         if (filterParams.FromDate.HasValue && filterParams.ToDate.HasValue && filterParams.FromDate.Value > filterParams.ToDate.Value)
         {
             throw new ArgumentException("Từ ngày không được lớn hơn đến ngày.");

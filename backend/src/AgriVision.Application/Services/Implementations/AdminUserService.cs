@@ -171,6 +171,11 @@ public class AdminUserService : IAdminUserService
             throw new ArgumentException("Page number and page size must be positive.");
         }
 
+        if (pageNumber > 1_000_000 || pageSize > 1000)
+        {
+            throw new ArgumentException("Page number must not exceed 1000000 and page size must not exceed 1000.");
+        }
+
         var (logs, totalCount) = await _auditLogRepository.GetPagedLogsAsync(pageNumber, pageSize, cancellationToken);
 
         var dtos = logs.Select(l => new AdminAuditLogDto(
