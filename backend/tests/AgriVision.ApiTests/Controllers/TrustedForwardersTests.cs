@@ -7,9 +7,10 @@ namespace AgriVision.ApiTests.Controllers;
 public class TrustedForwardersTests(AgriVisionFactory fixture) : IClassFixture<AgriVisionFactory>
 {
     [Theory]
-    [InlineData("172.30.61.10", "198.51.100.17")]
-    [InlineData("172.30.61.42", "172.30.61.42")]
-    public async Task Request_UsesClientIpOnlyThroughTheConfiguredProxyChain(string peer, string expected)
+    [InlineData("172.30.61.10", "192.0.2.99, 198.51.100.17, 172.30.60.10", "198.51.100.17")]
+    [InlineData("172.30.61.10", "192.0.2.99, 198.51.100.17", "198.51.100.17")]
+    [InlineData("172.30.61.42", "192.0.2.99, 198.51.100.17, 172.30.60.10", "172.30.61.42")]
+    public async Task Request_UsesClientIpOnlyThroughTheConfiguredProxyChain(string peer, string forwardedFor, string expected)
     {
         using var app = fixture.WithWebHostBuilder(builder =>
         {
@@ -21,7 +22,7 @@ public class TrustedForwardersTests(AgriVisionFactory fixture) : IClassFixture<A
         {
             context.Connection.RemoteIpAddress = IPAddress.Parse(peer);
             context.Request.Path = "/";
-            context.Request.Headers["X-Forwarded-For"] = "192.0.2.99, 198.51.100.17, 172.30.60.10";
+            context.Request.Headers["X-Forwarded-For"] = forwardedFor;
             context.Response.OnStarting(() =>
             {
                 context.Response.Headers["X-Test-Client-Ip"] = context.Connection.RemoteIpAddress!.ToString();
