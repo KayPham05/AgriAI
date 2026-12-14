@@ -1,9 +1,9 @@
 # AGRI-201 — Refactor Web Task Log
 
-- **Branch:** `AGRI-201-refactor-web`
-- **Status:** Ready for PR | **Pull request:** [PR #122](https://github.com/KayPham05/AgriAI/pull/122)
+- **Branch:** `AGRI-201-medicine-catalog-images`
+- **Status:** Ready for PR | **Pull request:** [PR #126](https://github.com/KayPham05/AgriAI/pull/126)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
-- **Next:** Publish the verified reference-photo ordering fix and verify GitHub Actions.
+- **Next:** Verify GitHub Actions for the R2-only catalog delivery.
 
 ### [2026-12-11 10:33 +07:00] Branch switch and Tomari Figma Web refactor
 
@@ -232,3 +232,105 @@
 - **Changed:** Prepared the reference-photo ordering fix for PR #122.
 - **Verified:** All 47 focused Vitest tests passed on rerun.
 - **Remaining:** Verify GitHub Actions on the pushed revision and await reviewer approval.
+
+### [2026-12-13 18:15 +07:00] Present disease details as illustrated articles
+
+- **Changed:** Reused the knowledge article layout for disease detail, added a reference photo and inline medicine disclosures, and removed the catalog links from the disease detail and its footer.
+- **Verified:** Frontend lint and typecheck, 37 targeted Vitest tests, 40 Playwright UI cases, 195 testcase-workflow tests, and the registry dry run passed. The local Docker build displayed the early blight image and all six matching medicines at 390 and 1440 px.
+- **Remaining:** The disease detail changes are available in the local preview. The P3 follow-up was included in merged PR #122, whose head `cbf9406b` passed [CI](https://github.com/KayPham05/AgriAI/actions/runs/49083485460) and [Testcase workflow](https://github.com/KayPham05/AgriAI/actions/runs/49083485450).
+
+### [2026-12-13 18:28 +07:00] Replace public knowledge pages with disease destinations
+
+- **Changed:** Removed public Knowledge navigation, linked plant, medicine and diagnosis views to disease details, and redirected legacy URLs to the matching disease or the disease list. Preserved the admin catalog and backing API.
+- **Verified:** Lint, typecheck, 73 targeted Vitest tests, 40 Playwright UI cases, 195 workflow tests, and the registry dry run passed. On the local Docker build, the legacy catalog route and a real published document link redirected as expected.
+- **Remaining:** The update is available in the local Docker preview.
+
+### [2026-12-13 18:37 +07:00] Show packaging in medicine details
+
+- **Changed:** Added an explicit expand action for medicines on the disease article and shared the packaging display with the standalone product page. Added attributed photos for five exact formulations, with an empty state for the others.
+- **Verified:** Lint, typecheck and 42 targeted Vitest tests passed. All five public image endpoints returned image content. Chromium loaded the Amistar 250 SC image and inline details at 390 and 1440 px on local Docker.
+- **Remaining:** The local preview relies on the cited image hosts for the five reference photos.
+
+### [2026-12-13 18:42 +07:00] Open leaf and medicine photos in a zoomable viewer
+
+- **Changed:** Added tap-to-open, zoom and fit controls, scroll within the zoomed image, and focus restoration on close for disease and medicine photos.
+- **Verified:** Lint, typecheck and 33 targeted Vitest tests passed. Chromium verified both photo types, zoom and fit controls, and focus restoration at 390 and 1440 px on local Docker.
+- **Remaining:** The viewer is available in the local Docker preview.
+
+### [2026-12-13 18:53 +07:00] Close history result dialog when opening a detail page
+
+- **Changed:** Close the history result dialog when a disease or medicine detail link navigates in the same tab. Extended the existing history browser test to cover both links and browser Back.
+- **Verified:** Reproduced the open dialog before the fix. The rebuilt Docker frontend passed its health check, lint and typecheck passed, and 32 targeted Vitest tests, 40 Playwright UI cases, 195 testcase-workflow tests, and the registry dry run passed.
+- **Remaining:** The fix is available in the local Docker preview. GitHub Actions and live-system E2E were not run for this change.
+
+### [2026-12-13 19:13 +07:00] Add 14 medicine packaging references
+
+- **Changed:** Added 14 source-attributed images to the [shared medicine photo component](../../../frontend/src/components/common/MedicineReferencePhoto.tsx) used by medicine detail pages and disease articles. Four catalog entries still show the empty state.
+- **Verified:** Lint, typecheck and 23 targeted Vitest tests passed. Docker frontend rebuilt and returned healthy. Chromium verified the 19 image URLs and four empty states across the 23 detail pages, and zoomed the Infinito image on its detail page and in the disease article at 390 and 1440 px.
+- **Remaining:** Images are served by their source sites. GitHub Actions and live diagnosis E2E were not run for this change.
+
+### [2026-12-13 19:21 +07:00] Verify the post-merge Tomari catalog update
+
+- **Changed:** Integrated illustrated disease articles, legacy redirects, zoomable medicine photos, and saved result navigation with the current main baseline. Saved results keep the leaf preview in view and provide shorter medicine summaries with product links. Removed the PDF action.
+- **Verified:** Production build, typecheck, lint, changed-file formatting, 658 Vitest tests, 40 Playwright UI cases, 195 workflow tests and the dry run passed. Repository-wide formatting reports four pre-existing test files outside this change.
+- **Remaining:** Follow-up is separate from the merged PR #122. GitHub Actions and live-system E2E were not run for this revision.
+
+### [2026-12-13 22:00 +07:00] Add packaging thumbnails to the medicine list
+
+- **Changed:** Added the `Ảnh bao bì` column to [the public medicine list](../../../frontend/src/features/knowledge/MedicineCatalogTable.tsx). It uses existing photo references and shows `Chưa có ảnh bao bì` for missing or failed images. Updated `E2E-CAT-03` to verify the column at desktop and mobile widths.
+- **Verified:** Next.js build, typecheck, lint, changed frontend file formatting, 661 Vitest tests, 40 Chromium E2E cases, 195 workflow tests, and the registry dry run passed. The local Playwright workflow run `c5e178a963414e4c8d0dcb1666d83c7b` recorded 40/40.
+- **Remaining:** The change is local. GitHub Actions and live-system E2E were not run for this revision.
+
+### [2026-12-13 22:22 +07:00] Store medicine packaging images in the catalog
+
+- **Changed:** The [medicine image migration](../../../backend/src/AgriVision.Infrastructure/Persistence/Migrations/20261213152000_MedicineCatalogImages.cs) backfills 19 existing packaging URLs and their attribution per product. The web reads the image fields from the catalog API. Admin uses the shared upload and removal flow, with storage cleanup and public visibility checks for medicine images.
+- **Verified:** 288 .NET unit, 336 API and 109 integration tests passed, including the isolated PostgreSQL backfill and image lifecycle. Next.js build and type checking, lint, changed-file formatting, 662 Vitest tests with two workers, and 40 Chromium E2E cases passed.
+- **Remaining:** Apply the migration before starting the updated API in the target environment. GitHub Actions, live-system E2E and real R2 tests were not run for this revision.
+
+### [2026-12-13 22:26 +07:00] Merge current main into the local medicine image branch
+
+- **Changed:** Merged `origin/main` at `cde40a2b` into local `AGRI-201-medicine-catalog-images` with merge commit `b3e61bcb`. Kept the pending feature and review edits out of the merge commit.
+- **Verified:** Git confirms both merge parents and that the pending file contents matched before and after the merge. The staging controller suite had 47 passing tests and one Linux-only skip on Windows. All 41 targeted catalog and Admin Vitest tests passed after the merge.
+- **Remaining:** Review and commit the pending work before PR delivery. No push or new PR was made. Full application suites were not rerun after the merge.
+
+### [2026-12-13 22:38 +07:00] Verify medicine packaging delivery after main merge
+
+- **Changed:** Blocked schema rollback while any medicine has an uploaded image key and documented the image setup for existing and fresh databases. Prepared the packaging change for its own draft PR based on PR #123.
+- **Verified:** 62 focused .NET tests, 39 frontend tests from the staged feature, 195 testcase-workflow tests and a 133-case registry dry run passed. Fresh PostgreSQL migration and canonical import produced 23 public medicines with 19 attributed images. A repeated import reported zero changes. All 19 image sources responded to HTTP HEAD with an image content type.
+- **Remaining:** Merge PR #123 first. Back up and run the migration before activating the updated backend. Real R2, live-system E2E and GitHub Actions were not part of these local checks.
+
+### [2026-12-13 22:57 +07:00] Consolidate the review fixes and packaging work in PR #126
+
+- **Changed:** Added the saved medicine guidance for P2 and corrected the displayed image description and caption for P3. Scoped the Gitleaks exception to the three public packaging identifiers in their seed file.
+- **Verified:** Next.js build, type checking, lint, 45 focused Vitest tests, two Chromium cases, 195 workflow tests, and the 133-case dry run passed. Gitleaks 8.24.2 scanned 418 commits without findings and still detected all three samples outside the allowed path.
+- **Remaining:** Confirm the consolidated PR checks before closing PR #123. The updated backend still requires the medicine image migration before deployment.
+
+### [2026-12-14 08:37 +07:00] Address medicine identity and saved source review
+
+- **Changed:** Clear both seeded packaging reference fields when an Admin edit changes the medicine name or active ingredient. Show the validated source from the saved diagnosis snapshot for a hidden medicine.
+- **Verified:** Reproduced both issues before the fix. Passed 291 .NET unit tests, 667 Vitest tests, Chromium `E2E-HIST-02`, build and type checking, lint, changed-file formatting, 195 workflow tests and a 133-case dry run.
+- **Remaining:** Review the local changes before PR delivery. Backend API and Docker integration suites were not rerun for this follow-up.
+
+### [2026-12-14 09:22 +07:00] Prepare the P2 and P3 review commits
+
+- **Changed:** Prepared separate commits for packaging invalidation and the saved source link for PR #126.
+- **Verified:** Reran 22 medicine service unit tests and 40 frontend tests. All passed.
+- **Remaining:** Confirm GitHub Actions on the new PR head.
+
+### [2026-12-14 10:31 +07:00] Serve catalog reference photos only from R2
+
+- **Changed:** Route the 11 tomato and 19 medicine reference photos through the catalog API and private R2. Removed packaged photo serving and external photo requests. Existing catalog metadata and admin uploads use their original lifecycle.
+- **Verified:** All 30 R2 object uploads were read back and matched their source hashes. Local checks passed 19/19 API cases, 291/291 backend unit cases and 59/59 focused frontend cases.
+- **Remaining:** Verify PR CI and Testcase workflow. Staging publication follows a successful main build.
+
+### [2026-12-14 14:18 +07:00] Address R2-only PR #126 review findings
+
+- **Changed:** Set `Cache-Control: public, max-age=3600` on `GET /api/catalog/{kind}/{id}/image` when the item is public and `?v=` matches the current object version, preserving `private, no-store` for unversioned, stale-version, or hidden admin previews (`CatalogImagesController.cs`, `CatalogImageService.cs`, `ICatalogImageService.cs`, `CatalogImagesTests.cs`). Hid the attribution caption in `MedicineReferencePhoto.tsx` when image loading fails (`ReferenceImage.tsx`, `CatalogImages.test.tsx`). Aligned `docs/docker_database_guide.md` and `docs/reports/AGRI-201/README.md` with R2-only delivery, 30-object staging prerequisites, local `503` behavior, and `Assets/Catalog/` source role.
+- **Verified:** `CatalogImagesTests` passed (15/15), `AgriVision.UnitTests` passed (291/291), focused Vitest suites (`CatalogImages`, `PublicKnowledge`, `KnowledgeAdmin`) passed (36/36), `pnpm run typecheck` passed, and `pnpm run lint` passed (307 files, 0 warnings). Unrun: full `AgriVision.ApiTests`, full Vitest, Playwright E2E, and PR #126 description edit.
+- **Remaining:** Commit and push review fixes when requested, update PR #126 description's database section to match `docs/docker_database_guide.md`, and verify GitHub CI.
+
+### [2026-12-14 14:29 +07:00] Verify full backend and frontend test suites
+
+- **Changed:** Recorded full backend and frontend test verification results.
+- **Verified:** `AgriVision.UnitTests` passed (`291/291`), `AgriVision.ApiTests` (`Category!=RealCheckpoint&Category!=RealR2`) passed (`336/336`), and `AgriVision.IntegrationTests` (`Category!=RealCheckpoint&Category!=RealR2`) passed (`110/110`). Full Vitest (`--maxWorkers=3`) passed `667/668` while running concurrently with Docker Testcontainers (`App.adminEntrance.test.tsx` hit 10s timeout), and `App.adminEntrance.test.tsx` passed `2/2` on isolated rerun. Unrun: `RealCheckpoint`, `RealR2`, and Playwright E2E.
+- **Remaining:** Commit/push review fixes and update PR #126 description when requested.

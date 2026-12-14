@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { MedicineReferencePhoto } from '@/components/common/MedicineReferencePhoto';
 import { PublicCatalogCard } from '@/features/knowledge/PublicCatalogCard';
 import { ALL_DISEASES, SUPPORTED_PLANTS } from '@/data/plantData';
 import { DiseaseDetailPage } from '@/views/DiseaseDetailPage';
@@ -79,13 +80,16 @@ describe('public catalog reference images', () => {
     isActive: true,
   };
 
-  it('preserves the existing reference when a bundled image is also available', () => {
+  it('uses the R2 tomato reference and shows an empty state if it fails', () => {
     const imageUrl = '/api/catalog/diseases/early-blight/image?v=tomato-early-blight.jpg';
     render(<PublicCatalogCard kind="diseases" record={{ ...disease, imageUrl }} pairs={[pair]} />);
-    expect(screen.getByRole('img', { name: 'Cháy lá sớm trên lá Cà chua' })).toBeVisible();
+    const photo = screen.getByRole('img', { name: disease.name });
+    expect(photo).toHaveAttribute('src', expect.stringContaining(imageUrl));
+    fireEvent.error(photo);
+    expect(screen.getByText('Chưa có ảnh đối chiếu')).toBeVisible();
   });
 
-  it('tries a bundled image when there is no matching existing reference', () => {
+  it('tries the catalog image when there is no matching existing reference', () => {
     const imageUrl = '/api/catalog/diseases/early-blight/image?v=tomato-early-blight.jpg';
     render(<PublicCatalogCard kind="diseases" record={{ ...disease, imageUrl }} pairs={[]} />);
     expect(screen.getByRole('img', { name: disease.name })).toHaveAttribute(
@@ -112,5 +116,20 @@ describe('public catalog reference images', () => {
       />,
     );
     expect(screen.getByRole('img')).toBeVisible();
+  });
+
+  it('hides the attribution caption when a medicine packaging photo fails to load', () => {
+    render(
+      <MedicineReferencePhoto
+        name="Amistar 250 SC"
+        imageUrl="/api/catalog/medicines/med-1/image?v=amistar.jpg"
+        imageSourceUrl="https://example.test/medicine-label"
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Nguồn ảnh' })).toBeVisible();
+    fireEvent.error(screen.getByRole('img', { name: 'Ảnh bao bì Amistar 250 SC' }));
+    expect(screen.getByText('Chưa có ảnh bao bì')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Nguồn ảnh' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ảnh bao bì tham khảo/)).not.toBeInTheDocument();
   });
 });

@@ -147,9 +147,9 @@ test('test_healthy_leaf_shows_care_fallback_without_medication', {
   const panel = page.getByRole('region', { name: 'Kết quả phân tích' });
   await expect(panel.getByRole('heading', { name: 'Lá khỏe mạnh', exact: true })).toBeVisible();
   await expect(panel.getByText('97.0%', { exact: true }).first()).toBeVisible();
-  // A healthy leaf gets care guidance from the knowledge base instead of treatment or medicine.
+  // A healthy leaf gets care guidance on its condition page instead of treatment or medicine.
   await expect(
-    panel.getByRole('link', { name: 'Xem tài liệu kiến thức về Lá khỏe mạnh', exact: true }),
+    panel.getByRole('link', { name: 'Xem chi tiết về Lá khỏe mạnh', exact: true }),
   ).toBeVisible();
   await expect(panel.getByRole('heading', { name: 'Khuyến nghị xử lý', exact: true })).toHaveCount(
     0,

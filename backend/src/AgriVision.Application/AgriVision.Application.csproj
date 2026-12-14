@@ -17,6 +17,7 @@
   <ItemGroup>
     <!-- The catalog content importer reuses the internal CatalogValidation rules. -->
     <InternalsVisibleTo Include="AgriVision.Infrastructure" />
+    <EmbeddedResource Include="Common/medicine_reference_objects.json" LogicalName="medicine_reference_objects.json" />
   </ItemGroup>
 
   <ItemGroup>

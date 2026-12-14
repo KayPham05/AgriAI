@@ -12,7 +12,8 @@ import { cn } from '@/lib/utils';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { tab } = getAppRoute(pathname);
+  const { tab, detailId } = getAppRoute(pathname);
+  const showMedicineLink = tab !== 'diseases' || !detailId;
   const { profile, session, openAuthentication } = useAuth();
   const feedback = useFeedback();
   return (
@@ -42,18 +43,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <footer className="mt-10 border-t border-border bg-surface">
           <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-6 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
             <p className="text-sm font-semibold text-primary">Tomari · Nhật ký vườn cà chua</p>
-            <Link
-              href="/knowledge"
-              className="inline-flex min-h-11 items-center font-semibold text-primary underline"
-            >
-              Tra cứu trích xuất
-            </Link>
-            <Link
-              href="/medicines"
-              className="inline-flex min-h-11 items-center font-semibold text-primary underline"
-            >
-              Tra cứu thuốc
-            </Link>
+            {showMedicineLink && (
+              <Link
+                href="/medicines"
+                className="inline-flex min-h-11 items-center font-semibold text-primary underline"
+              >
+                Tra cứu thuốc
+              </Link>
+            )}
           </div>
         </footer>
         {session && <MobileNavigation currentTab={tab} />}

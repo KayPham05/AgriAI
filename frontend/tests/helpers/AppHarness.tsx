@@ -33,7 +33,6 @@ function TestRoute({ children }: { children?: ReactNode }) {
     'agricultural-profiles': <AgriculturalProfilesRoute />,
     'plant-detail': null,
     'disease-detail': null,
-    knowledge: <PublicCatalog kind="knowledge-documents" id={detailId ?? undefined} />,
     medicines: <PublicCatalog kind="medicines" id={detailId ?? undefined} />,
   };
   return <AppShell>{children ?? pages[tab]}</AppShell>;

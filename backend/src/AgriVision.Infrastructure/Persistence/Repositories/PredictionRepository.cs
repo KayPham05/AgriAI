@@ -9,8 +9,11 @@ public class PredictionRepository : IPredictionRepository
 {
     private readonly AppDbContext _context;
 
-    public PredictionRepository(AppDbContext context)
+    private readonly ImageDeletionTarget _target;
+
+    public PredictionRepository(AppDbContext context, ImageDeletionTarget target)
     {
+        _target = target;
         _context = context;
     }
 
@@ -145,9 +148,6 @@ public class PredictionRepository : IPredictionRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task DeleteAsync(Prediction prediction, CancellationToken cancellationToken = default)
-    {
-        _context.Predictions.Remove(prediction);
-        await _context.SaveChangesAsync(cancellationToken);
-    }
+    public Task DeleteAsync(Prediction prediction, CancellationToken cancellationToken = default) =>
+        PredictionImageDeletion.DeleteHistoryAsync(_context, _target, prediction, cancellationToken);
 }

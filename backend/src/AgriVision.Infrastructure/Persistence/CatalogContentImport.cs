@@ -207,9 +207,11 @@ public static class CatalogContentImport
             var medicine = MatchMedicine(entry);
             if (medicine == null)
             {
+                var packaging = MedicinePackagingReferences.Find(entry.ProductName);
                 medicine = new Medicine
                 {
                     ProductName = entry.ProductName, ActiveIngredient = entry.ActiveIngredient, TargetUse = entry.TargetUse,
+                    ReferenceImageUrl = packaging?.ImageUrl, ReferenceImageSourceUrl = packaging?.SourceUrl,
                     SourceUrl = entry.SourceUrl, SafetyWarning = entry.SafetyWarning, LabelReference = entry.LabelReference,
                     IsActive = true, IsApproved = false, IsPublic = false
                 };

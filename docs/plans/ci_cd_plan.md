@@ -33,6 +33,8 @@ Xem [nhật ký, digest và số liệu đối chiếu](../notes/tomari_staging_
 
 ## CD staging
 
+**Đề xuất tiếp theo:** [AGRI-214 · Auto Migration và duyệt thay đổi dữ liệu trong PR #126](AGRI-214-staging-auto-migration-plan.md). Cho đến khi nghiệm thu cơ chế mới, VM vẫn chặn thay đổi migration theo quy trình hiện tại.
+
 - [Kho Docker tomari](https://console.cloud.google.com/artifacts/docker/tomari-staging/asia-southeast1/tomari?project=tomari-staging) nằm tại Singapore, bật immutable tags. Policy của kho có một Writer (`tomari-publisher`) và một Reader (tài khoản Compute Engine mặc định đang gắn với VM staging). Các VM khác dùng chung tài khoản này cũng có quyền đọc kho.
 - [Sơ đồ phân quyền và luồng image](../notes/tomari_deployment_guide.md#35-phát-hành-và-triển-khai-image) mô tả hai tài khoản ghi và đọc. [Sơ đồ hệ thống](../system_design_diagrams.md) tách đường phát hành image, truy cập website và sao lưu dữ liệu.
 - [Pool tomari-github](https://console.cloud.google.com/iam-admin/workload-identity-pools/pool/tomari-github?project=tomari-staging) có provider OIDC `github-actions` đang bật. Connected service accounts xác nhận `tomari-publisher` gắn với `attribute.repository_id="1373035249"`. Điều kiện provider giới hạn cả owner ID, main, environment, workflow và hai sự kiện phát hành.

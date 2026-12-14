@@ -721,7 +721,8 @@ public partial class PredictionServiceTests : IDisposable
         _imageStorage.DeletedPublicIds.Should().BeEmpty();
         entity.ImagePublicId = key;
         await _predictionService.DeletePredictionAsync(entity.Id, owner, false);
-        _imageStorage.DeletedPublicIds.Should().ContainSingle().Which.Should().Be(key);
+        _imageStorage.DeletedPublicIds.Should().BeEmpty();
+        _predictionRepository.AddedPredictions.Should().NotContain(entity);
     }
 
     private sealed class RecordingPredictionRepository : IPredictionRepository

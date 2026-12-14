@@ -1,3 +1,4 @@
+using AgriVision.Application.Common;
 using AgriVision.Application.Common.Interfaces.Persistence;
 using AgriVision.Application.DTOs.Common;
 using AgriVision.Application.DTOs.Knowledge;
@@ -123,6 +124,12 @@ public class MedicineService(IMedicineRepository repository, IPlantDiseaseReposi
         var sourceUrl = CatalogValidation.Source(source);
         var safetyWarning = CatalogValidation.Text(warning, "SafetyWarning");
         var labelReference = CatalogValidation.Text(label, "LabelReference");
+        if (!string.Equals(medicine.ProductName.Trim(), name, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(medicine.ActiveIngredient.Trim(), activeIngredient, StringComparison.OrdinalIgnoreCase))
+        {
+            medicine.ReferenceImageUrl = null;
+            medicine.ReferenceImageSourceUrl = null;
+        }
         medicine.ProductName = name;
         medicine.ActiveIngredient = activeIngredient;
         medicine.TargetUse = targetUse;
@@ -137,5 +144,10 @@ public class MedicineService(IMedicineRepository repository, IPlantDiseaseReposi
         medicine.IsActive, medicine.CreatedAt, medicine.UpdatedAt,
         medicine.Uses.Where(u => !publicOnly || (CatalogValidation.ActivePair(u.PlantDisease)
             && u.PlantDisease.Disease.ConditionType is "Disease" or "Unknown"))
-            .OrderBy(u => u.PlantDiseaseId).Select(u => new MedicineUseDto(u.PlantDiseaseId, u.LabelDirections, u.IsApproved)).ToList());
+            .OrderBy(u => u.PlantDiseaseId).Select(u => new MedicineUseDto(u.PlantDiseaseId, u.LabelDirections, u.IsApproved)).ToList())
+    {
+        ImageUrl = CatalogImageUrl.Create("medicines", medicine.Id, medicine.ImageKey ??
+            MedicineReferenceObjects.Find(medicine.ReferenceImageUrl == null ? null : medicine.ProductName)),
+        ImageSourceUrl = medicine.ImageKey == null ? medicine.ReferenceImageSourceUrl : null
+    };
 }

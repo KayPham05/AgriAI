@@ -183,6 +183,7 @@ describe('Admin workspace with real API integration', () => {
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Xác nhận xóa ảnh' }),
     );
+    expect(await screen.findByText('Đã ẩn ảnh. Tệp sẽ được xóa sau.')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Xóa ảnh' })).toBeDisabled());
     expect(
       requests.mock.calls.some(

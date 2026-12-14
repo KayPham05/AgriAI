@@ -9,20 +9,30 @@ import {
   readCatalogPage,
   recordName,
   type CatalogFilter,
-  type CatalogKind,
   type CatalogPage,
   type CatalogRecord,
   type PlantDiseasePair,
 } from '@/services/knowledgeApi';
 import { ReferenceImage } from '@/components/common/ReferenceImage';
+import { MedicineReferencePhoto } from '@/components/common/MedicineReferencePhoto';
 import { catalogImageCandidates } from '@/lib/catalogImages';
+import { getDetailPath } from '@/lib/appRoutes';
 import { plantCategory } from '@/lib/plantCategories';
 import { Button } from '@/components/ui/button';
 import { SearchField } from '@/components/common/CatalogControls';
 import { findPlantTemplate } from '@/services/catalogApi';
 import { CatalogPager, CatalogSelect } from './CatalogControls';
-import { catalogError, catalogLabels, contentFields, publicPath, safeSource } from './catalogUi';
+import {
+  catalogError,
+  catalogLabels,
+  contentFields,
+  publicPath,
+  safeSource,
+  type PublicCatalogKind,
+} from './catalogUi';
 import { PublicCatalogCard, diseaseIllustration } from './PublicCatalogCard';
+import { DiseaseArticleContent } from './DiseaseArticleContent';
+import { MedicineCatalogTable } from './MedicineCatalogTable';
 import type { DiseaseSummary } from '@/types';
 
 function PlantDetailContent({
@@ -183,7 +193,7 @@ function PlantDetailContent({
               Tra cứu liên quan
             </h2>
             <p className="mt-2 leading-7 text-muted-foreground">
-              Mở bài viết và thông tin sản phẩm theo từng cặp cây trồng và bệnh đã được công khai.
+              Xem thông tin bệnh theo từng cặp cây trồng và bệnh đã được công khai.
             </p>
           </div>
         </div>
@@ -201,9 +211,9 @@ function PlantDetailContent({
                 <div className="flex flex-wrap gap-x-5 gap-y-2">
                   <Link
                     className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-primary underline-offset-4 hover:underline"
-                    href={`/knowledge?plantId=${pair.plantId}&diseaseId=${pair.diseaseId}`}
+                    href={getDetailPath('diseases', pair.diseaseId)}
                   >
-                    Trích xuất liên quan
+                    Xem chi tiết bệnh
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
                   <Link
@@ -238,7 +248,7 @@ function CatalogContent({
   pairs,
   diseases,
 }: {
-  kind: CatalogKind;
+  kind: PublicCatalogKind;
   record: CatalogRecord;
   pairs: PlantDiseasePair[];
   diseases: CatalogRecord[];
@@ -249,7 +259,8 @@ function CatalogContent({
       ? pair.plantId === record.id
       : kind === 'diseases'
         ? pair.diseaseId === record.id
-        : record.plantDiseaseIds?.includes(pair.id),
+        : record.uses?.some((use) => use.plantDiseaseId === pair.id) ||
+          record.plantDiseaseIds?.includes(pair.id),
   );
   const plant =
     kind === 'plants'
@@ -287,11 +298,6 @@ function CatalogContent({
     );
   }
 
-  const [image, fallbackImage] =
-    kind === 'diseases'
-      ? catalogImageCandidates(record.imageUrl, diseaseIllustration(record, linkedPairs)?.src)
-      : [];
-
   return (
     <article className="flex min-w-0 flex-col gap-6">
       <Button asChild variant="outline" className="self-start">
@@ -308,38 +314,43 @@ function CatalogContent({
           </p>
         )}
       </header>
-      {image && (
-        <ReferenceImage
-          src={image}
-          fallbackSrc={fallbackImage}
-          alt={recordName(record)}
-          className="max-w-2xl rounded-media"
-        />
-      )}
       {kind === 'medicines' && (
         <p className="rounded-card border border-border bg-surface-muted p-4">
           Thông tin tra cứu không thay thế việc đối chiếu cây, bệnh và hướng dẫn trên nhãn. Chỉ sử
           dụng cho đúng đối tượng đã được xác minh.
         </p>
       )}
-      <dl className="flex max-w-prose flex-col gap-6">
-        {contentFields[kind]
-          .filter(
-            (field) =>
-              !['title', 'productName', 'name', 'vietnameseName', 'sourceUrl'].includes(field.key),
-          )
-          .map((field) =>
-            record[field.key] ? (
-              <div key={field.key}>
-                <dt className="mb-2 font-semibold">{field.label}</dt>
-                <dd className="whitespace-pre-wrap break-words leading-relaxed">
-                  {String(record[field.key])}
-                </dd>
-              </div>
-            ) : null,
-          )}
-      </dl>
-      {source && (
+      {kind === 'diseases' ? (
+        <DiseaseArticleContent key={record.id} disease={record} pairs={linkedPairs} />
+      ) : (
+        <div className="grid max-w-5xl items-start gap-6 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+          <MedicineReferencePhoto
+            name={recordName(record)}
+            imageUrl={record.imageUrl}
+            imageSourceUrl={record.imageSourceUrl}
+          />
+          <dl className="flex min-w-0 flex-col gap-6">
+            {[{ key: 'targetUse', label: 'Công dụng' } as const, ...contentFields.medicines]
+              .filter(
+                (field) =>
+                  !['title', 'productName', 'name', 'vietnameseName', 'sourceUrl'].includes(
+                    field.key,
+                  ),
+              )
+              .map((field) =>
+                record[field.key] ? (
+                  <div key={field.key}>
+                    <dt className="mb-2 font-semibold">{field.label}</dt>
+                    <dd className="whitespace-pre-wrap break-words leading-relaxed">
+                      {String(record[field.key])}
+                    </dd>
+                  </div>
+                ) : null,
+              )}
+          </dl>
+        </div>
+      )}
+      {source && kind === 'medicines' && (
         <Link
           href={source}
           target="_blank"
@@ -368,7 +379,7 @@ function CatalogContent({
           {!record.uses?.length && <p>Chưa có hướng dẫn sử dụng được công khai.</p>}
         </section>
       )}
-      {linkedPairs.length > 0 && (
+      {kind !== 'diseases' && linkedPairs.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Tra cứu liên quan</h2>
           <ul className="flex flex-col gap-4">
@@ -379,15 +390,9 @@ function CatalogContent({
                 </span>
                 <Link
                   className="text-primary underline"
-                  href={`/knowledge?plantId=${pair.plantId}&diseaseId=${pair.diseaseId}`}
+                  href={getDetailPath('diseases', pair.diseaseId)}
                 >
-                  Trích xuất liên quan
-                </Link>
-                <Link
-                  className="text-primary underline"
-                  href={`/medicines?plantId=${pair.plantId}&diseaseId=${pair.diseaseId}`}
-                >
-                  Tra cứu thuốc
+                  Xem chi tiết bệnh
                 </Link>
               </li>
             ))}
@@ -399,7 +404,7 @@ function CatalogContent({
 }
 
 async function readPublicDetail(
-  kind: CatalogKind,
+  kind: PublicCatalogKind,
   id: string,
   signal: AbortSignal,
 ): Promise<CatalogRecord> {
@@ -414,7 +419,7 @@ async function readPublicDetail(
   return catalogRequest(`/api/${kind}/${encodeURIComponent(backendId)}`, { signal });
 }
 
-export function PublicCatalog({ kind, id }: { kind: CatalogKind; id?: string }) {
+export function PublicCatalog({ kind, id }: { kind: PublicCatalogKind; id?: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const query = params.toString();
@@ -510,7 +515,7 @@ export function PublicCatalog({ kind, id }: { kind: CatalogKind; id?: string }) 
             onChange={(search) => update({ ...filter, search: search.trim(), pageNumber: 1 })}
             submitLabel="Tìm kiếm"
           />
-          {(kind === 'medicines' || kind === 'knowledge-documents') && (
+          {kind === 'medicines' && (
             <div className="grid gap-4 sm:grid-cols-2">
               <CatalogSelect
                 label="Lọc theo cây"
@@ -548,50 +553,19 @@ export function PublicCatalog({ kind, id }: { kind: CatalogKind; id?: string }) 
       )}
       {page && (
         <>
-          <ul
-            className={
-              kind === 'knowledge-documents'
-                ? 'grid gap-4 md:grid-cols-2'
-                : 'grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-            }
-          >
-            {page.items.map((item) =>
-              kind !== 'knowledge-documents' ? (
+          {page.items.length === 0 ? (
+            <p>Chưa có nội dung phù hợp được công khai.</p>
+          ) : kind === 'medicines' ? (
+            <MedicineCatalogTable medicines={page.items} />
+          ) : (
+            <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {page.items.map((item) => (
                 <li key={item.id} className="min-w-0">
                   <PublicCatalogCard kind={kind} record={item} pairs={pairs} />
                 </li>
-              ) : (
-                <li
-                  key={item.id}
-                  data-catalog-lift=""
-                  className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-5"
-                >
-                  <h2 className="break-words text-xl font-semibold">
-                    <Link
-                      className="text-primary hover:underline"
-                      href={`${publicPath(kind)}/${item.id}`}
-                    >
-                      {recordName(item)}
-                    </Link>
-                  </h2>
-                  <p className="line-clamp-3 break-words text-muted-foreground">
-                    {item.content ??
-                      item.activeIngredient ??
-                      item.description ??
-                      'Xem thông tin chi tiết trong danh mục.'}
-                  </p>
-                  <Link
-                    data-card-target=""
-                    className="mt-auto self-start font-semibold text-primary underline underline-offset-4"
-                    href={`${publicPath(kind)}/${item.id}`}
-                  >
-                    Xem chi tiết
-                  </Link>
-                </li>
-              ),
-            )}
-          </ul>
-          {page.items.length === 0 && <p>Chưa có nội dung phù hợp được công khai.</p>}
+              ))}
+            </ul>
+          )}
           <CatalogPager
             page={page.pageNumber}
             totalPages={page.totalPages}

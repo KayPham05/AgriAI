@@ -778,34 +778,6 @@
   }
 }
 
-@media print {
-  body:has(.report-dialog) > :not(.report-dialog) {
-    display: none;
-  }
-  .report-dialog {
-    position: static;
-    display: block;
-    width: 100%;
-    max-width: none;
-    max-height: none;
-    overflow: visible;
-    transform: none;
-    translate: none;
-    animation: none;
-    box-shadow: none;
-    border: none;
-  }
-  .report-dialog [data-slot="dialog-close"] {
-    display: none;
-  }
-  .printable-area {
-    margin-top: 1.5rem;
-  }
-  .printable-area img {
-    break-inside: avoid;
-  }
-}
-
 /* Admin workspace: a contained frame using the existing product palette. */
 .admin-frame {
   box-shadow: var(--admin-frame-shadow);

@@ -4,6 +4,9 @@ public class Medicine
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string ProductName { get; set; } = string.Empty;
+    public string? ImageKey { get; set; }
+    public string? ReferenceImageUrl { get; set; }
+    public string? ReferenceImageSourceUrl { get; set; }
     public string ActiveIngredient { get; set; } = string.Empty;
     public string TargetUse { get; set; } = string.Empty;
     public string SourceUrl { get; set; } = string.Empty;
