@@ -167,8 +167,17 @@ public class PredictionsControllerTests : IClassFixture<AgriVisionFactory>
         stored.ImagePath.Should().BeEmpty();
         await using var verification = _factory.Services.CreateAsyncScope();
         var context = verification.ServiceProvider.GetRequiredService<AppDbContext>();
-        (await context.Predictions.AnyAsync(prediction => prediction.Id == result.Id)).Should().BeTrue();
+        var parent = await context.Predictions.SingleAsync(p => p.Id == result.Id);
+        // A legacy key cannot prove ownership. Reject the entire request before repairing the fixture.
+        (await owner.DeleteAsync($"/api/predictions/{result.Id}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await context.PredictionImages.CountAsync(i => i.PredictionId == result.Id)).Should().Be(2);
+        var jobs = context.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pending_image_deletions WHERE prediction_id = {result.Id}");
+        (await jobs.SingleAsync()).Should().Be(0);
+        var second = await context.PredictionImages.SingleAsync(i => i.PredictionId == result.Id && i.Position == 1);
+        second.ImagePublicId = $"users/{parent.UserId:D}/predictions/{result.Id:D}/{second.Id:D}.jpg";
+        await context.SaveChangesAsync();
         (await owner.DeleteAsync($"/api/predictions/{result.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await jobs.SingleAsync()).Should().Be(2);
     }
 
     private static async Task LoginAsync(HttpClient client)
