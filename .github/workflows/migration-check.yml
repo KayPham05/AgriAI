@@ -87,7 +87,7 @@ jobs:
           if .cache/dotnet-tools/dotnet-ef migrations list --no-build \
               --project backend/src/AgriVision.Infrastructure \
               --startup-project backend/src/AgriVision.API | grep -q "(Pending)"; then
-            .cache/dotnet-tools/dotnet-ef migrations script "$LAST_BASE_ID" --no-build \
+            .cache/dotnet-tools/dotnet-ef migrations script "$LAST_BASE_ID" --no-transactions --no-build \
               --project backend/src/AgriVision.Infrastructure \
               --startup-project backend/src/AgriVision.API \
               --output .cache/migration-check/migration.sql

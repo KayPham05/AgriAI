@@ -215,8 +215,18 @@ _EF_HISTORY_RE = re.compile(
     r'^(?:CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+"__EFMigrationsHistory"|INSERT\s+INTO\s+"__EFMigrationsHistory")(?=\s|\(|$)',
     re.IGNORECASE | re.DOTALL,
 )
-_ALTER_ADD_COL_RE = re.compile(
-    r"^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:\"?[A-Za-z_][A-Za-z0-9_]*\"?\.)?\"?[A-Za-z_][A-Za-z0-9_]*\"?\s+ADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?\"?[A-Za-z_][A-Za-z0-9_]*\"?\s+.+$",
+_SIMPLE_PG_TYPE = (
+    r"(?:text|uuid|boolean|bool|integer|int|int4|int8|bigint|smallint|int2|"
+    r"double\s+precision|real|float8|float4|bytea|jsonb|json|date|"
+    r"(?:numeric|decimal)(?:\(\s*\d+(?:\s*,\s*\d+)?\s*\))?|"
+    r"(?:character\s+varying|varchar|character|char)(?:\(\s*\d+\s*\))?|"
+    r"timestamp(?:\(\s*\d+\s*\))?(?:\s+with(?:out)?\s+time\s+zone)?|"
+    r"timestamptz(?:\(\s*\d+\s*\))?)"
+)
+_AUTO_ADD_NULLABLE_COL_RE = re.compile(
+    rf"^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:\"?[A-Za-z_][A-Za-z0-9_]*\"?\.)?\"?[A-Za-z_][A-Za-z0-9_]*\"?"
+    rf"\s+ADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?\"?[A-Za-z_][A-Za-z0-9_]*\"?"
+    rf"\s+{_SIMPLE_PG_TYPE}(?:\s+NULL)?$",
     re.IGNORECASE | re.DOTALL,
 )
 _REVIEW_KEYWORDS_RE = re.compile(
@@ -232,11 +242,7 @@ def _classify_statement(stmt: str) -> str:
         return "IGNORE"
     if _BENIGN_WRAPPER_RE.match(cleaned) or _EF_HISTORY_RE.match(cleaned):
         return "IGNORE"
-    if _ALTER_ADD_COL_RE.match(cleaned):
-        upper = cleaned.upper()
-        # Only simple nullable column additions qualify as AUTO.
-        if any(tok in upper for tok in (" NOT NULL", " CONSTRAINT ", " REFERENCES ", " UNIQUE", " PRIMARY KEY")):
-            return "REVIEW"
+    if _AUTO_ADD_NULLABLE_COL_RE.match(cleaned):
         return "AUTO"
     if cleaned.upper().startswith("ALTER TABLE "):
         return "REVIEW"
@@ -251,6 +257,7 @@ def classify_sql(
     *,
     apply_ok: bool = True,
     compat_ok: bool = True,
+    medicine_collision: bool = False,
 ) -> dict[str, Any]:
     """Classify the full migration delta + SQL into AUTO, REVIEW, BLOCK, or NONE."""
     reasons: list[str] = []
@@ -266,6 +273,8 @@ def classify_sql(
         reasons.append("Applying SQL onto temporary PostgreSQL 16 failed")
     if not compat_ok:
         reasons.append("Old backend compatibility probe failed on upgraded schema")
+    if medicine_collision:
+        reasons.append("Normalized medicine name collision detected")
     if delta.get("added_ids") and not meaningful:
         reasons.append("New migration(s) produced no executable SQL statements")
 
@@ -330,10 +339,17 @@ def _http_json(
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
-            return resp.status, (json.loads(raw) if raw else None)
+            if not raw:
+                return resp.status, None
+            try:
+                return resp.status, json.loads(raw)
+            except json.JSONDecodeError:
+                return resp.status, raw
     except urllib.error.HTTPError as err:
         raw = err.read().decode("utf-8", errors="replace")
         return err.code, raw
+    except (urllib.error.URLError, TimeoutError, OSError) as err:
+        return 0, str(err)
 
 
 def probe_compat(
@@ -521,10 +537,21 @@ def main(argv: list[str] | None = None) -> int:
     sql_path = Path(args.sql_file)
     sql_text = sql_path.read_text(encoding="utf-8-sig") if sql_path.exists() else ""
     apply_ok = args.apply_ok.lower() == "true"
-    compat = _load_json(args.compat_file) or {}
-    compat_ok = compat.get("compat_ok", True)
+    compat_raw = _load_json(args.compat_file)
+    if args.compat_file:
+        compat_ok = isinstance(compat_raw, dict) and compat_raw.get("compat_ok") is True
+    else:
+        compat_ok = True
+    compat = compat_raw if isinstance(compat_raw, dict) else {}
+    med_collision = bool((compat.get("medicine_normalization") or {}).get("has_collision"))
 
-    result = classify_sql(sql_text, delta, apply_ok=apply_ok, compat_ok=compat_ok)
+    result = classify_sql(
+        sql_text,
+        delta,
+        apply_ok=apply_ok,
+        compat_ok=compat_ok,
+        medicine_collision=med_collision,
+    )
     report = {
         "base_sha": args.base_sha,
         "head_sha": args.head_sha,

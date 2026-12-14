@@ -85,15 +85,65 @@ class TestCheckMigrations(unittest.TestCase):
         asset_delta = {**delta, "assets_changed": ["backend/src/AgriVision.Infrastructure/Assets/ref.json"]}
         self.assertEqual(check_migrations.classify_sql("ALTER TABLE medicines ADD note text;", asset_delta)["classification"], "REVIEW")
 
+        for unsafe_alter in (
+            "ALTER TABLE medicines ADD note text, DROP COLUMN legacy_col;",
+            "ALTER TABLE medicines ADD note text CHECK (note <> '');",
+            "ALTER TABLE medicines ADD created_at timestamptz DEFAULT now();",
+            "ALTER TABLE medicines ADD full_name text GENERATED ALWAYS AS (a || b) STORED;",
+        ):
+            self.assertEqual(
+                check_migrations.classify_sql(unsafe_alter, delta)["classification"],
+                "REVIEW",
+                msg=f"Expected REVIEW for: {unsafe_alter}",
+            )
+
     def test_classify_block_conditions(self) -> None:
         base_delta = {"added_ids": ["20261214_X"], "deleted_existing": [], "modified_existing": [], "assets_changed": []}
         self.assertEqual(check_migrations.classify_sql("BEGIN; COMMIT;", base_delta)["classification"], "BLOCK")
         self.assertEqual(check_migrations.classify_sql("WEIRD_COMMAND foo;", base_delta)["classification"], "BLOCK")
         self.assertEqual(check_migrations.classify_sql("ALTER TABLE t ADD c text;", base_delta, apply_ok=False)["classification"], "BLOCK")
         self.assertEqual(check_migrations.classify_sql("ALTER TABLE t ADD c text;", base_delta, compat_ok=False)["classification"], "BLOCK")
+        self.assertEqual(
+            check_migrations.classify_sql("ALTER TABLE t ADD c text;", base_delta, medicine_collision=True)["classification"],
+            "BLOCK",
+        )
 
         mod_delta = {**base_delta, "modified_existing": ["20261001_Init"]}
         self.assertEqual(check_migrations.classify_sql("ALTER TABLE t ADD c text;", mod_delta)["classification"], "BLOCK")
+
+    def test_fail_closed_on_missing_compat_file_and_unreachable_http(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            base_dir = tmp_path / "base"
+            head_dir = tmp_path / "head"
+            base_dir.mkdir()
+            head_dir.mkdir()
+            _write_migration(base_dir, "20261001_Init")
+            _write_migration(head_dir, "20261001_Init")
+            _write_migration(head_dir, "20261002_AddCol")
+            sql_file = tmp_path / "mig.sql"
+            sql_file.write_text("ALTER TABLE t ADD c text;", encoding="utf-8")
+
+            # Unreachable server must fail probe cleanly instead of throwing uncaught URLError
+            probe_res = check_migrations.probe_compat("http://127.0.0.1:1")
+            self.assertFalse(probe_res["compat_ok"])
+
+            # Missing compat.json must fail-closed as BLOCK
+            rc = check_migrations.main([
+                "analyze",
+                "--base-sha", "aaa",
+                "--head-sha", "bbb",
+                "--base-migrations-dir", str(base_dir),
+                "--head-migrations-dir", str(head_dir),
+                "--sql-file", str(sql_file),
+                "--apply-ok", "true",
+                "--compat-file", str(tmp_path / "missing-compat.json"),
+                "--summary-out", str(tmp_path / "summary.md"),
+                "--report-out", str(tmp_path / "report.json"),
+            ])
+            self.assertEqual(rc, 1)
+            report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["classification"], "BLOCK")
 
     def test_medicine_normalization_matched_unmatched_and_collision(self) -> None:
         res = check_migrations.check_medicine_normalization(
