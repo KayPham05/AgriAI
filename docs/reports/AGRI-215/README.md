@@ -1,10 +1,10 @@
 # AGRI-215 · Tomari staging security
 
-- [PR #129](https://github.com/KayPham05/AgriAI/pull/129) · `AGRI-215-tomari-staging-security` · **In Progress**. Base `a6ae3b68`.
-- [CI 49293128185](https://github.com/KayPham05/AgriAI/actions/runs/49293128185), [Testcase 49293127987](https://github.com/KayPham05/AgriAI/actions/runs/49293127987) and [Migration Check 49293127984](https://github.com/KayPham05/AgriAI/actions/runs/49293127984) passed on `00a0eb88ba814851e9e639bc8f469528a2e7ba0e`. Code-owner review required. The combined window has not started.
-- P3 reproduced with a test-only 23rd migration, then passed with it and on the normal build (13/13 ImageDeletionWorkerTests).
-- Earlier local checks before the P3 test revision with RealCheckpoint and RealR2 excluded. Unit 303/303, integration 110/110, API 357/357 on rerun (first 356/357, Kestrel 16 MiB connection reset), targeted 6/6 and Linux scripts 99/99.
-- [Task log](../../task-logs/AGRI-215/AGRI-215-tomari-staging-security.md) · [Rollout and pre-merge gate](../../notes/tomari_security_rollout.md). Local rerun passed 17/17 worker, JWT and proxy tests, 15/15 storage fixture integration tests and 99/99 Linux script tests. Kestrel rejected the SignalR WebSocket upgrade on d60e4050. The fix is in `51768c39` and awaits staging verification. Working-tree rerun 20:25: ApiTests 358/358, IntegrationTests 110/110, `git diff --check` clean. The subsequent local pre-commit rerun passed 303/303 unit tests and 5/5 targeted API tests (`SessionEventsLoggingTests` and `TrustedForwardersTests`). SEC-15 accepted until 2027-01-13.
+- [PR #129](https://github.com/KayPham05/AgriAI/pull/129) merged as `a2b17fc0` · **In Progress**. Staging runs `a2b17fc0` with the security overlay since 2026-12-14 21:31 +07:00; cron resumed 22:15 +07:00.
+- [CI 49301722975](https://github.com/KayPham05/AgriAI/actions/runs/49301722975) and [Testcase 49301722995](https://github.com/KayPham05/AgriAI/actions/runs/49301722995) passed on `a2b17fc0`, [Staging CD 49306695314](https://github.com/KayPham05/AgriAI/actions/runs/49306695314) published the three images.
+- Window accepted: restore gate, SEC-09 delta, overlay, deploy, inference, SignalR 101 through Cloudflare, SEC-07 replacement. See [maintenance window](#maintenance-window-2026-12-14-0700).
+- Follow-up 22:30–22:50 +07:00: SEC-11 accepted with two client IPs, log rotation confirmed, resource limits measured and set. Open: SEC-10 cleanup install and schedule (deferred by owner), cloudflared logs the query token when a WebSocket upgrade fails.
+- [Task log](../../task-logs/AGRI-215/AGRI-215-tomari-staging-security.md) · [Rollout runbook](../../notes/tomari_security_rollout.md). SEC-15 accepted until 2027-01-13.
 
 | Scope | Local evidence | Staging acceptance |
 | --- | --- | --- |
@@ -143,3 +143,32 @@ Compatibility after the fixes: `UseWebSockets` sits after `UseForwardedHeaders` 
 - `ai/requirements_ci.txt` now has the same two floors: the `python-tests` and `ai-checkpoint-tests` jobs install torch from the PyTorch index first, then this file from PyPI, so the floors apply. CI has not run it yet.
 - Rerun on the working tree: ApiTests 358/358 and IntegrationTests 110/110 (RealCheckpoint and RealR2 excluded), `git diff --check` clean. Unit tests not rerun.
 - Nits left open by decision: query token overrides a Bearer header on upgrade, no `AllowedOrigins` pin, no open-socket revocation test, no `ApiCase` trait, floors without upper bound.
+
+## Maintenance window, 2026-12-14 +07:00
+
+Operator ran each step on the VM, results read from screenshots. Cron was paused (`Paused: 1 Active: 0`, lock free) before the restore gate and stayed paused until acceptance. `local-incompatible` for `a6ae3b68` kept.
+
+| Scope | Result on staging |
+| --- | --- |
+| Restore gate | `pre-deploy/a6ae3b68…-20261214T082513Z-xLlIV5YN.dump.age`, SHA-256 matched receipt `2b4689fb…47beb8`. Network-less PG16, single-transaction restore exit 0. 22 EF IDs digest `df389d0a…cb3`, 23 medicines, 19/4 URL pairs, 23 links, 0 orphans. ACL 12/12, delta rehearsed, 6/6 denials 42501. Container and plaintext removed. |
+| Fresh backup | `manual/a6ae3b68…-20261214T141433Z-TwrWxaGc.dump.age`, SHA-256 `0d80e2c8…2c718`, exit 0 (first R2 attempt 501, rclone retry passed). |
+| SEC-09 | Live ACL had no drift. Delta applied as `agrivision_user`, exit 0. Cleanup reads `medicines.image_key`. Cleanup product_name read, medicine write, key update and runtime queue update/delete denied. |
+| SEC-03–06, 08, 13 | Controller from `a2b17fc0` installed, `TOMARI_RUNTIME_DB_CONNECTION` added to 0600 `.env`, overlay installed as `docker-compose.security.local.yml`. `config --quiet` passed, 0 published ports, proxy IPs 172.30.61.10 and 172.30.60.10. PostgreSQL recreated with the same system identifier and counts (23 medicines, 9 predictions). Cloudflared recreated, 4 tunnel connections. All five read-only with `cap_drop: ALL`. Resource limits not set. |
+| SEC-01, 02, 14–16 | `staging.py update` deployed `a2b17fc0` at 21:31:30, pre-deploy backup `…20261214T143037Z-2B0ExCbq`. Running digests match publish 49306695314. Proxy DB and AI health 200. Tomato 200 early blight (first request 7.3 s), rice 422 `UNSUPPORTED_SPECIES`. Backend connects as `tomari_runtime`. |
+| SEC-12 | VM: Kestrel and Next.js 101 with query token, `/api/auth/me` and plain GET 401, all 401 after logout. Public path with Access cookie: 101 for plain, Origin, extensions and both. The first browser attempt at 21:39 failed in cloudflared (`unexpected EOF`) and fell back to long polling. After cloudflared was recreated the browser got 101 with no console error. Likely cause, not proven: the tunnel container started before the frontend was replaced. Backend, frontend, AI and PostgreSQL logs 0 JWT matches. The failed upgrade wrote 1 token line to the cloudflared log. That session was logged out and the container log removed by recreation (0 matches after). |
+| SEC-07 | After backend recreation the same JWT still connected (101) and kept the 401 cases. Logout revoked it. |
+| Cron | Resumed 22:15:33. Poll at 22:20:03 fetched `a2b17fc0`, no redeploy, five containers healthy, no restarts. |
+
+Not checked in this window: SEC-11, SEC-10, log rotation, CPU and memory sizing. See the follow-up below.
+
+## Follow-up checks, 2026-12-14 22:30–22:50 +07:00
+
+| Scope | Result on staging |
+| --- | --- |
+| Log driver | All five containers `json-file`, `max-size=10m`, `max-file=3`. One file each, largest backend 1.6M, so no rotation has happened yet. |
+| SEC-11 | `tcpdump` on the web bridge: backend received `X-Forwarded-For: <client>` only, never `172.30.60.x` or `172.30.61.x`. A spoofed header arrived as `203.0.113.x,<client>`, Cloudflare appends the real IP on the right. Client A (Windows) got `401` ×10 then `429`. Client B (VM egress, different IP) got `401` ×3 inside A's window. A with a spoofed header was still `429` after 41 s. |
+| SEC-11 decision | Keep both `KnownProxies`. The overlay loads after the VM override and `${TOMARI_TUNNEL_PROXY_IP:-…}` treats empty as unset, so the tunnel entry cannot be blanked on the VM. The rightmost entry is always the Cloudflare-appended client, so spoofing has no effect. |
+| Cleanup runner | Compose v5.8.1 accepts `run --rm --no-deps --pull never -T`. The one-off backend container ran as uid 1654, `/tmp` tmpfs, `mktemp` file `-rw-------`, exit 0, no leftover container. No DB or R2 access. |
+| Resources, no limits | 2 vCPU, 3,908 MiB. AI ready in 29.3 s, first inference 13.5 s. Direct FastAPI, tomato image: 1 at a time p50 6.0 s, 2 concurrent p50 11.8 s, 4 concurrent p50 23.4 s max 43.5 s, 21/21 ok. Peak memory AI 959, backend 197, frontend 118, PostgreSQL 34, cloudflared 21 MiB. AI used both vCPUs. No OOM or restart. |
+| Resources, limits set | `.env` (backup `.env.before-limits`): AI 1536m / 1.5, backend 512m / 1.0, frontend 384m / 1.0, PostgreSQL 512m / 1.0, cloudflared 128m / 0.5. Total 3,072 MiB. All five recreated, exit 0, DB system identifier unchanged, 23 medicines, health Healthy, 4 tunnel connections. Rerun: 1 at a time p50 5.9 s, 2 concurrent 11.3 s, 4 concurrent p50 22.6 s max 34.3 s, 21/21 ok, no OOM or restart. |
+| SEC-10 | Not installed. The owner deferred the passfile and schedule to a separate session once staging is stable. The first live run deletes expired R2 objects, so count them read-only first. |
