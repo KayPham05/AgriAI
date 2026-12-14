@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { ReferenceImage } from '@/components/common/ReferenceImage';
 import { catalogRequest, type CatalogRecord } from '@/services/knowledgeApi';
 import { sessionFetch } from '@/services/sessionFetch';
-import { catalogImageSource, safeHttpsUrl } from '@/lib/catalogImages';
+import { catalogImageSource } from '@/lib/catalogImages';
 import { ConfirmAction } from './CatalogControls';
 import { catalogError } from './catalogUi';
 
@@ -41,7 +41,6 @@ export function CatalogImageEditor({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const source = catalogImageSource(record.imageUrl);
   const packaging = kind === 'medicines';
-  const reference = packaging ? safeHttpsUrl(record.imageUrl) : undefined;
   const imageLabel = packaging ? 'Ảnh bao bì' : 'Ảnh minh họa';
   const missingImageLabel = packaging ? 'Chưa có ảnh bao bì' : 'Chưa tải ảnh minh họa';
   useEffect(() => {
@@ -141,7 +140,7 @@ export function CatalogImageEditor({
     }
   }
   const savedPreview = saved?.source === source ? saved?.url : undefined;
-  const previewSource = file ? preview : (reference ?? savedPreview);
+  const previewSource = file ? preview : savedPreview;
   return (
     <section
       aria-label={`${imageLabel} danh mục`}

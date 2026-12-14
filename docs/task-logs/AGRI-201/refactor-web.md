@@ -3,7 +3,7 @@
 - **Branch:** `AGRI-201-medicine-catalog-images`
 - **Status:** Ready for PR | **Pull request:** [PR #126](https://github.com/KayPham05/AgriAI/pull/126)
 - **Report:** [README.md](../../reports/AGRI-201/README.md)
-- **Next:** Review the packaging and saved-source fixes on PR #126 after CI completes. [PR #123](https://github.com/KayPham05/AgriAI/pull/123) was closed after the consolidated checks passed.
+- **Next:** Verify GitHub Actions for the R2-only catalog delivery.
 
 ### [2026-12-11 10:33 +07:00] Branch switch and Tomari Figma Web refactor
 
@@ -316,3 +316,9 @@
 - **Changed:** Prepared separate commits for packaging invalidation and the saved source link for PR #126.
 - **Verified:** Reran 22 medicine service unit tests and 40 frontend tests. All passed.
 - **Remaining:** Confirm GitHub Actions on the new PR head.
+
+### [2026-12-14 10:31 +07:00] Serve catalog reference photos only from R2
+
+- **Changed:** Route the 11 tomato and 19 medicine reference photos through the catalog API and private R2. Removed packaged photo serving and external photo requests. Existing catalog metadata and admin uploads use their original lifecycle.
+- **Verified:** All 30 R2 object uploads were read back and matched their source hashes. Local checks passed 19/19 API cases, 291/291 backend unit cases and 59/59 focused frontend cases.
+- **Remaining:** Verify PR CI and Testcase workflow. Staging publication follows a successful main build.

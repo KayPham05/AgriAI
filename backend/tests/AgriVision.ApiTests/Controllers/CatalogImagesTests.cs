@@ -40,7 +40,7 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
     [Theory]
     [InlineData("plants", "tomato-plant.jpg", "image/jpeg")]
     [InlineData("diseases", "tomato-bacterial-spot.webp", "image/webp")]
-    public async Task BundledImages_AreReadableAndReplaceableWithoutDeletingAStorageObject(
+    public async Task TomatoReferences_UseR2AndCanBeReplacedWithoutDeletingSharedObjects(
         string kind, string bundledFile, string contentType)
     {
         var storage = new StorageDouble();
@@ -55,6 +55,10 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         var key = $"bundled/catalog/v1/{bundledFile}";
         var id = await AddRecord(host.Services, kind, key);
         var path = $"/api/catalog/{kind}/{id:D}/image";
+        var storageKey = "category/tomato/reference/v1/" + bundledFile;
+        byte[] referenceBytes = [1, 2, 3];
+        (await guest.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        storage.Objects[storageKey] = referenceBytes;
 
         using var detail = await guest.GetAsync($"/api/{kind}/{id:D}");
         var bundledUrl = (await ApiTestClient.Json(detail)).GetProperty("imageUrl").GetString();
@@ -62,7 +66,7 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         using var bundled = await guest.GetAsync(bundledUrl);
         bundled.StatusCode.Should().Be(HttpStatusCode.OK);
         bundled.Content.Headers.ContentType!.MediaType.Should().Be(contentType);
-        (await bundled.Content.ReadAsByteArrayAsync()).Length.Should().BeGreaterThan(0);
+        (await bundled.Content.ReadAsByteArrayAsync()).Should().Equal(referenceBytes);
 
         using var body = FileBody(Png);
         using var upload = await admin.PutAsync(path, body);
@@ -242,6 +246,7 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
     {
         const string reference = "https://images.example.test/packaging.jpg";
         const string source = "https://example.test/medicine-label";
+        const string referenceKey = "category/medicine/reference/amistar250sc/2670bf06185b743169933dc2dbc874269f6337080d97eef85f7a386d138769a5.jpg";
         var storage = new StorageDouble();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
@@ -256,7 +261,7 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         var pairId = await db.PlantDiseases.Select(p => p.Id).FirstAsync();
         var medicine = new Medicine
         {
-            ProductName = $"Packaging-{Guid.NewGuid():N}", ActiveIngredient = "ingredient",
+            ProductName = "Amistar 250 SC", ActiveIngredient = "ingredient",
             SourceUrl = source, LabelReference = "label", SafetyWarning = "warning",
             ReferenceImageUrl = reference, ReferenceImageSourceUrl = source, IsPublic = true,
             Uses = [new MedicineUse { PlantDiseaseId = pairId, LabelDirections = "directions" }]
@@ -269,11 +274,15 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         var medicinePath = $"/api/medicines/{id:D}";
         var imagePath = $"/api/catalog/medicines/{id:D}/image";
 
-        using var listing = await guest.GetAsync($"/api/medicines?search={medicine.ProductName}");
+        using var listing = await guest.GetAsync($"/api/medicines?search=Amistar");
         listing.EnsureSuccessStatusCode();
         var item = (await ApiTestClient.Json(listing)).GetProperty("items").EnumerateArray().Should().ContainSingle().Which;
-        item.GetProperty("imageUrl").GetString().Should().Be(reference);
+        var referenceUrl = item.GetProperty("imageUrl").GetString();
+        referenceUrl.Should().StartWith(imagePath + "?v=");
         item.GetProperty("imageSourceUrl").GetString().Should().Be(source);
+        (await guest.GetAsync(referenceUrl)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        storage.Objects[referenceKey] = Png;
+        (await guest.GetByteArrayAsync(referenceUrl)).Should().Equal(Png);
 
         (await guest.DeleteAsync(imagePath)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await admin.DeleteAsync(imagePath)).StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -295,7 +304,7 @@ public class CatalogImagesTests(AgriVisionFactory factory) : IClassFixture<AgriV
         (await guest.GetAsync(imagePath)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await admin.GetByteArrayAsync(uploadedUrl)).Should().Equal(Png);
         (await admin.DeleteAsync($"/api/admin/catalog/medicines/{id:D}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        storage.Objects.Should().BeEmpty();
+        storage.Objects.Keys.Should().ContainSingle().Which.Should().Be(referenceKey);
         (await db.Medicines.AnyAsync(m => m.Id == id)).Should().BeFalse();
     }
 

@@ -21,7 +21,7 @@ export function catalogImageCandidates(
   const stored = catalogImageSource(path);
   if (!stored || !reference || stored === reference) return [stored ?? reference];
 
-  // Bundled tomato files have descriptive names. Admin uploads use generated IDs.
+  // Versioned tomato references are served directly from the catalog API.
   const version = new URLSearchParams(path?.split('?')[1]).get('v');
-  return version?.startsWith('tomato-') ? [reference, stored] : [stored, reference];
+  return version?.startsWith('tomato-') ? [stored] : [stored, reference];
 }

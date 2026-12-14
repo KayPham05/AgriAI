@@ -12,7 +12,7 @@ export function MedicineReferencePhoto({
   imageSourceUrl?: string | null;
   compact?: boolean;
 }) {
-  const image = catalogImageSource(imageUrl) ?? safeHttpsUrl(imageUrl);
+  const image = catalogImageSource(imageUrl);
   const source = image ? safeHttpsUrl(imageSourceUrl) : undefined;
 
   return (

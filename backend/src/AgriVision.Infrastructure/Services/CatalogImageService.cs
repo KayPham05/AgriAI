@@ -15,7 +15,7 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
 {
     public const int MaxBytes = 5 * 1024 * 1024;
     private IImageStorage Storage => services.GetRequiredService<IImageStorage>();
-    private sealed record Metadata(string? Key, bool IsVisible, bool HasReference = false);
+    private sealed record Metadata(string? Key, bool IsVisible, string? ReferenceProduct);
 
     public async Task<CatalogImageDto> UploadAsync(string kind, Guid id, Guid actorId, IFormFile file, CancellationToken ct)
     {
@@ -35,7 +35,7 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var metadata = await MetadataAsync(kind, id, true, ct)
                 ?? throw new KeyNotFoundException("Không tìm thấy mục danh mục.");
-            previous = BundledCatalogImages.IsBundled(metadata.Key) ? null : metadata.Key;
+            previous = TomatoReferenceObjects.IsReference(metadata.Key) ? null : metadata.Key;
             if (previous != null) await journal.RetireCatalogAsync(actorId, kind, id, previous, ct);
             await SetKeyAsync(kind, id, key, ct);
             db.AdminAuditLogs.Add(new AdminAuditLog { ActorUserId = actorId, Action = $"UploadCatalogImage_{kind}_{id:D}" });
@@ -61,9 +61,9 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var metadata = await MetadataAsync(kind, id, true, ct)
                 ?? throw new KeyNotFoundException("Không tìm thấy mục danh mục.");
-            if (metadata.Key != null || metadata.HasReference)
+            if (metadata.Key != null || metadata.ReferenceProduct != null)
             {
-                previous = BundledCatalogImages.IsBundled(metadata.Key) ? null : metadata.Key;
+                previous = TomatoReferenceObjects.IsReference(metadata.Key) ? null : metadata.Key;
                 if (previous != null) await journal.RetireCatalogAsync(actorId, kind, id, previous, ct);
                 await SetKeyAsync(kind, id, null, ct);
                 db.AdminAuditLogs.Add(new AdminAuditLog { ActorUserId = actorId, Action = $"RemoveCatalogImage_{kind}_{id:D}" });
@@ -81,11 +81,19 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
     {
         ValidateKind(kind);
         var metadata = await MetadataAsync(kind, id, false, ct);
-        if (metadata?.Key == null || (!metadata.IsVisible && !isAdmin)) return null;
-        if (BundledCatalogImages.IsBundled(metadata.Key))
-            return await BundledCatalogImages.ReadAsync(metadata.Key, ct);
-        if (!ImageStorageKey.IsCatalogImage(metadata.Key, kind, id)) throw new InvalidOperationException("Invalid catalog image metadata.");
-        return await Storage.ReadImageAsync(metadata.Key, ct);
+        if (metadata == null || (!metadata.IsVisible && !isAdmin)) return null;
+        if (metadata.Key is not { } key)
+        {
+            var reference = MedicineReferenceObjects.Find(metadata.ReferenceProduct);
+            return reference == null ? null : await Storage.ReadImageAsync(reference, ct);
+        }
+        if (TomatoReferenceObjects.IsReference(key))
+        {
+            var reference = TomatoReferenceObjects.Find(key);
+            return reference == null ? null : await Storage.ReadImageAsync(reference, ct);
+        }
+        if (!ImageStorageKey.IsCatalogImage(key, kind, id)) throw new InvalidOperationException("Invalid catalog image metadata.");
+        return await Storage.ReadImageAsync(key, ct);
     }
 
     private Task<Metadata?> MetadataAsync(string kind, Guid id, bool forUpdate, CancellationToken ct)
@@ -99,15 +107,15 @@ public sealed class CatalogImageService(AppDbContext db, IServiceProvider servic
                 .Select(m => new Metadata(m.ImageKey, m.IsActive && m.IsPublic &&
                     (!m.Uses.Any() || m.Uses.Any(u => u.PlantDisease.IsActive &&
                         u.PlantDisease.Plant.IsActive && u.PlantDisease.Disease.IsActive)),
-                    m.ReferenceImageUrl != null)).SingleOrDefaultAsync(ct);
+                    m.ReferenceImageUrl == null ? null : m.ProductName)).SingleOrDefaultAsync(ct);
         }
         if (kind == "plants")
         {
             var plants = forUpdate ? db.Plants.FromSqlInterpolated($"SELECT * FROM plants WHERE id = {id} FOR UPDATE") : db.Plants;
-            return plants.AsNoTracking().Where(p => p.Id == id).Select(p => new Metadata(p.ImageKey, p.IsActive, false)).SingleOrDefaultAsync(ct);
+            return plants.AsNoTracking().Where(p => p.Id == id).Select(p => new Metadata(p.ImageKey, p.IsActive, null)).SingleOrDefaultAsync(ct);
         }
         var diseases = forUpdate ? db.Diseases.FromSqlInterpolated($"SELECT * FROM diseases WHERE id = {id} FOR UPDATE") : db.Diseases;
-        return diseases.AsNoTracking().Where(d => d.Id == id).Select(d => new Metadata(d.ImageKey, d.IsActive, false)).SingleOrDefaultAsync(ct);
+        return diseases.AsNoTracking().Where(d => d.Id == id).Select(d => new Metadata(d.ImageKey, d.IsActive, null)).SingleOrDefaultAsync(ct);
     }
 
     private Task<int> SetKeyAsync(string kind, Guid id, string? key, CancellationToken ct)

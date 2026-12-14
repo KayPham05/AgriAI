@@ -146,7 +146,8 @@ public class MedicineService(IMedicineRepository repository, IPlantDiseaseReposi
             && u.PlantDisease.Disease.ConditionType is "Disease" or "Unknown"))
             .OrderBy(u => u.PlantDiseaseId).Select(u => new MedicineUseDto(u.PlantDiseaseId, u.LabelDirections, u.IsApproved)).ToList())
     {
-        ImageUrl = CatalogImageUrl.Create("medicines", medicine.Id, medicine.ImageKey) ?? medicine.ReferenceImageUrl,
+        ImageUrl = CatalogImageUrl.Create("medicines", medicine.Id, medicine.ImageKey ??
+            MedicineReferenceObjects.Find(medicine.ReferenceImageUrl == null ? null : medicine.ProductName)),
         ImageSourceUrl = medicine.ImageKey == null ? medicine.ReferenceImageSourceUrl : null
     };
 }

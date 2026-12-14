@@ -38,7 +38,7 @@ describe('public knowledge catalog', () => {
             {
               ...medicine,
               productName: 'Amistar 250 SC',
-              imageUrl: 'https://images.example.com/amistar.jpg',
+              imageUrl: '/api/catalog/medicines/amistar/image?v=reference.jpg',
               imageSourceUrl: 'https://example.com/amistar-label',
               uses: [
                 ...(medicine.uses ?? []),
@@ -80,7 +80,10 @@ describe('public knowledge catalog', () => {
     await user.click(matchingMedicine.getByText('Amistar 250 SC'));
     expect(
       matchingMedicine.getByRole('img', { name: 'Ảnh bao bì Amistar 250 SC' }),
-    ).toHaveAttribute('src', 'https://images.example.com/amistar.jpg');
+    ).toHaveAttribute(
+      'src',
+      expect.stringContaining('/api/catalog/medicines/amistar/image?v=reference.jpg'),
+    );
     expect(matchingMedicine.getByRole('link', { name: 'Nguồn ảnh' })).toHaveAttribute(
       'href',
       'https://example.com/amistar-label',
@@ -117,11 +120,11 @@ describe('public knowledge catalog', () => {
   });
 
   it.each([
-    { version: 'admin-upload.jpg', startsWithIllustration: false },
-    { version: 'tomato-early-blight.jpg', startsWithIllustration: true },
+    { version: 'admin-upload.jpg', hasFallback: true },
+    { version: 'tomato-early-blight.jpg', hasFallback: false },
   ])(
-    'uses the displayed photo description and note after $version fails over',
-    async ({ version, startsWithIllustration }) => {
+    'renders the catalog photo and handles an error for $version',
+    async ({ version, hasFallback }) => {
       const id = '448a4b34-d509-4770-9670-609b04aecd70';
       const uploadedAlt = 'Ảnh đối chiếu · Cháy lá sớm';
       const illustrationAlt = 'Cháy lá sớm trên lá Cà chua';
@@ -140,15 +143,20 @@ describe('public knowledge catalog', () => {
       vi.stubGlobal('fetch', fetch);
       render(<PublicCatalog kind="diseases" id={id} />);
 
-      const primaryAlt = startsWithIllustration ? illustrationAlt : uploadedAlt;
-      const fallbackAlt = startsWithIllustration ? uploadedAlt : illustrationAlt;
-      const primary = await screen.findByRole('img', { name: primaryAlt });
-      expect(Boolean(screen.queryByText(LEAF_PHOTO_NOTE))).toBe(startsWithIllustration);
+      const primary = await screen.findByRole('img', { name: uploadedAlt });
+      expect(primary).toHaveAttribute('src', expect.stringContaining(imageUrl));
+      expect(screen.queryByText(LEAF_PHOTO_NOTE)).not.toBeInTheDocument();
 
       fireEvent.error(primary);
+      if (!hasFallback) {
+        expect(screen.getByText('Chưa có ảnh đối chiếu')).toBeVisible();
+        expect(screen.queryByRole('img', { name: illustrationAlt })).toBeNull();
+        return;
+      }
+      const fallbackAlt = illustrationAlt;
       const fallback = screen.getByRole('img', { name: fallbackAlt });
       expect(fallback).toBeVisible();
-      expect(Boolean(screen.queryByText(LEAF_PHOTO_NOTE))).toBe(!startsWithIllustration);
+      expect(screen.getByText(LEAF_PHOTO_NOTE)).toBeVisible();
 
       await userEvent.click(screen.getByRole('button', { name: `Xem ảnh lớn: ${fallbackAlt}` }));
       const viewer = within(screen.getByRole('dialog', { name: fallbackAlt }));

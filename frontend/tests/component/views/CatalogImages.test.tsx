@@ -79,13 +79,16 @@ describe('public catalog reference images', () => {
     isActive: true,
   };
 
-  it('preserves the existing reference when a bundled image is also available', () => {
+  it('uses the R2 tomato reference and shows an empty state if it fails', () => {
     const imageUrl = '/api/catalog/diseases/early-blight/image?v=tomato-early-blight.jpg';
     render(<PublicCatalogCard kind="diseases" record={{ ...disease, imageUrl }} pairs={[pair]} />);
-    expect(screen.getByRole('img', { name: 'Cháy lá sớm trên lá Cà chua' })).toBeVisible();
+    const photo = screen.getByRole('img', { name: disease.name });
+    expect(photo).toHaveAttribute('src', expect.stringContaining(imageUrl));
+    fireEvent.error(photo);
+    expect(screen.getByText('Chưa có ảnh đối chiếu')).toBeVisible();
   });
 
-  it('tries a bundled image when there is no matching existing reference', () => {
+  it('tries the catalog image when there is no matching existing reference', () => {
     const imageUrl = '/api/catalog/diseases/early-blight/image?v=tomato-early-blight.jpg';
     render(<PublicCatalogCard kind="diseases" record={{ ...disease, imageUrl }} pairs={[]} />);
     expect(screen.getByRole('img', { name: disease.name })).toHaveAttribute(

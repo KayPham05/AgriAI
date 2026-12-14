@@ -188,6 +188,12 @@ dotnet ef migrations remove --project backend/src/AgriVision.Infrastructure --st
 
 ## 5. Chạy lại DB chính khi đã đổi catalog và migration
 
+Ảnh catalog mặc định gồm 11 ảnh cà chua và 19 ảnh bao bì thuốc. Backend đọc các ảnh này qua R2 và trả về qua API danh mục. Web chỉ dùng URL nguồn để ghi công.
+Dùng cùng bucket R2 đã cấu hình của dự án, hoặc sao chép các đối tượng sang bucket riêng trước khi chạy Docker.
+Ảnh cà chua dùng tiền tố `category/tomato/reference/v1/` và tên tệp trong [catalog cà chua](../backend/src/AgriVision.Infrastructure/Assets/Catalog).
+Khóa của 19 ảnh thuốc nằm trong [catalog đối tượng thuốc](../backend/src/AgriVision.Application/Common/medicine_reference_objects.json).
+DB mới nhận liên kết ảnh khi chạy migration và nạp nội dung đã duyệt theo các bước dưới đây.
+
 Dùng khi pull code có migration catalog mới (ví dụ `TomatoOnlyCatalog`) hoặc file nội dung [tomato_catalog_content.json](../database/content/tomato_catalog_content.json) đã được ký lại. DB chính là volume `postgres_data` của project Compose gốc (`agriai`, cổng `5432`). Làm tuần tự; bước nào lỗi thì dừng, không bỏ qua.
 
 ```mermaid
