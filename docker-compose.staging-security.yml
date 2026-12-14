@@ -21,8 +21,6 @@ services:
     mem_limit: ${TOMARI_DB_MEMORY_LIMIT:-0}
     cpus: ${TOMARI_DB_CPU_LIMIT:-0}
     <<: *service-security
-    environment:
-      POSTGRES_BACKUP_USER: agrivision_backup
     healthcheck:
       start_period: 60s
     # The official entrypoint initializes and owns the data directory before dropping privileges.
@@ -55,7 +53,7 @@ services:
     cpus: ${TOMARI_API_CPU_LIMIT:-0}
     <<: *app-security
     environment:
-      ConnectionStrings__DefaultConnection: ${TOMARI_RUNTIME_DB_CONNECTION:?Set the runtime connection in the staging environment}
+      ConnectionStrings__DefaultConnection: ${TOMARI_RUNTIME_DB_CONNECTION:?Set the tomari_runtime connection in the staging environment}
       Logging__LogLevel__Microsoft.AspNetCore.Hosting: Warning
       TrustedForwarders__KnownProxies__0: ${TOMARI_FRONTEND_PROXY_IP:-172.30.61.10}
       TrustedForwarders__KnownProxies__1: ${TOMARI_TUNNEL_PROXY_IP:-172.30.60.10}
