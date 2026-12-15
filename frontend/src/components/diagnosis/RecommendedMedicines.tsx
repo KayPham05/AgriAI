@@ -24,9 +24,7 @@ function resolveMedicineImage(medicine: RecommendedMedicine): string | undefined
   if (typeof medicine.imageUrl === 'string' && medicine.imageUrl.trim() !== '') {
     return catalogImageSource(medicine.imageUrl);
   }
-  return catalogImageSource(
-    `/api/catalog/medicines/${encodeURIComponent(medicine.medicineId)}/image`,
-  );
+  return undefined;
 }
 
 function SavedMedicineDetails({ medicine }: { medicine: RecommendedMedicine }) {
@@ -239,7 +237,13 @@ export function RecommendedMedicines({
           </div>
           {zoomedMedicine && (
             <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-surface-muted p-3">
-              <div className="flex min-h-64 items-center justify-center">
+              <div
+                className={
+                  zoomPercent === MIN_ZOOM
+                    ? 'flex min-h-64 items-center justify-center'
+                    : 'flex min-h-64 items-center'
+                }
+              >
                 <button
                   type="button"
                   aria-label={
@@ -248,7 +252,9 @@ export function RecommendedMedicines({
                   onClick={() =>
                     setZoomPercent((current) => (current === MIN_ZOOM ? 200 : MIN_ZOOM))
                   }
-                  className="cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className={`${
+                    zoomPercent === MIN_ZOOM ? 'cursor-zoom-in' : 'cursor-zoom-out'
+                  } m-auto block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
                   style={{ width: `${zoomPercent}%`, maxWidth: 'none' }}
                 >
                   <Image

@@ -186,7 +186,6 @@ export function mapRecommendedMedicines(value: unknown): RecommendedMedicine[] {
     if (medicineTextFields.some((field) => typeof record[field] !== 'string')) return [];
     // The ids form the list key, so an item without both would collide with another.
     if (!isNonEmptyString(record.medicineId) || !isNonEmptyString(record.plantDiseaseId)) return [];
-    const hasImageUrlField = Object.hasOwn(record, 'imageUrl');
     const normalizedImageUrl =
       typeof record.imageUrl === 'string' && record.imageUrl.trim() !== ''
         ? record.imageUrl.trim()
@@ -202,7 +201,7 @@ export function mapRecommendedMedicines(value: unknown): RecommendedMedicine[] {
         safetyWarning: record.safetyWarning as string,
         labelReference: record.labelReference as string,
         labelDirections: record.labelDirections as string,
-        ...(hasImageUrlField ? { imageUrl: normalizedImageUrl } : {}),
+        imageUrl: normalizedImageUrl,
       },
     ];
   });

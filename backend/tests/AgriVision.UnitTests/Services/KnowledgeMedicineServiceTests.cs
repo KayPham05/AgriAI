@@ -205,4 +205,39 @@ public class KnowledgeMedicineServiceTests
         result.IsApproved.Should().BeFalse();
         result.LabelDirections.Should().Be("Changed");
     }
+
+    [Fact]
+    public async Task ResolveImageUrlsAsync_ReturnsCatalogUrlsForMedicinesWithImages_AndNullForOthers()
+    {
+        var withUploadedImage = new Medicine
+        {
+            ProductName = "Custom Med",
+            IsPublic = true,
+            IsActive = true,
+            ImageKey = "category/medicines/custom/photo.png"
+        };
+        var withReferenceImage = new Medicine
+        {
+            ProductName = "Amistar 250 SC",
+            IsPublic = true,
+            IsActive = true,
+            ReferenceImageUrl = "https://example.test/amistar.png"
+        };
+        var withoutImage = new Medicine
+        {
+            ProductName = "Perolis 170SC",
+            IsPublic = true,
+            IsActive = true
+        };
+        var repository = new Mock<IMedicineRepository>();
+        repository.Setup(r => r.GetVisibleByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([withUploadedImage, withReferenceImage, withoutImage]);
+        var service = new MedicineService(repository.Object, Mock.Of<IPlantDiseaseRepository>());
+
+        var resolved = await service.ResolveImageUrlsAsync([withUploadedImage.Id, withReferenceImage.Id, withoutImage.Id]);
+
+        resolved[withUploadedImage.Id].Should().Be($"/api/catalog/medicines/{withUploadedImage.Id:D}/image?v=photo.png");
+        resolved[withReferenceImage.Id].Should().StartWith($"/api/catalog/medicines/{withReferenceImage.Id:D}/image?v=");
+        resolved[withoutImage.Id].Should().BeNull();
+    }
 }

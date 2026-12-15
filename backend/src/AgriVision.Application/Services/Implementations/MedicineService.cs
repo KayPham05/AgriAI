@@ -113,6 +113,14 @@ public class MedicineService(IMedicineRepository repository, IPlantDiseaseReposi
         }).ToList();
     }
 
+    public async Task<IReadOnlyDictionary<Guid, string?>> ResolveImageUrlsAsync(IEnumerable<Guid> medicineIds, CancellationToken cancellationToken = default)
+    {
+        var idList = medicineIds.Distinct().ToArray();
+        if (idList.Length == 0) return new Dictionary<Guid, string?>();
+        var medicines = await repository.GetVisibleByIdsAsync(idList, cancellationToken);
+        return medicines.ToDictionary(m => m.Id, ResolveImageUrl);
+    }
+
     private async Task<Medicine> FindAsync(Guid id, bool tracking, CancellationToken cancellationToken) =>
         await repository.GetAsync(id, tracking, cancellationToken) ?? throw new KeyNotFoundException("Medicine not found.");
 

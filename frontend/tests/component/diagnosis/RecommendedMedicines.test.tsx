@@ -34,17 +34,28 @@ describe('RecommendedMedicines', () => {
     expect(within(dialog).getByText('Amistar 250 SC')).toBeInTheDocument();
     expect(within(dialog).getByText('100%')).toBeInTheDocument();
 
+    const zoomImageButton = within(dialog).getByRole('button', {
+      name: /Nhấn để phóng to 200%/i,
+    });
+    expect(zoomImageButton).toHaveClass('cursor-zoom-in');
+    expect(zoomImageButton.parentElement).toHaveClass('justify-center');
+
     fireEvent.click(within(dialog).getByRole('button', { name: 'Phóng to' }));
     expect(within(dialog).getByText('150%')).toBeInTheDocument();
+    expect(zoomImageButton).toHaveClass('cursor-zoom-out');
+    expect(zoomImageButton.parentElement).not.toHaveClass('justify-center');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Thu nhỏ' }));
     expect(within(dialog).getByText('100%')).toBeInTheDocument();
+    expect(zoomImageButton).toHaveClass('cursor-zoom-in');
 
-    fireEvent.click(within(dialog).getByRole('button', { name: /Nhấn để phóng to 200%/i }));
+    fireEvent.click(zoomImageButton);
     expect(within(dialog).getByText('200%')).toBeInTheDocument();
+    expect(zoomImageButton).toHaveClass('cursor-zoom-out');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Đặt lại' }));
     expect(within(dialog).getByText('100%')).toBeInTheDocument();
+    expect(zoomImageButton).toHaveClass('cursor-zoom-in');
   });
 
   it('hides the thumbnail when the medicine image fails to load', () => {
@@ -57,18 +68,14 @@ describe('RecommendedMedicines', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('falls back to catalog medicine image endpoint for historical snapshots with null or missing imageUrl', () => {
+  it('does not render a thumbnail when imageUrl is null or missing', () => {
     const legacyUndefined: RecommendedMedicine = { ...sampleMedicine };
     delete legacyUndefined.imageUrl;
 
     const { rerender } = render(<RecommendedMedicines medicines={[legacyUndefined]} />);
-    expect(screen.getByRole('img', { name: /Amistar 250 SC/i }).getAttribute('src')).toContain(
-      `/api/catalog/medicines/${sampleMedicine.medicineId}/image`,
-    );
+    expect(screen.queryByRole('img', { name: /Amistar 250 SC/i })).not.toBeInTheDocument();
 
     rerender(<RecommendedMedicines medicines={[{ ...sampleMedicine, imageUrl: null }]} />);
-    expect(screen.getByRole('img', { name: /Amistar 250 SC/i }).getAttribute('src')).toContain(
-      `/api/catalog/medicines/${sampleMedicine.medicineId}/image`,
-    );
+    expect(screen.queryByRole('img', { name: /Amistar 250 SC/i })).not.toBeInTheDocument();
   });
 });
