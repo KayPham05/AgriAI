@@ -25,6 +25,7 @@ LOCAL_BASE = "2aa178845069cd52cd4aa9e53e0df1d7a0d671b5"
 MIGRATIONS = "backend/src/AgriVision.Infrastructure/Persistence/Migrations"
 GUARDED = ("docker-compose.yml", MIGRATIONS,
            "database/content/", ".github/scripts/download_dinov2_base_kd.sh")
+TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 GIB = 1024**3
 
 
@@ -342,7 +343,7 @@ def activate(candidate, fallback, event, *, manual=False, no_rollback=False):
         paused.unlink()
 
 
-def prepare(target, *, manual=False, no_rollback=False, repair=False, promote=False):
+def prepare(target, *, manual=False, no_rollback=False, repair=False, promote=False, tag=None):
     active = STATE / "active.json"
     old = json.loads(active.read_text()) if active.exists() else release("local")
     previous_sha = version(old)
@@ -380,10 +381,13 @@ def prepare(target, *, manual=False, no_rollback=False, repair=False, promote=Fa
         if client != services["backend"]["environment"]["Google__ClientId"]:
             raise ValueError("OAuth client mismatch")
     check_vm(dc, 2)
-    if no_rollback and migrations_changed("local"):
+    # Production never runs unversioned local images.
+    if no_rollback and HOST != "tomari-prod-vm" and migrations_changed("local"):
         save(STATE / "local-incompatible", {"sha": sha, "timestamp": now()})
     event = dict(sha=sha, previous_sha=previous_sha, backup_ref=None, manual=manual, repair=repair,
                  promote=promote, no_rollback=no_rollback, rollback_status="not_started")
+    if tag:
+        event["tag"] = tag
     try:
         if not manual and not promote:
             require_current_main(sha)
@@ -398,7 +402,7 @@ def prepare(target, *, manual=False, no_rollback=False, repair=False, promote=Fa
         if manual:
             event["rollback_status"] = "failed"
         record(event, reason=str(exc), result="aborted")
-        if manual:
+        if manual or tag:
             save(STATE / "paused", event)
         raise
     activate(candidate, fallback, event, manual=manual, no_rollback=no_rollback)
@@ -414,23 +418,74 @@ def update(no_rollback=False):
     active = STATE / "active.json"
     if active.exists() and json.loads(active.read_text()) == target:
         return
+    if image_published(target):
+        prepare(target, no_rollback=no_rollback)
+
+
+def image_published(target):
     try:
         output("docker", "manifest", "inspect", target["services"]["frontend"]["image"], timeout=45)
     except RuntimeError as exc:
         if re.search(r"manifest unknown|manifest_unknown|no such manifest|name_unknown|name unknown",
                      str(exc), re.IGNORECASE):
-            log(f"Waiting for frontend:{sha}")
-            return
+            log(f"Waiting for frontend:{version(target)}")
+            return False
         raise
-    prepare(target, no_rollback=no_rollback)
+    return True
 
 
-def promote(sha):
+def release_key(tag):
+    return tuple(map(int, TAG.fullmatch(tag).groups()))
+
+
+def deploy_tag():
+    paused = STATE / "paused"
+    if paused.exists():
+        log("Production paused. Inspect services before resuming.")
+        return
+    # Network errors stay outside the try: the next cron run retries without pausing.
+    output("git", "fetch", "origin", "--prune", "+refs/tags/*:refs/tags/*", timeout=120)
+    output("git", "fetch", "origin", "refs/heads/main", timeout=120)
+    main_sha = output("git", "rev-parse", "FETCH_HEAD")
+    saved = STATE / "release-tag.json"
+    tag = sha = None
+    try:
+        if saved.exists():
+            last = json.loads(saved.read_text())
+            tag, sha = last["tag"], last["sha"]
+            if output("git", "rev-parse", f"refs/tags/{tag}^{{commit}}") != sha:
+                raise RuntimeError(f"Released tag {tag} no longer points to {sha}")
+        tags = [name for name in output("git", "tag", "-l", "v*").split() if TAG.fullmatch(name)]
+        latest = max(tags, key=release_key, default=None)
+        if not latest or (tag and release_key(latest) <= release_key(tag)):
+            return
+        tag, sha = latest, None
+        sha = output("git", "rev-parse", f"refs/tags/{tag}^{{commit}}")
+        if output("git", "merge-base", sha, main_sha) != sha:
+            raise RuntimeError(f"{tag} is not on main")
+        target = release(sha)
+        active = STATE / "active.json"
+        if not (active.exists() and json.loads(active.read_text()) == target):
+            if not image_published(target):
+                return
+            prepare(target, promote=True, tag=tag)
+        save(saved, {"tag": tag, "sha": sha, "timestamp": now()})
+        log(f"Released {tag} at {sha}")
+    except (Exception, KeyboardInterrupt) as exc:
+        if not paused.exists():
+            event = dict(tag=tag, sha=sha, reason=f"{type(exc).__name__}: {exc}")
+            record(event, result="aborted")
+            save(paused, event)
+        output("logger", "-t", "tomari-release", " ".join(f"deploy-tag {tag} {sha}: {exc}".split())[:300])
+        raise
+
+
+def promote(sha, no_rollback=False):
     if sha == "local":
         raise ValueError("Cannot promote local images")
     target = release(sha)
     output("git", "fetch", "origin", "refs/heads/main", timeout=120)
-    prepare(target, promote=True)
+    prepare(target, promote=True, no_rollback=no_rollback)
 
 
 def rollback(sha=None, *, repair=False):
@@ -471,6 +526,8 @@ def run_locked(action, sha=None, no_rollback=False, repair=False):
         raise RuntimeError("Unexpected host")
     if host == "tomari-prod-vm" and action == "update":
         raise RuntimeError("Production does not allow update")
+    if host != "tomari-prod-vm" and action == "deploy-tag":
+        raise RuntimeError("Only production deploys release tags")
     HOST = host
     STATE = Path.home() / ".local/state" / HOSTS[HOST][0]
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -484,7 +541,9 @@ def run_locked(action, sha=None, no_rollback=False, repair=False):
         if action == "rollback":
             rollback(sha, repair=repair)
         elif action == "promote":
-            promote(sha)
+            promote(sha, no_rollback)
+        elif action == "deploy-tag":
+            deploy_tag()
         else:
             update(no_rollback)
 
@@ -494,7 +553,10 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("gate")
     commands.add_parser("update").add_argument("--no-rollback", action="store_true")
-    commands.add_parser("promote").add_argument("sha")
+    promote_parser = commands.add_parser("promote")
+    promote_parser.add_argument("sha")
+    promote_parser.add_argument("--no-rollback", action="store_true")
+    commands.add_parser("deploy-tag")
     target = commands.add_parser("rollback").add_mutually_exclusive_group()
     target.add_argument("sha", nargs="?")
     target.add_argument("--repair", action="store_true", help="Restore the active release without rotating previous.json")
