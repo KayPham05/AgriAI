@@ -1,8 +1,8 @@
 # AGRI-225 · Phát hành Production
 
-- **Owner:** Chưa xác nhận | **Branch:** `AGRI-225-prod-release` | **Pull request:** pending
+- **Owner:** `@kats205` | **Branch:** `AGRI-225-prod-release` | **Pull request:** [#139](https://github.com/KayPham05/AgriAI/pull/139)
 - **Report:** [README.md](../../reports/AGRI-225/README.md) | **Status:** Ready for PR
-- **Next / Blocker:** Chuẩn bị draft PR vào main. Theo dõi lần chạy cron tự động đầu tiên.
+- **Next / Blocker:** Chờ CI và reviewer kiểm tra lại PR #139.
 
 ## Log
 
@@ -45,3 +45,8 @@
 - **Changed:** Chốt các đính chính tài liệu vận hành AGRI-225 và ghi kết quả kiểm tra.
 - **Verified:** Docker Linux chạy toàn bộ unittest trong `.github/scripts` đạt 114/114, không skip. `git diff --check` và Gitleaks đạt.
 - **Remaining:** Domain review và kiểm tra CI trên PR. Chưa quan sát lượt cron tự động.
+
+### [2026-12-15 21:52 +07:00] Xử lý review PR #139
+- **Changed:** `e7dceaee` ghi cờ promote, lưu prior_pause và từ chối SHA đang active. Bổ sung test rollback Production, cập nhật hướng dẫn và cài controller trên VM.
+- **Verified:** [Báo cáo](../../reports/AGRI-225/README.md) ghi nhận Docker Linux 58/58 và 116/116, không skip. VM khớp SHA-256, py_compile đạt, 3/3 image đúng SHA.
+- **Remaining:** Chờ CI và review lại. Chưa chạy promote hoặc rollback trên Production với controller mới.

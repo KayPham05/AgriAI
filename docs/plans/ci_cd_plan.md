@@ -141,7 +141,7 @@ flowchart TD
 #### Production
 
 - Không chạy cron `update`. Kiểm tra cả SHA đang chạy và SHA đích trong Git trên VM. Chỉ khởi tạo `~/.local/state/tomari-prod/active.json` lần đầu bằng `staging.release()` theo [bước 1.4](AGRI-225-prod-release-plan.md).
-- Chạy `python3 ~/scripts/staging.py promote <SHA>` với SHA đầy đủ đã nghiệm thu trên Staging. Lệnh có thể vượt qua `paused`. Kiểm tra receipt backup, image thực tế, health, `active.json` và `previous.json` vì lock bận vẫn trả mã 0.
+- Chạy `python3 ~/scripts/staging.py promote <SHA>` với SHA đầy đủ đã nghiệm thu trên Staging. Nếu đang `paused`, kiểm tra nguyên nhân trước khi chạy. Controller lưu `prior_pause` vào `history.jsonl` trước khi ghi đè và ghi `promote: true` cho lần phát hành thủ công. Promote trùng SHA active báo lỗi và giữ nguyên trạng thái. Kiểm tra receipt backup, image thực tế, health, `active.json` và `previous.json` vì lock bận vẫn trả mã 0.
 - `python3 ~/scripts/staging.py rollback` trở về bản trước và giữ `paused`. Dùng `rollback --repair` để dựng lại bản active mà không xoay previous. Sau khi kiểm tra, promote lại SHA đích theo [bước 1.6](AGRI-225-prod-release-plan.md).
 - Cron `30 20 * * *` UTC chạy `"$HOME/scripts/expire-images-staging.sh"` sau lịch backup 30 phút. Script dùng chung lock với deploy và đọc `~/.config/tomari-cleanup/pgpass` (600). Kiểm tra `$HOME/.local/state/tomari-prod/cleanup.log` để phân biệt lần chạy thành công và lần bỏ qua do lock bận.
 
