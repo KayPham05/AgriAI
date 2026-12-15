@@ -1,4 +1,4 @@
-"""GitHub release gate and Tomari staging VM controller (Python stdlib only)."""
+"""GitHub release gate and Tomari VM controller (Python stdlib only)."""
 
 import argparse
 import json
@@ -14,7 +14,12 @@ from pathlib import Path
 
 REGISTRY = "asia-southeast1-docker.pkg.dev/tomari-staging/tomari"
 APPS = ("ai-service", "backend", "frontend")
-STATE = Path.home() / ".local/state/tomari-staging"
+HOSTS = {
+    "tomari-staging-vm": ("tomari-staging", "https://staging.tomari.id.vn"),
+    "tomari-prod-vm": ("tomari-prod", "https://tomari.id.vn"),
+}
+HOST = "tomari-staging-vm"
+STATE = Path.home() / ".local/state" / HOSTS[HOST][0]
 BACKUP = Path.home() / "scripts/backup-postgres.sh"
 LOCAL_BASE = "2aa178845069cd52cd4aa9e53e0df1d7a0d671b5"
 MIGRATIONS = "backend/src/AgriVision.Infrastructure/Persistence/Migrations"
@@ -145,13 +150,13 @@ def validate(services):
     if set(services) != {*APPS, "postgres", "cloudflared"} or any(
         service.get("ports") for service in services.values()
     ):
-        raise ValueError("Expected five staging services without published ports")
+        raise ValueError("Expected five services without published ports")
     env = services["backend"]["environment"]
-    if (env.get("Cors__AllowedOrigins") != "https://staging.tomari.id.vn"
+    if (env.get("Cors__AllowedOrigins") != HOSTS[HOST][1]
             or env.get("ASPNETCORE_ENVIRONMENT") != "Production"
             or str(env.get("Swagger__Enabled")).lower() != "false"
             or not env.get("Google__ClientId")):
-        raise ValueError("Check staging backend configuration")
+        raise ValueError(f"Check backend configuration on {HOST}")
 
 
 def compose(override):
@@ -329,7 +334,7 @@ def activate(candidate, fallback, event, *, manual=False, no_rollback=False):
         paused.unlink()
 
 
-def prepare(target, *, manual=False, no_rollback=False, repair=False):
+def prepare(target, *, manual=False, no_rollback=False, repair=False, promote=False):
     active = STATE / "active.json"
     old = json.loads(active.read_text()) if active.exists() else release("local")
     previous_sha = version(old)
@@ -370,14 +375,14 @@ def prepare(target, *, manual=False, no_rollback=False, repair=False):
     event = dict(sha=sha, previous_sha=previous_sha, backup_ref=None, manual=manual, repair=repair,
                  no_rollback=no_rollback, rollback_status="not_started")
     try:
-        if not manual:
+        if not manual and not promote:
             require_current_main(sha)
         event["backup_ref"] = backup(sha)
         record(event, reason="backup verified")
         if auto_rollback:
             check_images(fallback, running=True)
         check_images(candidate)
-        if not manual:
+        if not manual and not promote:
             require_current_main(sha)
     except (Exception, KeyboardInterrupt) as exc:
         if manual:
@@ -408,6 +413,14 @@ def update(no_rollback=False):
             return
         raise
     prepare(target, no_rollback=no_rollback)
+
+
+def promote(sha):
+    if sha == "local":
+        raise ValueError("Cannot promote local images")
+    target = release(sha)
+    output("git", "fetch", "origin", "refs/heads/main", timeout=120)
+    prepare(target, promote=True)
 
 
 def rollback(sha=None, *, repair=False):
@@ -445,18 +458,26 @@ def rollback(sha=None, *, repair=False):
 def run_locked(action, sha=None, no_rollback=False, repair=False):
     import fcntl
 
+    global HOST, STATE
+    host = output("hostname", "-s")
+    if host not in HOSTS:
+        raise RuntimeError("Unexpected host")
+    if host == "tomari-prod-vm" and action == "update":
+        raise RuntimeError("Production does not allow update")
+    HOST = host
+    STATE = Path.home() / ".local/state" / HOSTS[HOST][0]
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (STATE / "lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            log("Another staging operation holds the lock, skipping")
+            log("Another operation holds the lock, skipping")
             return
-        if output("hostname", "-s") != "tomari-staging-vm":
-            raise RuntimeError("Unexpected host")
         os.chdir(Path.home() / "agrivision")
         if action == "rollback":
             rollback(sha, repair=repair)
+        elif action == "promote":
+            promote(sha)
         else:
             update(no_rollback)
 
@@ -466,6 +487,7 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("gate")
     commands.add_parser("update").add_argument("--no-rollback", action="store_true")
+    commands.add_parser("promote").add_argument("sha")
     target = commands.add_parser("rollback").add_mutually_exclusive_group()
     target.add_argument("sha", nargs="?")
     target.add_argument("--repair", action="store_true", help="Restore the active release without rotating previous.json")
