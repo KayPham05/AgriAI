@@ -188,10 +188,10 @@ dotnet ef migrations remove --project backend/src/AgriVision.Infrastructure --st
 
 ## 5. Chạy lại DB chính khi đã đổi catalog và migration
 
-Ảnh catalog mặc định gồm 11 ảnh cà chua và ảnh bao bì cho 23 mục thuốc. Backend đọc các ảnh này từ R2 private và trả về qua `/api/catalog/{kind}/{id}/image?v=...` (có cache `public, max-age=3600` cho bản ghi công khai khớp `?v=`, giữ `private, no-store` cho preview admin/bản ghi ẩn). Web dùng URL nguồn (`imageSourceUrl`) để ghi công.
-Dùng cùng bucket R2 đã cấu hình của dự án, hoặc sao chép đủ 35 đối tượng sang bucket riêng trước khi triển khai. Con số này gồm ảnh Penncozeb 80WP được lưu riêng. Trên Docker local chưa cấu hình `R2__*`, endpoint ảnh trả `503` và giao diện hiện trạng thái rỗng.
+Ảnh catalog mặc định gồm 11 ảnh cà chua và ảnh bao bì cho 24 mục thuốc. Backend đọc các ảnh này từ R2 private và trả về qua `/api/catalog/{kind}/{id}/image?v=...` (có cache `public, max-age=3600` cho bản ghi công khai khớp `?v=`, giữ `private, no-store` cho preview admin/bản ghi ẩn). Web dùng URL nguồn (`imageSourceUrl`) để ghi công.
+Dùng cùng bucket R2 đã cấu hình của dự án, hoặc sao chép đủ 36 đối tượng sang bucket riêng trước khi triển khai. Con số này gồm ảnh Penncozeb 80WP được lưu riêng. Trên Docker local chưa cấu hình `R2__*`, endpoint ảnh trả `503` và giao diện hiện trạng thái rỗng.
 Ảnh cà chua dùng tiền tố `category/tomato/reference/v1/` với 11 tệp nguồn upload trong [catalog cà chua](../backend/src/AgriVision.Infrastructure/Assets/Catalog) (thư mục này chỉ là nguồn đồng bộ lên R2, không còn nhúng vào runtime).
-Khóa của 24 ảnh thuốc nằm trong [catalog đối tượng thuốc](../backend/src/AgriVision.Application/Common/medicine_reference_objects.json).
+Khóa của 25 ảnh thuốc nằm trong [catalog đối tượng thuốc](../backend/src/AgriVision.Application/Common/medicine_reference_objects.json).
 DB mới nhận liên kết ảnh khi chạy migration và nạp nội dung đã duyệt theo các bước dưới đây.
 
 **Khi thành viên cập nhật Docker từ `main`.** Trong `.env` local, dùng endpoint và bucket R2 chung của nhóm qua `R2_SERVICE_URL`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID` và `R2_SECRET_ACCESS_KEY`. Bộ khóa cần quyền đọc các đối tượng catalog. Lấy khóa qua kênh chia sẻ bí mật của nhóm và giữ trong `.env` local. Sau khi pull, build backend/frontend, chạy `--migrate`, rồi dry-run và nạp catalog ở bước 4–5 nếu có thay đổi. Áp dụng cả với volume PostgreSQL đã có. Kiểm tra `/medicines` và URL `/api/catalog/medicines/{id}/image?v=...` sau khi khởi động lại stack.
@@ -230,7 +230,7 @@ SELECT max("MigrationId") FROM "__EFMigrationsHistory";
 
 Kết quả phải là migration mới nhất trong thư mục Migrations. Migration `TomatoOnlyCatalog` dừng mà giữ nguyên dữ liệu nếu cây bị xóa còn ảnh lưu hoặc lượt chẩn đoán chưa có snapshot. Nếu gặp lỗi, đọc thông báo và báo người phụ trách trước khi sửa dữ liệu.
 
-**Ảnh bao bì thuốc sau khi cập nhật.** Migration `MedicineCatalogImages` gắn 19 ảnh cho các mục đã có. Migration `AdditionalMedicinePackagingImages` gắn thêm ảnh Agrovertin 50EC, Flint Pro 648WG, Penncozeb và Rovral 50WP. Catalog hiện có một mục chung cho Penncozeb 75WG và 80WP nên hiển thị bao bì 75WG. Ảnh 80WP nhãn Việt Nam có khóa riêng trong R2. Bản cài mới nhận các liên kết khi nhập catalog đã duyệt ở bước 5. Perolis 170SC, Regalia 12SL và Triforce 500WG hiện “Chưa có ảnh bao bì”. Khi triển khai lên staging, kiểm tra bucket R2 đích đã có đủ 35 đối tượng, rồi sao lưu và áp dụng migration. [Hướng dẫn triển khai Tomari](notes/tomari_deployment_guide.md)
+**Ảnh bao bì thuốc sau khi cập nhật.** Migration `MedicineCatalogImages` gắn 19 ảnh cho các mục đã có. Migration `AdditionalMedicinePackagingImages` gắn thêm ảnh Agrovertin 50EC, Flint Pro 648WG, Penncozeb và Rovral 50WP. Migration `AdditionalMedicinePackagingImagesV3` gắn ảnh Triforce 500WG. Catalog hiện có một mục chung cho Penncozeb 75WG và 80WP nên hiển thị bao bì 75WG. Ảnh 80WP nhãn Việt Nam có khóa riêng trong R2. Bản cài mới nhận các liên kết khi nhập catalog đã duyệt ở bước 5. Perolis 170SC và Regalia 12SL hiện “Chưa có ảnh bao bì”. Khi triển khai lên staging, kiểm tra bucket R2 đích đã có đủ 36 đối tượng, rồi sao lưu và áp dụng migration. [Hướng dẫn triển khai Tomari](notes/tomari_deployment_guide.md)
 
 **Bước 4 — Dry-run nạp nội dung (không ghi gì).**
 
@@ -266,7 +266,7 @@ docker compose up -d --wait
 
 Mở `http://localhost:3000` và tải lại trang (Ctrl+F5):
 
-- `/diseases` có 10 mục cà chua, `/medicines` có 26 thuốc (23 mục có ảnh), `/knowledge` có 10 tài liệu.
+- `/diseases` có 10 mục cà chua, `/medicines` có 26 thuốc (24 mục có ảnh), `/knowledge` có 10 tài liệu.
 - Chẩn đoán một ảnh lá cà chua bệnh có Mô tả, Triệu chứng, Khuyến nghị xử lý và thuốc; ảnh lá khỏe không có thuốc; ảnh lá cây khác báo "Chỉ hỗ trợ lá cà chua".
 
 Compose gốc chạy `Production`, không tạo tài khoản demo; dùng tài khoản sẵn có hoặc đăng ký mới. Danh sách lỗi UI đang biết: [ui_report.md](reports/AGRI-200/ui_report.md).

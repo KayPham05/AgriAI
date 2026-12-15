@@ -65,3 +65,9 @@
 - **Changed:** Đổi tên migration `20261215140000_TriforcePackagingImage` (ghi ở mục 12:03) thành `20261215140000_AdditionalMedicinePackagingImagesV3`. `MedicinePackagingReferences.cs` đọc v3 bằng `.Concat` giống cách PR #135 thêm v2. Nội dung SQL và dữ liệu v3 giữ nguyên.
 - **Verified:** Backend unit 307/307. Bộ integration thường (`Category!=RealCheckpoint&Category!=RealR2`) 111/111 trên Docker. Unrun/Blocked: RealCheckpoint, RealR2, ApiTests, frontend và Playwright (không có thay đổi API hay frontend).
 - **Remaining:** Review và merge PR #136, rồi chạy `--migrate` trên staging.
+
+### [2026-12-15 12:28 +07:00] Cập nhật hướng dẫn Docker cho ảnh Triforce
+
+- **Changed:** `docs/docker_database_guide.md` mục 5: 24 mục thuốc có ảnh, 25 khóa ảnh thuốc, 36 đối tượng R2, migration `AdditionalMedicinePackagingImagesV3` gắn ảnh Triforce. Chỉ còn Perolis 170SC và Regalia 12SL chưa có ảnh.
+- **Verified:** `git diff --check` sạch. Chỉ sửa tài liệu, không chạy lại test.
+- **Remaining:** Review và merge PR #136, rồi chạy `--migrate` trên staging.
