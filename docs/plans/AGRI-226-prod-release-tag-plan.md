@@ -16,7 +16,7 @@
 3. Khởi tạo `tag = sha = None` trước `try`. Trong `try`:
    1. Nếu có `release-tag.json`, gán `tag`/`sha` từ file. Nếu `refs/tags/<tag>^{commit}` khác `sha` (tag bị dời hoặc bị xóa) thì raise.
    2. Chọn tag lớn nhất khớp `TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")` (dùng `fullmatch`, so theo tuple số). Không có tag, hoặc tag `<=` tag đã lưu, thì thoát 0. Nếu có tag mới, gán `tag` mới và đặt `sha = None` để `paused` không ghép tag mới với SHA cũ.
-   3. Lấy `sha = rev-parse refs/tags/<tag>^{commit}`. Nếu `merge-base --is-ancestor sha main` sai thì raise.
+   3. Lấy `sha = rev-parse refs/tags/<tag>^{commit}`. Nếu `git merge-base sha main` khác `sha` (tag không nằm trên `main`) thì raise. Không bắt exception ở bước này, để SIGTERM và lỗi git giữ nguyên thông báo gốc.
    4. Nếu `active.exists() and json.loads(active.read_text()) == release(sha)` (giống `update()`) thì chỉ ghi `release-tag.json` (`tag`, `sha`, `timestamp`) rồi thoát 0.
    5. Gọi `image_published(target)`, tách từ `update()`. Gặp `manifest unknown` thì ghi log chờ và thoát 0. Lỗi registry khác vẫn raise để `paused` và gửi email. Bước này chỉ chạy khi có tag mới đang chờ, nên rất hiếm khi gặp lỗi thoáng qua.
    6. Gọi `prepare(target, promote=True, tag=tag)`. Hàm này đã có `guard()` cho GUARDED và cho migration của bản trước. Thành công thì ghi `release-tag.json`.
@@ -28,12 +28,12 @@
 
 ## Giai đoạn 0 — Code và unit test (chỉ sửa `staging.py` và `test_staging.py`)
 
-- [ ] **0.1 `staging.py`:**
+- [x] **0.1 `staging.py`:**
   - Thêm `TAG`, `image_published()`, `deploy_tag()` và subcommand `deploy-tag`.
   - `prepare(..., tag=None)` ghi `event["tag"]`. Dòng 401 đổi thành `if manual or tag:`. Dòng 383 đổi thành `no_rollback and HOST != "tomari-prod-vm" and migrations_changed("local")`.
   - Đổi thành `promote(sha, no_rollback=False)` và thêm cờ `--no-rollback`.
   - `run_locked` chặn `deploy-tag` ngoài Prod và truyền `no_rollback` cho `promote`.
-- [ ] **0.2 `test_staging.py`:** viết test đỏ trước, mở rộng fake `git` cho `tag -l`, `rev-parse`, `merge-base`.
+- [x] **0.2 `test_staging.py`:** viết test đỏ trước, mở rộng fake `git` cho `tag -l`, `rev-parse`, `merge-base`.
   1. Chọn đúng `v1.10.0 > v1.9.0`; bỏ `mobile-v*`, pre-release và tag sai mẫu. Không deploy khi không có tag hoặc tag `<=` tag đã lưu (kể cả sau rollback tay).
   2. Có `paused` thì 0 lệnh. Fetch lỗi thì raise, không tạo `paused`, không gọi `logger`.
   3. Gọi 2 lần liên tiếp cho từng ca: GUARDED, migration lệch ở bản trước, tag ngoài `main`, tag đã lưu bị dời hoặc bị xóa (kể cả khi có tag mới hơn), lỗi registry khác `manifest unknown`. Kết quả mong đợi: `logger` đúng 1 lần, `paused` có `tag`/`sha`/`reason`, không chạy `up`, không ghi `release-tag.json`.
@@ -44,7 +44,7 @@
      - Lỗi sau backup: 1 dòng `aborted`, `paused` giữ `backup_ref`.
      - Deploy lỗi: tự rollback, có `paused`, `logger` 1 lần, không ghi `release-tag.json`.
   6. `run_locked("deploy-tag")` bị chặn trên Staging. `promote --no-rollback` trên Prod không tạo `local-incompatible` và chạy được khi backend cũ đã dừng.
-- [ ] **0.3** Chạy `python -m py_compile` và `git diff --check`. Chạy một lần toàn bộ `.github/scripts` bằng `python -B -m unittest discover` trên Docker `python:3.12-bookworm`: phải đạt 100%, 0 skip.
+- [x] **0.3** Chạy `python -m py_compile` và `git diff --check`. Chạy một lần toàn bộ `.github/scripts` bằng `python -B -m unittest discover` trên Docker `python:3.12-bookworm`: phải đạt 100%, 0 skip.
 
 ## Giai đoạn 1 — Ruleset
 
