@@ -71,6 +71,7 @@ export interface RecommendedMedicine {
   safetyWarning: string;
   labelReference: string;
   labelDirections: string;
+  imageUrl?: string | null;
 }
 
 export interface DiagnosisResult {
