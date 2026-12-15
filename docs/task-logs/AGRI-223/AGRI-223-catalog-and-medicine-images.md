@@ -1,8 +1,8 @@
 # AGRI-223 — Danh mục thuốc, tên bệnh và ảnh bao bì
 
-- **Owner:** phamtan606 | **Branch:** `AGRI-223-triforce-medicine-image` | **Pull request:** [#135](https://github.com/KayPham05/AgriAI/pull/135) đã merge; follow-up [#136](https://github.com/KayPham05/AgriAI/pull/136)
-- **Report:** [README.md](../../reports/AGRI-223/README.md) | **Status:** Ready for PR
-- **Next / Blocker:** Review và merge PR #136, rồi chạy `--migrate` trên staging. Perolis 170SC và Regalia 12SL chưa có ảnh bao bì.
+- **Owner:** phamtan606 | **Branch:** `AGRI-223-staging-triforce-deploy` | **Pull request:** [#135](https://github.com/KayPham05/AgriAI/pull/135), [#136](https://github.com/KayPham05/AgriAI/pull/136) đã merge
+- **Report:** [README.md](../../reports/AGRI-223/README.md) | **Status:** In Progress
+- **Next / Blocker:** Staging đã chạy `fff4fdd1` với 24/26 ảnh thuốc. Perolis 170SC và Regalia 12SL chưa có ảnh bao bì.
 
 ## Log
 
@@ -71,3 +71,9 @@
 - **Changed:** `docs/docker_database_guide.md` mục 5: 24 mục thuốc có ảnh, 25 khóa ảnh thuốc, 36 đối tượng R2, migration `AdditionalMedicinePackagingImagesV3` gắn ảnh Triforce. Chỉ còn Perolis 170SC và Regalia 12SL chưa có ảnh.
 - **Verified:** `git diff --check` sạch. Chỉ sửa tài liệu, không chạy lại test.
 - **Remaining:** Review và merge PR #136, rồi chạy `--migrate` trên staging.
+
+### [2026-12-15 12:54 +07:00] Triển khai migration V3 và ảnh Triforce lên staging
+
+- **Changed:** Staging chuyển từ `871e5920` sang `fff4fdd1` (merge PR #136). Tạm dừng cron AGRI-213, backup `pre-migration/fff4fdd1…-20261215T054204Z-…dump.age` (SHA-256 `0aabaf53…8789c`; R2 lỗi 501 ở lần thử 1, lần 2 thành công). Dùng SQL do `dotnet ef migrations script --no-transactions` sinh cho V3, thêm khối kiểm tra; chạy bằng `agrivision_user`, `--single-transaction` (SHA-256 file `8a1ea508…5f9a6`). Sau đó `git merge --ff-only`, `staging.py update --no-rollback` (backup `pre-deploy/fff4fdd1…-20261215T055052Z-…dump.age`, SHA-256 `bfd9841b…f408`), rồi bật lại cron.
+- **Verified:** SQL trả `UPDATE 1`, `INSERT 0 1`, `DO`, exit 0. EF có 25 ID, mới nhất `20261215140000_AdditionalMedicinePackagingImagesV3`; `medicines` 26, có ảnh 24; Triforce `t`. Controller trả `healthy`/`success`, `active.json` là `fff4fdd1`, ai-service, backend, frontend healthy, không có `paused`. `/api/medicines` trả `total 26`, `with_image 24`; ảnh Triforce qua API có SHA-256 `f4a58d1f…1132a`. Lượt `staging.py update` sau khi bật cron thoát 0, không deploy. Chưa kiểm tra giao diện web trên trình duyệt.
+- **Remaining:** Perolis 170SC và Regalia 12SL chưa có ảnh bao bì.
