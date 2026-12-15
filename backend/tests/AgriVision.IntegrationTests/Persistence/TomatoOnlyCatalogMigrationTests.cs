@@ -98,8 +98,9 @@ public class TomatoOnlyCatalogMigrationTests
             "Anmite 40SC", "Prev-AM 5.4ME", "Mallot 50DC", "Movento 150OD", "Oshin 20WP"
         ];
         string[] additionalPhotos = ["Agrovertin 50EC", "Flint pro 648WG", "Penncozeb 75WG, 80 WP", "Rovral 50WP"];
-        string[] withoutPhoto = ["Perolis 170SC", "Regalia 12SL", "Triforce 500WG", "Amistar 250 WP"];
-        foreach (var name in withPhoto.Concat(additionalPhotos).Concat(withoutPhoto))
+        string[] version3Photos = ["Triforce 500WG"];
+        string[] withoutPhoto = ["Perolis 170SC", "Regalia 12SL", "Amistar 250 WP"];
+        foreach (var name in withPhoto.Concat(additionalPhotos).Concat(version3Photos).Concat(withoutPhoto))
             await InsertLegacyMedicine(db, Medicine(name));
 
         await migrator.MigrateAsync("20261213152000_MedicineCatalogImages");
@@ -107,12 +108,17 @@ public class TomatoOnlyCatalogMigrationTests
             .Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName).ToListAsync();
         originalReferences.Should().BeEquivalentTo(withPhoto);
 
+        await migrator.MigrateAsync("20261215120000_AdditionalMedicinePackagingImages");
+        var version2References = await db.Medicines.AsNoTracking()
+            .Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName).ToListAsync();
+        version2References.Should().BeEquivalentTo(withPhoto.Concat(additionalPhotos));
+
         await db.Database.MigrateAsync();
         await db.Database.MigrateAsync();
 
         var medicines = await db.Medicines.ToListAsync();
         medicines.Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName)
-            .Should().BeEquivalentTo(withPhoto.Concat(additionalPhotos));
+            .Should().BeEquivalentTo(withPhoto.Concat(additionalPhotos).Concat(version3Photos));
         medicines.Where(m => m.ReferenceImageUrl == null).Select(m => m.ProductName).Should().BeEquivalentTo(withoutPhoto);
         medicines.Where(m => m.ReferenceImageUrl != null).Should().OnlyContain(m =>
             m.ReferenceImageUrl!.StartsWith("https://") && m.ReferenceImageSourceUrl!.StartsWith("https://"));
