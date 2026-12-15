@@ -13,16 +13,21 @@ internal static class MedicinePackagingReferences
 {
     private static readonly Lazy<Dictionary<string, MedicinePackagingReference>> Seed = new(() =>
         JsonSerializer.Deserialize<MedicinePackagingReference[]>(ReadVersion1Json())!
+            .Concat(JsonSerializer.Deserialize<MedicinePackagingReference[]>(ReadVersion2Json())!)
             .ToDictionary(reference => reference.ProductKey, StringComparer.Ordinal));
 
     public static MedicinePackagingReference? Find(string productName) =>
         Seed.Value.GetValueOrDefault(Regex.Replace(productName.ToLowerInvariant(), "[^a-z0-9]", ""));
 
-    public static string ReadVersion1Json()
+    public static string ReadVersion1Json() => ReadJson("v1");
+
+    public static string ReadVersion2Json() => ReadJson("v2");
+
+    private static string ReadJson(string version)
     {
         using var stream = typeof(MedicinePackagingReferences).Assembly
-            .GetManifestResourceStream("AgriVision.MedicinePackagingReferences.v1.json")
-            ?? throw new InvalidOperationException("Missing medicine packaging reference data.");
+            .GetManifestResourceStream($"AgriVision.MedicinePackagingReferences.{version}.json")
+            ?? throw new InvalidOperationException($"Missing medicine packaging reference data ({version}).");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

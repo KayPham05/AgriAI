@@ -107,7 +107,18 @@ public class MedicineService(IMedicineRepository repository, IPlantDiseaseReposi
         return uses.Select(u => new RecommendedMedicineDto(u.MedicineId, u.PlantDiseaseId,
             u.Medicine.ProductName, u.Medicine.ActiveIngredient, u.Medicine.TargetUse,
             u.Medicine.SourceUrl, u.Medicine.SafetyWarning, u.Medicine.LabelReference,
-            u.LabelDirections, u.Medicine.UpdatedAt)).ToList();
+            u.LabelDirections, u.Medicine.UpdatedAt)
+        {
+            ImageUrl = ResolveImageUrl(u.Medicine)
+        }).ToList();
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, string?>> ResolveImageUrlsAsync(IEnumerable<Guid> medicineIds, CancellationToken cancellationToken = default)
+    {
+        var idList = medicineIds.Distinct().ToArray();
+        if (idList.Length == 0) return new Dictionary<Guid, string?>();
+        var medicines = await repository.GetVisibleByIdsAsync(idList, cancellationToken);
+        return medicines.ToDictionary(m => m.Id, ResolveImageUrl);
     }
 
     private async Task<Medicine> FindAsync(Guid id, bool tracking, CancellationToken cancellationToken) =>
@@ -138,6 +149,10 @@ public class MedicineService(IMedicineRepository repository, IPlantDiseaseReposi
         medicine.LabelReference = labelReference;
     }
 
+    private static string? ResolveImageUrl(Medicine medicine) =>
+        CatalogImageUrl.Create("medicines", medicine.Id, medicine.ImageKey ??
+            MedicineReferenceObjects.Find(medicine.ReferenceImageUrl == null ? null : medicine.ProductName));
+
     private static MedicineDto Map(Medicine medicine, bool publicOnly = false) => new(medicine.Id,
         medicine.ProductName, medicine.ActiveIngredient, medicine.TargetUse, medicine.SourceUrl,
         medicine.SafetyWarning, medicine.LabelReference, medicine.IsApproved, medicine.IsPublic,
@@ -146,8 +161,7 @@ public class MedicineService(IMedicineRepository repository, IPlantDiseaseReposi
             && u.PlantDisease.Disease.ConditionType is "Disease" or "Unknown"))
             .OrderBy(u => u.PlantDiseaseId).Select(u => new MedicineUseDto(u.PlantDiseaseId, u.LabelDirections, u.IsApproved)).ToList())
     {
-        ImageUrl = CatalogImageUrl.Create("medicines", medicine.Id, medicine.ImageKey ??
-            MedicineReferenceObjects.Find(medicine.ReferenceImageUrl == null ? null : medicine.ProductName)),
+        ImageUrl = ResolveImageUrl(medicine),
         ImageSourceUrl = medicine.ImageKey == null ? medicine.ReferenceImageSourceUrl : null
     };
 }

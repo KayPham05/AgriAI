@@ -7,6 +7,7 @@ x-service-security: &service-security
     options:
       max-size: 10m
       max-file: "3"
+      labels: com.docker.compose.service
 
 x-app-security: &app-security
   <<: *service-security
