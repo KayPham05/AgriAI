@@ -1,18 +1,18 @@
 # AGRI-216 · Expand Test Branch Coverage & API Limit Validation
 
-- **Owner:** Nguyen Quang Vinh (`@nguyenquangvinh159`) | **Branch:** `AGRI-216-expand-test-coverage` | **Pull request:** pending
+- **Owner:** Nguyen Quang Vinh (`@nguyenquangvinh159`) | **Branch:** `AGRI-216-expand-test-coverage` | **Pull request:** [#132](https://github.com/KayPham05/AgriAI/pull/132)
 - **Report:** [README.md](README.md) | **Task log:** [AGRI-216-expand-test-coverage.md](../../task-logs/AGRI-216/AGRI-216-expand-test-coverage.md) | **Status:** Ready for PR
-- **Next / Blocker:** Push branch, open PR targeting `main`, and verify GitHub Actions CI passes.
+- **Next / Blocker:** Push merged `main` (`871e5920`) and updated metrics to PR #132; await domain review and CI verification.
 
 ---
 
-## Coverage Summary (Baseline `a6ae3b6` → Final)
+## Coverage Summary (Baseline `a6ae3b6` → Merged `609314b0` on `main` `871e5920`)
 
 | Component | Branch Coverage (Before) | Branch Coverage (After) | Line / Stmt Coverage | Verified Test Counts |
 | :--- | :---: | :---: | :---: | :--- |
-| **Backend (.NET 9, merged)** | `1991 / 2462` (**80.87%**) | `2273 / 2464` (**92.25%**) | `91.97%` → **95.26%+** | `865 / 865` (`377` Unit + `374` API + `114` Integration) |
-| **Frontend (Vitest / V8)** | `3331 / 4494` (**74.12%**) | `4055 / 4494` (**90.23%**) | `74.82%` → **93.64%** | `740 / 740` (`104` test files) |
-| **Python (`ai/`)** | `532 / 1112` (**47.84%**) | `746 / 1112` (**67.09%**) | `54%` → **75%** | `105 / 105` (`89` Unit + `16` Integration); `.github/scripts` `98` OK (`1` skipped) |
+| **Backend (.NET 10, merged)** | `1991 / 2462` (**80.87%**) | `2294 / 2484` (**92.35%**) | `91.97%` → **96.11%** (`4821/5016`) | `875 / 875` (`380` Unit + `380` API + `115` Integration) |
+| **Frontend (Vitest 5.1.2 / V8)** | `3331 / 4494` (**74.12%**) | `4092 / 4540` (**90.13%**) | `74.82%` → **93.63%** (`91.57%` stmts) | `765 / 765` (`106` test files); `typecheck` & `lint` pass |
+| **Python (`ai/`)** | `532 / 1112` (**47.84%**) | `746 / 1112` (**67.09%**) | `54%` → **76.89%** (`2961/3851`, combined `75%`) | `105 / 105` (`89` Unit + `16` Integration); `.github/scripts` `107` OK (`3` skipped on Windows) |
 
 ## Key Changes
 
