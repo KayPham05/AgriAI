@@ -1,9 +1,9 @@
 # AGRI-219 — Chuẩn hóa tên bệnh tiếng Việt có dấu trên giao diện
 
-- **Trạng thái:** Ready for PR
-- **Nhánh:** `AGRI-219-220-ui-polish` (base `origin/main` `7b8f6730`)
-- **Kiểm tra mới (2026-12-15 09:24 +07:00):** Frontend `tsc --noEmit` & `biome lint` pass (0 lỗi, 310 tệp), Vitest **693/693 pass** (gồm 22/22 test `diseaseNames.test.ts`); Backend `dotnet build` pass (0 warning, 0 error), `AgriVision.UnitTests` **304/304 pass**.
-- **Chưa chạy / Bị chặn:** Backend `IntegrationTests`/`ApiTests` (Docker daemon chưa chạy trên máy local), Playwright E2E, và chạy `--migrate` lên DB thật.
+- **Trạng thái:** Ready for PR ([PR #135](https://github.com/KayPham05/AgriAI/pull/135), gộp trong AGRI-223)
+- **Nhánh:** `AGRI-223-catalog-medicine-images` (gộp từ `AGRI-219-220-ui-polish`)
+- **Kiểm tra mới (2026-12-15 11:05 +07:00):** `TomatoOnlyCatalogMigrationTests` **17/17 pass** trên Docker PostgreSQL (bao gồm `VietnameseDiseaseNamesMigration_NormalizesLegacyNames_PreservesCustomNames_AndRevertsCleanly`); Backend `AgriVision.UnitTests` **306/306 pass**; Frontend `tsc --noEmit`, `biome lint` (310 tệp) pass và Vitest pass (`692/693` ở lần chạy song song với Docker + `49/49` khi chạy lại `AdminCrmPage.integration.test.tsx`, `RecommendedMedicines.test.tsx`, `predictionApi.test.ts`).
+- **Chưa chạy / Bị chặn:** Full `ApiTests`, Playwright E2E, và chạy `--migrate` lên staging sau khi merge.
 
 ## Nguồn thay đổi
 

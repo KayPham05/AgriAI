@@ -2,7 +2,3 @@
 7e9c3cefeec6d2c02802e0b74f2f8866383463c9:backend/src/AgriVision.Infrastructure/Assets/MedicinePackagingReferences.v1.json:generic-api-key:3
 7e9c3cefeec6d2c02802e0b74f2f8866383463c9:backend/src/AgriVision.Infrastructure/Assets/MedicinePackagingReferences.v1.json:generic-api-key:28
 7e9c3cefeec6d2c02802e0b74f2f8866383463c9:backend/src/AgriVision.Infrastructure/Assets/MedicinePackagingReferences.v1.json:generic-api-key:33
-
-# AGRI-223: Public product identifiers flintpro648wg and penncozeb75wg80wp.
-0441dc63b4175bd280f5949dfff215c61e640eaa:backend/src/AgriVision.Infrastructure/Assets/MedicinePackagingReferences.v2.json:generic-api-key:8
-0441dc63b4175bd280f5949dfff215c61e640eaa:backend/src/AgriVision.Infrastructure/Assets/MedicinePackagingReferences.v2.json:generic-api-key:13

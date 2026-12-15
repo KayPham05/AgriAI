@@ -29,3 +29,9 @@
 - **Changed:** Thêm quy tắc khớp đúng hai dòng mã thuốc trong riêng tệp catalog v2 để áp dụng cả khi squash.
 - **Verified:** Gitleaks 8.24.2 quét đúng commit bị báo mà không dùng fingerprint ngoại lệ và không phát hiện cảnh báo.
 - **Remaining:** Kiểm tra lần chạy mới trên PR #135.
+
+### [2026-12-15 11:05 +07:00] Sửa theo review PR #135 (zoom, backfill `ImageUrl`, test migration, `.gitleaksignore`, docs)
+
+- **Changed:** Sửa khung zoom `RecommendedMedicines.tsx` (bỏ `justify-center` khi >100%, dùng `m-auto` và cursor `zoom-in`/`zoom-out`); backfill `ImageUrl` cho snapshot cũ trong `PredictionService.ReadStoredResultAsync` qua `IMedicineService.ResolveImageUrlsAsync` để frontend tin `imageUrl: null` (không bắn 404) và bỏ `hasImageUrlField` thừa ở `predictionApi.ts`; thêm integration test cho `20261215091500_TomatoVietnameseDiseaseNames` trong `TomatoOnlyCatalogMigrationTests.cs`; gỡ 2 dòng gắn SHA thừa trong `.gitleaksignore`; cập nhật header nhánh/PR #135 ở reports/task-logs `AGRI-219`, `AGRI-220` và đính chính PR #135 đang ở trạng thái `OPEN` (không phải `Draft` như ghi chú ở entry `10:46`).
+- **Verified:** Frontend `pnpm typecheck` & `pnpm lint` (310 tệp, 0 lỗi), Vitest (`692/693` ở lượt chạy song song Docker, chạy lại `AdminCrmPage.integration.test.tsx`, `RecommendedMedicines.test.tsx` 3/3 và `predictionApi.test.ts` 42/42 đạt `49/49`); Backend `AgriVision.UnitTests` (`306/306`), `TomatoOnlyCatalogMigrationTests` (`17/17` trên Docker PostgreSQL); Unrun/Blocked: `ApiTests` đầy đủ và Playwright E2E.
+- **Remaining:** Giữ nguyên `targetUse` của 3 thuốc mới đợt này để khớp SHA-256 hồ sơ DOCX (mở follow-up chỉnh văn bản và ký lại sau). Sau khi merge PR #135, chạy `--migrate` và `--import-catalog-content` trên staging (và đảm bảo bucket R2 có đủ 35 đối tượng).

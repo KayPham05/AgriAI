@@ -1,9 +1,9 @@
 # AGRI-220 — Bổ sung ảnh thu nhỏ của thuốc và hỗ trợ thu phóng trong kết quả phân tích
 
-- **Trạng thái:** Ready for PR
-- **Nhánh:** `AGRI-219-220-ui-polish` (base `origin/main` `7b8f6730`)
-- **Kiểm tra mới (2026-12-15 09:24 +07:00):** Frontend `tsc --noEmit` & `biome lint` pass (0 lỗi, 310 tệp), Vitest **693/693 pass** (gồm 3/3 test `RecommendedMedicines.test.tsx`); Backend `dotnet build` pass (0 warning, 0 error), `AgriVision.UnitTests` **304/304 pass**.
-- **Chưa chạy / Bị chặn:** Backend `IntegrationTests`/`ApiTests` (Docker daemon chưa chạy trên máy local) và Playwright E2E.
+- **Trạng thái:** Ready for PR ([PR #135](https://github.com/KayPham05/AgriAI/pull/135), gộp trong AGRI-223)
+- **Nhánh:** `AGRI-223-catalog-medicine-images` (gộp từ `AGRI-219-220-ui-polish`)
+- **Kiểm tra mới (2026-12-15 11:05 +07:00):** Frontend `tsc --noEmit` & `biome lint` pass (0 lỗi, 310 tệp), Vitest (`692/693` khi chạy song song Docker, chạy lại 3 file gồm `AdminCrmPage.integration.test.tsx`, `RecommendedMedicines.test.tsx` 3/3, `predictionApi.test.ts` 42/42 đạt **49/49 pass**); Backend `AgriVision.UnitTests` **306/306 pass**, `TomatoOnlyCatalogMigrationTests` **17/17 pass**.
+- **Chưa chạy / Bị chặn:** Full `ApiTests` và Playwright E2E.
 
 ## Nguồn thay đổi
 

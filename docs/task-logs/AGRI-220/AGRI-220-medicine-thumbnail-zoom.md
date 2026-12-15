@@ -1,8 +1,8 @@
 # AGRI-220 - Bổ sung ảnh thu nhỏ của thuốc và hỗ trợ thu phóng trong kết quả phân tích
 
-- **Owner:** KayPham05 | **Branch:** `AGRI-219-220-ui-polish` | **Pull request:** pending
+- **Owner:** KayPham05 | **Branch:** `AGRI-223-catalog-medicine-images` | **Pull request:** [#135](https://github.com/KayPham05/AgriAI/pull/135)
 - **Report:** [README.md](../../reports/AGRI-220/README.md) | **Status:** Ready for PR
-- **Next / Blocker:** Kiểm chứng thêm trên CI (`ApiTests`, `IntegrationTests`, Playwright E2E) sau khi đẩy nhánh.
+- **Next / Blocker:** Hoàn tất review PR #135 và kiểm tra CI sau khi đẩy bản sửa.
 
 ---
 
@@ -17,3 +17,8 @@
 - **Changed:** `frontend/src/components/diagnosis/RecommendedMedicines.tsx`, `frontend/tests/component/diagnosis/RecommendedMedicines.test.tsx` - fallback sang `/api/catalog/medicines/{medicineId}/image` ngay cả khi snapshot lịch sử cũ được backend trả về `"imageUrl": null`, đồng thời ẩn sạch nếu tải ảnh lỗi (`onError`).
 - **Verified:** Frontend `pnpm typecheck`, `pnpm lint` (0 lỗi/310 tệp), `pnpm vitest run tests/component/diagnosis/RecommendedMedicines.test.tsx` (`3/3` pass); Unrun/Blocked: full suite Vitest và Docker-backed backend tests (chưa chạy lại cho bản vá 2 dòng này).
 - **Remaining:** Commit & push bản sửa lên nhánh `AGRI-219-220-ui-polish` và kiểm tra lại trực quan trên modal *Chi tiết kết quả phân loại*.
+
+### [2026-12-15 11:05 +07:00] Sửa khung zoom, backfill `ImageUrl` ở backend và bỏ fallback 404 theo review PR #135
+- **Changed:** `frontend/src/components/diagnosis/RecommendedMedicines.tsx`, `frontend/src/services/predictionApi.ts`, `frontend/tests/component/diagnosis/RecommendedMedicines.test.tsx`, `backend/src/AgriVision.Application/Services/Implementations/PredictionService.cs`, `backend/src/AgriVision.Application/Services/Implementations/MedicineService.cs`, `backend/src/AgriVision.Infrastructure/Persistence/Repositories/MedicineRepository.cs`, `backend/tests/AgriVision.UnitTests/Services/PredictionServiceTests.cs`, `backend/tests/AgriVision.UnitTests/Services/KnowledgeMedicineServiceTests.cs` - bỏ `justify-center` khi phóng to >100% + dùng `m-auto` và đổi cursor `zoom-in`/`zoom-out`; backfill `ImageUrl` cho snapshot cũ ở `PredictionService.ReadStoredResultAsync` để frontend tin `imageUrl: null` (không bắn 404 cho 3 thuốc chưa có ảnh) và bỏ `hasImageUrlField` thừa.
+- **Verified:** Frontend `pnpm typecheck`, `pnpm lint` (310 tệp), Vitest (`692/693` ở lượt chạy song song Docker, chạy lại 3 file liên quan + `AdminCrmPage.integration.test.tsx` đạt `49/49`), Backend `AgriVision.UnitTests` (`306/306`); Unrun/Blocked: `ApiTests`, Playwright E2E.
+- **Remaining:** Đẩy bản sửa lên PR #135 và xác nhận CI.
