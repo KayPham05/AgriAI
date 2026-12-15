@@ -299,9 +299,17 @@ def backup(sha):
     return receipt
 
 
+def preserve_pause(paused):
+    if paused.exists():
+        with (STATE / "history.jsonl").open("a") as history:
+            history.write(json.dumps({"timestamp": now(), "prior_pause": paused.read_text()}) + "\n")
+
+
 def activate(candidate, fallback, event, *, manual=False, no_rollback=False):
     paused = STATE / "paused"
     active = STATE / "active.json"
+    if event["promote"]:
+        preserve_pause(paused)
     record(event, reason="manual rollback" if manual else "deploying", rollback_status="pending")
     save(paused, event)
     try:
@@ -340,6 +348,8 @@ def prepare(target, *, manual=False, no_rollback=False, repair=False, promote=Fa
     previous_sha = version(old)
     sha = version(target)
     if old == target and not (manual and repair):
+        if promote:
+            raise ValueError("Promote target is already active")
         if manual:
             raise ValueError("Rollback target is already active")
         return
@@ -373,7 +383,7 @@ def prepare(target, *, manual=False, no_rollback=False, repair=False, promote=Fa
     if no_rollback and migrations_changed("local"):
         save(STATE / "local-incompatible", {"sha": sha, "timestamp": now()})
     event = dict(sha=sha, previous_sha=previous_sha, backup_ref=None, manual=manual, repair=repair,
-                 no_rollback=no_rollback, rollback_status="not_started")
+                 promote=promote, no_rollback=no_rollback, rollback_status="not_started")
     try:
         if not manual and not promote:
             require_current_main(sha)
@@ -426,11 +436,8 @@ def promote(sha):
 def rollback(sha=None, *, repair=False):
     paused = STATE / "paused"
     pending = dict(timestamp=now(), sha=sha, previous_sha=None, backup_ref=None,
-                   reason="manual rollback preflight", rollback_status="pending", manual=True)
-    if paused.exists():
-        # Preserve operator evidence even when a prior rollout crashed.
-        with (STATE / "history.jsonl").open("a") as history:
-            history.write(json.dumps({"timestamp": now(), "prior_pause": paused.read_text()}) + "\n")
+                   reason="manual rollback preflight", rollback_status="pending", manual=True, promote=False)
+    preserve_pause(paused)
     preflight = pending.copy()
     save(paused, preflight)
     try:

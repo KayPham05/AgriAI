@@ -190,6 +190,7 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(self.state("previous.json"), cd.release(SHA))
         history = [json.loads(line) for line in (self.root / "history.jsonl").read_text().splitlines()]
         self.assertEqual(history[0]["backup_ref"], REF)
+        self.assertIs(history[0]["promote"], False)
         self.assertEqual(history[-1]["previous_sha"], SHA)
         self.assertEqual(history[-1]["sha"], "local")
 
@@ -199,7 +200,8 @@ class StagingTests(unittest.TestCase):
         self.head = OLD
         prod = self.root / ".local/state/tomari-prod"
         prod.mkdir(parents=True)
-        (prod / "paused").touch()
+        prior = '{"reason":"previous rollout failed"}'
+        (prod / "paused").write_text(prior)
         self.seed(prod)
         with patch.dict(sys.modules, fcntl=Mock(LOCK_EX=2, LOCK_NB=4)):
             cd.run_locked("promote", SHA)
@@ -209,8 +211,33 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(json.loads((prod / "active.json").read_text()), cd.release(SHA))
         self.assertEqual(json.loads((prod / "previous.json").read_text()), cd.release(OLD))
         self.assertFalse((prod / "paused").exists())
-        history = (prod / "history.jsonl").read_text().splitlines()
-        self.assertEqual(json.loads(history[-1])["backup_ref"], REF)
+        history = [json.loads(line) for line in (prod / "history.jsonl").read_text().splitlines()]
+        self.assertEqual([row["prior_pause"] for row in history if "prior_pause" in row], [prior])
+        self.assertEqual(history[-1]["backup_ref"], REF)
+        self.assertIs(history[-1]["promote"], True)
+
+    def test_prod_rollback_uses_prod_state_and_origin(self):
+        self.host = "tomari-prod-vm"
+        self.origin = "https://tomari.id.vn"
+        prod = self.root / ".local/state/tomari-prod"
+        prod.mkdir(parents=True)
+        self.seed(prod)
+        (prod / "previous.json").write_text(json.dumps(cd.release(SHA)))
+        with patch.dict(sys.modules, fcntl=Mock(LOCK_EX=2, LOCK_NB=4)):
+            cd.run_locked("rollback")
+        self.assertEqual(cd.STATE, prod)
+        self.assertEqual(self.order(), ["frontend", "backend", "ai-service"])
+        self.assertEqual(json.loads((prod / "active.json").read_text()), cd.release(SHA))
+        self.assertIs(json.loads((prod / "paused").read_text())["promote"], False)
+
+    def test_promote_active_sha_rejects_without_changing_pause(self):
+        self.seed()
+        (self.root / "paused").write_text("previous failure")
+        with self.assertRaisesRegex(ValueError, "Promote target is already active"):
+            cd.promote(OLD)
+        self.assertEqual((self.root / "paused").read_text(), "previous failure")
+        self.assertFalse(any("pre-deploy" in args for args, _ in self.calls))
+        self.assertFalse(self.order())
 
     def test_prod_blocks_update(self):
         self.host = "tomari-prod-vm"
@@ -227,6 +254,7 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(self.live, original)
         self.assertEqual(self.state("active.json"), cd.release(OLD))
         self.assertEqual(self.state("paused")["rollback_status"], "success")
+        self.assertIs(self.state("paused")["promote"], True)
 
     def test_promote_rejects_invalid_targets_before_fetch(self):
         for sha in ("local", "latest"):
