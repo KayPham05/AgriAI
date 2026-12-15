@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CameraCaptureModal } from '@/components/modals/CameraCaptureModal';
@@ -11,9 +11,75 @@ function createFakeStream() {
   return { stream, stop };
 }
 
+function mockCamera(getUserMedia: ReturnType<typeof vi.fn>) {
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia },
+  });
+}
+
 describe('CameraCaptureModal', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('retries after permission failure and makes capture available when the new stream is ready', async () => {
+    const user = userEvent.setup();
+    const { stream } = createFakeStream();
+    mockCamera(
+      vi.fn().mockRejectedValueOnce(new Error('Permission denied')).mockResolvedValueOnce(stream),
+    );
+    render(<CameraCaptureModal isOpen onClose={vi.fn()} onCapture={vi.fn()} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Thử lại máy ảnh' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Hình ảnh trực tiếp từ máy ảnh')).toHaveProperty(
+        'srcObject',
+        stream,
+      ),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.loadedData(screen.getByLabelText('Hình ảnh trực tiếp từ máy ảnh'));
+    expect(screen.getByRole('button', { name: 'Chụp ảnh lá' })).toBeEnabled();
+  });
+
+  it('stops the active camera when the dialog closes', async () => {
+    const { stream, stop } = createFakeStream();
+    mockCamera(vi.fn().mockResolvedValue(stream));
+    const props = { onClose: vi.fn(), onCapture: vi.fn() };
+    const { rerender } = render(<CameraCaptureModal isOpen {...props} />);
+    expect(screen.getByRole('button', { name: 'Chụp ảnh lá' })).toBeDisabled();
+    await waitFor(() => expect(document.querySelector('video')?.srcObject).toBeTruthy());
+    fireEvent.loadedData(screen.getByLabelText('Hình ảnh trực tiếp từ máy ảnh'));
+    expect(screen.getByRole('button', { name: 'Chụp ảnh lá' })).toBeEnabled();
+    rerender(<CameraCaptureModal isOpen={false} {...props} />);
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('stops a stream whose permission resolves after unmounting', async () => {
+    const { stream, stop } = createFakeStream();
+    let resolveCamera!: (value: MediaStream) => void;
+    mockCamera(
+      vi.fn(
+        () =>
+          new Promise<MediaStream>((resolve) => {
+            resolveCamera = resolve;
+          }),
+      ),
+    );
+    const { unmount } = render(<CameraCaptureModal isOpen onClose={vi.fn()} onCapture={vi.fn()} />);
+    unmount();
+    await act(async () => resolveCamera(stream));
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('explains permission failure and keeps capture disabled', async () => {
+    mockCamera(vi.fn().mockRejectedValue(new Error('Permission denied')));
+    render(<CameraCaptureModal isOpen onClose={vi.fn()} onCapture={vi.fn()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể mở máy ảnh');
+    expect(screen.getByRole('button', { name: 'Chụp ảnh lá' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Thử lại máy ảnh' })).toBeEnabled();
   });
 
   it('captures, previews, retakes, switches facing mode, and submits captured image', async () => {
@@ -26,10 +92,7 @@ describe('CameraCaptureModal', () => {
       .mockResolvedValueOnce(second.stream)
       .mockResolvedValueOnce(createFakeStream().stream);
 
-    Object.defineProperty(navigator, 'mediaDevices', {
-      configurable: true,
-      value: { getUserMedia },
-    });
+    mockCamera(getUserMedia);
 
     const originalCreateElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
@@ -87,39 +150,25 @@ describe('CameraCaptureModal', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('shows permission error with retry and stops late-resolving stream after close', async () => {
-    const user = userEvent.setup();
+  it('stops a late-resolving stream after the dialog closes via isOpen=false', async () => {
     let resolveLate!: (stream: MediaStream) => void;
     const lateStream = createFakeStream();
-    const getUserMedia = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('Permission denied'))
-      .mockImplementationOnce(
+    mockCamera(
+      vi.fn().mockImplementationOnce(
         () =>
           new Promise<MediaStream>((resolve) => {
             resolveLate = resolve;
           }),
-      );
-
-    Object.defineProperty(navigator, 'mediaDevices', {
-      configurable: true,
-      value: { getUserMedia },
-    });
+      ),
+    );
 
     const onClose = vi.fn();
     const { rerender } = render(
       <CameraCaptureModal isOpen={true} onClose={onClose} onCapture={vi.fn()} />,
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể mở máy ảnh');
-
-    // Retry camera acquisition
-    await user.click(screen.getByRole('button', { name: 'Thử lại máy ảnh' }));
-    await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(2));
-
-    // Close before getUserMedia resolves -> late stream tracks must be stopped
     rerender(<CameraCaptureModal isOpen={false} onClose={onClose} onCapture={vi.fn()} />);
-    resolveLate(lateStream.stream);
-    await waitFor(() => expect(lateStream.stop).toHaveBeenCalledTimes(1));
+    await act(async () => resolveLate(lateStream.stream));
+    expect(lateStream.stop).toHaveBeenCalledOnce();
   });
 });
