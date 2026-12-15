@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace AgriVision.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261215140000_TriforcePackagingImage")]
-public sealed class TriforcePackagingImage : Migration
+[Migration("20261215140000_AdditionalMedicinePackagingImagesV3")]
+public sealed class AdditionalMedicinePackagingImagesV3 : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {

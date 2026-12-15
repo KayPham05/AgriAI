@@ -59,3 +59,9 @@
 - **Changed:** Mở PR #136. Upload ảnh Triforce 500WG lên R2 staging bằng script chạy trên VM.
 - **Verified:** R2 dev 36/36 khóa tham chiếu (25 thuốc, 11 cà chua), 25/25 ảnh thuốc khớp SHA-256. R2 staging 35/36 trước khi upload (chỉ thiếu Triforce), sau đó `DA UPLOAD triforce500wg` với HEAD 200. Unrun/Blocked: chưa so SHA-256 từng ảnh trên staging (chỉ kiểm HEAD).
 - **Remaining:** Review và merge PR #136, rồi chạy `--migrate` trên staging.
+
+### [2026-12-15 12:23 +07:00] Đồng bộ cách viết với PR #135
+
+- **Changed:** Đổi tên migration `20261215140000_TriforcePackagingImage` (ghi ở mục 12:03) thành `20261215140000_AdditionalMedicinePackagingImagesV3`. `MedicinePackagingReferences.cs` đọc v3 bằng `.Concat` giống cách PR #135 thêm v2. Nội dung SQL và dữ liệu v3 giữ nguyên.
+- **Verified:** Backend unit 307/307. Bộ integration thường (`Category!=RealCheckpoint&Category!=RealR2`) 111/111 trên Docker. Unrun/Blocked: RealCheckpoint, RealR2, ApiTests, frontend và Playwright (không có thay đổi API hay frontend).
+- **Remaining:** Review và merge PR #136, rồi chạy `--migrate` trên staging.
