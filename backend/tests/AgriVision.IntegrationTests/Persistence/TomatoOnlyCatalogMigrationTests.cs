@@ -82,12 +82,13 @@ public class TomatoOnlyCatalogMigrationTests
     }
 
     [Fact]
-    public async Task MedicinePackagingMigration_BackfillsOnlyTheNineteenMatchingProducts()
+    public async Task MedicinePackagingMigrations_BackfillOnlyMatchingProductsAtEachVersion()
     {
         await using var postgres = NewPostgres();
         await postgres.StartAsync();
         await using var db = NewContext(postgres);
-        await db.GetService<IMigrator>().MigrateAsync("20261213073000_CatalogReferenceImages");
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261213073000_CatalogReferenceImages");
 
         string[] withPhoto =
         [
@@ -96,15 +97,22 @@ public class TomatoOnlyCatalogMigrationTests
             "Ortiva 600SC", "Cevya 400SC", "Polyram 80WG", "Antracol 70WP", "Anti-xo 200WP",
             "Anmite 40SC", "Prev-AM 5.4ME", "Mallot 50DC", "Movento 150OD", "Oshin 20WP"
         ];
-        string[] withoutPhoto = ["Agrovertin 50EC", "Perolis 170SC", "Regalia 12SL", "Triforce 500WG", "Amistar 250 WP"];
-        foreach (var name in withPhoto.Concat(withoutPhoto))
+        string[] additionalPhotos = ["Agrovertin 50EC", "Flint pro 648WG", "Penncozeb 75WG, 80 WP", "Rovral 50WP"];
+        string[] withoutPhoto = ["Perolis 170SC", "Regalia 12SL", "Triforce 500WG", "Amistar 250 WP"];
+        foreach (var name in withPhoto.Concat(additionalPhotos).Concat(withoutPhoto))
             await InsertLegacyMedicine(db, Medicine(name));
+
+        await migrator.MigrateAsync("20261213152000_MedicineCatalogImages");
+        var originalReferences = await db.Medicines.AsNoTracking()
+            .Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName).ToListAsync();
+        originalReferences.Should().BeEquivalentTo(withPhoto);
 
         await db.Database.MigrateAsync();
         await db.Database.MigrateAsync();
 
         var medicines = await db.Medicines.ToListAsync();
-        medicines.Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName).Should().BeEquivalentTo(withPhoto);
+        medicines.Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName)
+            .Should().BeEquivalentTo(withPhoto.Concat(additionalPhotos));
         medicines.Where(m => m.ReferenceImageUrl == null).Select(m => m.ProductName).Should().BeEquivalentTo(withoutPhoto);
         medicines.Where(m => m.ReferenceImageUrl != null).Should().OnlyContain(m =>
             m.ReferenceImageUrl!.StartsWith("https://") && m.ReferenceImageSourceUrl!.StartsWith("https://"));

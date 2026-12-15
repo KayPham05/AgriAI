@@ -1,6 +1,6 @@
 # AGRI-223 — Danh mục thuốc, tên bệnh và ảnh bao bì
 
-- **Owner:** phamtan606 | **Branch:** `AGRI-223-catalog-medicine-images` | **Pull request:** pending
+- **Owner:** phamtan606 | **Branch:** `AGRI-223-catalog-medicine-images` | **Pull request:** [#135](https://github.com/KayPham05/AgriAI/pull/135)
 - **Report:** [README.md](../../reports/AGRI-223/README.md) | **Status:** Ready for PR
 - **Next / Blocker:** Review trước khi nhập vào `main`. Ba thuốc cần ảnh xác minh.
 
@@ -17,3 +17,9 @@
 - **Changed:** Gộp nội dung catalog đã duyệt, chuẩn hóa tên bệnh, ảnh thu nhỏ trong kết quả chẩn đoán và tham chiếu R2. Bổ sung hướng dẫn Docker cho thành viên pull từ `main`.
 - **Verified:** Backend unit 304/304, hai bộ test frontend 25/25, TypeScript và kiểm tra whitespace của patch đều đạt.
 - **Remaining:** Review và merge vào `main`. Ba mục thuốc vẫn cần ảnh bao bì xác minh.
+
+### [2026-12-15 10:46 +07:00] Đối chiếu hồ sơ và sửa kiểm tra CI của PR #135
+
+- **Changed:** Ghi ngoại lệ đúng hai fingerprint Gitleaks của mã thuốc công khai. Test PostgreSQL kiểm tra 19 ảnh ở mốc cũ và 23 ảnh sau migration bổ sung. Mô tả PR ghi rõ các mục #67–#79 theo hồ sơ DOCX và AGRI-223.
+- **Verified:** Gitleaks 8.24.2 quét lại commit bị báo và không còn phát hiện. Test migration PostgreSQL 1/1 đạt. Đối chiếu 13/13 mã băm DOCX, kiểm tra 23/23 ảnh qua API Docker khớp khóa R2.
+- **Remaining:** Theo dõi CI của bản push mới. PR vẫn ở trạng thái Draft.
