@@ -62,7 +62,7 @@
 | **Google Cloud Shell** | Terminal trên trình duyệt để chạy `gcloud` | Không cần cài gcloud trên máy cá nhân. |
 | **Ubuntu 24.04 LTS** | Hệ điều hành VM | Không nâng lên 26.04 khi chưa cần. |
 | **Docker Engine + Docker Compose** | Chạy các service dạng container | Docker 29.x, Compose v5.x (cần ≥ v2.24 để dùng `!reset`). |
-| **`traefik/whoami`** | Container test tạm thời | Dùng để kiểm tra tunnel. Đã gỡ khỏi staging. Production đã gỡ stack test và chạy thử ứng dụng nội bộ. |
+| **`traefik/whoami`** | Container test tạm thời | Dùng để kiểm tra tunnel. Đã gỡ khỏi staging và production. |
 
 ---
 

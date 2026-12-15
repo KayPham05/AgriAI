@@ -2,7 +2,7 @@
 
 - **Owner:** Chưa xác nhận | **Branch:** `AGRI-225-prod-release` | **Pull request:** pending
 - **Report:** [README.md](../../reports/AGRI-225/README.md) | **Status:** Ready for PR
-- **Next / Blocker:** Chờ review. Theo dõi lần chạy cron tự động đầu tiên.
+- **Next / Blocker:** Chuẩn bị draft PR vào main. Theo dõi lần chạy cron tự động đầu tiên.
 
 ## Log
 
@@ -35,3 +35,13 @@
 - **Changed:** Cập nhật hướng dẫn CI/CD, deployment, VPS và [bằng chứng phát hành](../../reports/AGRI-225/README.md). Đánh dấu các mục đã xác minh.
 - **Verified:** Docker Linux đạt 56/56 test controller và 114/114 toàn suite script. py_compile, bash -n, git diff --check và Gitleaks đạt. Đã kiểm tra lại tunnel, TLS 1.2, health, cache, Swagger và redirect.
 - **Remaining:** Chưa mở PR. Chưa quan sát cron tự chạy hoặc nghiệm thu E2E toàn diện.
+
+### [2026-12-15 21:19 +07:00] Rà soát tài liệu lệch trên nhánh
+- **Changed:** Sửa swap Production trong `ci_cd_plan.md`, trạng thái `whoami` trong hướng dẫn triển khai, dòng tham chiếu `staging.py` và ghi chú `--no-rollback` trong plan, nguồn thư mục restart Production trong `vps_deployment.md`.
+- **Verified:** Đối chiếu tài liệu với `staging.py`, `expire-images-staging.sh` và `check-container-restarts.sh` tại `af2642c3`. `git diff --check` đạt. Không đổi script nên không chạy lại unit test.
+- **Remaining:** Commit `af2642c3` chưa push. Chưa mở PR. Chưa quan sát cron tự chạy.
+
+### [2026-12-15 21:33 +07:00] Xác minh trước khi mở draft PR
+- **Changed:** Chốt các đính chính tài liệu vận hành AGRI-225 và ghi kết quả kiểm tra.
+- **Verified:** Docker Linux chạy toàn bộ unittest trong `.github/scripts` đạt 114/114, không skip. `git diff --check` và Gitleaks đạt.
+- **Remaining:** Domain review và kiểm tra CI trên PR. Chưa quan sát lượt cron tự động.

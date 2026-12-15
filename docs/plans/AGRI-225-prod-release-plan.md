@@ -10,11 +10,11 @@
 ## Quyết định chính (đã debate với agy, 3 vòng)
 
 1. **`promote` gọi thẳng `prepare()` của đường `update` (non-manual), chỉ bỏ `require_current_main()`.** Nhờ vậy nó có sẵn thứ tự `ai-service → backend → frontend`, backup `pre-deploy`, tự rollback về `active.json` khi lỗi và gỡ `paused` khi thành công. Không sửa `activate()`, `start()` hay `rollback()`. Vì không đi qua `update()`, nó cố ý bỏ qua chốt `paused` và `docker manifest inspect`. Image chưa publish sẽ làm `pull --policy always` lỗi trước bước backup.
-2. **Không thêm code fail-closed riêng cho `active.json`.** Khi thiếu file này, `promote` dừng ở `check_images(fallback)` vì image `agrivision-*:latest` không có trên Prod (`staging.py:245`, `:358`). Lỗi xảy ra trước backup và trước khi đổi container. Runbook seed `active.json` bằng `staging.release()`, không gõ JSON tay.
+2. **Không thêm code fail-closed riêng cho `active.json`.** Khi thiếu file này, `promote` dừng ở `check_images(fallback)` vì image `agrivision-*:latest` không có trên Prod (`staging.py:121`, `:363`). Lỗi xảy ra trước backup và trước khi đổi container. Runbook seed `active.json` bằng `staging.release()`, không gõ JSON tay.
 3. **Giải host trước lock:** đọc `hostname -s` trước `STATE.mkdir()`/`flock` để chọn đúng thư mục state; từ chối host lạ; chặn `update` trên Prod.
 4. **Test cleanup:** chỉ chạy test Linux có sẵn lần lượt với 3 hostname (CI Ubuntu chạy). Không viết harness giả lập `flock` riêng cho Windows.
 
-**Ngoài phạm vi:** auto-deploy Prod, cờ `--env`, script mới, Artifact Registry riêng cho Prod, SSH từ GitHub Actions, IaC, E2E toàn diện (thuộc Bước 7 — Nghiệm thu Production). Không xử lý migration một chiều trên Prod: lần đầu cần sẽ làm ở ticket riêng với `promote --no-rollback`. Giữ nguyên hành vi lock bận thoát `0`, giống Staging; người vận hành kiểm `active.json` sau mỗi lệnh.
+**Ngoài phạm vi:** auto-deploy Prod, cờ `--env`, script mới, Artifact Registry riêng cho Prod, SSH từ GitHub Actions, IaC, E2E toàn diện (thuộc Bước 7 — Nghiệm thu Production). Không xử lý migration một chiều trên Prod: lần đầu cần sẽ làm ở ticket riêng; `promote` hiện chưa có cờ `--no-rollback`. Giữ nguyên hành vi lock bận thoát `0`, giống Staging; người vận hành kiểm `active.json` sau mỗi lệnh.
 
 ## Giai đoạn 0 — Code & unit test (chỉ sửa 3 file có sẵn)
 
@@ -44,7 +44,7 @@
   - receipt `pre-deploy/<SHA>-…` trên `agrivision-backups-prod`; 3 container chạy đúng image `<SHA>`;
   - `active.json` = `<SHA>`, `previous.json` = `71979aa5…`, không còn `paused`;
   - qua domain: `/api/health` và `/api/health/deps` = `200`, `/swagger/index.html` = `404`, `/api/*` có `cf-cache-status` `DYNAMIC`/`BYPASS`, `www` → `301` về root.
-- [x] **1.6 Diễn tập rollback:** Domain đã truy cập được từ 1.3. Khi có lưu lượng, cần tính đến gián đoạn ngắn trong lúc đổi container. chạy `staging.py rollback` → về `71979aa5`, health `200`, có `paused`. Rồi chạy `staging.py promote <SHA>` → về `<SHA>`, `paused` được gỡ. Đối chiếu `history.jsonl`; số migration và catalog không đổi.
+- [x] **1.6 Diễn tập rollback:** Domain đã truy cập được từ 1.3. Khi có lưu lượng, cần tính đến gián đoạn ngắn trong lúc đổi container. Chạy `staging.py rollback` → về `71979aa5`, health `200`, có `paused`. Rồi chạy `staging.py promote <SHA>` → về `<SHA>`, `paused` được gỡ. Đối chiếu `history.jsonl`; số migration và catalog không đổi.
 - [x] **1.7 Cleanup:** `~/.config/tomari-cleanup/` (`700`) + `pgpass` (`600`, role `tomari_cleanup`); chạy tay `~/scripts/expire-images-staging.sh` → `exit 0`. Cron `30 20 * * *` UTC: lấy `umask` và `PATH` theo [mẫu Staging](ci_cd_plan.md#cron-và-xoay-log), nhưng chạy `"$HOME/scripts/expire-images-staging.sh"` và ghi log vào `$HOME/.local/state/tomari-prod/cleanup.log`. Backup `daily` chạy `0 20 * * *` và không giữ lock.
 - [x] **1.8 Giám sát:** tạo 2 Uptime Check HTTPS (`/api/health`, `/api/health/deps`), gắn channel `Tomari Prod Ops Email` (`13621258990561051659`) và chờ trạng thái Passing; chạy `logger -t tomari-restart "AGRI-225 alert test"` → nhận 1 email từ Policy #6.
 
