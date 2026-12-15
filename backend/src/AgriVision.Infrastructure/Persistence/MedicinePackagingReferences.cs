@@ -12,8 +12,8 @@ internal sealed record MedicinePackagingReference(
 internal static class MedicinePackagingReferences
 {
     private static readonly Lazy<Dictionary<string, MedicinePackagingReference>> Seed = new(() =>
-        JsonSerializer.Deserialize<MedicinePackagingReference[]>(ReadVersion1Json())!
-            .Concat(JsonSerializer.Deserialize<MedicinePackagingReference[]>(ReadVersion2Json())!)
+        new[] { ReadVersion1Json(), ReadVersion2Json(), ReadVersion3Json() }
+            .SelectMany(json => JsonSerializer.Deserialize<MedicinePackagingReference[]>(json)!)
             .ToDictionary(reference => reference.ProductKey, StringComparer.Ordinal));
 
     public static MedicinePackagingReference? Find(string productName) =>
@@ -22,6 +22,8 @@ internal static class MedicinePackagingReferences
     public static string ReadVersion1Json() => ReadJson("v1");
 
     public static string ReadVersion2Json() => ReadJson("v2");
+
+    public static string ReadVersion3Json() => ReadJson("v3");
 
     private static string ReadJson(string version)
     {
