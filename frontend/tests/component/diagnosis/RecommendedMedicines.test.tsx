@@ -37,12 +37,13 @@ describe('RecommendedMedicines', () => {
     const zoomImageButton = within(dialog).getByRole('button', {
       name: /Nhấn để phóng to 200%/i,
     });
-    expect(zoomImageButton).toHaveClass('cursor-zoom-in');
+    expect(zoomImageButton).toHaveClass('cursor-zoom-in', 'shrink-0');
     expect(zoomImageButton.parentElement).toHaveClass('justify-center');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Phóng to' }));
     expect(within(dialog).getByText('150%')).toBeInTheDocument();
-    expect(zoomImageButton).toHaveClass('cursor-zoom-out');
+    expect(zoomImageButton).toHaveClass('cursor-zoom-out', 'shrink-0');
+    expect(zoomImageButton.parentElement).toHaveClass('block');
     expect(zoomImageButton.parentElement).not.toHaveClass('justify-center');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Thu nhỏ' }));

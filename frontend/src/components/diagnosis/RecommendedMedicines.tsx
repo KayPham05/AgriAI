@@ -241,7 +241,7 @@ export function RecommendedMedicines({
                 className={
                   zoomPercent === MIN_ZOOM
                     ? 'flex min-h-64 items-center justify-center'
-                    : 'flex min-h-64 items-center'
+                    : 'block min-h-64'
                 }
               >
                 <button
@@ -254,7 +254,7 @@ export function RecommendedMedicines({
                   }
                   className={`${
                     zoomPercent === MIN_ZOOM ? 'cursor-zoom-in' : 'cursor-zoom-out'
-                  } m-auto block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
+                  } m-auto block shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
                   style={{ width: `${zoomPercent}%`, maxWidth: 'none' }}
                 >
                   <Image
