@@ -23,3 +23,9 @@
 - **Changed:** Ghi ngoại lệ đúng hai fingerprint Gitleaks của mã thuốc công khai. Test PostgreSQL kiểm tra 19 ảnh ở mốc cũ và 23 ảnh sau migration bổ sung. Mô tả PR ghi rõ các mục #67–#79 theo hồ sơ DOCX và AGRI-223.
 - **Verified:** Gitleaks 8.24.2 quét lại commit bị báo và không còn phát hiện. Test migration PostgreSQL 1/1 đạt. Đối chiếu 13/13 mã băm DOCX, kiểm tra 23/23 ảnh qua API Docker khớp khóa R2.
 - **Remaining:** Theo dõi CI của bản push mới. PR vẫn ở trạng thái Draft.
+
+### [2026-12-15 10:47 +07:00] Giữ ngoại lệ đúng hai mã khi SHA thay đổi
+
+- **Changed:** Thêm quy tắc khớp đúng hai dòng mã thuốc trong riêng tệp catalog v2 để áp dụng cả khi squash.
+- **Verified:** Gitleaks 8.24.2 quét đúng commit bị báo mà không dùng fingerprint ngoại lệ và không phát hiện cảnh báo.
+- **Remaining:** Kiểm tra lần chạy mới trên PR #135.
