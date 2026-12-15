@@ -27,6 +27,16 @@ def resolve_bash() -> str:
     return "bash"
 
 
+def bash_has_tool(bash: str, tool: str) -> bool:
+    probe = subprocess.run(
+        [bash, "-c", f"command -v {tool} >/dev/null 2>&1"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return probe.returncode == 0
+
+
 class RestartMonitorScriptTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -74,10 +84,18 @@ class RestartMonitorScriptTests(unittest.TestCase):
         docker_shim.chmod(0o755)
         logger_shim.chmod(0o755)
 
+        if sys.platform == "win32" and not bash_has_tool(resolve_bash(), "flock"):
+            # Git Bash on Windows ships timeout but not flock; stub flock only for non-lock tests.
+            flock_shim = self.bin_dir / "flock"
+            flock_shim.write_bytes(b"#!/usr/bin/env bash\nexit 0\n")
+            flock_shim.chmod(0o755)
+
     def _run_script(self, rows: list[tuple[str, str, int]], *, fail_docker: bool = False):
+        bash = resolve_bash()
+        if not bash_has_tool(bash, "timeout"):
+            raise unittest.SkipTest("timeout command not available in bash")
         lines = "".join(f"{svc} {cid} {cnt}\n" for svc, cid, cnt in rows)
         self.containers_file.write_bytes(lines.encode("utf-8"))
-        bash = resolve_bash()
         env = os.environ.copy()
         env.update(
             {
@@ -152,6 +170,24 @@ class RestartMonitorScriptTests(unittest.TestCase):
     def test_docker_failure_exits_nonzero(self):
         proc = self._run_script([], fail_docker=True)
         self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual(self._logged_lines(), [])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "POSIX flock")
+    def test_held_lock_exits_zero_without_calling_docker_or_logger(self):
+        import fcntl
+
+        bash = resolve_bash()
+        for tool in ("flock", "timeout"):
+            if not bash_has_tool(bash, tool):
+                raise unittest.SkipTest(f"{tool} command not available in bash")
+
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        with (self.state_dir / ".lock").open("a", encoding="utf-8") as lock_file:
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            proc = self._run_script([("frontend", "cid-front-1", 1)])
+        self.assertEqual(proc.returncode, 0)
+        self.assertFalse(self.ps_calls.exists())
+        self.assertFalse(self.inspect_calls.exists())
         self.assertEqual(self._logged_lines(), [])
 
 

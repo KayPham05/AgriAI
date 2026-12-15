@@ -7,15 +7,18 @@ PROJECT="${TOMARI_COMPOSE_PROJECT:-agrivision}"
 STATE_DIR="${TOMARI_RESTART_STATE_DIR:-$HOME/.local/state/tomari-staging/restarts}"
 mkdir -p "$STATE_DIR"
 
+exec 9>"$STATE_DIR/.lock"
+flock -n 9 || exit 0
+
 raw_ids="$(
-  docker ps -a -q \
+  timeout 50 docker ps -a -q \
     --filter "label=com.docker.compose.project=$PROJECT" \
     --filter "label=com.docker.compose.oneoff=False"
 )"
 [[ -n "$raw_ids" ]] || exit 0
 mapfile -t ids <<< "$raw_ids"
 
-rows="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} {{.Id}} {{.RestartCount}}' "${ids[@]}")"
+rows="$(timeout 50 docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} {{.Id}} {{.RestartCount}}' "${ids[@]}")"
 
 while read -r service cid count; do
   [[ "$service" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || continue
