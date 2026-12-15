@@ -1,7 +1,7 @@
 # Triển khai AgriVision AI trên Google Cloud VM (`tomari.id.vn`)
 
 > Cập nhật: 2026-12-15.
-> **Trạng thái:** [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) dùng Cloudflare Access và tunnel tới `http://frontend:3000`. Đã bật publish và cron 5 phút. VM đã tự động triển khai `39236ddd`. Production chưa triển khai ứng dụng.
+> **Trạng thái:** [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) dùng Cloudflare Access và tunnel tới `http://frontend:3000` (đã bật publish và cron 5 phút). **Production (`AGRI-224`)** đã dựng xong hạ tầng nội bộ (4 service SHA `71979aa5`, SEC-09A, backup `age` lên R2 + restore cô lập, Ops Agent + 7 Alert Policies `[Prod]` + Dashboard `Tomari Prod Overview`), chưa bật `cloudflared` công khai; `tomari-prod-vm` và Policy #4 đang tắt tạm chờ ticket release — xem [báo cáo AGRI-224](reports/AGRI-224/README.md).
 > Hướng dẫn vận hành chi tiết (lệnh `gcloud`, cấu hình Cloudflare/Access/IAP, xử lý sự cố): [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md).
 > Lịch sử thiết kế R2 và bảo mật: [báo cáo AGRI-129](reports/AGRI-129/README.md).
 
@@ -114,7 +114,7 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 
 ### Giám sát và cảnh báo (Google Cloud Monitoring)
 
-> **Phạm vi hiện tại (AGRI-217):** Triển khai cho `tomari-staging` (`tomari-staging-vm`, Ubuntu 24.04) — xem [báo cáo AGRI-217](reports/AGRI-217/README.md). Production (`tomari-prod-vm` và Uptime Check `tomari.id.vn`) chỉ ghi sẵn cấu hình bên dưới để áp dụng khi dựng hạ tầng Production.
+> **Phạm vi hiện tại (AGRI-217 / AGRI-224):** Đã triển khai Ops Agent + 7 Alert Policies + Dashboard cho cả `tomari-staging` ([báo cáo AGRI-217](reports/AGRI-217/README.md)) và `tomari-prod` ([báo cáo AGRI-224](reports/AGRI-224/README.md); Policy #4 tạm tắt khi dừng VM). 2 Uptime Check công khai cho `tomari.id.vn` sẽ tạo khi bật `cloudflared` ở đợt release chính thức.
 
 - **Kênh nhận cảnh báo (Notification Channel):** Email `<ops-alert-email>` trên Google Cloud Monitoring.
 - **Thu thập log & metric (Ops Agent):**
