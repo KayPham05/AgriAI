@@ -1,6 +1,6 @@
 # Triển khai AgriVision AI trên Google Cloud VM (`tomari.id.vn`)
 
-> Cập nhật: 2026-12-14.
+> Cập nhật: 2026-12-15.
 > **Trạng thái:** [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) dùng Cloudflare Access và tunnel tới `http://frontend:3000`. Đã bật publish và cron 5 phút. VM đã tự động triển khai `39236ddd`. Production chưa triển khai ứng dụng.
 > Hướng dẫn vận hành chi tiết (lệnh `gcloud`, cấu hình Cloudflare/Access/IAP, xử lý sự cố): [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md).
 > Lịch sử thiết kế R2 và bảo mật: [báo cáo AGRI-129](reports/AGRI-129/README.md).
@@ -111,6 +111,35 @@ Tách bản `daily` khỏi `pre-deploy`, `pre-migration` và `manual`. Trước 
 Khi phát hành lỗi, giữ trạng thái `paused` trong lúc đối chiếu image và schema. Nếu migration một chiều khiến bản cũ không tương thích, dừng ghi và chuẩn bị khôi phục DB cùng phiên bản ứng dụng tương ứng. Giữ volume cũ đến khi nghiệm thu.
 
 Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket. Kiểm tra lịch sử chẩn đoán vẫn còn sau khi object hết hạn. Trạng thái lịch thực tế cần đối chiếu trên từng VM.
+
+### Giám sát và cảnh báo (Google Cloud Monitoring)
+
+> **Phạm vi hiện tại (AGRI-217):** Triển khai cho `tomari-staging` (`tomari-staging-vm`, Ubuntu 24.04) — xem [báo cáo AGRI-217](reports/AGRI-217/README.md). Production (`tomari-prod-vm` và Uptime Check `tomari.id.vn`) chỉ ghi sẵn cấu hình bên dưới để áp dụng khi dựng hạ tầng Production.
+
+- **Kênh nhận cảnh báo (Notification Channel):** Email `<ops-alert-email>` trên Google Cloud Monitoring.
+- **Thu thập log & metric (Ops Agent):**
+  - Dùng `google-cloud-ops-agent` thu metric CPU, RAM (`state="used"`), Disk (`state="used"`), `syslog` mặc định và Docker `json-file` (`/var/lib/docker/containers/*/*-json.log`).
+  - [docker-compose.staging-security.yml](../docker-compose.staging-security.yml) gắn `labels: com.docker.compose.service` cho cả 5 container để Ops Agent sao chép từ `jsonPayload.attrs."com.docker.compose.service"` sang `labels.service`.
+  - **Loại bỏ dòng chứa token trước khi gửi khỏi VM (`exclude_logs` đặt trước `parse_json`):** chặn `access_token=`, `eyJ[A-Za-z0-9_-]{8,}[.]`, `CF_Authorization=` và `(?i)Authorization:[[:space:]]*Bearer` (tránh dùng `\\.`/`\\s` trong chuỗi YAML nháy đơn của Ops Agent). Chỉ gỡ processor tạm chặn `cloudflared` sau khi kiểm chứng các dòng log thử không lộ mẫu nào trên Cloud Logging.
+- **Theo dõi container restart:** Script [check-container-restarts.sh](../.github/scripts/check-container-restarts.sh) cài tại `~/scripts/check-container-restarts.sh` (cron `* * * * *`), lưu `<container_id> <restart_count>` theo từng service tại `~/.local/state/tomari-staging/restarts/` và chỉ ghi `logger -t tomari-restart "<service> restarts=N"` khi container hiện tại tăng `RestartCount` (hoặc container mới vừa recreate đã có `RestartCount > 0`), tránh báo nhầm khi deploy hoặc `--force-recreate`.
+
+| # | Alert Policy (Staging) | Nguồn / Filter | Ngưỡng & Cửa sổ | Ghi chú vận hành |
+|---|---|---|---|---|
+| 1 | CPU VM cao | `compute.googleapis.com/instance/cpu/utilization` | `> 0.85` trong `5 phút` | `e2-medium` dùng CPU chia sẻ; snooze khi chạy performance test. |
+| 2 | RAM VM cao | `agent.googleapis.com/memory/percent_used` (`state="used"`) | `> 85%` trong `5 phút` | Không tính `cached`/`buffered`. OOM của `ai-service` (1536m) do alert #5 bắt. |
+| 3 | Ổ đĩa sắp đầy | `agent.googleapis.com/disk/percent_used` (`state="used"`, `device="/dev/sda1"`) | `> 80%` trong `5 phút` | Loại trừ snap `/dev/loop*`; không tự động `docker system prune` để giữ ảnh rollback. |
+| 4 | VM ngừng gửi metric | Metric Absence trên `agent.googleapis.com/memory/percent_used` (`state="used"`) | Mất dữ liệu `> 5 phút` | Thay Uptime Check cho staging (sau Cloudflare Access); snooze khi chủ động stop VM. |
+| 5 | Container OOM | Log-based Alert trên `syslog` | `≥ 1` dòng `"Memory cgroup out of memory" OR "oom-kill" OR "Out of memory: Killed process"` | Khi nổ alert, chạy `docker inspect` / `dmesg` xác định container bị kill. |
+| 6 | Container restart | Log-based Alert trên `syslog` | `≥ 1` dòng khớp `tomari-restart` | Chỉ kích hoạt khi restart bất thường ngoài cửa sổ recreate/deploy. |
+| 7 | Lỗi 5xx / ứng dụng | Counter Metric `tomari_staging_app_errors` (`jsonPayload.log`: `cloudflared` `ERR` trừ `context canceled`; `backend` `fail:`/`crit:`/`An unhandled exception occurred`; `ai-service` `" 500`) | `ALIGN_SUM` (`5 phút`) `> 4` (`≥ 5` lỗi) | Gom 3 nguồn do VM không có GCP Load Balancer và backend đặt `Hosting: Warning`. |
+
+- **Cấu hình Uptime Check Production (chưa bật trên GCP):** HTTPS `GET https://tomari.id.vn/api/health` (DB) và `GET https://tomari.id.vn/api/health/deps` (gồm AI service), cảnh báo về `<ops-alert-email>` khi lỗi liên tiếp (HTTP ≠ 200).
+- **Thông số đo thực tế trên `tomari-staging-vm` (2026-12-15):**
+  - VM `e2-medium` (3908 MiB RAM); Service Account VM cấp tối thiểu `roles/logging.logWriter` và `roles/monitoring.metricWriter`.
+  - RAM Ops Agent: `used` tăng `1523 → 1721 MiB` (`+198 MiB`, còn `2186 MiB` available; tổng RSS 3 tiến trình `297.8 MiB`: `otelopscol 256.3`, `google_cloud_op 23.3`, `fluent-bit 18.1`; metric `state="used"` `34.73%`).
+  - Ổ đĩa `/` (`/dev/sda1`): trước dọn `84%` (`32G/38G`, 28 images `20.42 GB` + build cache `5.95 GB`) → sau khi xóa 20 image cũ và build cache (giữ 8 image gồm `active.json`, `previous.json`, `postgres`, `cloudflared`): `37%` (`14G/38G`, `24G` trống; metric `/dev/sda1` `37.64%`).
+  - GCP Monitoring (`tomari-staging`): 7/7 Alert Policies `Enabled` gắn kênh `<ops-alert-email>`, Counter Metric `tomari_staging_app_errors` và Dashboard `Tomari Staging Overview` (6 biểu đồ: CPU, RAM `state="used"`, Disk `/dev/sda1`, Network, App/5xx Errors, Ops Agent Uptime).
+- **Xử lý sự cố cơ bản:** CPU/RAM cao → kiểm tra `docker stats` và tải inference AI; Disk cao → kiểm tra log/image cũ (giữ tag trong `active.json`/`previous.json`); OOM/Restart → chạy `docker ps -a`, `docker inspect <c>` (`State.OOMKilled`, `RestartCount`) và `docker compose ... logs --tail=100 <service>`; 5xx → lọc `labels.service` trên Cloud Logging; VM ngừng gửi metric → kiểm tra VM status trên GCP và `systemctl status google-cloud-ops-agent`.
 
 ## 4. Checklist nghiệm thu
 
