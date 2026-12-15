@@ -1,3 +1,4 @@
 /.github/scripts/backup-postgres.sh text eol=lf
 /.github/scripts/expire-images-staging.sh text eol=lf
+/.github/scripts/check-container-restarts.sh text eol=lf
 /frontend/patches/*.patch text eol=lf
