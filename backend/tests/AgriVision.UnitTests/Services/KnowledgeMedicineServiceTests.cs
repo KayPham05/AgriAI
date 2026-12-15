@@ -240,4 +240,24 @@ public class KnowledgeMedicineServiceTests
         resolved[withReferenceImage.Id].Should().StartWith($"/api/catalog/medicines/{withReferenceImage.Id:D}/image?v=");
         resolved[withoutImage.Id].Should().BeNull();
     }
+
+    [Fact]
+    public async Task ResolveImageUrlsAsync_ResolvesTriforceVersion3PackagingReference()
+    {
+        var triforce = new Medicine
+        {
+            ProductName = "Triforce 500WG",
+            IsPublic = true,
+            IsActive = true,
+            ReferenceImageUrl = "https://example.test/triforce.jpg"
+        };
+        var repository = new Mock<IMedicineRepository>();
+        repository.Setup(r => r.GetVisibleByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([triforce]);
+        var service = new MedicineService(repository.Object, Mock.Of<IPlantDiseaseRepository>());
+
+        var resolved = await service.ResolveImageUrlsAsync([triforce.Id]);
+
+        resolved[triforce.Id].Should().StartWith($"/api/catalog/medicines/{triforce.Id:D}/image?v=");
+    }
 }

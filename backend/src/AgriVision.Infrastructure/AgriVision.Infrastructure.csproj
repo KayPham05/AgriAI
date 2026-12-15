@@ -9,6 +9,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets/MedicinePackagingReferences.v1.json" LogicalName="AgriVision.MedicinePackagingReferences.v1.json" />
     <EmbeddedResource Include="Assets/MedicinePackagingReferences.v2.json" LogicalName="AgriVision.MedicinePackagingReferences.v2.json" />
+    <EmbeddedResource Include="Assets/MedicinePackagingReferences.v3.json" LogicalName="AgriVision.MedicinePackagingReferences.v3.json" />
   </ItemGroup>
 
   <ItemGroup>
