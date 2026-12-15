@@ -10,4 +10,5 @@ public interface IMedicineRepository
     Task AddAsync(Medicine medicine, CancellationToken cancellationToken = default);
     Task SaveAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<MedicineUse>> GetEligibleUsesAsync(Guid plantDiseaseId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Medicine>> GetVisibleByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default);
 }

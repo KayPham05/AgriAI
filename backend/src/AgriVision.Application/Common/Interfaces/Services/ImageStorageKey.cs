@@ -11,11 +11,12 @@ public static class ImageStorageKey
     {
         if (context.CatalogKind != null)
         {
-            if (context.IsAvatar || context.CatalogKind is not ("plants" or "diseases") ||
+            var category = CatalogCategory(context.CatalogKind);
+            if (context.IsAvatar || category == null ||
                 context.CatalogId is null || context.CatalogId == Guid.Empty || context.UserId == Guid.Empty ||
                 context.ImageId == Guid.Empty || !IsImageExtension(extension))
                 throw new ArgumentException("Invalid catalog image context.");
-            return $"category/{(context.CatalogKind == "plants" ? "plant" : "disease")}/{context.CatalogId:D}/{context.UserId:D}/{context.ImageId:D}{extension}";
+            return $"category/{category}/{context.CatalogId:D}/{context.UserId:D}/{context.ImageId:D}{extension}";
         }
         if (context.UserId == Guid.Empty || (!context.IsAvatar && context.PredictionId == Guid.Empty) || context.ImageId == Guid.Empty)
             throw new ArgumentException("Image storage requires non-empty owner, prediction and image IDs.");
@@ -31,7 +32,7 @@ public static class ImageStorageKey
         if (key == null) return false;
         if (LegacyKey.IsMatch(key)) return true;
         var parts = key.Split('/');
-        if (parts.Length == 5 && parts[0] == "category" && parts[1] is "plant" or "disease")
+        if (parts.Length == 5 && parts[0] == "category" && parts[1] is "plant" or "disease" or "medicine")
             return Guid.TryParseExact(parts[2], "D", out var record) && record != Guid.Empty &&
                 Guid.TryParseExact(parts[3], "D", out var admin) && admin != Guid.Empty &&
                 Guid.TryParseExact(Path.GetFileNameWithoutExtension(parts[4]), "D", out var photo) && photo != Guid.Empty &&
@@ -54,6 +55,14 @@ public static class ImageStorageKey
 
     private static bool IsImageExtension(string extension) => extension is ".jpg" or ".jpeg" or ".png" or ".webp";
 
+    private static string? CatalogCategory(string kind) => kind switch
+    {
+        "plants" => "plant",
+        "diseases" => "disease",
+        "medicines" => "medicine",
+        _ => null
+    };
+
     public static bool Matches(string? key, ImageStorageContext context) =>
         IsSupported(key) && (LegacyKey.IsMatch(key!) || key == Create(context, Path.GetExtension(key!)));
 
@@ -65,7 +74,7 @@ public static class ImageStorageKey
         if (!IsSupported(key)) return false;
         var parts = key!.Split('/');
         return (parts.Length == 6 && parts[2] == "catalog" && parts[3] == kind && parts[4] == id.ToString("D")) ||
-            (parts.Length == 5 && parts[0] == "category" && kind is "plants" or "diseases" &&
-             parts[1] == (kind == "plants" ? "plant" : "disease") && parts[2] == id.ToString("D"));
+            (parts.Length == 5 && parts[0] == "category" &&
+             parts[1] == CatalogCategory(kind) && parts[2] == id.ToString("D"));
     }
 }

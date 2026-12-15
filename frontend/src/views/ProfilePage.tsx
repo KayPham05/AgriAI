@@ -64,7 +64,7 @@ export function ProfilePage({
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-8 sm:px-8 sm:py-10 lg:px-12">
-      <header>
+      <header className="rounded-media bg-surface p-6 sm:p-8">
         <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           {isAuthenticated ? 'Hồ sơ của tôi' : 'Hồ sơ dùng thử'}
         </h1>
@@ -91,7 +91,7 @@ export function ProfilePage({
               </p>
               <div className="mt-3">
                 <Badge variant="secondary">
-                  {isAuthenticated ? 'Tài khoản AgriAI' : 'Phiên dùng thử'}
+                  {isAuthenticated ? 'Tài khoản Tomari' : 'Phiên dùng thử'}
                 </Badge>
               </div>
             </div>
@@ -125,7 +125,7 @@ export function ProfilePage({
               </h2>
               <p className="text-sm leading-6 text-muted-foreground">
                 {isAuthenticated
-                  ? 'Bạn đang sử dụng tài khoản AgriAI.'
+                  ? 'Bạn đang sử dụng tài khoản Tomari.'
                   : 'Bạn đang sử dụng phiên dùng thử trên trình duyệt này.'}
               </p>
               {isAuthenticated ? (

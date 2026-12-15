@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
-import type { CatalogKind } from '@/services/knowledgeApi';
 import { PublicCatalog } from './PublicCatalog';
-export function CatalogRoute({ kind, id }: { kind: CatalogKind; id?: string }) {
+import type { PublicCatalogKind } from './catalogUi';
+export function CatalogRoute({ kind, id }: { kind: PublicCatalogKind; id?: string }) {
   return (
     <Suspense
       fallback={

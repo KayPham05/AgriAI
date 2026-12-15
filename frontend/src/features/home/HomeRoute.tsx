@@ -3,8 +3,10 @@ import { HomePage } from '@/views/HomePage';
 import { useAppNavigation } from '@/hooks/useAppNavigation';
 import { useActivePlants } from '@/hooks/useActivePlants';
 import { Button } from '@/components/ui/button';
+import { useHistory } from '@/providers/AppContexts';
 export function HomeRoute() {
   const { navigate, selectPlant } = useAppNavigation();
+  const { history, viewHistoryItem } = useHistory();
   const catalog = useActivePlants();
   return (
     <>
@@ -21,7 +23,13 @@ export function HomeRoute() {
           Đang tải danh mục cây...
         </p>
       )}
-      <HomePage plants={catalog.plants} onNavigate={navigate} onSelectPlant={selectPlant} />
+      <HomePage
+        recentResult={history[0]}
+        onOpenResult={viewHistoryItem}
+        plants={catalog.plants}
+        onNavigate={navigate}
+        onSelectPlant={selectPlant}
+      />
     </>
   );
 }

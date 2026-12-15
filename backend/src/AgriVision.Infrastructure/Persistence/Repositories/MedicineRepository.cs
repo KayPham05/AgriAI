@@ -55,4 +55,15 @@ public class MedicineRepository(AppDbContext context) : IMedicineRepository
                 u.Medicine.IsActive && u.Medicine.IsPublic &&
                 u.PlantDisease.IsActive && u.PlantDisease.Plant.IsActive && u.PlantDisease.Disease.IsActive)
             .OrderBy(u => u.Medicine.ProductName).ThenBy(u => u.MedicineId).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Medicine>> GetVisibleByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        var idList = ids.Distinct().ToArray();
+        if (idList.Length == 0) return [];
+        return await context.Medicines.AsNoTracking()
+            .Where(m => idList.Contains(m.Id) && m.IsActive && m.IsPublic &&
+                (!m.Uses.Any() || m.Uses.Any(u => u.PlantDisease.IsActive &&
+                    u.PlantDisease.Plant.IsActive && u.PlantDisease.Disease.IsActive)))
+            .ToListAsync(cancellationToken);
+    }
 }

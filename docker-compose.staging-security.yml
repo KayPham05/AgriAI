@@ -1,0 +1,101 @@
+# Install as docker-compose.security.local.yml after reviewing the staged rollout.
+x-service-security: &service-security
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+      labels: com.docker.compose.service
+
+x-app-security: &app-security
+  <<: *service-security
+  cap_drop:
+    - ALL
+  read_only: true
+  tmpfs:
+    - /tmp
+
+services:
+  postgres:
+    mem_limit: ${TOMARI_DB_MEMORY_LIMIT:-0}
+    cpus: ${TOMARI_DB_CPU_LIMIT:-0}
+    <<: *service-security
+    healthcheck:
+      start_period: 60s
+    # The official entrypoint initializes and owns the data directory before dropping privileges.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:mode=3775
+    networks:
+      - database
+
+  ai-service:
+    <<: *app-security
+    environment:
+      XDG_CACHE_HOME: /tmp/agrivision-cache
+    networks:
+      - inference
+    mem_limit: ${TOMARI_AI_MEMORY_LIMIT:-0}
+    cpus: ${TOMARI_AI_CPU_LIMIT:-0}
+
+  backend:
+    mem_limit: ${TOMARI_API_MEMORY_LIMIT:-0}
+    cpus: ${TOMARI_API_CPU_LIMIT:-0}
+    <<: *app-security
+    environment:
+      ConnectionStrings__DefaultConnection: ${TOMARI_RUNTIME_DB_CONNECTION:?Set the tomari_runtime connection in the staging environment}
+      Logging__LogLevel__Microsoft.AspNetCore.Hosting: Warning
+      TrustedForwarders__KnownProxies__0: ${TOMARI_FRONTEND_PROXY_IP:-172.30.61.10}
+      TrustedForwarders__KnownProxies__1: ${TOMARI_TUNNEL_PROXY_IP:-172.30.60.10}
+    tmpfs:
+      - /tmp
+      - /home/app/.aspnet:uid=1654,gid=1654,mode=0700
+    networks:
+      web:
+      database:
+      inference:
+
+  frontend:
+    mem_limit: ${TOMARI_WEB_MEMORY_LIMIT:-0}
+    cpus: ${TOMARI_WEB_CPU_LIMIT:-0}
+    <<: *app-security
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000,mode=0700
+    networks:
+      edge:
+      web:
+        ipv4_address: ${TOMARI_FRONTEND_PROXY_IP:-172.30.61.10}
+
+  cloudflared:
+    mem_limit: ${TOMARI_TUNNEL_MEMORY_LIMIT:-0}
+    cpus: ${TOMARI_TUNNEL_CPU_LIMIT:-0}
+    <<: *app-security
+    networks:
+      edge:
+        ipv4_address: ${TOMARI_TUNNEL_PROXY_IP:-172.30.60.10}
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${TOMARI_EDGE_SUBNET:-172.30.60.0/24}
+  web:
+    ipam:
+      config:
+        - subnet: ${TOMARI_WEB_SUBNET:-172.30.61.0/24}
+  database:
+    internal: true
+  inference:
+    internal: true

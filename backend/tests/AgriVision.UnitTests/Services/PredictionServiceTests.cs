@@ -721,7 +721,96 @@ public partial class PredictionServiceTests : IDisposable
         _imageStorage.DeletedPublicIds.Should().BeEmpty();
         entity.ImagePublicId = key;
         await _predictionService.DeletePredictionAsync(entity.Id, owner, false);
-        _imageStorage.DeletedPublicIds.Should().ContainSingle().Which.Should().Be(key);
+        _imageStorage.DeletedPublicIds.Should().BeEmpty();
+        _predictionRepository.AddedPredictions.Should().NotContain(entity);
+    }
+
+    [Fact]
+    public async Task GetPredictionByIdAsync_ShouldBackfillMissingMedicineImageUrlsFromCatalog_AndKeepNullWhenAbsent()
+    {
+        var owner = Guid.NewGuid();
+        var withImageId = Guid.NewGuid();
+        var withoutImageId = Guid.NewGuid();
+        var alreadySetId = Guid.NewGuid();
+        var pairId = Guid.NewGuid();
+        var existingImageUrl = $"/api/catalog/medicines/{alreadySetId:D}/image?v=existing.png";
+        var backfilledUrl = $"/api/catalog/medicines/{withImageId:D}/image?v=backfilled.png";
+
+        var medicines = new Mock<IMedicineService>();
+        medicines.Setup(m => m.ResolveImageUrlsAsync(
+                It.Is<IEnumerable<Guid>>(ids => ids.OrderBy(x => x).SequenceEqual(new[] { withImageId, withoutImageId }.OrderBy(x => x))),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, string?>
+            {
+                [withImageId] = backfilledUrl,
+                [withoutImageId] = null
+            });
+
+        var service = new PredictionService(
+            _predictionRepository,
+            _plantDiseaseRepository,
+            _imageStorage,
+            _diseasePredictor,
+            _profileRepository.Object,
+            medicines.Object,
+            _journal.Object,
+            guestPredictions: _guestStore);
+
+        var plant = new Plant { Id = Guid.NewGuid(), Name = "Ca_chua", VietnameseName = "Cà chua" };
+        var disease = new Disease { Id = Guid.NewGuid(), Name = "Chay_la_som", VietnameseName = "Cháy lá sớm" };
+        var pair = new PlantDisease
+        {
+            Id = pairId,
+            PlantId = plant.Id,
+            Plant = plant,
+            DiseaseId = disease.Id,
+            Disease = disease,
+            ClassIndex = 0,
+            ClassName = "Ca_chua___Chay_la_som"
+        };
+        var predictionId = Guid.NewGuid();
+        var legacySnapshot = new PredictionResultDto(
+            predictionId,
+            string.Empty,
+            null,
+            new AgriVision.Application.DTOs.PlantDisease.PlantDiseaseDto(
+                pair.Id, plant.Id, disease.Id, pair.ClassName, pair.ClassIndex, true,
+                new AgriVision.Application.DTOs.Plant.PlantDto(plant.Id, plant.Name, plant.VietnameseName, null, null, true, DateTime.UtcNow),
+                new AgriVision.Application.DTOs.Disease.DiseaseDto(disease.Id, disease.Name, disease.VietnameseName, null, null, null, null, true, DateTime.UtcNow)),
+            0.95f,
+            [],
+            DateTime.UtcNow)
+        {
+            RecommendedMedicines =
+            [
+                new RecommendedMedicineDto(withImageId, pairId, "Amistar 250 SC", "Azoxystrobin", "Use", "https://example.test", "Warn", "Ref", "Dir", DateTime.UtcNow),
+                new RecommendedMedicineDto(withoutImageId, pairId, "Perolis 170SC", "Active", "Use", "https://example.test", "Warn", "Ref", "Dir", DateTime.UtcNow),
+                new RecommendedMedicineDto(alreadySetId, pairId, "Ortiva 600SC", "Active", "Use", "https://example.test", "Warn", "Ref", "Dir", DateTime.UtcNow)
+                {
+                    ImageUrl = existingImageUrl
+                }
+            ]
+        };
+
+        var stored = new Prediction
+        {
+            Id = predictionId,
+            UserId = owner,
+            PredictedPlantDiseaseId = pair.Id,
+            PredictedPlantDisease = pair,
+            Confidence = 0.95f,
+            CreatedAt = DateTime.UtcNow,
+            ResultSnapshotJson = System.Text.Json.JsonSerializer.Serialize(
+                legacySnapshot, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))
+        };
+        _predictionRepository.AddedPredictions.Add(stored);
+
+        var loaded = await service.GetPredictionByIdAsync(predictionId, userId: owner);
+
+        loaded.Should().NotBeNull();
+        loaded!.RecommendedMedicines.Single(m => m.MedicineId == withImageId).ImageUrl.Should().Be(backfilledUrl);
+        loaded.RecommendedMedicines.Single(m => m.MedicineId == withoutImageId).ImageUrl.Should().BeNull();
+        loaded.RecommendedMedicines.Single(m => m.MedicineId == alreadySetId).ImageUrl.Should().Be(existingImageUrl);
     }
 
     private sealed class RecordingPredictionRepository : IPredictionRepository

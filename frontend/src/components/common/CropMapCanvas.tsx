@@ -150,8 +150,11 @@ export function CropMapCanvas({
           </span>
         ))}
         {regions.map((region) => {
-          const leadPlant = plantsById.get(region.crops[0].plantId);
-          if (!leadPlant) return null;
+          const leadCrop = region.crops[0];
+          const leadPlant = leadCrop && plantsById.get(leadCrop.plantId);
+          const markerPhoto = region.tomatoGallery?.varieties[0]?.imageSrc ?? leadPlant?.imageUrl;
+          if (!markerPhoto) return null;
+          const itemCount = region.tomatoGallery?.varieties.length ?? region.crops.length;
           const geographicLocation = projectVietnamLocation(region.longitude, region.latitude);
           const location = {
             x: (geographicLocation.x * VIETNAM_MAP_WIDTH) / CROP_MAP_PRESENTATION_WIDTH,
@@ -186,7 +189,7 @@ export function CropMapCanvas({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`Xem ${leadPlant.name} tại ${region.name}`}
+                aria-label={`Xem ${leadPlant?.name ?? 'Cà chua'} tại ${region.name}`}
                 aria-pressed={isSelected}
                 aria-haspopup={variant === 'hero' && !inlineDetails ? 'dialog' : undefined}
                 aria-expanded={variant === 'hero' ? detailsOpen && isSelected : undefined}
@@ -217,15 +220,15 @@ export function CropMapCanvas({
                         className={cn('size-full fill-surface', isSelected && 'fill-secondary')}
                       />
                       <Image
-                        src={leadPlant.imageUrl}
+                        src={markerPhoto}
                         alt=""
                         width={24}
                         height={24}
                         className="pointer-events-none absolute left-1/2 top-1.5 size-6 -translate-x-1/2 rounded-full object-cover"
                       />
-                      {region.crops.length > 1 ? (
+                      {itemCount > 1 ? (
                         <Badge variant="secondary" className="absolute -right-1 -top-1 px-1.5">
-                          +{region.crops.length - 1}
+                          +{itemCount - 1}
                         </Badge>
                       ) : null}
                     </span>

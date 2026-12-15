@@ -64,6 +64,7 @@ public sealed class AdminWorkspaceService(AppDbContext db, ISessionNoticePublish
         db.AdminAuditLogs.Add(new AdminAuditLog { ActorUserId = actorId, TargetUserId = userId,
             Action = imageId.HasValue ? "WarnImage_" + imageId : "WarnUser" });
         await db.SaveChangesAsync(ct);
+        await sessionNotices.PublishNotificationsChangedAsync(userId.Value);
     }
 
     public async Task LogoutAllAsync(Guid actorId, Guid userId, CancellationToken ct)
@@ -86,9 +87,10 @@ public sealed class AdminWorkspaceService(AppDbContext db, ISessionNoticePublish
         await sessionNotices.PublishAsync(sessionIds, SessionNotice.Revoked("admin_logout"));
     }
 
-    public async Task<PagedResult<UserNotificationDto>> GetNotificationsAsync(Guid userId, AdminPageQuery filter, CancellationToken ct)
+    public async Task<PagedResult<UserNotificationDto>> GetNotificationsAsync(Guid userId, AdminPageQuery filter, CancellationToken ct, bool unreadOnly = false)
     {
         var query = db.UserNotifications.AsNoTracking().Where(n => n.UserId == userId && n.DismissedAt == null);
+        if (unreadOnly) query = query.Where(n => n.ReadAt == null);
         var count = await query.CountAsync(ct);
         var items = await query.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
             .Skip((filter.PageNumber - 1) * filter.PageSize).Take(filter.PageSize)
@@ -103,6 +105,7 @@ public sealed class AdminWorkspaceService(AppDbContext db, ISessionNoticePublish
         if (dismiss) notice.DismissedAt = DateTime.UtcNow;
         else notice.ReadAt ??= DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        await sessionNotices.PublishNotificationsChangedAsync(userId);
     }
 
     public async Task UpdateAllNotificationsAsync(Guid userId, bool dismiss, CancellationToken ct)
@@ -113,5 +116,6 @@ public sealed class AdminWorkspaceService(AppDbContext db, ISessionNoticePublish
             await query.ExecuteUpdateAsync(update => update.SetProperty(n => n.DismissedAt, now), ct);
         else
             await query.Where(n => n.ReadAt == null).ExecuteUpdateAsync(update => update.SetProperty(n => n.ReadAt, now), ct);
+        await sessionNotices.PublishNotificationsChangedAsync(userId);
     }
 }

@@ -1,4 +1,239 @@
-# Kế hoạch CI/CD AgriVision AI
+# CI/CD staging Tomari
+
+**Ngày 14/12/2026, staging chạy image registry `39236ddd` qua Cloudflare Access.** GitHub đã bật publish. Lượt publish và deploy đầu tiên do người vận hành kích hoạt. Cron trên VM đã bật từ ngày 14/12 (+07). Production nằm ngoài phạm vi quy trình này.
+
+- [Các bước kiểm tra CI](../notes/docker_pipeline.md) · [Cấu hình VM](../vps_deployment.md) · [Báo cáo AGRI-213](../reports/AGRI-213/README.md)
+- [Nhật ký staging](../notes/tomari_staging_deployment.md) · [Kiểm tra bảo mật](../notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) — ưu tiên SEC-12 về JWT trong log SignalR.
+
+## Hiện trạng triển khai và CD — 2026-12-14
+
+| Môi trường | Project và VM | Đường truy cập |
+|---|---|---|
+| Staging | `tomari-staging` · `tomari-staging-vm` · e2-medium 4 GB | `staging.tomari.id.vn` → Access OTP → tunnel `tomari-staging` |
+| Production | `tomari-prod` · `tomari-prod-vm` · e2-standard-2 8 GB | `tomari.id.vn` → tunnel `tomari-prod`. Chưa triển khai ứng dụng, cần xác minh redirect `www`. |
+
+Hai VM chạy Ubuntu 24.04 ở `asia-southeast1-a` với đĩa `pd-balanced` 40 GB. Lịch snapshot chạy lúc 02:00 giờ Việt Nam. Staging có 4 GiB swap, production cần xác minh. Quản trị qua IAP và OS Login. Runner chỉ ghi image lên Artifact Registry.
+
+Bản staging hiện tại chạy Next.js, .NET 9, PostgreSQL 16, DINOv2-Base KD và R2. CI kiểm tra inference thật qua proxy. Sàn branch coverage của backend, frontend và Python lần lượt là 70%, 65% và 40%. Mục tiêu từng thành phần là 80%.
+
+### Tiến độ nghiệm thu AGRI-213
+
+| Bước | Trạng thái |
+|---|---|
+| 1–7 | PR #125 đã merge. CI, Testcase, publish qua OIDC, pull và cài script đạt. |
+| 8 | Đã khôi phục bản mã từ R2 vào PostgreSQL 16 cô lập trên Windows. |
+| 9–10 | `staging.py update` thành công. Người vận hành xác nhận website và API qua domain đạt. |
+| 11 | Đã rollback về local và trở lại `cde40a2b`. Cả hai lượt có backup riêng, website đạt. |
+| 12 | Khôi phục qua IAP vào PostgreSQL 16 cô lập trên VM đạt 12/12 kiểm tra. |
+| 13 | Đã kiểm tra lại VM, đối chiếu release, lưu bằng chứng và gỡ pause ngày 14/12 (+07). |
+| 14 | Logrotate đã kiểm tra ở chế độ debug. Cron 5 phút đã fetch đúng SHA đang chạy lúc 00:10 (+07). |
+| 15 | VM tự động triển khai `39236ddd`. Cả ba dịch vụ khớp bản hiện tại và bản trước trong hai tệp release. Website đạt theo xác nhận của người vận hành. |
+
+Xem [nhật ký, digest và số liệu đối chiếu](../notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging).
+
+## CD staging
+
+**Đề xuất tiếp theo:** [AGRI-214 · Auto Migration và duyệt thay đổi dữ liệu trong PR #126](AGRI-214-staging-auto-migration-plan.md). Cho đến khi nghiệm thu cơ chế mới, VM vẫn chặn thay đổi migration theo quy trình hiện tại.
+
+- [Kho Docker tomari](https://console.cloud.google.com/artifacts/docker/tomari-staging/asia-southeast1/tomari?project=tomari-staging) nằm tại Singapore, bật immutable tags. Policy của kho có một Writer (`tomari-publisher`) và một Reader (tài khoản Compute Engine mặc định đang gắn với VM staging). Các VM khác dùng chung tài khoản này cũng có quyền đọc kho.
+- [Sơ đồ phân quyền và luồng image](../notes/tomari_deployment_guide.md#35-phát-hành-và-triển-khai-image) mô tả hai tài khoản ghi và đọc. [Sơ đồ hệ thống](../system_design_diagrams.md) tách đường phát hành image, truy cập website và sao lưu dữ liệu.
+- [Pool tomari-github](https://console.cloud.google.com/iam-admin/workload-identity-pools/pool/tomari-github?project=tomari-staging) có provider OIDC `github-actions` đang bật. Connected service accounts xác nhận `tomari-publisher` gắn với `attribute.repository_id="1373035249"`. Điều kiện provider giới hạn cả owner ID, main, environment, workflow và hai sự kiện phát hành.
+- GitHub Environment `staging` đã giới hạn nhánh `main`, tắt bypass và có ba biến bên dưới. `STAGING_PUBLISH_ENABLED=true`. [Run #49126948135](https://github.com/KayPham05/AgriAI/actions/runs/49126948135) đã phát hành đủ ba image cho `cde40a2b43205468c8a86e5a871140272dfba7dc`.
+
+### Phát hành image
+
+```mermaid
+flowchart TD
+    M[Push main] --> C[CI]
+    M --> T[Testcase workflow]
+    C --> W[workflow_run]
+    T --> W
+    W --> E{STAGING_PUBLISH_ENABLED = true và đúng nguồn main?}
+    R[workflow_dispatch trên main] --> E
+    E -- Không --> X[Bỏ qua phát hành]
+    E -- Có --> G{Job check · SHA đầu main và cả hai gate đạt?}
+    G -- Không --> X
+    G -- Có --> P1[Job publish · xác minh cấu hình và kiểm tra lại gate]
+    P1 -->|Đạt| B[Build ba image]
+    B --> V{Kiểm tra lại SHA và gate}
+    V -- Lỗi --> X
+    V -- Đạt --> A[OIDC qua WIF]
+    A --> P[Đẩy backend]
+    P --> AI[Đẩy ai-service]
+    AI --> F[Đẩy frontend cuối cùng vào Artifact Registry]
+    F --> S[Ghi SHA và digest vào Summary]
+```
+
+Biến `STAGING_PUBLISH_ENABLED=false` chặn job `check` và `publish`, kể cả khi chạy `workflow_dispatch` thủ công. [Workflow](../../.github/workflows/staging.yml) chỉ nhận push qua `workflow_run` của repo này hoặc Run workflow tại `main`. [Gate](../../.github/scripts/staging.py) so SHA với đầu nhánh và kiểm tra lượt push mới nhất của từng workflow. CI phải thành công. Testcase phải hoàn tất và có đúng một job `testcase-gate` thành công. Nếu chỉ `sheets-sync` lỗi thì vẫn được publish, xử lý đồng bộ Sheets riêng. Thiếu job, hủy run hoặc lỗi khác đều chặn.
+
+- Đặt `STAGING_WIF_PROVIDER`, `STAGING_PUBLISHER_SA` và `STAGING_GOOGLE_CLIENT_ID` trong Environment. Client ID công khai phải trùng `GOOGLE_CLIENT_ID` trên VM. Chỉ bật repository variable `STAGING_PUBLISH_ENABLED=true` sau review và merge. Không cấp quyền SSH cho runner.
+- Job publish kiểm tra biến và gate trước build, kiểm tra lại sau build trước khi lấy token OIDC. Nếu gate đầu chưa đạt, đọc lý do bỏ qua trong Summary và log. Nếu kiểm tra sau build thất bại, job báo lỗi. Tag là SHA Git đầy đủ, giữ tag cũ khi chạy lại và push frontend cuối cùng. Muốn đổi build hoặc client ID, dùng commit mới.
+- Ghi lại run ID, SHA và đủ ba digest `@sha256:…` trong Summary. Đối chiếu digest với registry và VM trước khi nghiệm thu. Summary chỉ chứng minh publish. VM có thể đang tắt hoặc đang chạy bản cũ.
+
+### Chuẩn bị và thử trên staging
+
+1. Dùng SSH qua IAP dưới user sở hữu `~/agrivision`. Giữ checkout làm mốc so sánh, deploy key chỉ đọc và file `docker-compose.prod.yml` riêng. Kiểm tra `.env` quyền 600, checkpoint, origin, Swagger tắt và không publish cổng. Giữ nguyên các tag `agrivision-<service>:latest` và ghi lại image ID cho lần rollback đầu.
+2. Cấu hình `gcloud auth configure-docker asia-southeast1-docker.pkg.dev` cho user chạy cron. Ảnh SSH ghi nhận helper `gcloud`, scope `devstorage.read_only` và lỗi scope khi gọi `GetRepository`. VM đã pull thành công cả ba image dù lệnh liệt kê kho trước đó báo lỗi. Không tăng quyền chỉ vì lỗi lệnh liệt kê.
+3. So sánh [mẫu backup](../../.github/scripts/backup-postgres.sh) với script hiện có trên VM. Script cũ đã hỗ trợ prefix nhưng chưa xác nhận hợp đồng JSON. Lưu bản cũ riêng trước khi thay. Cần `age`, `rclone`, `~/.config/tomari-backup/public-key.txt` (chỉ public key), `rclone.conf` quyền 600 với remote `r2-staging` giới hạn bucket `agrivision-backups-staging`. Đối chiếu fingerprint khóa, sao lưu khóa riêng age vào nơi an toàn ngoại tuyến độc lập và thử khôi phục khóa. Giữ khóa cũ tới khi các bản mã tương ứng hết hạn.
+4. Kiểm tra lifecycle R2 cho từng prefix `pre-deploy/`, `pre-migration/`, `daily/`, `manual/` và thời gian giữ đủ dài để khôi phục. Giữ biên nhận ngoài VM cùng nhật ký phát hành. Không suy ra thời hạn thực tế từ tên rule.
+
+Sau khi tắt lịch và xác nhận không còn tiến trình đang chạy, cài **cả hai** script từ SHA đã review. Thay giá trị mẫu trước khi chạy. Kiểm tra bản sao và quyền của script cũ trước khi thay thế.
+
+```bash
+set -euo pipefail
+umask 077
+cd ~/agrivision
+state="$HOME/.local/state/tomari-staging"
+mkdir -p "$state" ~/scripts
+approved='<SHA-40-ky-tu-da-review>'
+timeout 120 git fetch origin refs/heads/main
+test "$(git rev-parse FETCH_HEAD)" = "$approved"
+for script in staging.py backup-postgres.sh; do
+  git show "$approved:.github/scripts/$script" > "$HOME/scripts/$script.new"
+  if test -f "$HOME/scripts/$script"; then
+    cp -p "$HOME/scripts/$script" "$HOME/scripts/$script.before-$(date -u +%Y%m%dT%H%M%SZ)"
+  fi
+done
+python3 -m py_compile ~/scripts/staging.py.new
+bash -n ~/scripts/backup-postgres.sh.new
+install -m 700 ~/scripts/backup-postgres.sh.new ~/scripts/backup-postgres.sh
+install -m 700 ~/scripts/staging.py.new ~/scripts/staging.py
+rm -f -- ~/scripts/backup-postgres.sh.new ~/scripts/staging.py.new
+rm -f -- ~/scripts/__pycache__/staging.py.*.pyc
+rmdir --ignore-fail-on-non-empty ~/scripts/__pycache__ 2>/dev/null || true
+timeout -k 10s 900s ~/scripts/backup-postgres.sh pre-deploy "$approved"
+```
+
+`pg_dump` dùng `POSTGRES_USER` và `POSTGRES_DB` trong container PostgreSQL, mặc định `agrivision_user` và `agrivision_db`. Mẫu tạo `pg_dump -Fc` trong thư mục tạm riêng, file 600, kiểm tra `PGDMP` và `pg_restore --list`, mã hóa age, tải lên và so SHA-256 của ciphertext đọc lại. Trap dọn file khi thoát. Sau mất điện hoặc SIGKILL cần kiểm tra file tạm còn sót khi đã khóa lịch. Không ghi nội dung dump, khóa hoặc cấu hình Compose vào log. Lưu JSON `object`, `sha256` và diễn tập restore bên dưới trước khi triển khai.
+
+### Cập nhật và rollback
+
+```mermaid
+flowchart TD
+    A[VM kiểm tra main] --> B{Có bản mới và đủ điều kiện cập nhật?}
+    B -- Không --> C[Giữ bản đang chạy]
+    B -- Có --> D[Pull image và kiểm tra bản dự phòng]
+    D --> E{Backup pre-deploy đạt?}
+    E -- Không --> C
+    E -- Có --> F[Thay AI → backend → frontend]
+    F --> G{Health và proxy đạt?}
+    G -- Có --> H[Cập nhật active.json và lịch sử]
+    G -- Không --> I[Ghi paused]
+    I --> J{Cho phép rollback?}
+    J -- Có --> K[Thử phục hồi frontend → backend → AI]
+    K --> L[Đối chiếu image và schema trước khi bỏ pause]
+    J -- Không --> L
+```
+
+- Chạy `python3 ~/scripts/staging.py update`. Cron và thao tác tay dùng chung `flock`. Đang khóa, đang `paused`, SHA không đổi hoặc chưa có manifest frontend thì bỏ qua. Lỗi quyền và mạng phải được điều tra. Timeout fetch 120 giây, ls-remote 45 giây, pull và backup mỗi lệnh 900 giây. VM lấy đầu main, không tự checkout.
+- **Dung lượng và dịch vụ nền.** PostgreSQL phải healthy, tunnel phải chạy. Cần 6 GiB trống trên cả phân vùng Docker và thư mục trạng thái trước khi tải image. Nếu rollback đã có đủ image trong cache, chỉ cần 2 GiB như trước backup. Khi thiếu image registry, script kiểm tra lại ngưỡng 6 GiB rồi chỉ kéo service thiếu bằng `--policy missing`. Đánh giá lại hai ngưỡng theo dung lượng dump thực tế.
+- **Bản đích.** Với SHA registry, `guard(sha)` đối chiếu checkout trên VM với cả bốn nhóm `GUARDED` gồm Compose, EF Migrations, `database/content/` và script tải DINOv2. Review và cập nhật checkout có kiểm soát trước khi triển khai các thay đổi này. Vẫn phải xác minh label OAuth, image đích và bản sao lưu `pre-deploy` kể cả khi khôi phục thủ công.
+- **Bản dự phòng.** Update thường đối chiếu image đang chạy với bản dự phòng trước và sau backup. Để kiểm tra tương thích schema, script chỉ so thư mục EF Migrations của bản dự phòng với checkout. Thay đổi riêng Compose, catalog hoặc script tải checkpoint không buộc tắt rollback tự động. Đánh giá tương thích của cấu hình và dữ liệu trước khi cập nhật.
+- **Lần đầu từ local.** Mốc build thủ công là `2aa178845069cd52cd4aa9e53e0df1d7a0d671b5` (`LOCAL_BASE`). Giữ commit này trên VM. Nếu thiếu commit hoặc EF Migrations khác checkout, dừng để kiểm tra. Ba image local phải khớp ID đã xác minh trong `local-images.json`. Không tự tạo ID từ container đang lệch phiên bản.
+- Thay AI → backend → frontend, có thể gián đoạn ngắn. Sau health check Compose, thử proxy tối đa ba lần. Kiểm tra thêm đăng nhập và chẩn đoán thật qua Access. `active.json` là override đã xác minh, `previous.json` là bản trước. Khi vận hành dùng đủ ba file `docker compose -p agrivision -f docker-compose.yml -f docker-compose.prod.yml -f "$state/active.json" ps` nếu đã có active.
+- Xem `$state/history.jsonl` để truy vết thời gian UTC, SHA đích, SHA trước và `backup_ref`. Backup pre-deploy chụp DB **trước** khi thay container. `local` chỉ ba tag mặc định ban đầu. Khi có lỗi hoặc SIGTERM trong lúc thay, đọc JSON `$state/paused`. Rollback thử lần lượt frontend → backend → AI kể cả khi một bước lỗi thông thường. SIGTERM hoặc Ctrl+C dừng vòng lặp ngay. `rollback_status=failed` hoặc `pending` có thể còn lẫn phiên bản. Dừng lưu lượng, đối chiếu từng image ID và DB trước khi can thiệp. Giữ cả lỗi gốc và `rollback_error` để điều tra.
+- **Khôi phục thủ công.** Tắt cron, chờ nhả khóa, cô lập lưu lượng và đối chiếu schema. Dùng `python3 ~/scripts/staging.py rollback` để về `previous.json` hoặc `python3 ~/scripts/staging.py rollback <SHA-40-ky-tu>` để chọn commit có trên VM. Không truyền chuỗi `local`. Container ứng dụng cũ có thể đã dừng hoặc lệch phiên bản. Lệnh lưu trạng thái pause cũ vào `prior_pause` và giữ pause sau khi chạy.
+- **Sửa trạng thái lệch.** Nếu `rollback_status=failed` hoặc một service bị crash, dùng `python3 ~/scripts/staging.py rollback --repair` để tạo lại các service theo `active.json` và giữ nguyên `previous.json`. Không kèm SHA. Nếu lần triển khai đầu thất bại trước khi có active, chỉ dùng được bộ image local có ID đã xác minh và schema tương thích. Sau lỗi kích hoạt, đối chiếu `result`, `timestamp` và `backup_ref` trong `paused` với dòng cuối của `history.jsonl`.
+- **Migration một chiều.** Khi thấy EF Migrations thay đổi, script không tự suy ra tính đảo ngược của schema. Dừng lịch, sao lưu `pre-migration`, [migrate thủ công](../docker_database_guide.md), lưu SHA cũ và biên nhận riêng. Khi checkout đã khớp SHA được duyệt và main vẫn đúng bản vừa migrate, chạy `python3 ~/scripts/staging.py update --no-rollback` trong cửa sổ bảo trì. Backend cũ có thể đã dừng. Lệnh bỏ kiểm tra bản dự phòng, vẫn kiểm tra bản đích, PostgreSQL, tunnel và backup. Lệnh không tự migrate hoặc chạy lại backend cũ khi lỗi. Giữ bảo trì và ưu tiên sửa tiến lên nếu chưa hoàn tất.
+- **Chặn local.** Khi dùng `--no-rollback`, script chỉ tạo `local-incompatible` nếu EF Migrations khác `LOCAL_BASE`. Cờ đã tồn tại tiếp tục chặn image local. Đừng xóa volume hoặc bỏ cờ để ép chạy bản không tương thích.
+- Trước khi tiếp tục, đối chiếu ba container, schema, proxy, Access và SHA mong muốn trên main. Lưu bằng chứng rồi đổi tên `paused` sang tệp có thời gian riêng. Nếu main vẫn là bản lỗi, giữ pause để tránh deploy lại. Tắt biến GitHub chỉ dừng publish mới, không dừng VM pull tag đã có.
+
+#### Diễn tập rollback lần đầu trên staging
+
+Chỉ thực hiện trong cửa sổ bảo trì. Đối chiếu `active.json` với ba image đang chạy, `previous.json` với ba tag local và từng ID với `local-images.json`. Kiểm tra không có `paused` hoặc `local-incompatible`, không có migration lệch, cron đã tắt và đủ dung lượng. Lưu SHA registry đầy đủ trước khi chuyển.
+
+```mermaid
+flowchart TD
+    A[Kiểm tra trạng thái và image dự phòng] --> B[Rollback về local]
+    B --> C{Local và proxy đạt?}
+    C -- Có --> D[Kiểm tra website và API qua domain]
+    D --> E{Nghiệm thu đạt?}
+    E -- Có --> F[Rollback về SHA registry đã lưu]
+    F --> G{Image, health và domain đạt?}
+    G -- Có --> H[Đối chiếu main và lưu bằng chứng trước khi gỡ pause]
+    C -- Không --> X[Giữ pause và kiểm tra lỗi]
+    E -- Không --> X
+    G -- Không --> X
+```
+
+Lượt đi dùng `python3 ~/scripts/staging.py rollback`. Khi đã xác nhận bản local hoạt động, lượt về dùng `python3 ~/scripts/staging.py rollback <SHA-registry-đã-lưu>`. Hai lượt đều tạo backup riêng và giữ pause. Sau mỗi lượt, kiểm tra `history.jsonl` có `result=success`, `rollback_status=success` và `backup_ref`, rồi đối chiếu lại image thực tế. Nếu có lỗi, dừng quy trình, giữ pause và kiểm tra schema trước khi can thiệp.
+
+### Diễn tập khôi phục từ R2 qua IAP
+
+```mermaid
+flowchart LR
+    A[Biên nhận backup] --> B[Đối chiếu object R2]
+    B --> C[Kiểm tra checksum]
+    C --> D[Giải mã age]
+    D --> E[Restore vào PostgreSQL cô lập]
+    E --> F[Kiểm tra schema và dữ liệu]
+    F --> G[Ghi kết quả diễn tập]
+```
+
+**Windows với Plink.** Trong lần diễn tập, VM chỉ nhận hai byte `79 0a` do gcloud tự gửi câu trả lời cho Plink. Đặt `$env:CLOUDSDK_SSH_PUTTY_FORCE_CONNECT = "false"` trong phiên PowerShell, dùng `--ssh-flag=-batch --ssh-flag=-T` và truyền bytes qua `subprocess.run(input=...)` của Python. Nếu Plink từ chối khóa máy chủ, dừng để xác minh fingerprint. So SHA-256 hai đầu với 128 KiB dữ liệu thử trước khi truyền archive thật.
+
+Thực hiện bằng Bash/WSL trên máy tin cậy với gcloud, OpenSSH, age và rclone. Không dùng pipe văn bản của Windows PowerShell cho dump nhị phân. Dùng remote chỉ đọc được cấu hình cục bộ, không chép khóa riêng lên VM. Lấy object và checksum từ cùng biên nhận đáng tin cậy. Kiểm tra dung lượng, dùng tên container riêng, không mở cổng hoặc gắn volume ứng dụng. Chỉ dùng dump có nguồn đã kiểm chứng.
+
+```bash
+set -euo pipefail
+umask 077
+object='pre-deploy/<ten-trong-bien-nhan>.dump.age'
+expected='<sha256-cua-file-ma-hoa>'
+identity="$HOME/.config/age/staging.key"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+rclone copyto "r2-staging:agrivision-backups-staging/$object" "$work/db.dump.age"
+printf '%s  %s\n' "$expected" "$work/db.dump.age" | sha256sum -c -
+age -d -i "$identity" "$work/db.dump.age" > /dev/null
+iap() {
+  gcloud compute ssh tomari-staging-vm --project=tomari-staging --zone=asia-southeast1-a \
+    --tunnel-through-iap --ssh-flag=-T --command="$1"
+}
+drill="tomari-restore-$(date -u +%Y%m%d%H%M%S)"
+iap "docker run --rm -d --network none --name $drill -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=drill postgres:16-alpine"
+iap "timeout 90 sh -c 'until docker exec $drill pg_isready -h 127.0.0.1 -U postgres -d drill; do sleep 2; done'"
+age -d -i "$identity" "$work/db.dump.age" | iap \
+  "docker exec -i $drill pg_restore --exit-on-error --single-transaction --no-owner --no-acl -U postgres -d drill"
+iap "docker exec $drill psql -X -v ON_ERROR_STOP=1 -U postgres -d drill -c 'SELECT count(*) FROM public.\"__EFMigrationsHistory\";'"
+```
+
+So sánh migration cuối, số bản ghi catalog, lịch sử dự đoán và đường dẫn ảnh với mốc backup. Ghi lại kết quả. Dừng riêng container diễn tập bằng `iap "docker stop $drill"` sau khi kiểm tra, kể cả khi restore lỗi. Nếu shell đã thoát, mở lại kết nối IAP và xác minh tên container diễn tập trước khi dừng. Container tạm chỉ dùng mạng cô lập, không tái sử dụng chính sách trust trên DB ứng dụng. Tham khảo [pg_restore 16](https://www.postgresql.org/docs/16/app-pgrestore.html) và [gcloud compute ssh](https://cloud.google.com/sdk/gcloud/reference/compute/ssh).
+
+Khi khôi phục thật cần phê duyệt riêng. Dừng lịch, chặn ghi, chụp thêm bản hiện tại và giữ volume cũ. Khôi phục sang DB mới, kiểm tra role/quyền và chuyển kết nối sau khi xác nhận schema. Dùng SHA tương thích với thời điểm dump (thường là `previous_sha`), đối chiếu digest và khởi động đủ ba image trong bảo trì. Kiểm tra health, sau đó đồng bộ `active.json` bằng bản override đã xác minh, lưu bản cũ riêng, cập nhật `previous.json` chỉ khi tương thích và ghi sự kiện restore vào lịch sử. Không dán SHA đích của backup vào active một cách máy móc. Kiểm tra lại object trong bucket ảnh R2, vì restore DB không khôi phục ảnh đã hết hạn và có thể để lại object mồ côi. Giữ pause đến khi xác minh xong.
+
+### Cron và xoay log
+
+Chỉ bật sau khi diễn tập thành công. Tạo trước `$state` quyền 700, file log quyền 600. Kiểm tra `command -v docker docker-credential-gcloud gcloud rclone age git python3` dưới cùng user và thêm thư mục thực tế vào PATH nếu cần.
+
+```cron
+*/5 * * * * umask 077 && PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes" /usr/bin/python3 "$HOME/scripts/staging.py" update >> "$HOME/.local/state/tomari-staging/update.log" 2>&1
+```
+
+Khi `FETCH_HEAD` trùng release đang chạy, `update` thoát mà không ghi log. Đối chiếu thời điểm cron gọi lệnh với nhật ký hệ thống. Một lượt không đổi SHA chưa chứng minh VM đã triển khai được bản mới.
+
+Mẫu `/etc/logrotate.d/tomari-staging` do root quản lý. Thay USER và GROUP bằng kết quả `id -un`, `id -gn` và dùng đường dẫn home tuyệt đối thực tế. Kiểm tra trước bằng `sudo logrotate -d /etc/logrotate.d/tomari-staging`. Mỗi lượt cron mở lại file, dùng delaycompress để lượt trước ghi xong.
+
+```text
+/home/USER/.local/state/tomari-staging/update.log {
+    su USER GROUP
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0600 USER GROUP
+}
+```
+
+Theo dõi dung lượng, lưu trữ riêng `history.jsonl` cùng biên nhận và cảnh báo khi có `paused` hoặc log lỗi kéo dài. Không đưa file trạng thái vào Git.
+
+---
+
+<details>
+<summary>Hồ sơ CI tháng 9–10/2026 và đánh giá CD của AGRI-140</summary>
+
+Các bảng, lệnh và kết quả bên dưới mô tả từng mốc lịch sử. Dùng [quy trình staging hiện tại](#cd-staging) cho AGRI-213.
 
 ## Hiện trạng đối chiếu ngày 2026-10-18 — AGRI-140
 
@@ -126,3 +361,5 @@ demo một VPS và deploy manual theo đánh giá AGRI-140 ở đầu tài liệ
 không còn là điều kiện mặc định. Rollback image vẫn không tự rollback schema DB.
 
 CI đạt mục tiêu khi ba coverage gate đều đạt 80%, mọi job pass trên GitHub Actions và required check được áp dụng. CD cần bằng chứng staging với AI thật và quy trình phát hành/rollback đã kiểm chứng.
+
+</details>

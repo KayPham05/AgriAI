@@ -6,7 +6,7 @@ The home page banner automatically cycles through all 13 plants in the project. 
 
 ## Run locally
 
-Frontend runtime: Node.js 24.15.0 and pnpm 10.34.5. `packageManager` pins pnpm; `pnpm-workspace.yaml` tells pnpm to download and use the project Node runtime without replacing the machine-wide Node installation. `.node-version` declares the same version for other version managers. A working Node/Corepack installation is needed to bootstrap pnpm, and the first run needs network access. The integrated backend additionally needs the .NET 9 SDK.
+Frontend runtime: Node.js 24.15.0 and pnpm 10.34.5. `packageManager` pins pnpm; `pnpm-workspace.yaml` tells pnpm to download and use the project Node runtime without replacing the machine-wide Node installation. `.node-version` declares the same version for other version managers. A working Node/Corepack installation is needed to bootstrap pnpm, and the first run needs network access. The integrated backend additionally needs the .NET 10 SDK.
 
 Docker uses `node:24.15.0-bookworm-slim` for both build and standalone runtime. Keep both stages on glibc: pnpm's managed Node download (`useNodeVersion`) is incompatible with Alpine/musl. The workspace configuration is copied before the frozen dependency install so install and build use the same settings. Rebuild from the repository root with `docker compose build frontend`; do not delete database or upload volumes to resolve a frontend image error.
 

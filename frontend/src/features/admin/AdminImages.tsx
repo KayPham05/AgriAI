@@ -122,7 +122,7 @@ export function AdminImages({ token }: { token: string }) {
         <AdminActionDialog
           key={`${action.image.id}-${action.kind}`}
           title={action.kind === 'delete' ? 'Xóa ảnh' : 'Cảnh báo ảnh vi phạm'}
-          description={`${action.image.userEmail}. ${action.kind === 'delete' ? 'Xóa tệp ảnh khỏi lưu trữ. Kết quả chẩn đoán vẫn được giữ lại.' : 'Gửi cảnh báo vào mục Thông báo của chủ ảnh.'}`}
+          description={`${action.image.userEmail}. ${action.kind === 'delete' ? 'Ẩn ảnh ngay và yêu cầu xóa tệp. Kết quả chẩn đoán vẫn được giữ lại.' : 'Gửi cảnh báo vào mục Thông báo của chủ ảnh.'}`}
           confirmText={action.kind === 'delete' ? 'Xác nhận xóa ảnh' : 'Gửi cảnh báo'}
           messageLabel={action.kind === 'warnings' ? 'Nội dung cảnh báo' : undefined}
           onClose={() => setAction(null)}
@@ -131,7 +131,7 @@ export function AdminImages({ token }: { token: string }) {
             setRevision((value) => value + 1);
             setNotice(
               action.kind === 'delete'
-                ? 'Đã xóa ảnh khỏi lưu trữ.'
+                ? 'Đã ẩn ảnh. Tệp sẽ được xóa sau.'
                 : 'Đã gửi cảnh báo cho chủ ảnh.',
             );
           }}

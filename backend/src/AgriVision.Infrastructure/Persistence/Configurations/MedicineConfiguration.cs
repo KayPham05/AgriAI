@@ -16,6 +16,9 @@ public class MedicineConfiguration : IEntityTypeConfiguration<Medicine>
         builder.HasKey(medicine => medicine.Id);
         builder.Property(medicine => medicine.Id).HasColumnName("id");
         builder.Property(medicine => medicine.ProductName).HasColumnName("product_name").HasMaxLength(200).IsRequired();
+        builder.Property(medicine => medicine.ImageKey).HasColumnName("image_key").HasMaxLength(200);
+        builder.Property(medicine => medicine.ReferenceImageUrl).HasColumnName("reference_image_url");
+        builder.Property(medicine => medicine.ReferenceImageSourceUrl).HasColumnName("reference_image_source_url");
         builder.Property(medicine => medicine.ActiveIngredient).HasColumnName("active_ingredient").IsRequired();
         builder.Property(medicine => medicine.TargetUse).HasColumnName("target_use").IsRequired();
         builder.Property(medicine => medicine.SourceUrl).HasColumnName("source_url").IsRequired();

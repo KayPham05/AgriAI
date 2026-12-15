@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -6,6 +7,7 @@ using AgriVision.API.Middleware;
 using AgriVision.API.Hubs;
 using AgriVision.Application.Services.Interfaces;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.HttpOverrides;
 using AgriVision.Application;
 using AgriVision.Infrastructure;
 using AgriVision.Infrastructure.Persistence;
@@ -15,6 +17,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var migrateOnly = args.SequenceEqual(new[] { "--migrate" });
+var processDeletionsOnly = args.SequenceEqual(new[] { "--process-image-deletions" });
 var expireImagesOnly = args.SequenceEqual(new[] { "--expire-images" });
 var migrateCatalogImagesOnly = args.SequenceEqual(new[] { "--migrate-catalog-images" });
 var importCatalogContent = args.Length > 0 && args[0] == CatalogContentImport.Command;
@@ -25,13 +28,34 @@ if (importCatalogContent && !CatalogContentImport.TryParseArguments(args, out im
     Environment.ExitCode = 2;
     return;
 }
-var builder = WebApplication.CreateBuilder(migrateOnly || expireImagesOnly || migrateCatalogImagesOnly || importCatalogContent ? Array.Empty<string>() : args);
+var builder = WebApplication.CreateBuilder(migrateOnly || processDeletionsOnly || expireImagesOnly || migrateCatalogImagesOnly || importCatalogContent ? Array.Empty<string>() : args);
 
 // The Windows Event Log provider can require elevated permissions and must not
 // turn ordinary application warnings into request failures during local runs.
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
+// Hosting request diagnostics can include SignalR access tokens from the query string.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting", LogLevel.Warning);
+
+// A blank entry drops that proxy (e.g. ForwardLimit 1 on staging) instead of failing startup.
+var trustedForwarders = (builder.Configuration.GetSection("TrustedForwarders:KnownProxies").Get<string[]>() ?? [])
+    .Where(proxy => !string.IsNullOrWhiteSpace(proxy))
+    .ToArray();
+if (trustedForwarders.Length > 0)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        options.ForwardLimit = trustedForwarders.Length;
+        foreach (var proxy in trustedForwarders)
+        {
+            options.KnownProxies.Add(IPAddress.Parse(proxy));
+        }
+    });
+}
 
 // 1. Add Application & Infrastructure Services
 builder.Services.AddApplicationServices();
@@ -102,6 +126,16 @@ builder.Services.AddAuthentication(options =>
     };
     options.Events = new JwtBearerEvents
     {
+        OnMessageReceived = context =>
+        {
+            if (context.HttpContext.WebSockets.IsWebSocketRequest &&
+                context.Request.Path == "/api/session-events")
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token)) context.Token = token;
+            }
+            return Task.CompletedTask;
+        },
         OnTokenValidated = async context =>
         {
             var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
@@ -229,11 +263,18 @@ if (importCatalogContent)
     return;
 }
 
-if (expireImagesOnly)
+if (expireImagesOnly || processDeletionsOnly)
 {
-    Environment.ExitCode = await ImageExpiryCleanup.RunAsync(app.Services);
+    Environment.ExitCode = processDeletionsOnly
+        ? await ImageDeletionWorker.RunAsync(app.Services)
+        : await ImageExpiryCleanup.RunAsync(app.Services);
     await app.DisposeAsync();
     return;
+}
+
+if (trustedForwarders.Length > 0)
+{
+    app.UseForwardedHeaders();
 }
 
 // 5. Global Exception Middleware
@@ -250,6 +291,8 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 app.UseCors("Frontend");
+// Kestrel exposes the WebSocket feature only after this middleware; JWT OnMessageReceived reads IsWebSocketRequest.
+app.UseWebSockets();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -258,11 +301,10 @@ app.UseRequestTimeouts();
 app.MapGet("/", () => Results.Redirect("/swagger"));
 
 app.MapControllers();
-// Held HTTP requests deliver notices immediately through the existing Next.js /api proxy.
-// Bearer tokens remain in headers; no query-string token handling is required.
+// Keep long polling for proxies that cannot upgrade to WebSockets.
 app.MapHub<SessionEventsHub>("/api/session-events", options =>
 {
-    options.Transports = HttpTransportType.LongPolling;
+    options.Transports = HttpTransportType.WebSockets | HttpTransportType.LongPolling;
     options.LongPolling.PollTimeout = TimeSpan.FromSeconds(20);
     options.CloseOnAuthenticationExpiration = true;
 });

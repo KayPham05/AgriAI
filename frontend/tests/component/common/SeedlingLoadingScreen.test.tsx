@@ -22,12 +22,12 @@ describe('reference seedling loading', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('greets the supplied verified user and preserves the existing brand', () => {
+  it('greets the supplied verified user and shows the Tomari brand', () => {
     render(<SeedlingLoadingScreen userName="  Nguyễn Văn An  " />);
     expect(screen.getByRole('heading', { name: 'Xin chào, Nguyễn Văn An.' })).toBeVisible();
-    expect(screen.getByRole('img', { name: 'AgriAI' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: 'Tomari' })).toHaveAttribute(
       'src',
-      expect.stringContaining('agriai-leaf-mark.png'),
+      expect.stringContaining('tomari-mark.png'),
     );
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('progressbar', { name: 'Đang tải' })).not.toHaveAttribute(
