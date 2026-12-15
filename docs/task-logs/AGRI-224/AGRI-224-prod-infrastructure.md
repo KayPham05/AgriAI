@@ -1,8 +1,8 @@
 # AGRI-224 - Hoàn thiện hạ tầng Production (tomari-prod)
 
-- **Owner:** `@kats205` | **Branch:** `AGRI-224-prod-infrastructure` | **Pull request:** pending
+- **Owner:** `@kats205` | **Branch:** `AGRI-224-prod-infrastructure` | **Pull request:** [#138](https://github.com/KayPham05/AgriAI/pull/138)
 - **Report:** [README.md](../../reports/AGRI-224/README.md) | **Status:** Ready for PR
-- **Next / Blocker:** Chờ commit/PR khi người dùng yêu cầu; đợt go-live công khai thực hiện ở ticket release riêng.
+- **Next / Blocker:** Chờ domain reviewer duyệt PR #138; go-live công khai ở ticket release riêng.
 
 ---
 
@@ -32,3 +32,13 @@
 - **Changed:** `docs/reports/AGRI-224/README.md` - cập nhật số test cục bộ theo lượt chạy mới và ghi rõ channel email chưa gửi test email. Image dùng thực tế là `71979aa514f7eea8faeede9012411440dad51a23` (mục 17:05), thay cho `fff4fdd1` dự kiến ở mục 16:30.
 - **Verified:** PowerShell `python -m unittest discover -s .github/scripts -p "test_*.py"`: `107` test OK, `3` skipped (Linux-only); `git diff --check` sạch; `backup-postgres.sh` `eol=lf`; link tương đối trong plan, report, task log, `vps_deployment.md`, `tomari_deployment_guide.md` đều tồn tại; quét token/khóa/mật khẩu/email: 0 kết quả. Unrun: 3 test Linux-only (chạy trên CI).
 - **Remaining:** Commit/PR khi được yêu cầu (loại `HANDOFF.md`); test email channel prod nếu cần.
+
+### [2026-12-15 17:18 +07:00] Review PR #138 và đính chính mốc giờ
+- **Changed:** `docs/reports/AGRI-224/README.md`, `docs/notes/tomari_deployment_guide.md` - thêm cron cleanup `--expire-images` vào việc còn lại cho ticket release (khớp plan), thay số project trong email SA bằng `<project-number>`. Đính chính: Giai đoạn 2–5 chạy song song với các mục 16:30 và 17:00 (receipt backup lúc `10:00:27Z` = 17:00:27 +07:00); mốc 17:00 và 17:05 là giờ ghi log, không phải giờ thực hiện, và dòng "Remaining: Giai đoạn 2–5" ở mục 17:00 không còn đúng.
+- **Verified:** Review tĩnh PR #138 (head `00def200`): 0 lỗi chặn; `backup-postgres.sh` giữ nguyên hành vi staging, host lạ thoát `2` trước mọi tác động; 2 commit đạt commitlint; không có secret; `HANDOFF.md` không nằm trong PR. `gh pr checks 138`: tất cả pass, `sheets-sync` skip theo thiết kế. Unrun: kiểm lại trạng thái live Giai đoạn 2–5 trên GCP/VM.
+- **Remaining:** Commit/push các sửa tài liệu này; domain reviewer duyệt PR #138.
+
+### [2026-12-15 17:29 +07:00] Kiểm lại trạng thái live Giai đoạn 2–5
+- **Changed:** Không đổi cấu hình. Người vận hành bật `tomari-prod-vm` tạm để kiểm tra chỉ đọc rồi dừng lại.
+- **Verified:** Cloud Shell: VM `TERMINATED` trước và sau lượt kiểm; 7 policy `[Prod]`, chỉ Policy #4 `enabled=False`; channel `Tomari Prod Ops Email`, metric `tomari_prod_app_errors`, dashboard `Tomari Prod Overview` tồn tại. Trên VM sau khi khởi động: 4 container tự lên `healthy`, không publish cổng host, không có `cloudflared`/`agri224-probe`; SHA-256 `backup-postgres.sh` và `check-container-restarts.sh` khớp bản trong PR #138; `.env`, `pgpass`, `public-key.txt`, `rclone.conf` `600`, thư mục `700`; crontab có backup `0 20 * * *` `daily` và restart check mỗi phút với state `tomari-prod`; Ops Agent `active`, `exclude_sensitive` có, `exclude_cloudflared` không; 3 role `tomari_*` không super/createdb/createrole/TEMP, backend kết nối bằng `tomari_runtime`.
+- **Remaining:** Commit/push các sửa tài liệu; domain reviewer duyệt PR #138.

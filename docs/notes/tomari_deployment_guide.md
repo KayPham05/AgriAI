@@ -743,7 +743,7 @@ Các con số trên là ước lượng. Cần kiểm tra lại bằng Google Cl
 
 - [x] Đã hoàn thiện hạ tầng nội bộ trên `tomari-prod-vm` (SHA `71979aa5`, `dino_base_kd` SHA-256, 25/25 migration, 79 mục catalog, SEC-09A 3 role, 4 container healthy nội bộ, 0 host port, Swagger tắt, dự đoán cà chua `200` / lá lúa `422`), backup mã hóa `age` X25519 lên `agrivision-backups-prod` + restore cô lập đạt + cron `daily` 20:00 UTC, Ops Agent (0 dòng lộ 4 mẫu token) + `check-container-restarts.sh` + 7 Alert Policies `[Prod]` + Dashboard `Tomari Prod Overview`. Xem [báo cáo AGRI-224](../reports/AGRI-224/README.md).
 - [x] Đã tắt tạm `tomari-prod-vm` và tắt Policy #4 `[Prod] VM ngung gui metric (>5m)` chờ đợt release công khai.
-- [ ] **Việc còn lại cho ticket release công khai:** điền `CLOUDFLARE_TUNNEL_TOKEN` thật vào `~/agrivision/.env`, bật `tomari-prod-vm` + bật lại Policy #4 + chạy `cloudflared`, cập nhật route tunnel `tomari-prod` → `http://frontend:3000` + bật bypass cache `/api/*` cho `tomari.id.vn`, thêm origin `https://tomari.id.vn` vào Google OAuth, tạo 2 Uptime Checks (`/api/health`, `/api/health/deps`) và nghiệm thu qua `https://tomari.id.vn`.
+- [ ] **Việc còn lại cho ticket release công khai:** điền `CLOUDFLARE_TUNNEL_TOKEN` thật vào `~/agrivision/.env`, bật `tomari-prod-vm` + bật lại Policy #4 + chạy `cloudflared`, cập nhật route tunnel `tomari-prod` → `http://frontend:3000` + bật bypass cache `/api/*` cho `tomari.id.vn`, thêm origin `https://tomari.id.vn` vào Google OAuth, tạo 2 Uptime Checks (`/api/health`, `/api/health/deps`), lên lịch cron cleanup `--expire-images` (cần controller deploy tạo `active.json`) và nghiệm thu qua `https://tomari.id.vn`.
 
 ### Cần xác nhận lại
 
