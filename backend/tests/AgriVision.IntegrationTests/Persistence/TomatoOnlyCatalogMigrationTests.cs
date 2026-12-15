@@ -142,6 +142,60 @@ public class TomatoOnlyCatalogMigrationTests
     }
 
     [Fact]
+    public async Task VietnameseDiseaseNamesMigration_NormalizesLegacyNames_PreservesCustomNames_AndRevertsCleanly()
+    {
+        const string beforeNames = "20261213152000_MedicineCatalogImages";
+        const string namesMigration = "20261215091500_TomatoVietnameseDiseaseNames";
+        const string customAdminName = "Bệnh cháy lá sớm (tùy chỉnh)";
+
+        await using var postgres = NewPostgres();
+        await postgres.StartAsync();
+        await using var db = NewContext(postgres);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(beforeNames);
+
+        // Simulate legacy unaccented / blank / raw-key names and one admin-customized disease name.
+        await db.Diseases.Where(d => d.Name == "Chay_la_som")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, customAdminName));
+        await db.Diseases.Where(d => d.Name == "Dom_la_Septoria")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, (string?)null));
+        await db.Diseases.Where(d => d.Name == "Dom_muc_tieu")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, "   "));
+        await db.Diseases.Where(d => d.Name == "Dom_vi_khuan")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, "Dom_vi_khuan"));
+        await db.Diseases.Where(d => d.Name == "Moc_la")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, "Moc la"));
+        db.ChangeTracker.Clear();
+
+        await migrator.MigrateAsync(namesMigration);
+
+        var afterUp = await db.Diseases.AsNoTracking().ToDictionaryAsync(d => d.Name, d => d.VietnameseName);
+        afterUp["Chay_la_som"].Should().Be(customAdminName);
+        afterUp["Dom_la_Septoria"].Should().Be("Đốm lá Septoria");
+        afterUp["Dom_muc_tieu"].Should().Be("Đốm mục tiêu");
+        afterUp["Dom_vi_khuan"].Should().Be("Đốm vi khuẩn");
+        afterUp["Moc_la"].Should().Be("Mốc lá");
+        afterUp["Moc_suong"].Should().Be("Mốc sương (Sương mai)");
+        afterUp["Nhen_do"].Should().Be("Nhện đỏ");
+        afterUp["Virus_kham_la"].Should().Be("Virus khảm lá (ToMV)");
+        afterUp["Virus_xoan_vang_la"].Should().Be("Virus xoăn vàng lá (TYLCV)");
+
+        // Down() reverts only normalized names back to replace(name, '_', ' ') and keeps admin-customized names.
+        await migrator.MigrateAsync(beforeNames);
+
+        var afterDown = await db.Diseases.AsNoTracking().ToDictionaryAsync(d => d.Name, d => d.VietnameseName);
+        afterDown["Chay_la_som"].Should().Be(customAdminName);
+        afterDown["Dom_la_Septoria"].Should().Be("Dom la Septoria");
+        afterDown["Dom_muc_tieu"].Should().Be("Dom muc tieu");
+        afterDown["Dom_vi_khuan"].Should().Be("Dom vi khuan");
+        afterDown["Moc_la"].Should().Be("Moc la");
+        afterDown["Moc_suong"].Should().Be("Moc suong");
+        afterDown["Nhen_do"].Should().Be("Nhen do");
+        afterDown["Virus_kham_la"].Should().Be("Virus kham la");
+        afterDown["Virus_xoan_vang_la"].Should().Be("Virus xoan vang la");
+    }
+
+    [Fact]
     public async Task Up_RemovesOtherPlantsAndTheirLinks_ButKeepsTomatoHistoryAndCustomRows()
     {
         await using var postgres = NewPostgres();
