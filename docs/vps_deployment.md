@@ -64,7 +64,7 @@ flowchart TB
 | Cập nhật staging | [Phát hành image và rollback](plans/ci_cd_plan.md#cd-staging). Giữ checkout làm mốc so sánh. Với migration một chiều, dùng `update --no-rollback` sau khi xử lý schema trong cửa sổ bảo trì. |
 | Khởi tạo môi trường mới | [Cấu hình Compose, checkpoint và catalog](notes/tomari_deployment_guide.md#khởi-tạo-môi-trường-mới) |
 | Sao lưu và phục hồi | [Kiểm tra bản mã R2 trên DB cô lập](plans/ci_cd_plan.md#diễn-tập-khôi-phục-từ-r2-qua-iap). Snapshot VM và dump DB không khôi phục được ảnh đã xóa khỏi R2. |
-| Dọn ảnh hết hạn | Lệnh `--expire-images` chạy riêng. Chưa xác nhận lịch tự động. Xem [quy trình R2](reports/AGRI-129/r2_storage.md). |
+| Dọn ảnh hết hạn | Production dùng `~/scripts/expire-images-staging.sh` với lock và `active.json` trong `~/.local/state/tomari-prod/`. [Bước 1.7](plans/AGRI-225-prod-release-plan.md) dự kiến 20:30 UTC, chưa cài cron. Xem [quy trình R2](reports/AGRI-129/r2_storage.md). |
 
 ### Trước khi mở lưu lượng
 

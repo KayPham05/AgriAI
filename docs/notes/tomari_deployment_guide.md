@@ -62,7 +62,7 @@
 | **Google Cloud Shell** | Terminal trên trình duyệt để chạy `gcloud` | Không cần cài gcloud trên máy cá nhân. |
 | **Ubuntu 24.04 LTS** | Hệ điều hành VM | Không nâng lên 26.04 khi chưa cần. |
 | **Docker Engine + Docker Compose** | Chạy các service dạng container | Docker 29.x, Compose v5.x (cần ≥ v2.24 để dùng `!reset`). |
-| **`traefik/whoami`** | Container test tạm thời | Dùng để kiểm tra tunnel. Đã gỡ khỏi staging. Production chưa chạy ứng dụng. |
+| **`traefik/whoami`** | Container test tạm thời | Dùng để kiểm tra tunnel. Đã gỡ khỏi staging. Production đã gỡ stack test và chạy thử ứng dụng nội bộ. |
 
 ---
 
@@ -208,7 +208,7 @@ sequenceDiagram
 2. Trình duyệt kết nối HTTPS tới Cloudflare (máy chủ gần nhất, thường là Singapore `SIN`).
 3. Cloudflare áp dụng SSL, WAF, chống bot và DDoS.
 4. Nếu người dùng vào `www.tomari.id.vn`, Redirect Rule trả về `301` chuyển sang `https://tomari.id.vn`.
-5. Cloudflare tìm route của tunnel `tomari-prod`: `tomari.id.vn` → `http://frontend:3000` (hiện tạm là `http://whoami:80`).
+5. Cloudflare tìm route của tunnel `tomari-prod`: `tomari.id.vn` → `http://frontend:3000`.
 6. Request đi qua tunnel vào container `cloudflared` trên VM, rồi tới container `frontend`.
 7. Next.js render trang. Các lời gọi `/api/*` được Next.js proxy sang `backend:8080`.
 8. Backend xử lý:
@@ -411,7 +411,7 @@ Tách project riêng cho mỗi môi trường để quyền, chi phí và dữ l
 | Tunnel | Chạy trên | Route (Published application) | Service hiện tại |
 |---|---|---|---|
 | `tomari-staging` | `tomari-staging-vm` | `staging.tomari.id.vn` | `http://frontend:3000` |
-| `tomari-prod` | `tomari-prod-vm` | `tomari.id.vn`, `www.tomari.id.vn` | `http://whoami:80` |
+| `tomari-prod` | `tomari-prod-vm` | `tomari.id.vn` | `http://frontend:3000` (AGRI-225). `www` dùng redirect 301 tại edge, ingress dự phòng vẫn là `http://whoami:80`. |
 
 - Khi thêm route, Cloudflare tự tạo bản ghi DNS CNAME trỏ tới `<tunnel-id>.cfargotunnel.com` (có bật proxy).
 - Staging dùng `~/agrivision/.env` (quyền `600`) cho connector ứng dụng. Stack thử nghiệm dùng `~/tunnel-test/.env`. **Không commit và không chia sẻ token.** Nếu token bị lộ, bấm *Rotate token* trên Cloudflare rồi cập nhật `.env`.
@@ -743,12 +743,13 @@ Các con số trên là ước lượng. Cần kiểm tra lại bằng Google Cl
 
 - [x] Đã hoàn thiện hạ tầng nội bộ trên `tomari-prod-vm` (SHA `71979aa5`, `dino_base_kd` SHA-256, 25/25 migration, 79 mục catalog, SEC-09A 3 role, 4 container healthy nội bộ, 0 host port, Swagger tắt, dự đoán cà chua `200` / lá lúa `422`), backup mã hóa `age` X25519 lên `agrivision-backups-prod` + restore cô lập đạt + cron `daily` 20:00 UTC, Ops Agent (0 dòng lộ 4 mẫu token) + `check-container-restarts.sh` + 7 Alert Policies `[Prod]` + Dashboard `Tomari Prod Overview`. Xem [báo cáo AGRI-224](../reports/AGRI-224/README.md).
 - [x] Đã tắt tạm `tomari-prod-vm` và tắt Policy #4 `[Prod] VM ngung gui metric (>5m)` chờ đợt release công khai.
-- [ ] **Việc còn lại cho ticket release công khai:** điền `CLOUDFLARE_TUNNEL_TOKEN` thật vào `~/agrivision/.env`, bật `tomari-prod-vm` + bật lại Policy #4 + chạy `cloudflared`, cập nhật route tunnel `tomari-prod` → `http://frontend:3000` + bật bypass cache `/api/*` cho `tomari.id.vn`, thêm origin `https://tomari.id.vn` vào Google OAuth, tạo 2 Uptime Checks (`/api/health`, `/api/health/deps`), lên lịch cron cleanup `--expire-images` (cần controller deploy tạo `active.json`) và nghiệm thu qua `https://tomari.id.vn`.
+- [x] [AGRI-225](../reports/AGRI-225/README.md) đã cấu hình route tunnel cho domain gốc và bypass cache `/api/*` trên Cloudflare. Chờ kiểm tra HTTP.
+- [ ] **Việc còn lại cho ticket release công khai:** điền `CLOUDFLARE_TUNNEL_TOKEN` thật vào `~/agrivision/.env`, bật `tomari-prod-vm` + bật lại Policy #4 + chạy `cloudflared`, tạo 2 Uptime Checks (`/api/health`, `/api/health/deps`), lên lịch cron cleanup `--expire-images` (cần controller deploy tạo `active.json`) và nghiệm thu qua `https://tomari.id.vn`.
 
 ### Cần xác nhận lại
 
 - [ ] Access: thử một email **ngoài** danh sách để chắc chắn không nhận được mã OTP
-- [ ] Xác nhận swap trên production. Staging đã có 4 GiB theo `free -h`.
+- [x] Production có 4 GiB swap theo [AGRI-224](../reports/AGRI-224/README.md).
 - [ ] Redirect Rule `www` → root đã deploy
 - [x] API Cloudflare ngày 13/12 xác nhận Always Use HTTPS, Min TLS 1.2, TLS 1.3 và Bot Fight Mode đã bật. HSTS đang tắt.
 - [x] API Cloudflare ngày 13/12 xác nhận cảnh báo Down cho `tomari-prod`, có 3 địa chỉ email nhận thông báo.
@@ -766,10 +767,10 @@ Các con số trên là ước lượng. Cần kiểm tra lại bằng Google Cl
 - [ ] Deploy key GitHub chỉ đọc cho mỗi VM
 - [ ] Đưa checkpoint `dino_base_kd` lên VM
 - [ ] Tạo `.env` thật, chạy migration, deploy
-- [ ] Cập nhật Google OAuth (Authorized JavaScript origins): `https://tomari.id.vn`, `https://staging.tomari.id.vn`
+- [x] Đã lưu cả hai origin trên OAuth client `Tomari Staging` (Authorized JavaScript origins): `https://tomari.id.vn`, `https://staging.tomari.id.vn`
 - [ ] Đánh giá giới hạn đăng nhập trước production. Rule Cloudflare hiện có áp dụng cho `/api/predictions` trên cả zone, tính chung GET và POST.
 - [ ] Cấu hình bỏ qua cache cho `/api/*` trên production. Quy tắc đã bật ngày 13/12 chỉ áp dụng cho `staging.tomari.id.vn`.
-- [ ] Production đã có bucket `agrivision-backups-prod`. Chưa triển khai lịch sao lưu PostgreSQL cho production.
+- [x] [AGRI-224](../reports/AGRI-224/README.md) đã cài cron PostgreSQL `daily` lúc 20:00 UTC cho `agrivision-backups-prod`. Cron chỉ chạy khi VM bật.
 - [x] Đã xác minh [publish và pull trên staging](../plans/ci_cd_plan.md#cd-staging) với ba image của `cde40a2b`.
 - [ ] (Tùy chọn) DNSSEC, HSTS
 - [ ] Nhắc gia hạn domain trước 11/12/2028

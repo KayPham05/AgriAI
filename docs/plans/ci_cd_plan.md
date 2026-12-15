@@ -10,7 +10,7 @@
 | Môi trường | Project và VM | Đường truy cập |
 |---|---|---|
 | Staging | `tomari-staging` · `tomari-staging-vm` · e2-medium 4 GB | `staging.tomari.id.vn` → Access OTP → tunnel `tomari-staging` |
-| Production | `tomari-prod` · `tomari-prod-vm` · e2-standard-2 8 GB | `tomari.id.vn` → tunnel `tomari-prod`. Chưa triển khai ứng dụng, cần xác minh redirect `www`. |
+| Production | `tomari-prod` · `tomari-prod-vm` · e2-standard-2 8 GB | [Hạ tầng nội bộ](../reports/AGRI-224/README.md) đã có. [AGRI-225](../reports/AGRI-225/README.md) đang chuẩn bị go-live. |
 
 Hai VM chạy Ubuntu 24.04 ở `asia-southeast1-a` với đĩa `pd-balanced` 40 GB. Lịch snapshot chạy lúc 02:00 giờ Việt Nam. Staging có 4 GiB swap, production cần xác minh. Quản trị qua IAP và OS Login. Runner chỉ ghi image lên Artifact Registry.
 
@@ -137,6 +137,13 @@ flowchart TD
 - **Migration một chiều.** Khi thấy EF Migrations thay đổi, script không tự suy ra tính đảo ngược của schema. Dừng lịch, sao lưu `pre-migration`, [migrate thủ công](../docker_database_guide.md), lưu SHA cũ và biên nhận riêng. Khi checkout đã khớp SHA được duyệt và main vẫn đúng bản vừa migrate, chạy `python3 ~/scripts/staging.py update --no-rollback` trong cửa sổ bảo trì. Backend cũ có thể đã dừng. Lệnh bỏ kiểm tra bản dự phòng, vẫn kiểm tra bản đích, PostgreSQL, tunnel và backup. Lệnh không tự migrate hoặc chạy lại backend cũ khi lỗi. Giữ bảo trì và ưu tiên sửa tiến lên nếu chưa hoàn tất.
 - **Chặn local.** Khi dùng `--no-rollback`, script chỉ tạo `local-incompatible` nếu EF Migrations khác `LOCAL_BASE`. Cờ đã tồn tại tiếp tục chặn image local. Đừng xóa volume hoặc bỏ cờ để ép chạy bản không tương thích.
 - Trước khi tiếp tục, đối chiếu ba container, schema, proxy, Access và SHA mong muốn trên main. Lưu bằng chứng rồi đổi tên `paused` sang tệp có thời gian riêng. Nếu main vẫn là bản lỗi, giữ pause để tránh deploy lại. Tắt biến GitHub chỉ dừng publish mới, không dừng VM pull tag đã có.
+
+#### Production
+
+- Không chạy cron `update`. Kiểm tra cả SHA đang chạy và SHA đích trong Git trên VM. Chỉ khởi tạo `~/.local/state/tomari-prod/active.json` lần đầu bằng `staging.release()` theo [bước 1.4](AGRI-225-prod-release-plan.md).
+- Chạy `python3 ~/scripts/staging.py promote <SHA>` với SHA đầy đủ đã nghiệm thu trên Staging. Lệnh có thể vượt qua `paused`. Kiểm tra receipt backup, image thực tế, health, `active.json` và `previous.json` vì lock bận vẫn trả mã 0.
+- `python3 ~/scripts/staging.py rollback` trở về bản trước và giữ `paused`. Dùng `rollback --repair` để dựng lại bản active mà không xoay previous. Sau khi kiểm tra, promote lại SHA đích theo [bước 1.6](AGRI-225-prod-release-plan.md).
+- Sau khi chạy tay đạt, đặt cron cleanup `30 20 * * *` UTC với `"$HOME/scripts/expire-images-staging.sh"` và log `$HOME/.local/state/tomari-prod/cleanup.log` theo [bước 1.7](AGRI-225-prod-release-plan.md).
 
 #### Diễn tập rollback lần đầu trên staging
 
