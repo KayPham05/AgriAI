@@ -1,8 +1,8 @@
 # AGRI-223 — Danh mục thuốc, tên bệnh và ảnh bao bì
 
-- **Owner:** phamtan606 | **Branch:** `AGRI-223-triforce-medicine-image` | **Pull request:** [#135](https://github.com/KayPham05/AgriAI/pull/135) đã merge; follow-up pending
-- **Report:** [README.md](../../reports/AGRI-223/README.md) | **Status:** In Progress
-- **Next / Blocker:** Xác nhận ảnh Triforce trên R2 staging rồi mở PR. Perolis 170SC và Regalia 12SL chưa có ảnh bao bì.
+- **Owner:** phamtan606 | **Branch:** `AGRI-223-triforce-medicine-image` | **Pull request:** [#135](https://github.com/KayPham05/AgriAI/pull/135) đã merge; follow-up [#136](https://github.com/KayPham05/AgriAI/pull/136)
+- **Report:** [README.md](../../reports/AGRI-223/README.md) | **Status:** Ready for PR
+- **Next / Blocker:** Review và merge PR #136, rồi chạy `--migrate` trên staging. Perolis 170SC và Regalia 12SL chưa có ảnh bao bì.
 
 ## Log
 
@@ -53,3 +53,9 @@
 - **Changed:** Không đổi code; cập nhật Next / Blocker ở đầu nhật ký.
 - **Verified:** `TomatoOnlyCatalogMigrationTests` 17/17 và bộ integration thường (`Category!=RealCheckpoint&Category!=RealR2`) 111/111 trên Docker 29.8.2. Unrun/Blocked: RealCheckpoint, RealR2, ApiTests, frontend và Playwright (không có thay đổi frontend); upload Triforce lên R2 staging chưa có xác nhận.
 - **Remaining:** Xác nhận ảnh Triforce trên R2 staging, commit và mở PR.
+
+### [2026-12-15 12:14 +07:00] Xác nhận đủ ảnh tham chiếu trên R2 dev và staging
+
+- **Changed:** Mở PR #136. Upload ảnh Triforce 500WG lên R2 staging bằng script chạy trên VM.
+- **Verified:** R2 dev 36/36 khóa tham chiếu (25 thuốc, 11 cà chua), 25/25 ảnh thuốc khớp SHA-256. R2 staging 35/36 trước khi upload (chỉ thiếu Triforce), sau đó `DA UPLOAD triforce500wg` với HEAD 200. Unrun/Blocked: chưa so SHA-256 từng ảnh trên staging (chỉ kiểm HEAD).
+- **Remaining:** Review và merge PR #136, rồi chạy `--migrate` trên staging.
