@@ -1,8 +1,8 @@
 # AGRI-225 · Phát hành Production
 
 - **Owner:** Chưa xác nhận | **Branch:** `AGRI-225-prod-release` | **Pull request:** pending
-- **Report:** [README.md](../../reports/AGRI-225/README.md) | **Status:** In Progress
-- **Next / Blocker:** Sau khi push, thực hiện 1.2 và dừng trước khi bật tunnel.
+- **Report:** [README.md](../../reports/AGRI-225/README.md) | **Status:** Ready for PR
+- **Next / Blocker:** Chờ review. Theo dõi lần chạy cron tự động đầu tiên.
 
 ## Log
 
@@ -20,3 +20,18 @@
 - **Changed:** Commit `b11bbad568d11542713aae940fc93269781e7d8c` gồm ba file script. Ghi SHA-256 hai Git blob trong [báo cáo](../../reports/AGRI-225/README.md) để đối chiếu ở 1.4.
 - **Verified:** Docker Linux chạy riêng `python -B -m unittest discover -s /repo/.github/scripts -p test_staging.py` đạt 56/56, toàn suite đạt 114/114. py_compile, bash -n, git diff --check và Gitleaks đạt.
 - **Remaining:** Push hai commit, bật VM và Policy #4, xác minh cloudflared chưa chạy. Dừng sau 1.2, chưa mở PR.
+
+### [2026-12-15 21:05 +07:00] Ghi nhận phát hành, rollback và cleanup
+- **Changed:** Bật VM, Policy #4 và tunnel, cài script từ `b11bbad5`, promote, diễn tập rollback, đặt cron dọn ảnh 20:30 UTC.
+- **Verified:** [Bằng chứng](../../reports/AGRI-225/README.md) ghi nhận 3/3 image đúng SHA, rollback và promote lại đạt, 25 migration và số bản ghi catalog không đổi, cleanup exit 0.
+- **Remaining:** Xác minh 1.8. Chưa quan sát lần chạy cron tự động.
+
+### [2026-12-15 21:07 +07:00] Xác minh giám sát Production
+- **Changed:** Tạo hai Uptime Check HTTPS và hai policy gửi Tomari Prod Ops Email. Phát đúng một log thử qua Policy #6.
+- **Verified:** [Báo cáo](../../reports/AGRI-225/README.md) ghi nhận 6/6 điểm đo đạt cho mỗi endpoint, incident thử và 1 email [Prod] trong Gmail.
+- **Remaining:** Đối chiếu tài liệu giai đoạn 2. Chưa quan sát cron tự chạy.
+
+### [2026-12-15 21:13 +07:00] Hoàn tất tài liệu và kiểm tra giai đoạn 2
+- **Changed:** Cập nhật hướng dẫn CI/CD, deployment, VPS và [bằng chứng phát hành](../../reports/AGRI-225/README.md). Đánh dấu các mục đã xác minh.
+- **Verified:** Docker Linux đạt 56/56 test controller và 114/114 toàn suite script. py_compile, bash -n, git diff --check và Gitleaks đạt. Đã kiểm tra lại tunnel, TLS 1.2, health, cache, Swagger và redirect.
+- **Remaining:** Chưa mở PR. Chưa quan sát cron tự chạy hoặc nghiệm thu E2E toàn diện.

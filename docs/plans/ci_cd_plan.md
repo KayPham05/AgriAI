@@ -1,16 +1,16 @@
-# CI/CD staging Tomari
+# CI/CD Tomari
 
-**Ngày 14/12/2026, staging chạy image registry `39236ddd` qua Cloudflare Access.** GitHub đã bật publish. Lượt publish và deploy đầu tiên do người vận hành kích hoạt. Cron trên VM đã bật từ ngày 14/12 (+07). Production nằm ngoài phạm vi quy trình này.
+Staging tự cập nhật qua cron từ ngày 14/12/2026. [Production](#production) chỉ nhận SHA đã nghiệm thu qua lệnh promote thủ công.
 
 - [Các bước kiểm tra CI](../notes/docker_pipeline.md) · [Cấu hình VM](../vps_deployment.md) · [Báo cáo AGRI-213](../reports/AGRI-213/README.md)
 - [Nhật ký staging](../notes/tomari_staging_deployment.md) · [Kiểm tra bảo mật](../notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) — ưu tiên SEC-12 về JWT trong log SignalR.
 
-## Hiện trạng triển khai và CD — 2026-12-14
+## Hiện trạng triển khai và CD — 2026-12-15
 
 | Môi trường | Project và VM | Đường truy cập |
 |---|---|---|
 | Staging | `tomari-staging` · `tomari-staging-vm` · e2-medium 4 GB | `staging.tomari.id.vn` → Access OTP → tunnel `tomari-staging` |
-| Production | `tomari-prod` · `tomari-prod-vm` · e2-standard-2 8 GB | [Hạ tầng nội bộ](../reports/AGRI-224/README.md) đã có. [AGRI-225](../reports/AGRI-225/README.md) đang chuẩn bị go-live. |
+| Production | `tomari-prod` · `tomari-prod-vm` · e2-standard-2 8 GB | `tomari.id.vn` → tunnel `tomari-prod` → `http://frontend:3000`. [AGRI-225](../reports/AGRI-225/README.md) đã phát hành `cd4d5d33` ngày 15/12/2026. |
 
 Hai VM chạy Ubuntu 24.04 ở `asia-southeast1-a` với đĩa `pd-balanced` 40 GB. Lịch snapshot chạy lúc 02:00 giờ Việt Nam. Staging có 4 GiB swap, production cần xác minh. Quản trị qua IAP và OS Login. Runner chỉ ghi image lên Artifact Registry.
 
@@ -143,7 +143,7 @@ flowchart TD
 - Không chạy cron `update`. Kiểm tra cả SHA đang chạy và SHA đích trong Git trên VM. Chỉ khởi tạo `~/.local/state/tomari-prod/active.json` lần đầu bằng `staging.release()` theo [bước 1.4](AGRI-225-prod-release-plan.md).
 - Chạy `python3 ~/scripts/staging.py promote <SHA>` với SHA đầy đủ đã nghiệm thu trên Staging. Lệnh có thể vượt qua `paused`. Kiểm tra receipt backup, image thực tế, health, `active.json` và `previous.json` vì lock bận vẫn trả mã 0.
 - `python3 ~/scripts/staging.py rollback` trở về bản trước và giữ `paused`. Dùng `rollback --repair` để dựng lại bản active mà không xoay previous. Sau khi kiểm tra, promote lại SHA đích theo [bước 1.6](AGRI-225-prod-release-plan.md).
-- Sau khi chạy tay đạt, đặt cron cleanup `30 20 * * *` UTC với `"$HOME/scripts/expire-images-staging.sh"` và log `$HOME/.local/state/tomari-prod/cleanup.log` theo [bước 1.7](AGRI-225-prod-release-plan.md).
+- Cron `30 20 * * *` UTC chạy `"$HOME/scripts/expire-images-staging.sh"` sau lịch backup 30 phút. Script dùng chung lock với deploy và đọc `~/.config/tomari-cleanup/pgpass` (600). Kiểm tra `$HOME/.local/state/tomari-prod/cleanup.log` để phân biệt lần chạy thành công và lần bỏ qua do lock bận.
 
 #### Diễn tập rollback lần đầu trên staging
 
