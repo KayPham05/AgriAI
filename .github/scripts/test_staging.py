@@ -610,7 +610,13 @@ unset POSTGRES_USER POSTGRES_DB
 mkdir -p agrivision .config/tomari-backup
 if [[ "$mode" != missing ]]; then echo fixture > .config/tomari-backup/pgpass; fi
 if [[ "$mode" == custom ]]; then touch agrivision/docker-compose.security.local.yml; fi
-hostname() { echo tomari-staging-vm; }
+hostname() {
+    case "$mode" in
+        prod) echo tomari-prod-vm ;;
+        unknown-host) echo other-vm ;;
+        *) echo tomari-staging-vm ;;
+    esac
+}
 docker() {
     if [[ "$mode" == custom && " $* " != *" -f docker-compose.security.local.yml "* ]]; then return 4; fi
     if [[ " $* " == *" postgres sh -ec "* ]]; then
@@ -641,6 +647,7 @@ age() {
 }
 rclone() {
     if [[ " $* " == *" copyto "* ]]; then
+        printf '%s\n' "${!#}" > "$HOME/remote"
         touch "$HOME/upload"
         [[ "$mode" != upload ]]
     elif [[ "$mode" == corrupt ]]; then
@@ -651,22 +658,30 @@ rclone() {
     fi
 }
 """
-        for mode in ("ok", "custom", "missing", "header", "dump", "list", "age", "upload", "corrupt", "readback", "term"):
+        for mode in ("ok", "custom", "prod", "unknown-host", "missing", "header", "dump", "list", "age", "upload", "corrupt", "readback", "term"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 result = subprocess.run([bash, "--noprofile", "--norc", "-s", "--", "pre-deploy", SHA],
                                         cwd=root, input=f"mode={mode}\n" + harness + script,
                                         capture_output=True, text=True, timeout=20)
-                self.assertEqual(result.returncode == 0, mode in ("ok", "custom"), result.stderr)
+                self.assertEqual(result.returncode == 0, mode in ("ok", "custom", "prod"), result.stderr)
+                if mode == "unknown-host":
+                    self.assertEqual(result.returncode, 2)
                 self.assertFalse(list(root.rglob("dump.*")))
-                self.assertEqual((root / "encrypt").exists(), mode not in ("missing", "header", "dump", "list", "term"))
+                self.assertEqual((root / "encrypt").exists(), mode not in ("unknown-host", "missing", "header", "dump", "list", "term"))
                 if mode == "term":
                     # The passfile path is from the simulated container's /tmp.
                     self.assertFalse(Path((root / "passfile").read_text().strip()).exists())
-                self.assertEqual((root / "upload").exists(), mode in ("ok", "custom", "upload", "corrupt", "readback"))
-                if mode in ("ok", "custom"):
+                self.assertEqual((root / "upload").exists(), mode in ("ok", "custom", "prod", "upload", "corrupt", "readback"))
+                if mode in ("ok", "custom", "prod"):
                     self.assertEqual((root / "args").read_text().splitlines(),
                                      ["-w", "-h", "postgres", "-U", "tomari_backup", "-d", "agrivision_db", "-Fc"])
+                    expected_bucket = (
+                        "r2-prod:agrivision-backups-prod"
+                        if mode == "prod"
+                        else "r2-staging:agrivision-backups-staging"
+                    )
+                    self.assertTrue((root / "remote").read_text().strip().startswith(f"{expected_bucket}/pre-deploy/{SHA}"))
                     with patch.object(cd, "output", return_value=result.stdout):
                         self.assertTrue(cd.backup(SHA)["object"].startswith("pre-deploy/" + SHA))
                 else:
