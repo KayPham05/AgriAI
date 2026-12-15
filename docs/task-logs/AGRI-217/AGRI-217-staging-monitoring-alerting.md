@@ -1,8 +1,8 @@
 # AGRI-217 - Monitoring và cảnh báo (Staging)
 
-- **Owner:** `@kats205` | **Branch:** `AGRI-217-monitoring-alerting` | **Pull request:** Pending
+- **Owner:** `@kats205` | **Branch:** `AGRI-217-monitoring-alerting` | **Pull request:** [#134](https://github.com/KayPham05/AgriAI/pull/134)
 - **Report:** [README.md](../../reports/AGRI-217/README.md) | **Status:** Ready for PR
-- **Next / Blocker:** 7/8 AC đã đạt; còn theo dõi 24h AC #8 (từ `2026-12-15 09:49 +07:00`) sau khi mở PR.
+- **Next / Blocker:** Chờ CI xanh, review/merge PR #134 và theo dõi 24h AC #8 (từ `2026-12-15 09:49 +07:00`).
 
 ---
 
@@ -32,3 +32,13 @@
 - **Changed:** `docs/plans/AGRI-217-staging-monitoring-plan.md`, `docs/vps_deployment.md`, `docs/task-logs/AGRI-217/AGRI-217-staging-monitoring-alerting.md` - đồng bộ số lượng `7` unit test, đường dẫn cron đầy đủ, filter `tomari_staging_app_errors` / `OOM` / `/dev/sda1`, regex không backslash và trạng thái `Ready for PR`.
 - **Verified:** `python -m unittest discover -s .github/scripts -p "test_*.py" -v` đạt `104` passed, `2` skipped trên Windows (`POSIX flock`, `POSIX process groups` ở `test_staging.BackupTests`), gồm `7/7` trong `test_check_container_restarts.py`; `check-container-restarts.sh` có `CR count: 0` (LF), `git diff --check` sạch, `0` email cá nhân trong diff. Unrun/Blocked: theo dõi 24h AC #8.
 - **Remaining:** Commit theo 2 commit tách biệt (code/test và tài liệu), push và mở PR vào `main`.
+
+### [2026-12-15 10:08 +07:00] Xử lý 3 điểm review trên PR #134
+- **Changed:** `.github/scripts/check-container-restarts.sh`, `.github/scripts/test_check_container_restarts.py`, `docs/vps_deployment.md`, `docs/plans/AGRI-217-staging-monitoring-plan.md`, `docs/reports/AGRI-217/README.md`, `docs/task-logs/AGRI-217/AGRI-217-staging-monitoring-alerting.md` - thêm khóa `flock -n` (`.lock`) và `timeout 50` cho `docker ps`/`docker inspect`, thêm test giữ khóa POSIX (tổng `8` test), bỏ khối số đo trùng ở `docs/vps_deployment.md` bằng 1 dòng link sang `reports/AGRI-217/README.md`, ghi rõ 5 dòng thử AC #5 ứng với 4 regex và cập nhật link PR #134 ở khối đầu task log.
+- **Verified:** `python -m unittest discover -s .github/scripts -p "test_*.py" -v` chạy `107` test: `104` passed, `3` skipped trên Windows (`POSIX flock`, `POSIX process groups` ở `test_staging.BackupTests` và `POSIX flock` ở `test_check_container_restarts.py`), gồm `7/7` test chạy (`8` tổng) trong `test_check_container_restarts.py`; `check-container-restarts.sh` có `CR count: 0` (LF), `git ls-files -s` mode `100755`, `git diff --check` sạch. Unrun/Blocked: chưa chạy `test_held_lock_exits_zero_without_calling_docker_or_logger` trên Linux local (sẽ chạy trên CI), chưa deploy script mới lên `tomari-staging-vm`, còn theo dõi 24h AC #8.
+- **Remaining:** Commit/push lên PR #134 khi được yêu cầu; sau khi merge phải copy lại `.github/scripts/check-container-restarts.sh` vào `~/scripts/check-container-restarts.sh` trên VM.
+
+### [2026-12-15 10:11 +07:00] Cập nhật và kiểm chứng script flock + timeout 50 trên tomari-staging-vm
+- **Changed:** Cập nhật `~/scripts/check-container-restarts.sh` (`chmod 700`) trên `tomari-staging-vm` khớp bản đã sửa review trong repo; cập nhật trạng thái trong `docs/plans/AGRI-217-staging-monitoring-plan.md`.
+- **Verified:** Chạy thực tế trên Ubuntu 24.04 (`tomari-staging-vm`): `NORMAL_EXIT=0` (tạo `.lock` `0600` và cập nhật 5/5 file state), kiểm thử giữ khóa `flock -x` trả `LOCK_CONTENTION_EXIT=0` không gọi `docker`; `git diff --check` sạch. Unrun/Blocked: theo dõi 24h AC #8.
+- **Remaining:** Commit và push bản sửa review lên PR #134 khi người dùng yêu cầu.

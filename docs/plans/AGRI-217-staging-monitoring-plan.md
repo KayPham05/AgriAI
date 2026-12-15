@@ -62,7 +62,7 @@ flowchart LR
 | `docker-compose.staging-security.yml` | Sửa | Thêm `labels: com.docker.compose.service` trong `x-service-security.logging.options`. |
 | `.github/scripts/check-container-restarts.sh` | Tạo | Script cron 1 phút so sánh `RestartCount` theo service, ghi `logger -t tomari-restart "<service> restarts=N"`. |
 | `.gitattributes` | Sửa | Khai báo `/.github/scripts/check-container-restarts.sh text eol=lf`. |
-| `.github/scripts/test_check_container_restarts.py` | Tạo | 7 unit test (6 ca cho script restart mock `docker`/`logger` + 1 ca kiểm tra Compose overlay 5 service). |
+| `.github/scripts/test_check_container_restarts.py` | Tạo | 8 unit test (7 ca cho script restart mock `docker`/`logger`, gồm 1 ca giữ khóa `flock` POSIX skip trên Windows + 1 ca kiểm tra Compose overlay 5 service). |
 | `docs/vps_deployment.md` | Sửa | Bổ sung mục Monitoring, Alerting, cấu hình Ops Agent, script restart và spec Uptime Check Production. |
 | `docs/reports/AGRI-217/README.md` | Tạo | Báo cáo ngắn ghi kết quả, số đo VM và bằng chứng AC #1–#8. |
 | `docs/task-logs/AGRI-217/AGRI-217-staging-monitoring-alerting.md` | Tạo | Task log append-only theo quy tắc repo. |
@@ -70,12 +70,13 @@ flowchart LR
 **Checklist Giai đoạn 1:**
 - [x] **1.1** Sửa [docker-compose.staging-security.yml](../../docker-compose.staging-security.yml) thêm `labels: com.docker.compose.service` dưới `logging.options`.
 - [x] **1.2** Viết `.github/scripts/check-container-restarts.sh` theo quy tắc trạng thái tại `~/.local/state/tomari-staging/restarts/<service>` (`<container_id> <restart_count>`):
-  - Chạy `docker ps -a -q --filter label=com.docker.compose.project=agrivision --filter label=com.docker.compose.oneoff=False` truyền qua `docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} {{.Id}} {{.RestartCount}}'` (lọc `oneoff=False` để tránh container chạy 1 lần của `expire-images-staging.sh` trùng `service=backend` và ghi đè state của `backend` chính).
+  - Mở khóa không chặn `exec 9>"$STATE_DIR/.lock"; flock -n 9 || exit 0` để tránh cron chạy chồng nhau, đồng thời bọc cả `docker ps` và `docker inspect` bằng `timeout 50` (giữ `set -euo pipefail` để thoát khác `0` khi hết giờ).
+  - Chạy `timeout 50 docker ps -a -q --filter label=com.docker.compose.project=agrivision --filter label=com.docker.compose.oneoff=False` truyền qua `timeout 50 docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} {{.Id}} {{.RestartCount}}'` (lọc `oneoff=False` để tránh container chạy 1 lần của `expire-images-staging.sh` trùng `service=backend` và ghi đè state của `backend` chính).
   - Chưa có file state → lưu baseline, không ghi syslog.
   - Cùng `container_id` và `count > prev` → gọi `logger -t tomari-restart "$service restarts=$count"`, cập nhật state.
   - Đổi `container_id` (deploy/recreate) và `count == 0` → chỉ cập nhật state mới, không báo nhầm (AC #7).
   - Đổi `container_id` nhưng `count > 0` → vừa recreate đã crash sớm trong phút đầu → ghi `logger -t tomari-restart` ngay.
-- [x] **1.3** Viết `.github/scripts/test_check_container_restarts.py` gồm 7 unit test (6 ca cho script restart: baseline, tăng `RestartCount`, recreate `RestartCount=0`, recreate `RestartCount>0`, container tạm biến mất, lỗi `docker` trả exit != 0; và 1 ca kiểm tra Compose overlay 5 service).
+- [x] **1.3** Viết `.github/scripts/test_check_container_restarts.py` gồm 8 unit test (7 ca cho script restart: baseline, tăng `RestartCount`, recreate `RestartCount=0`, recreate `RestartCount>0`, container tạm biến mất, lỗi `docker` trả exit != 0, và giữ sẵn khóa `flock` POSIX thoát `0` không gọi `docker`/`logger`; cộng 1 ca kiểm tra Compose overlay 5 service).
 - [x] **1.4** Khởi tạo khung `docs/reports/AGRI-217/README.md`, `docs/task-logs/AGRI-217/AGRI-217-staging-monitoring-alerting.md` và phần tài liệu dự kiến trong `docs/vps_deployment.md` (số đo live điền ở Giai đoạn 4).
 - [x] **1.5** Xác minh local trước khi mở PR:
   - `python -m unittest discover -s .github/scripts -p 'test_*.py'`
@@ -147,7 +148,7 @@ flowchart LR
   - Xác nhận trên Cloud Logging: thấy dòng sạch với `labels.service`, **0 dòng** lộ token/JWT/cookie/Bearer.
   - Gỡ `exclude_cloudflared` khỏi danh sách `processors` của `docker_pipeline` (và xóa block processor tạm này), chạy `sudo systemctl restart google-cloud-ops-agent`, xác nhận đủ log 5 service trên Cloud Logging.
 - [x] **2.5 Cài script theo dõi restart trên VM:**
-  - Copy `.github/scripts/check-container-restarts.sh` sang `~/scripts/check-container-restarts.sh` (`chmod 700`).
+  - Copy `.github/scripts/check-container-restarts.sh` sang `~/scripts/check-container-restarts.sh` (`chmod 700`). Script sử dụng khóa `flock -n` trên `$STATE_DIR/.lock` và `timeout 50` cho `docker ps`/`docker inspect`; bản cập nhật sau review PR #134 đã được cài và kiểm chứng trực tiếp trên `tomari-staging-vm` lúc `2026-12-15 10:10 +07:00`.
   - Chạy tay 1 lần để tạo file baseline, sau đó thêm cron `* * * * * PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin "$HOME/scripts/check-container-restarts.sh"`.
 
 ---
