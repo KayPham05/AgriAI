@@ -133,7 +133,7 @@ Chạy các bộ kiểm thử (báo cáo JUnit mặc định xuất ra `dist/mae
 .\pnpm.ps1 test:e2e:maestro:usb:guest
 .\pnpm.ps1 test:e2e:maestro:usb:auth
 
-# Cài & chạy Android Emulator x86_64 portable trên ổ D: (nằm trong .tools/ được gitignore, không tốn ổ C:)
+# Cài & chạy Android Emulator x86_64 portable (nằm trong .tools/ được gitignore)
 .\pnpm.ps1 emulator:setup
 .\pnpm.ps1 emulator:start
 .\pnpm.ps1 test:e2e:maestro:emu:smoke
@@ -162,6 +162,6 @@ Chạy các bộ kiểm thử (báo cáo JUnit mặc định xuất ra `dist/mae
 
 ### 3. Lưu ý khi dùng Maestro Studio Desktop (UI mode & Recording)
 
-- **Tránh lỗi `Streaming failed (Failed to run adb at adb.exe)`:** Khi mở **Maestro Studio Desktop** trực tiếp từ biểu tượng Windows, cần đặt `ANDROID_HOME=D:\AgriAI\reactNative\.tools\android-sdk` và thêm `D:\AgriAI\reactNative\.tools\platform-tools` vào User `PATH` của Windows (sau đó khởi động lại Maestro Studio).
+- **Tránh lỗi `Streaming failed (Failed to run adb at adb.exe)`:** Khi mở **Maestro Studio Desktop** trực tiếp từ biểu tượng Windows, cần đặt `ANDROID_HOME=<repo>\reactNative\.tools\android-sdk` và thêm `<repo>\reactNative\.tools\platform-tools` vào User `PATH` của Windows (sau đó khởi động lại Maestro Studio).
 - **Tránh lỗi `Recording unavailable`:** Khung quay video tích hợp của Maestro Studio cần lệnh `/system/bin/screenrecord` trên thiết bị Android. Hãy chạy trên **Android Emulator** (`.\pnpm.ps1 emulator:start` → chọn `emulator-5554`) hoặc máy Android hỗ trợ `screenrecord`; một số máy OEM (ví dụ OPPO A17k) đã gỡ `screenrecord` khỏi ROM (trên các máy đó dùng `.\pnpm.ps1 test:e2e:maestro:smoke:record` hoặc `test:e2e:maestro:mirror` qua `scrcpy`).
 - **Giới hạn thời lượng video:** `adb screenrecord` mặc định giới hạn tối đa **180 giây/video**, nên khi quay trên Studio hãy chạy từng flow hoặc nhóm nhỏ (như `smoke`) rồi chờ bài test kết thúc hoàn toàn để tải file `.mp4`.

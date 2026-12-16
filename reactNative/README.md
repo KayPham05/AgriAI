@@ -55,7 +55,7 @@ reactNative/
 
 Ứng dụng đã hoàn thiện các luồng Guest & User theo hệ thống thiết kế Tomato Glass / Botanical Vine (khởi động & khôi phục phiên, đăng nhập/đăng ký/OTP/quên mật khẩu, Trang chủ kèm thời tiết vườn & chẩn đoán gần đây, Tra cứu danh mục + Đã lưu hỗ trợ cả mục cục bộ và live UUID, Chẩn đoán lá cà chua bằng AI DINOv2-Base KD, Lịch sử kèm bộ lọc hồ sơ & hoàn tác xóa 6 giây, Hồ sơ nông nghiệp CRUD, Thông báo + đồng bộ SignalR realtime, Tài khoản/Cài đặt/Bảo mật 2FA/Xóa tài khoản).
 
-Kiểm thử tự động hiện gồm **90 Jest suites / 539 tests** (`> 90%` coverage trên cả 4 chỉ số), **5 nhóm Node unit suites**, **16 file integration**, và **15 Maestro E2E flows** (`MOB-E2E-01`..`15`). Xem chi tiết tại [Hướng dẫn kiểm thử](tests/README.md) và [Maestro E2E](tests/e2e/maestro/README.md).
+Kiểm thử tự động hiện gồm **92 Jest suites / 554 tests** (`> 90%` coverage trên cả 4 chỉ số), **5 nhóm Node unit suites (`77` tests)**, **16 file integration**, và **15 Maestro E2E flows** (`MOB-E2E-01`..`15`). Xem chi tiết tại [Hướng dẫn kiểm thử](tests/README.md) và [Maestro E2E](tests/e2e/maestro/README.md).
 
 ## Nhánh mobile
 

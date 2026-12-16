@@ -226,7 +226,6 @@ export function resolveMaestroStudioDesktop(env = process.env) {
     const candidates = [
       env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs', 'Maestro Studio', 'Maestro Studio.exe'),
       env.ProgramFiles && path.join(env.ProgramFiles, 'Maestro Studio', 'Maestro Studio.exe'),
-      path.join('D:', 'Maestro', 'Maestro Studio', 'Maestro Studio.exe'),
     ].filter(Boolean);
     for (const candidate of candidates) {
       if (existsSync(candidate)) return candidate;

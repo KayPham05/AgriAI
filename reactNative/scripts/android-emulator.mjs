@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -101,11 +101,22 @@ function listRunningEmulators(env) {
     });
 }
 
+function psSingleQuote(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
 function installCmdlineTools(env) {
   const sdkManager = resolveBin(CMDLINE_BIN_DIR, 'sdkmanager', '.bat');
   if (existsSync(sdkManager)) {
     console.log(`Android cmdline-tools already present: ${CMDLINE_LATEST_DIR}`);
     return sdkManager;
+  }
+
+  if (process.platform !== 'win32') {
+    throw new Error(
+      `Automatic cmdline-tools bootstrap currently targets Windows (win32); detected "${process.platform}". ` +
+        'Install Android SDK command-line tools manually and set ANDROID_HOME.',
+    );
   }
 
   mkdirSync(SDK_ROOT, { recursive: true });
@@ -116,13 +127,13 @@ function installCmdlineTools(env) {
   const extractTemp = path.join(TOOLS_ROOT, '_cmdline_tmp');
   rmSync(extractTemp, { recursive: true, force: true });
 
-  console.log(`Downloading Android command-line tools to ${zipPath} (Drive D: portable)...`);
+  console.log(`Downloading Android command-line tools to ${zipPath} (portable local SDK)...`);
   const dl = spawnSync(
     'powershell.exe',
     [
       '-NoProfile',
       '-Command',
-      `$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri '${CMDLINE_TOOLS_WIN_URL}' -OutFile '${zipPath}'; Expand-Archive -Path '${zipPath}' -DestinationPath '${extractTemp}' -Force`,
+      `$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri ${psSingleQuote(CMDLINE_TOOLS_WIN_URL)} -OutFile ${psSingleQuote(zipPath)}; Expand-Archive -Path ${psSingleQuote(zipPath)} -DestinationPath ${psSingleQuote(extractTemp)} -Force`,
     ],
     { cwd: PROJECT_ROOT, env, stdio: 'inherit' },
   );
@@ -132,15 +143,11 @@ function installCmdlineTools(env) {
 
   mkdirSync(path.join(SDK_ROOT, 'cmdline-tools'), { recursive: true });
   rmSync(CMDLINE_LATEST_DIR, { recursive: true, force: true });
-  const moveRes = spawnSync(
-    'powershell.exe',
-    ['-NoProfile', '-Command', `Move-Item -Path '${path.join(extractTemp, 'cmdline-tools')}' -Destination '${CMDLINE_LATEST_DIR}' -Force`],
-    { cwd: PROJECT_ROOT, env, stdio: 'inherit' },
-  );
+  renameSync(path.join(extractTemp, 'cmdline-tools'), CMDLINE_LATEST_DIR);
   rmSync(extractTemp, { recursive: true, force: true });
   rmSync(zipPath, { force: true });
 
-  if (moveRes.error || moveRes.status !== 0 || !existsSync(sdkManager)) {
+  if (!existsSync(sdkManager)) {
     throw new Error(`sdkmanager was not found at ${sdkManager} after extraction.`);
   }
   return sdkManager;

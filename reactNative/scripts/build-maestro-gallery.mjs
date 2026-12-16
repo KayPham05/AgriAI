@@ -257,10 +257,14 @@ export function findLatestRecordingVideo(explicitVideo = null, outputDir = DEFAU
   return findRecordingVideos(explicitVideo, outputDir)[0] || null;
 }
 
+function safeScriptJson(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
 export function renderGalleryHtml({ groups, sorted, sourceDir, generatedAt, video = null, videos = null }) {
   const videoList = Array.isArray(videos) && videos.length > 0 ? videos : video ? [video] : [];
   const activeVideo = videoList[0] || null;
-  const slidesJson = JSON.stringify(
+  const slidesJson = safeScriptJson(
     sorted.map((item, idx) => ({
       index: idx,
       src: item.relativeSrc,
@@ -271,6 +275,7 @@ export function renderGalleryHtml({ groups, sorted, sourceDir, generatedAt, vide
       capturedAt: item.capturedAt,
     })),
   );
+  const videosJson = safeScriptJson(videoList);
 
   const filterButtons = [
     `<button class="pill active" data-flow="ALL">Tất cả (${sorted.length})</button>`,
@@ -544,7 +549,7 @@ export function renderGalleryHtml({ groups, sorted, sourceDir, generatedAt, vide
 
   <script>
     const slides = ${slidesJson};
-    const videos = ${JSON.stringify(videoList)};
+    const videos = ${videosJson};
     let current = 0;
     let timer = null;
 

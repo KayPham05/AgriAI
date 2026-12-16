@@ -111,7 +111,7 @@ For AGRI-182, build the matching backend image first and select it with process-
 ## Unit, Component, Integration & Coverage Tests (AGRI-199)
 
 - **Jest Unit + Component (`.\pnpm.ps1 test` / `.\pnpm.ps1 test:coverage`):**
-  - Toàn bộ **90 suites / 539 tests** phủ toàn bộ 167 file trong `src/` (**Lines 96.96%**, **Statements 94.87%**, **Functions 94.03%**, **Branches 90.12%**).
+  - Toàn bộ **92 suites / 554 tests** phủ toàn bộ `src/` (**Lines 96.89%**, **Statements 94.81%**, **Functions 93.98%**, **Branches 90.14%**).
   - Các unit suite chính: `authApi.test.ts`, `accountApis.test.ts`, `diagnosisApi.test.ts`, `diagnosisMedia.test.ts`, `historyApi.test.ts`, `profilesApi.test.ts`, `fetchRecentPredictions.test.ts`, `returnTarget.test.ts`, `hooksAndProviders.test.tsx`, `signalrLongPolling.test.ts`, `apiBranchEdges.test.ts`, `branchPrecision.test.ts`.
   - Các component/route/navigation suite phủ đủ các màn hình, trạng thái lỗi/thử lại, điều hướng cử chỉ (`NavigationPhysics`, `CatalogAndSwipeEdges`), luồng camera/chẩn đoán (`DiagnosisRoutes`, `CameraAndDiagnosisEdges`, `DiagnosisAndDetailEdges`), lịch sử/hồ sơ (`HomeAndHistoryTabRoutes`, `HomeHistoryProfilesEdges`, `PredictionAndProfileRoutes`), thông báo (`NotificationsCoverage`, `NotificationsAndPopoverEdges`), tài khoản/xác thực (`AuthAndAccountEdges`, `ProvidersAndPreviewEdges`, `ScreenBranchPrecision`, `FinalBranchPush`, `RemainingBranches`), và hỗ trợ/bản đồ (`IntroductionMap`, `SupportGalleryAndCatalogEdges`).
 - **Node 24 Unit Suites (5 nhóm adapter độc lập):**

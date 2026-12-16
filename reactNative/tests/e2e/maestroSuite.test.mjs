@@ -219,14 +219,14 @@ describe('Maestro runner CLI', () => {
     assert.equal(studioCmd.target, null);
     assert.ok(studioCmd.args[0].endsWith(path.join('tests', 'e2e', 'maestro')));
 
-    const recordOptions = parseMaestroArgs(['--suite', 'smoke', '--record', '--device', '192.168.1.173:5555'], {});
+    const recordOptions = parseMaestroArgs(['--suite', 'smoke', '--record', '--device', '192.0.2.10:5555'], {});
     assert.equal(recordOptions.record, true);
     const scrcpyHeadless = buildScrcpyCommandArgs(recordOptions, { headless: true });
     assert.ok(scrcpyHeadless.args.includes('--no-window'));
     assert.ok(scrcpyHeadless.args.includes('--max-size=720'));
     assert.ok(scrcpyHeadless.args.includes('--max-fps=15'));
     assert.ok(scrcpyHeadless.args.includes('--record'));
-    assert.equal(scrcpyHeadless.args[scrcpyHeadless.args.indexOf('-s') + 1], '192.168.1.173:5555');
+    assert.equal(scrcpyHeadless.args[scrcpyHeadless.args.indexOf('-s') + 1], '192.0.2.10:5555');
     assert.ok(scrcpyHeadless.recordFile.endsWith('maestro-smoke.mp4'));
 
     const fastUsbOptions = parseMaestroArgs(['--suite', 'authenticated', '--usb', '--warm-start', '--exclude-tag', 'logout', '--shards', '2'], {});
@@ -240,15 +240,15 @@ describe('Maestro runner CLI', () => {
     assert.ok(fastUsbCmd.args.includes('--shards'));
     assert.equal(fastUsbCmd.args[fastUsbCmd.args.indexOf('--shards') + 1], '2');
 
-    assert.equal(selectDeviceForMode(['192.168.1.173:5555', 'INN7GUIBJFEQ89TW', 'emulator-5554'], { usb: true }), 'INN7GUIBJFEQ89TW');
-    assert.equal(selectDeviceForMode(['192.168.1.173:5555', 'INN7GUIBJFEQ89TW', 'emulator-5554'], { emulator: true }), 'emulator-5554');
+    assert.equal(selectDeviceForMode(['192.0.2.10:5555', 'MOCK_USB_DEVICE_01', 'emulator-5554'], { usb: true }), 'MOCK_USB_DEVICE_01');
+    assert.equal(selectDeviceForMode(['192.0.2.10:5555', 'MOCK_USB_DEVICE_01', 'emulator-5554'], { emulator: true }), 'emulator-5554');
 
     const emuArgs = buildEmulatorLaunchArgs({ headless: true });
     assert.ok(emuArgs.includes(DEFAULT_AVD_NAME));
     assert.ok(emuArgs.includes('-no-window'));
     assert.ok(emuArgs.includes('-no-boot-anim'));
 
-    const mirrorOptions = parseMaestroArgs(['--mirror', '--device', '192.168.1.173:5555'], {});
+    const mirrorOptions = parseMaestroArgs(['--mirror', '--device', '192.0.2.10:5555'], {});
     const scrcpyMirror = buildScrcpyCommandArgs(mirrorOptions, { headless: false });
     assert.ok(!scrcpyMirror.args.includes('--no-window'));
     assert.ok(scrcpyMirror.recordFile.endsWith('maestro-studio-recording.mp4'));
@@ -307,5 +307,22 @@ describe('Maestro visual storyboard gallery', () => {
     assert.match(html, /Màn hình Chào mừng sau khởi động lạnh/);
     assert.match(html, /MOB-E2E-03/);
     assert.match(html, /<video controls playsinline preload="metadata" src="gallery-assets\/maestro-smoke\.mp4"><\/video>/);
+
+    // Ensure embedded script JSON escapes `<` to prevent script breakout / local XSS
+    const xssHtml = renderGalleryHtml({
+      groups,
+      sorted: [{ ...sorted[0], fileName: '</script><img onerror=alert(1)>' }],
+      sourceDir: 'synthetic',
+      generatedAt: '2026-12-12 21:20',
+      video: {
+        fileName: '</script>.mp4',
+        relativeSrc: 'gallery-assets/test.mp4',
+        sizeLabel: '1.00 MB',
+        capturedAt: '2026-12-12 21:20',
+      },
+    });
+    assert.doesNotMatch(xssHtml, /const slides = .*<\/script>/);
+    assert.doesNotMatch(xssHtml, /const videos = .*<\/script>/);
+    assert.match(xssHtml, /\\u003c\/script>/);
   });
 });
