@@ -20,6 +20,30 @@ function fixture(response) {
   };
 }
 
+test('Google exchanges only the ID token and stores only the application session', async () => {
+  const deps = fixture(() => Response.json({ token, user }));
+  const result = await auth.submitGoogleLogin('google-id', deps);
+  assert.deepEqual(result, { kind: 'authenticated', userId: user.id, fullName: user.fullName });
+  assert.equal(deps.calls[0].url, apiOrigin + '/api/auth/google');
+  assert.deepEqual(JSON.parse(deps.calls[0].init.body), { credential: 'google-id' });
+  assert.deepEqual(deps.saved, [token]);
+});
+
+test('Google defers storage for OTP and rejects malformed challenges, admins and invalid tokens', async () => {
+  for (const [status, body, expected] of [
+    [202, { challengeId: 'challenge' }, { kind: 'otp-required', challengeId: 'challenge' }],
+    [202, { token, user }, { kind: 'error', error: 'service' }],
+    [200, { token, user: { ...user, role: 'Admin' } }, { kind: 'error', error: 'unsupported-account' }],
+    [400, {}, { kind: 'error', error: 'google-password' }],
+    [401, {}, { kind: 'error', error: 'google' }],
+    [429, {}, { kind: 'error', error: 'rate-limited' }],
+  ]) {
+    const deps = fixture(() => Response.json(body, { status }));
+    assert.deepEqual(await auth.submitGoogleLogin('google-id', deps), expected);
+    assert.deepEqual(deps.saved, []);
+  }
+});
+
 test('registration posts the normalized full name and saves a verified User session', async () => {
   const deps = fixture(() => Response.json({ token, user }));
   const result = await auth.submitRegistration({ ...credentials, fullName: '  Nguyễn An  ' }, deps);
