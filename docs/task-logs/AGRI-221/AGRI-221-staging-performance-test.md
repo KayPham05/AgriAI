@@ -1,8 +1,8 @@
 # AGRI-221 - Staging Performance Test
 
-- **Owner:** `@kats205` | **Branch:** `AGRI-221-staging-performance-test` | **Pull request:** pending
-- **Report:** [README.md](../../reports/AGRI-221/README.md) | **Status:** In Progress
-- **Next / Blocker:** [E.6](../../reports/AGRI-221/e6/report.html) đã được duyệt. Chờ quyết định về push và trạng thái Jira.
+- **Owner:** `@kats205` | **Branch:** `AGRI-221-staging-performance-test` | **Pull request:** [#143](https://github.com/KayPham05/AgriAI/pull/143)
+- **Report:** [README.md](../../reports/AGRI-221/README.md) | **Status:** Ready for review
+- **Next / Blocker:** [E.6](../../reports/AGRI-221/e6/report.html) đã được duyệt. Chờ @kats205 duyệt PR.
 
 ---
 
@@ -107,3 +107,8 @@
 - **Changed:** Cập nhật [hồ sơ E.6](../../reports/AGRI-221/e6/report.html) theo quyết định chấp nhận chênh lệch p95 +2,025 ms cho lượt này. Giữ số liệu và ngưỡng k6.
 - **Verified:** P95 phút cuối 8.240,347 ms (7 mẫu), đầu bài 8.238,322 ms (20 mẫu). Đối chiếu HTML, CSV và JSON với dữ liệu E.6.
 - **Remaining:** Chưa push hoặc chuyển Jira sang Done.
+
+### [2026-12-16 17:12 +07:00] Đối chiếu review PR #143
+- **Changed:** Đồng bộ trạng thái PR và checklist. Xác nhận “Copy of Testcase Screen” là bản chính, giữ nguyên ID trong `tools/testcase-workflow/config/sheets.json`.
+- **Verified:** Google Sheets trả về 16 tab. Google Drive xác nhận Service Account `sheets-test-runner` có quyền Editor (`writer`). `sync --dry-run` và `git diff --check` đạt. Không ghi lên Sheets.
+- **Remaining:** PR đã yêu cầu @kats205 review. Chờ phê duyệt, chưa merge hoặc đổi Jira.

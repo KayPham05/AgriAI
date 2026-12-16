@@ -2,7 +2,7 @@
 
 - **Trạng thái:** Đã duyệt nghiệm thu [E.6](e6/report.html) · 25/25 ở 2 VU, quá tải từ 3 VU. Người duyệt chấp nhận chênh lệch p95 +2,025 ms riêng cho lượt này (§15).
 - **Kế hoạch:** [AGRI-221-staging-performance-test-plan.md](../../plans/AGRI-221-staging-performance-test-plan.md) · **Task log:** [AGRI-221-staging-performance-test.md](../../task-logs/AGRI-221/AGRI-221-staging-performance-test.md).
-- **Script:** [staging_load_test.js](../../../tools/perf/staging_load_test.js).
+- **Script:** [staging_load_test.js](../../../tools/perf/staging_load_test.js) · [PR #143](https://github.com/KayPham05/AgriAI/pull/143) · Ready for review.
 - **Môi trường baseline:** `https://staging.tomari.id.vn` (`tomari-staging-vm`, `e2-medium`) · `AiService__TimeoutSeconds=60` (giữ nguyên cấu hình thực tế của staging theo quyết định owner; proxy Next.js mặc định `30s`, rất có khả năng đã hết thời gian chờ).
 
 ## Bài chính Singapore · 16/12/2026 11:46:13–12:02:00 (+07:00)
