@@ -356,6 +356,23 @@ class StagingTests(unittest.TestCase):
                 else:
                     self.assertEqual((self.root / "release-tag.json").read_text(), saved_before)
 
+    def test_deploy_tag_preserves_release_error_when_logger_fails(self):
+        self.seed()
+        self.fetch_head = MAIN
+        self.tags = {"v1.0.0": SHA}
+        self.off_main.add(SHA)
+
+        def fail_logger(*args, **kwargs):
+            if args[0] == "logger":
+                raise FileNotFoundError("logger missing")
+            return self.command(*args, **kwargs)
+
+        with patch.object(cd, "output", side_effect=fail_logger):
+            with self.assertRaisesRegex(RuntimeError, "v1.0.0 is not on main"):
+                cd.deploy_tag()
+        self.assertIn("not on main", self.state("paused")["reason"])
+        cd.log.assert_any_call("tomari-release alert failed: logger missing")
+
     def test_deploy_tag_verifies_active_sha_without_redeploying(self):
         self.seed()
         self.tags = {"v1.0.0": OLD}
@@ -410,7 +427,11 @@ class StagingTests(unittest.TestCase):
 
         with patch.object(cd, "save", side_effect=fail_marker), self.assertRaisesRegex(OSError, "marker"):
             cd.deploy_tag()
-        self.assertEqual(self.state("paused")["backup_ref"], REF)
+        paused = self.state("paused")
+        self.assertEqual(paused, self.history()[-1])
+        self.assertEqual((paused["reason"], paused["result"], paused["rollback_status"]),
+                         ("healthy", "success", "not_needed"))
+        self.assertEqual(paused["backup_ref"], REF)
         self.assertEqual(self.state("active.json"), cd.release(SHA))
         self.assertEqual(self.state("previous.json"), cd.release(OLD))
         self.assertFalse(marker.exists())

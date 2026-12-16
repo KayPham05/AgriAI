@@ -55,3 +55,8 @@
 - **Changed:** Chỉnh kết luận trong [plan](../../plans/AGRI-226-prod-release-tag-plan.md#24-nghiệm-thu-cùng-sha-bằng-tag-thật) và [report](../../reports/AGRI-226/README.md#đối-chiếu-ac-và-dod). Đính chính nhận định trước đây về yêu cầu thử SHA mới và rollback thật.
 - **Verified:** Đối chiếu bốn AC với kết quả Linux, ruleset, email, hai lượt cron và tài liệu. Jira yêu cầu dùng SHA đang chạy và không rollback Production thật. [AGRI-225 §1.6](../../reports/AGRI-225/README.md) đã diễn tập với controller cũ.
 - **Remaining:** Chờ các check bắt buộc và review hợp lệ trên HEAD cuối. Giữ Jira mở đến khi hoàn tất quy trình PR.
+
+### [2026-12-16 22:39 +07:00] Giữ trạng thái kích hoạt và lỗi gốc khi phát hành
+- **Changed:** Sửa [controller](../../../.github/scripts/staging.py) và [test hồi quy](../../../.github/scripts/test_staging.py) cho lỗi lưu marker và lỗi gửi cảnh báo.
+- **Verified:** Trước khi sửa, `paused` còn `pending` và lỗi thiếu `logger` che lỗi tag ngoài main. Sau sửa, cả hai ca đạt. Windows chạy 132 test Python, 129 đạt, bỏ qua 2 ca flock và 1 ca process group. Test Node đạt 1/1.
+- **Remaining:** Xác minh CI và review trên HEAD mới. VM vẫn dùng controller `3332ca14`.

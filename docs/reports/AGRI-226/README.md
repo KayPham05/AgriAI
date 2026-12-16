@@ -2,7 +2,7 @@
 
 **Ready for PR · Đạt 4/4 AC. DoD còn phần review và merge.** [PR #140](https://github.com/KayPham05/AgriAI/pull/140) · [Plan](../../plans/AGRI-226-prod-release-tag-plan.md) · [Task log](../../task-logs/AGRI-226/AGRI-226-prod-release-tag.md)
 
-**Hiện tại:** [Nghiệm thu v1.0.0](#production-23-và-24) hoàn tất. Xem [đối chiếu AC và DoD](#đối-chiếu-ac-và-dod) và [quy trình phát hành](../../plans/ci_cd_plan.md#production).
+**Hiện tại:** [Nghiệm thu v1.0.0](#production-23-và-24) dùng controller `3332ca14`. Hai bản sửa xử lý lỗi sau review thuộc PR, chưa cài trên VM. Xem [đối chiếu AC và DoD](#đối-chiếu-ac-và-dod).
 
 ## 2026-12-16 · Kiểm tra cục bộ trên nền `7785c0fd`
 
@@ -91,3 +91,9 @@ Ngày 16/12/2026, đối chiếu [Jira AGRI-226](https://phamtan.atlassian.net/b
 | 4 · Tài liệu và bảo mật | Đã cập nhật [CI/CD](../../plans/ci_cd_plan.md#production), [VPS](../../vps_deployment.md#lịch-production), report và task log. [Secret scan](https://github.com/KayPham05/AgriAI/actions/runs/49832536469/job/153544104996) đạt tại `3e13dfe0281323faaecd9e67bae66fc576e166f7`. |
 
 **DoD.** Đã đủ bằng chứng kỹ thuật. Còn kiểm tra các điều kiện merge trên HEAD cuối và hoàn tất PR. AC không yêu cầu deploy SHA khác và ghi rõ không rollback Production thật. [AGRI-225 §1.6](../AGRI-225/README.md) dùng controller cũ. Hai thao tác này chưa được thử trên Production với controller mới.
+
+### [2026-12-16 22:39 +07:00] Xử lý lỗi sau review
+
+- **Changed:** Khi ứng dụng đã healthy nhưng ghi marker lỗi, `paused` giữ kết quả kích hoạt cuối cùng và biên nhận backup. Nếu `logger` thất bại, controller ghi lỗi cảnh báo riêng rồi phát lại lỗi phát hành gốc.
+- **Verified:** Hai test hồi quy tái hiện lỗi trước khi sửa và đạt sau khi sửa. Bộ Python trên Windows đạt 129/132, 3 test chỉ chạy trên Linux. Test Node cho commitlint đạt 1/1.
+- **Remaining:** Đối chiếu CI Linux trên HEAD mới. Bằng chứng Production ở trên thuộc bản đã cài trước review.

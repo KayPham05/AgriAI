@@ -337,10 +337,10 @@ def activate(candidate, fallback, event, *, manual=False, no_rollback=False):
         raise
     record(event, reason="manual rollback" if manual else "healthy", result="success",
            rollback_status="success" if manual else "not_needed")
-    if manual:
+    if manual or "tag" in event:
+        # Keep the final status visible until deploy_tag persists the release marker.
         save(paused, event)
-    elif "tag" not in event:
-        # deploy_tag clears its pause only after persisting the release marker.
+    else:
         paused.unlink()
 
 
@@ -485,7 +485,10 @@ def deploy_tag():
             event = dict(tag=tag, sha=sha, reason=f"{type(exc).__name__}: {exc}")
             record(event, result="aborted")
             save(paused, event)
-        output("logger", "-t", "tomari-release", " ".join(f"deploy-tag {tag} {sha}: {exc}".split())[:300])
+        try:
+            output("logger", "-t", "tomari-release", " ".join(f"deploy-tag {tag} {sha}: {exc}".split())[:300])
+        except (Exception, KeyboardInterrupt) as alert_error:
+            log(f"tomari-release alert failed: {alert_error}")
         raise
 
 
