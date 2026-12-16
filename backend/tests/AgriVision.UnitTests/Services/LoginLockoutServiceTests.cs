@@ -139,7 +139,7 @@ public class LoginLockoutServiceTests
     }
 
     [Fact]
-    public async Task FullUnknownEmailTracker_UsesSameThrottleForMissingAndExistingAccounts()
+    public async Task FullUnknownEmailTracker_UsesGenericThrottleForMissingFirstFailureAndLongLockedAccounts()
     {
         var store = new UnknownEmailLockoutStore(capacity: 1);
         var service = CreateService(store);
@@ -151,22 +151,24 @@ public class LoginLockoutServiceTests
             .ReturnsAsync((User?)null);
 
         var fill = () => service.LoginAsync(new LoginRequest(first, "Wrong!"));
-        await fill.Should().ThrowAsync<LoginLockedException>();
+        await fill.Should().ThrowAsync<LoginThrottledException>();
 
         var missing = () => service.LoginAsync(new LoginRequest(second, "Wrong!"));
         var existing = () => service.LoginAsync(new LoginRequest(_user.Email, "Wrong!"));
-        var missingFailure = (await missing.Should().ThrowAsync<LoginLockedException>()).Which;
-        var existingFailure = (await existing.Should().ThrowAsync<LoginLockedException>()).Which;
-        existingFailure.RetryAfterSeconds.Should().Be(missingFailure.RetryAfterSeconds);
-        (await fill.Should().ThrowAsync<LoginLockedException>()).Which.RetryAfterSeconds
+        var missingFailure = (await missing.Should().ThrowAsync<LoginThrottledException>()).Which;
+        var firstExistingFailure = (await existing.Should().ThrowAsync<LoginThrottledException>()).Which;
+        firstExistingFailure.RetryAfterSeconds.Should().Be(missingFailure.RetryAfterSeconds);
+        _user.FailedLoginAttempts.Should().Be(1);
+        _user.LoginLockedUntil.Should().BeNull();
+        (await fill.Should().ThrowAsync<LoginThrottledException>()).Which.RetryAfterSeconds
             .Should().Be(missingFailure.RetryAfterSeconds);
 
         var valid = await service.LoginAsync(new LoginRequest(_user.Email, "Correct!"));
         valid.Token.Should().Be("session-token");
 
         _user.LoginLockedUntil = _clock.GetUtcNow().UtcDateTime.AddHours(1);
-        (await existing.Should().ThrowAsync<LoginLockedException>()).Which.RetryAfterSeconds
-            .Should().Be(missingFailure.RetryAfterSeconds);
+        var longLockedFailure = (await existing.Should().ThrowAsync<LoginThrottledException>()).Which;
+        longLockedFailure.RetryAfterSeconds.Should().Be(missingFailure.RetryAfterSeconds);
     }
 
     private sealed class Clock : TimeProvider

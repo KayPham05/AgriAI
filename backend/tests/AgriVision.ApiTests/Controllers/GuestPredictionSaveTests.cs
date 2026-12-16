@@ -187,6 +187,9 @@ public partial class GuestPredictionsControllerTests
         replay.StatusCode.Should().Be(HttpStatusCode.NotFound);
         predictor.Calls.Should().Be(1);
         storage.Uploads.Should().Be(1);
+        storage.Objects.Should().ContainSingle();
+        storage.DeleteRequests.Should().BeEmpty();
+        (await ImageDeletionWorker.RunAsync(app.Services)).Should().Be(0);
         storage.Objects.Should().BeEmpty();
 
         await using var scope = app.Services.CreateAsyncScope();

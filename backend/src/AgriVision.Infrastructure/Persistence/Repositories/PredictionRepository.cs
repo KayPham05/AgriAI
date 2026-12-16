@@ -9,11 +9,13 @@ namespace AgriVision.Infrastructure.Persistence.Repositories;
 public class PredictionRepository : IPredictionRepository
 {
     private readonly AppDbContext _context;
+    private readonly ImageDeletionTarget _target;
     private readonly IDataChangePublisher? _dataChanges;
 
-    public PredictionRepository(AppDbContext context, IDataChangePublisher? dataChanges = null)
+    public PredictionRepository(AppDbContext context, ImageDeletionTarget target, IDataChangePublisher? dataChanges = null)
     {
         _context = context;
+        _target = target;
         _dataChanges = dataChanges;
     }
 
@@ -152,9 +154,6 @@ public class PredictionRepository : IPredictionRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task DeleteAsync(Prediction prediction, CancellationToken cancellationToken = default)
-    {
-        _context.Predictions.Remove(prediction);
-        await _context.SaveChangesAsync(cancellationToken);
-    }
+    public Task DeleteAsync(Prediction prediction, CancellationToken cancellationToken = default) =>
+        PredictionImageDeletion.DeleteHistoryAsync(_context, _target, prediction, cancellationToken);
 }

@@ -59,9 +59,10 @@ public static class DependencyInjection
 
 
         // Register Image Storage Service
+        var endpoint = configuration["R2:ServiceUrl"];
+        var bucket = configuration["R2:BucketName"];
         services.AddSingleton<IAmazonS3>(_ =>
         {
-            var endpoint = configuration["R2:ServiceUrl"];
             var accessKey = configuration["R2:AccessKeyId"];
             var secretKey = configuration["R2:SecretAccessKey"];
             if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
@@ -69,14 +70,20 @@ public static class DependencyInjection
                 uri.AbsolutePath != "/" || !uri.IsDefaultPort || !string.IsNullOrEmpty(uri.Fragment) ||
                 !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.UserInfo) ||
                 string.IsNullOrWhiteSpace(accessKey) || string.IsNullOrWhiteSpace(secretKey) ||
-                string.IsNullOrWhiteSpace(configuration["R2:BucketName"]))
+                string.IsNullOrWhiteSpace(bucket))
                 throw new ImageStorageException("Configure R2 ServiceUrl, BucketName, AccessKeyId and SecretAccessKey on the backend.");
             return new AmazonS3Client(new BasicAWSCredentials(accessKey, secretKey), new AmazonS3Config
             {
                 ServiceURL = endpoint, AuthenticationRegion = "auto", ForcePathStyle = true
             });
         });
-        services.AddScoped<IImageStorage, R2ImageStorage>();
+        services.AddSingleton(new ImageDeletionTarget(configuration));
+        services.AddScoped<IImageStorage>(provider =>
+        {
+            if (configuration["R2:ServiceUrl"] != endpoint || configuration["R2:BucketName"] != bucket)
+                throw new ImageStorageException("Storage target changed. Restart required.");
+            return new R2ImageStorage(provider.GetRequiredService<IAmazonS3>(), configuration);
+        });
         services.AddScoped<IImageUploadJournal, ImageUploadJournal>();
 
         // Register AI Disease Predictor HTTP Client & Service

@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AnalysisResultCard } from '@/components/diagnosis/AnalysisResultCard';
+import { RecommendedMedicines } from '@/components/diagnosis/RecommendedMedicines';
 import { mapPredictionResult } from '@/services/predictionApi';
 import { successfulPrediction } from '../../helpers/prediction';
 
@@ -30,7 +31,27 @@ function withMedicines(overrides: Record<string, unknown> = {}, medicines = [med
 }
 
 describe('AnalysisResultCard', () => {
-  it('uses available catalog advice and does not invent extra predictions', () => {
+  it.each([
+    ['https://example.test/registry', true],
+    ['http://example.test/registry', true],
+    ['javascript:alert(1)', false],
+    ['https://user:pass@example.test/registry', false],
+    ['/medicines/current', false],
+  ] as const)(
+    'shows the saved source %s only when it is a safe external link',
+    async (sourceUrl, visible) => {
+      const user = userEvent.setup();
+      render(<RecommendedMedicines medicines={[{ ...medicine, sourceUrl }]} showSavedDetails />);
+      await user.click(screen.getByText('Thuốc bảo vệ thực vật tham khảo'));
+      await user.click(screen.getByText('Thông tin đã lưu'));
+
+      const source = screen.queryByRole('link', { name: 'Xem nguồn đã lưu' });
+      if (visible) expect(source).toHaveAttribute('href', sourceUrl);
+      else expect(source).not.toBeInTheDocument();
+    },
+  );
+
+  it('uses available catalog advice and does not invent extra predictions', async () => {
     const result = {
       ...successfulPrediction,
       dto: {
@@ -46,6 +67,8 @@ describe('AnalysisResultCard', () => {
       },
     };
     render(<AnalysisResultCard analysisResult={result} isLoading={false} />);
+    await userEvent.click(screen.getByText('Triệu chứng nhận diện'));
+    await userEvent.click(screen.getByText('Khuyến nghị xử lý'));
     expect(screen.getByText('Đốm tròn có vòng đồng tâm trên lá.')).toBeVisible();
     expect(screen.getByText('Đối chiếu tình trạng cây với cán bộ kỹ thuật.')).toBeVisible();
     expect(
@@ -89,7 +112,7 @@ describe('AnalysisResultCard', () => {
     },
   );
 
-  it('renders actual probabilities and missing catalog information without inventing data', () => {
+  it('renders actual probabilities and missing catalog information without inventing data', async () => {
     const result = {
       ...successfulPrediction,
       diagnosis: {
@@ -102,6 +125,8 @@ describe('AnalysisResultCard', () => {
       },
     };
     render(<AnalysisResultCard analysisResult={result} isLoading={false} />);
+    await userEvent.click(screen.getByText('Triệu chứng nhận diện'));
+    await userEvent.click(screen.getByText('Khuyến nghị xử lý'));
     expect(screen.getByRole('heading', { name: 'Bệnh cháy lá sớm' })).toBeVisible();
     const rankings = within(screen.getByRole('list', { name: 'Dự đoán Top-3' }));
     expect(rankings.getAllByRole('listitem')).toHaveLength(3);
@@ -129,19 +154,35 @@ describe('AnalysisResultCard', () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it('lists each recommended medicine with its label guidance, warning, source and the label notice', () => {
+  it.each([
+    [0.799, 'low'],
+    [0.8, 'high'],
+  ] as const)('marks confidence %s with the %s tone', (confidence, tone) => {
+    const result = withMedicines({ confidence });
+    render(<AnalysisResultCard analysisResult={result} isLoading={false} />);
+    expect(
+      screen.getByText('Độ tin cậy mô hình').closest('[data-confidence-tone]'),
+    ).toHaveAttribute('data-confidence-tone', tone);
+  });
+
+  it('summarizes each recommended medicine and links to its catalog entry', async () => {
     render(<AnalysisResultCard analysisResult={withMedicines()} isLoading={false} />);
+    const toggle = screen.getByText('Thuốc bảo vệ thực vật tham khảo');
+    expect(toggle.closest('details')).not.toHaveAttribute('open');
+    await userEvent.click(toggle);
+    expect(toggle.closest('details')).toHaveAttribute('open');
     const list = screen.getByRole('list', { name: 'Thuốc bảo vệ thực vật tham khảo' });
     const item = within(list).getByRole('listitem');
     expect(within(item).getByRole('heading', { name: 'Thuốc A 80WP' })).toBeVisible();
     expect(within(item).getByText('Mancozeb 800 g/kg')).toBeVisible();
     expect(within(item).getByText('Bệnh mốc sương trên cà chua')).toBeVisible();
-    expect(within(item).getByText('Liều lượng và thời gian cách ly theo nhãn.')).toBeVisible();
-    expect(within(item).getByText('Đeo đồ bảo hộ khi pha và phun.')).toBeVisible();
-    expect(within(item).getByText('Thông tư 75/2025/TT-BNNMT')).toBeVisible();
-    const source = within(item).getByRole('link', { name: 'Xem nguồn của Thuốc A 80WP' });
-    expect(source).toHaveAttribute('href', 'https://example.test/registry');
-    expect(source).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(within(item).queryByText('Liều lượng và thời gian cách ly theo nhãn.')).toBeNull();
+    expect(within(item).queryByText('Đeo đồ bảo hộ khi pha và phun.')).toBeNull();
+    expect(within(item).queryByText('Thông tư 75/2025/TT-BNNMT')).toBeNull();
+    expect(within(item).getByRole('link', { name: 'Xem chi tiết Thuốc A 80WP' })).toHaveAttribute(
+      'href',
+      '/medicines/m1',
+    );
     expect(screen.getByText(/thời gian cách ly ghi trên nhãn/)).toBeVisible();
   });
 
@@ -160,15 +201,18 @@ describe('AnalysisResultCard', () => {
     expect(screen.getByRole('heading', { name: 'Khuyến nghị xử lý' })).toBeVisible();
   });
 
-  it('does not render an unsafe medicine source as a link', () => {
+  it('uses the catalog destination even when the medicine source is unsafe', async () => {
     render(
       <AnalysisResultCard
         analysisResult={withMedicines({}, [{ ...medicine, sourceUrl: 'javascript:alert(1)' }])}
         isLoading={false}
       />,
     );
-    expect(screen.getByText('Thuốc A 80WP')).toBeVisible();
-    expect(screen.queryByRole('link', { name: /Xem nguồn/ })).toBeNull();
+    await userEvent.click(screen.getByText('Thuốc bảo vệ thực vật tham khảo'));
+    const list = screen.getByRole('list', { name: 'Thuốc bảo vệ thực vật tham khảo' });
+    const links = within(list).getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', '/medicines/m1');
   });
 
   it('hides treatment advice and medicines for a healthy leaf', () => {
@@ -177,7 +221,7 @@ describe('AnalysisResultCard', () => {
     );
     expect(screen.queryByRole('heading', { name: 'Khuyến nghị xử lý' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Thuốc bảo vệ thực vật tham khảo' })).toBeNull();
-    expect(screen.getByRole('link', { name: /Xem tài liệu kiến thức/ })).toBeVisible();
+    expect(screen.getByRole('link', { name: /Xem chi tiết về/ })).toBeVisible();
   });
 
   it('hides treatment advice for the healthy class even when its display name was edited', () => {
@@ -220,7 +264,7 @@ describe('AnalysisResultCard', () => {
       },
     };
     render(<AnalysisResultCard analysisResult={healthy} isLoading={false} />);
-    expect(screen.getByRole('heading', { name: 'Mô tả' })).toBeVisible();
+    expect(screen.getByText('Tổng quan')).toBeVisible();
     expect(screen.getByText(description)).toBeVisible();
     expect(screen.queryByText(/bệnh lan rộng/)).toBeNull();
     expect(screen.getByText(/theo dõi định kỳ các lá khác/)).toBeVisible();
@@ -228,25 +272,26 @@ describe('AnalysisResultCard', () => {
 
   it('omits the description section when the catalog has none', () => {
     render(<AnalysisResultCard analysisResult={withMedicines()} isLoading={false} />);
-    expect(screen.queryByRole('heading', { name: 'Mô tả' })).toBeNull();
+    expect(screen.queryByText('Tổng quan')).toBeNull();
     expect(screen.getByText(/bệnh lan rộng/)).toBeVisible();
   });
 
-  it('links to the knowledge base for the diagnosed plant and disease', () => {
+  it('links directly to the diagnosed disease', () => {
     render(<AnalysisResultCard analysisResult={withMedicines()} isLoading={false} />);
-    expect(
-      screen.getByRole('link', { name: 'Xem tài liệu kiến thức về Bệnh cháy lá sớm' }),
-    ).toHaveAttribute('href', '/knowledge?plantId=plant-id&diseaseId=disease-id');
+    expect(screen.getByRole('link', { name: 'Xem chi tiết về Bệnh cháy lá sớm' })).toHaveAttribute(
+      'href',
+      '/diseases/disease-id',
+    );
   });
 
-  it('omits the knowledge link when the plant id is unknown, as in history items', () => {
+  it('omits the disease link when the disease id is unknown', () => {
     render(
       <AnalysisResultCard
-        analysisResult={withMedicines({ plantId: undefined })}
+        analysisResult={withMedicines({ diseaseId: undefined })}
         isLoading={false}
       />,
     );
-    expect(screen.queryByRole('link', { name: /Xem tài liệu kiến thức/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Xem chi tiết về/ })).toBeNull();
   });
 
   it('shows no medicine for a low confidence result', () => {

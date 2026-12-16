@@ -20,7 +20,10 @@ export function AgriculturalProfileCard({
 }) {
   return (
     <article className="h-full min-w-0">
-      <Card className="h-full gap-5 rounded-card border border-border bg-surface pt-6 ring-0">
+      <Card
+        data-catalog-lift=""
+        className="h-full gap-5 rounded-card border border-border bg-surface pt-6 ring-0"
+      >
         <CardHeader className="gap-3 px-6">
           <CardTitle>
             <h3 className="break-words text-xl font-bold leading-8">{profile.name}</h3>
@@ -40,7 +43,7 @@ export function AgriculturalProfileCard({
           </p>
         </CardContent>
         <CardFooter className="mt-auto justify-end border-border px-6 py-4">
-          <Button variant="outline" className="px-6" onClick={onView}>
+          <Button data-card-target="" variant="outline" className="px-6" onClick={onView}>
             Xem chi tiết
           </Button>
         </CardFooter>

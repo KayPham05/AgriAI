@@ -149,10 +149,10 @@ public class AuthService : IAuthService
         if (missingCredential)
             failure = HandleMissingCredentialLogin(request.Email, request.Password, now, atCapacity);
 
-        // Commit failed-attempt updates before mapping all credential failures to the same response at capacity.
+        // Commit failed-attempt updates before mapping all credential failures to a generic throttle at capacity.
         if (failure is not null)
             throw atCapacity || _unknownEmailLockouts.IsAtCapacity(now)
-                ? new LoginLockedException(CapacityRetryAfterSeconds)
+                ? new LoginThrottledException(CapacityRetryAfterSeconds)
                 : failure;
 
         // Persist the challenge after the credential transaction commits; the 202 signal throws.
@@ -259,7 +259,7 @@ public class AuthService : IAuthService
         if (atCapacity || _unknownEmailLockouts.GetOrAdd(email, now) is not { } state)
         {
             _ = BCrypt.Net.BCrypt.Verify(password, DummyPasswordHash);
-            return new LoginLockedException(CapacityRetryAfterSeconds);
+            return new LoginThrottledException(CapacityRetryAfterSeconds);
         }
 
         lock (state)

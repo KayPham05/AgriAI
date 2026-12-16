@@ -38,8 +38,32 @@ public class KnowledgeMedicineServiceTests
             result[0].MedicineId.Should().Be(medicine.Id);
             result[0].LabelDirections.Should().Be("Approved fixture label");
             result[0].SourceUrl.Should().Be("https://example.test/source");
+            result[0].ImageUrl.Should().BeNull();
         }
         else repository.Verify(r => r.GetEligibleUsesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Recommendation_ShouldIncludeCatalogImageUrlWhenMedicineHasImageKey()
+    {
+        var pair = new PlantDisease { Plant = new Plant(), Disease = new Disease { ConditionType = "Disease", IsContentApproved = true }, IsActive = true };
+        var pairs = new Mock<IPlantDiseaseRepository>();
+        pairs.Setup(p => p.GetByIdAsync(pair.Id, It.IsAny<CancellationToken>())).ReturnsAsync(pair);
+        var medicine = new Medicine
+        {
+            ProductName = "Amistar 250 SC",
+            SourceUrl = "https://example.test/source",
+            SafetyWarning = "Test only",
+            ImageKey = "catalog/medicines/amistar-250sc.jpg"
+        };
+        var repository = new Mock<IMedicineRepository>();
+        repository.Setup(r => r.GetEligibleUsesAsync(pair.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { new MedicineUse { MedicineId = medicine.Id, PlantDiseaseId = pair.Id, Medicine = medicine, LabelDirections = "Approved fixture label" } });
+
+        var result = await new MedicineService(repository.Object, pairs.Object).RecommendAsync(pair.Id, 0.92f);
+
+        result.Should().ContainSingle();
+        result[0].ImageUrl.Should().Be($"/api/catalog/medicines/{medicine.Id:D}/image?v=amistar-250sc.jpg");
     }
 
     [Fact]
@@ -125,6 +149,37 @@ public class KnowledgeMedicineServiceTests
         repository.Verify(r => r.SaveAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData("Other product", "Original ingredient", false)]
+    [InlineData("Amistar 250 SC", "Other ingredient", false)]
+    [InlineData(" amistar 250 sc ", " original ingredient ", true)]
+    public async Task MedicineEdit_ShouldExposeReferencePackagingOnlyForTheSameProduct(
+        string name, string ingredient, bool keepPackaging)
+    {
+        const string imageUrl = "https://example.test/packaging.png";
+        const string sourceUrl = "https://example.test/packaging-source";
+        var medicine = new Medicine
+        {
+            ProductName = "Amistar 250 SC", ActiveIngredient = "Original ingredient", IsPublic = true,
+            ReferenceImageUrl = imageUrl, ReferenceImageSourceUrl = sourceUrl
+        };
+        var repository = new Mock<IMedicineRepository>();
+        repository.Setup(r => r.GetAsync(medicine.Id, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(medicine);
+        var service = new MedicineService(repository.Object, Mock.Of<IPlantDiseaseRepository>());
+
+        await service.UpdateAsync(medicine.Id, new(name, ingredient, "Changed use", sourceUrl, "Warning", "Label"));
+
+        var item = await service.GetAsync(medicine.Id, publicOnly: true);
+        if (keepPackaging)
+            item.ImageUrl.Should().StartWith($"/api/catalog/medicines/{medicine.Id:D}/image?v=");
+        else
+            item.ImageUrl.Should().BeNull();
+        item.ImageSourceUrl.Should().Be(keepPackaging ? sourceUrl : null);
+        medicine.ReferenceImageUrl.Should().Be(keepPackaging ? imageUrl : null);
+        medicine.ReferenceImageSourceUrl.Should().Be(keepPackaging ? sourceUrl : null);
+    }
+
     [Fact]
     public async Task LabelDirectionsEdit_ShouldPersistDirections_WhenFlagsAreOmitted()
     {
@@ -149,5 +204,60 @@ public class KnowledgeMedicineServiceTests
 
         result.IsApproved.Should().BeFalse();
         result.LabelDirections.Should().Be("Changed");
+    }
+
+    [Fact]
+    public async Task ResolveImageUrlsAsync_ReturnsCatalogUrlsForMedicinesWithImages_AndNullForOthers()
+    {
+        var withUploadedImage = new Medicine
+        {
+            ProductName = "Custom Med",
+            IsPublic = true,
+            IsActive = true,
+            ImageKey = "category/medicines/custom/photo.png"
+        };
+        var withReferenceImage = new Medicine
+        {
+            ProductName = "Amistar 250 SC",
+            IsPublic = true,
+            IsActive = true,
+            ReferenceImageUrl = "https://example.test/amistar.png"
+        };
+        var withoutImage = new Medicine
+        {
+            ProductName = "Perolis 170SC",
+            IsPublic = true,
+            IsActive = true
+        };
+        var repository = new Mock<IMedicineRepository>();
+        repository.Setup(r => r.GetVisibleByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([withUploadedImage, withReferenceImage, withoutImage]);
+        var service = new MedicineService(repository.Object, Mock.Of<IPlantDiseaseRepository>());
+
+        var resolved = await service.ResolveImageUrlsAsync([withUploadedImage.Id, withReferenceImage.Id, withoutImage.Id]);
+
+        resolved[withUploadedImage.Id].Should().Be($"/api/catalog/medicines/{withUploadedImage.Id:D}/image?v=photo.png");
+        resolved[withReferenceImage.Id].Should().StartWith($"/api/catalog/medicines/{withReferenceImage.Id:D}/image?v=");
+        resolved[withoutImage.Id].Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ResolveImageUrlsAsync_ResolvesTriforceVersion3PackagingReference()
+    {
+        var triforce = new Medicine
+        {
+            ProductName = "Triforce 500WG",
+            IsPublic = true,
+            IsActive = true,
+            ReferenceImageUrl = "https://example.test/triforce.jpg"
+        };
+        var repository = new Mock<IMedicineRepository>();
+        repository.Setup(r => r.GetVisibleByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([triforce]);
+        var service = new MedicineService(repository.Object, Mock.Of<IPlantDiseaseRepository>());
+
+        var resolved = await service.ResolveImageUrlsAsync([triforce.Id]);
+
+        resolved[triforce.Id].Should().StartWith($"/api/catalog/medicines/{triforce.Id:D}/image?v=");
     }
 }

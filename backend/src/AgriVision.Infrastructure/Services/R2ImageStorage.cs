@@ -1,4 +1,5 @@
 using System.Net;
+using AgriVision.Application.Common;
 using AgriVision.Application.Common.Interfaces.Services;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -9,7 +10,7 @@ namespace AgriVision.Infrastructure.Services;
 
 public sealed class R2ImageStorage(IAmazonS3 client, IConfiguration configuration) : IImageStorage
 {
-    private string Bucket => configuration["R2:BucketName"]
+    private string Bucket { get; } = configuration["R2:BucketName"]
         ?? throw new ImageStorageException("R2 storage is not configured.");
 
     public async Task<ImageUploadResult> UploadImageAsync(IFormFile file, ImageStorageContext context, CancellationToken cancellationToken = default)
@@ -47,7 +48,8 @@ public sealed class R2ImageStorage(IAmazonS3 client, IConfiguration configuratio
 
     public async Task<ImageDownloadResult?> ReadImageAsync(string publicId, CancellationToken cancellationToken = default)
     {
-        ValidateKey(publicId);
+        if (!TomatoReferenceObjects.Contains(publicId) && !MedicineReferenceObjects.Contains(publicId))
+            ValidateKey(publicId);
         try
         {
             using var response = await client.GetObjectAsync(new GetObjectRequest { BucketName = Bucket, Key = publicId }, cancellationToken);
@@ -82,8 +84,20 @@ public sealed class R2ImageStorage(IAmazonS3 client, IConfiguration configuratio
             await client.DeleteObjectAsync(new DeleteObjectRequest { BucketName = Bucket, Key = publicId }, cancellationToken);
             return true;
         }
-        catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotFound) { return true; }
-        catch (AmazonS3Exception) { throw new ImageStorageException("Image deletion failed. Please try again."); }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound && ex.ErrorCode == "NoSuchKey")
+        {
+            return true;
+        }
+        catch (AmazonS3Exception ex)
+        {
+            var permanent = (int)ex.StatusCode is >= 400 and < 500 and not (408 or 429);
+            TimeSpan? delay = null;
+            if (ex.InnerException is Amazon.Runtime.Internal.HttpErrorResponseException response &&
+                response.Response.IsHeaderPresent("Retry-After") &&
+                System.Net.Http.Headers.RetryConditionHeaderValue.TryParse(response.Response.GetHeaderValue("Retry-After"), out var retry))
+                delay = retry.Delta ?? retry.Date - DateTimeOffset.UtcNow;
+            throw new ImageStorageException("Image deletion failed. Please try again.", permanent, delay);
+        }
         catch (HttpRequestException) { throw new ImageStorageException("Image storage is unavailable. Please try again."); }
     }
 

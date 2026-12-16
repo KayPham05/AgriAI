@@ -1,139 +1,133 @@
-# Docker và pipeline CI
+# Docker và kiểm tra CI
 
-Docker đóng gói ứng dụng để chạy nhất quán; GitHub Actions tự động kiểm tra mã nguồn và khả năng khởi động các container. Hiện chưa có bước tự động triển khai staging.
+[Chạy Docker local](docker_run_guide.md) · [Lệnh kiểm thử](../../TESTING.md) · [Phát hành lên staging](../plans/ci_cd_plan.md#cd-staging)
 
-## Thành phần Docker
+## Dịch vụ trong Compose
 
-| Thành phần | Chức năng |
+[Compose gốc](../../docker-compose.yml) chạy bốn dịch vụ. [Compose CI](../../docker-compose.ci.yml) bổ sung migration. Trên staging, file override của VM bổ sung `cloudflared` và bỏ các cổng publish.
+
+| Dịch vụ | Cách kiểm tra |
 |---|---|
-| [Dockerfile backend](../../backend/Dockerfile) | Build ASP.NET Core API, sau đó chạy trên image runtime bằng user thường. |
-| [Dockerfile frontend](../../frontend/Dockerfile) | Build Next.js và chạy bản standalone bằng user thường. |
-| [Dockerfile AI](../../ai/Dockerfile) | Build FastAPI inference với PyTorch CPU; checkpoint nằm ngoài image. |
-| [Compose gốc](../../docker-compose.yml) | Chạy PostgreSQL, backend, frontend và AI; cấu hình cổng, biến môi trường và thứ tự khởi động. |
-| PostgreSQL | Lưu dữ liệu; migration chạy riêng bằng `docker compose run --rm --no-deps backend --migrate`, startup API không đổi schema. |
-| Volumes | `postgres_data` giữ dữ liệu DB; `uploads` giữ ảnh lưu cục bộ khi dùng fallback. |
-| Health checks | Backend chờ DB và AI healthy, frontend chờ backend healthy. `/api/health` chỉ kiểm tra DB; `/api/health/deps` giám sát AI riêng. |
-| [Compose CI](../../docker-compose.ci.yml) | Bổ sung job migration riêng; giữ AI thật và checkpoint mount read-only của Compose gốc. Workflow tải model từ Drive và kiểm tra SHA-256 trước khi chạy. |
+| [Frontend](../../frontend/Dockerfile) | Next.js standalone chuyển `/api/*` đến `http://backend:8080`. |
+| [Backend](../../backend/Dockerfile) | `/api/health` kiểm tra DB. `/api/health/deps` trả 503 khi AI không sẵn sàng. |
+| [AI](../../ai/Dockerfile) | FastAPI chạy PyTorch CPU. Checkpoint DINOv2-Base KD được mount chỉ đọc. |
+| PostgreSQL 16 | Volume `postgres_data` giữ dữ liệu. Chạy `--migrate` riêng trước khi mở HTTP. |
 
-Luồng ứng dụng: **Trình duyệt → Next.js → ASP.NET Core → PostgreSQL / AI service**.
-AI thật chạy trong Compose tại `http://ai-service:8000`, checkpoint mount read-only.
+Ảnh của tài khoản đăng nhập nằm trong bucket R2 riêng tư. Ảnh khách được giữ trong bộ nhớ tối đa một giờ.
 
 ## Sơ đồ Docker local và CI
 
-```text
-LOCAL: docker-compose.yml
-
-  Browser
-     |
-     | http://localhost:3000
-     v
-  +-------------------+
-  | Frontend Next.js  |
-  | container :3000   |
-  +---------+---------+
-            |
-            | /api/* -> http://backend:8080
-            v
-  +-------------------+         +----------------------+
-  | ASP.NET Core API  |-------->| Real FastAPI         |
-  | container :8080   |         | ai-service:8000      |
-  +---------+---------+         | CPU, checkpoints:ro  |
-            |                   +----------------------+
-            |
-            v
-  +-------------------+
-  | PostgreSQL 16     |
-  | postgres:16-alpine|
-  +---------+---------+
-            |
-            v
-     [postgres_data]
-
-  API --local images--> [uploads]
-
-
-CI SMOKE: docker-compose.yml + docker-compose.ci.yml
-
-  +------------------+     health only      +-------------------+
-  | Real AI service  |<---------------------| ASP.NET Core API  |
-  | GET /health      |                      +---------+---------+
-  | POST /predict    |                                |
-  +------------------+                                v
-                                             +-------------------+
-                                             | Frontend Next.js  |
-                                             +-------------------+
-
-  PostgreSQL + real AI -> healthy -> API -> healthy -> Frontend
-
-  API readiness: GET /api/health -> DB only
-  AI monitoring: GET /api/health/deps -> AI GET /health
-  AI lost after startup: deps 503; API/web keep serving
-
-  CI: download + SHA-256 -> checkpoints:ro -> real /predict smoke.
-  Smoke verifies execution/schema, not model accuracy or full web E2E.
+```mermaid
+flowchart LR
+    U[Trình duyệt] -->|localhost:3000| F[Next.js]
+    F -->|/api/*| B[ASP.NET Core · 8080]
+    B -->|SQL| P[(PostgreSQL · 5432)]
+    P --> V[(postgres_data)]
+    B -->|POST /predict| A[FastAPI · 8000]
+    M[Checkpoint chỉ đọc] -.-> A
+    B -->|Ảnh tài khoản| R[(R2 private)]
+    B -->|Ảnh khách| G[Bộ nhớ · 1 giờ]
 ```
+
+Frontend build bản standalone với `API_PROXY_TARGET=http://backend:8080`. Trong mạng Compose, dùng tên service để kết nối. `localhost` trong container chỉ trỏ về chính container đó. Đổi đích rewrite cần build lại frontend.
+
+Backend chạy trên image runtime .NET. PostgreSQL giữ metadata và lịch sử chẩn đoán. Backend kiểm tra quyền sở hữu trước khi đọc ảnh từ R2. Sau 30 ngày, chạy riêng `--expire-images` để dọn object hết hạn và giữ lịch sử. Xem [vòng đời ảnh](../reports/AGRI-129/r2_storage.md).
+
+### Khởi động và migration
+
+```mermaid
+flowchart TD
+    P[PostgreSQL healthy] --> L[Local · kiểm tra backup rồi chạy --migrate]
+    P --> C[CI · job migrations trên DB mới]
+    L --> M{Migration thành công?}
+    C --> M
+    M -- Không --> X[Dừng và kiểm tra schema]
+    M -- Có --> B[Khởi động backend]
+    A[AI healthy với checkpoint] --> B
+    B --> H{Backend healthy?}
+    H -- Có --> F[Khởi động frontend]
+    H -- Không --> D[Xem log và kết nối DB]
+```
+
+**Local.** Chuẩn bị `.env` và checkpoint theo [hướng dẫn Docker](docker_run_guide.md). Kiểm tra cấu hình trước, sau đó khởi động PostgreSQL.
+
+```bash
+docker compose config --quiet &&
+  docker compose up -d --wait postgres
+```
+
+Với dữ liệu có sẵn, [sao lưu và kiểm tra bản dump](../docker_database_guide.md) trước khi tiếp tục. API từ chối khởi động khi schema còn migration chưa áp dụng.
+
+```bash
+docker compose build backend &&
+  docker compose run --rm --no-deps backend --migrate &&
+  docker compose up -d --build --wait &&
+  docker compose ps
+```
+
+**CI.** Compose bổ sung service `migrations` chạy một lần sau khi PostgreSQL healthy. Backend đợi `service_completed_successfully`. Workflow dọn volume của môi trường CI tạm sau lượt chạy. Trên máy có dữ liệu cần giữ, dùng `docker compose stop` để dừng dịch vụ.
 
 ## Pipeline GitHub Actions
 
-[Workflow CI](../../.github/workflows/ci.yml) chạy khi mở/cập nhật PR, push lên `main` hoặc kích hoạt thủ công. Các job kiểm tra chạy độc lập, sau đó `ci-gate` tổng hợp kết quả.
+[CI](../../.github/workflows/ci.yml) chạy cho PR, push lên `main` và lượt chạy thủ công. `ci-gate` yêu cầu các job sau thành công.
 
-| Job | Chức năng |
+| Job | Nội dung |
 |---|---|
-| `secret-scan` | Checkout toàn bộ lịch sử và dùng Gitleaks quét Git history (`--all`), che giá trị secret trong log. |
-| `compose-smoke` | Tải và kiểm checksum model; build/chạy Compose gốc + CI; kiểm tra DB, AI health, inference thật và quyền ghi uploads; tắt AI rồi kiểm tra API/web/proxy vẫn hoạt động; lưu log và dọn stack thử nghiệm. |
-| `python-tests` | Chạy unit test Python bằng dependency CPU và kiểm tra branch coverage tối thiểu 40%. |
-| `backend-tests` | Build .NET, chạy unit/integration với PostgreSQL Testcontainers; gộp coverage và kiểm tra mức tối thiểu 50%. |
-| `frontend` | Chạy lint, test, build Next.js và kiểm tra branch coverage tối thiểu 25%. |
-| `ci-gate` | Chỉ pass khi tất cả job phía trên thành công. |
+| `commitlint`, `secret-scan` | Kiểm tra commit và quét bí mật trong lịch sử Git. |
+| `compose-smoke` | [Tải checkpoint và đối chiếu SHA-256](../../.github/scripts/download_dinov2_base_kd.sh), chạy inference thật và kiểm tra proxy Next.js. |
+| `ai-checkpoint-tests` | Kiểm tra mô hình với checkpoint thật. |
+| `backend-tests`, `frontend`, `python-tests` | Ngưỡng branch coverage lần lượt là 70%, 65% và 40%. Mục tiêu mỗi thành phần là 80%. |
 
-Mục tiêu branch coverage là **80% riêng cho từng phần**; các mức trên là ngưỡng tạm thời. CI lưu log, kết quả test và coverage để xem lại. **Smoke inference thật kiểm tra khả năng chạy và hợp đồng HTTP, không xác nhận độ chính xác model hoặc toàn bộ luồng web.**
-
-## Phạm vi setup
-
-- Backend gọi `/predict` với timeout mặc định 15 giây, cấu hình qua `AI_TIMEOUT_SECONDS` trong Compose. Lỗi mạng, timeout và HTTP lỗi trả 503; response sai schema trả 502.
-- Integration test dùng HTTP stub riêng để kiểm tra multipart `file`, JSON `class_index`, `class_name`, `confidence`, `top_k` và lỗi timeout/5xx. Compose smoke dùng model thật từ Drive; các kết quả này được báo cáo tách biệt.
-- Backend gọi AI bằng DNS service nội bộ; PostgreSQL và AI giữ cổng bind `127.0.0.1`.
-- Repo hiện không có `.github/dependabot.yml` để tạo PR cập nhật phiên bản định kỳ. Các job CI vẫn được cấu hình trong workflow riêng; việc bỏ cấu hình cập nhật phiên bản không tắt CI.
-- Giữ `ci-gate`, timeout các job, quyền `contents: read`, concurrency và cache npm/pip hiện có. Required check `ci-gate` cần cấu hình riêng trên GitHub.
-- Chưa thêm retry tự động cho POST upload, Trivy/hadolint/audit gate, coverage ratchet, NuGet/buildx cache hoặc pin SHA action. Bổ sung khi CI có baseline ổn định và có nhu cầu vận hành; Dependabot không thay thế vulnerability scan.
-
-Kiểm chứng cục bộ ngày 2026-10-01: unit 18/18, integration 9/9; Compose build/
-smoke và actionlint pass. Gitleaks history phát hiện 31 finding trong 65 commit,
-nên secret gate chưa pass. Chi tiết và giới hạn tại [kế hoạch CI/CD](../plans/ci_cd_plan.md).
+[Testcase workflow](../../.github/workflows/testcase-workflow.yml) có `testcase-gate` riêng. [Staging CD](../../.github/workflows/staging.yml) kiểm tra kết quả cùng SHA trên `main` trước khi phát hành. Lỗi riêng của `sheets-sync` không chặn bước này.
 
 ## Sơ đồ pipeline GitHub Actions
 
-```text
-  Pull request
-  Push main
-  Manual run
-      |
-      v
-  +-----------------------+
-  | GitHub Actions CI     |
-  +-----------+-----------+
-              |
-              +----------------+----------------+----------------+----------------+
-              |                |                |                |                |
-              v                v                v                v                v
-       +-------------+  +-------------+  +-------------+  +-------------+  +-------------+
-       | secret-scan |  |compose-smoke|  |python-tests |  |backend-tests|  |  frontend   |
-       | Gitleaks    |  |Docker health|  |tests + 40%  |  |tests + 50%  |  |tests + 25% |
-       +------+------+  +------+------+  +------+------+  +------+------+  +------+------+
-              |                |                |                |                |
-              +----------------+----------------+----------------+----------------+
-                                               |
-                                               v
-                                      +-----------------+
-                                      |     ci-gate     |
-                                      | all jobs pass   |
-                                      +--------+--------+
-                                               |
-                                  +------------+-------------+
-                                  |                          |
-                                  v                          v
-                             CI passes                  Pipeline fails
-                                                        if any job fails
-
-  CURRENT STATE: pipeline ends at ci-gate; no staging CD job.
+```mermaid
+flowchart TB
+    E[PR · push main · chạy thủ công] --> C[commitlint]
+    E --> S[secret-scan]
+    E --> D[compose-smoke]
+    E --> A[ai-checkpoint-tests]
+    E --> B[backend-tests]
+    E --> F[frontend]
+    E --> P[python-tests]
+    C & S & D & A & B & F & P --> G{ci-gate}
+    G -- Đạt --> R[Kiểm tra điều kiện phát hành cho main]
+    G -- Lỗi --> X[Đọc log job lỗi]
+    T[testcase-gate cùng SHA] --> R
+    R -->|Đủ điều kiện| BLD[Build và kiểm tra lại SHA]
+    BLD --> AUTH[OIDC qua Google WIF]
+    AUTH --> GAR[(Artifact Registry · tomari)]
+    Cron[Cron mỗi 5 phút] --> Update[staging.py update]
+    GAR -->|VM pull theo SHA| Update
+    Update -->|Backup rồi triển khai| VM[Docker Compose staging]
 ```
+
+[Kiến trúc phát hành staging](tomari_deployment_guide.md#35-phát-hành-và-triển-khai-image) dùng hai bước độc lập. GitHub Actions đẩy backend → ai-service → frontend. VM chạy `staging.py update` để kéo image, kiểm tra backup và thay AI → backend → frontend. Khi rollback, thứ tự thay container đảo ngược.
+
+### Phạm vi kiểm tra
+
+1. **Khởi động.** `compose-smoke` kiểm tra cấu hình Compose, tải checkpoint đúng revision và khởi động stack. Kiểm tra `pg_isready` cùng kết quả API trực tiếp và qua Next.js.
+2. **Inference.** Gửi ảnh cà chua tới `/predict`, `/v1/predictions` và proxy `/api/predictions`. Đối chiếu lớp dự đoán và `modelVersion=dinov2-base-kd`. Ảnh ngoài phạm vi phải trả 422 ở cả AI và proxy.
+3. **Lưu trữ.** Luồng khách trong CI dùng cấu hình R2 giả. Kiểm tra ghi, đọc và xóa object thật cần chạy riêng với bucket được phép.
+4. **Test ứng dụng.** Suite tích hợp backend thông thường loại `Category!=RealCheckpoint&Category!=RealR2`. Playwright dùng API stub. Chạy hành trình hệ thống `LIVE-*` riêng theo [TESTING.md](../../TESTING.md).
+5. **Đọc kết quả.** Ghi run ID, commit SHA và job lỗi khi báo cáo. Một lần kiểm tra local chỉ xác nhận cấu hình và dữ liệu của máy đó.
+
+### Khoanh vùng lỗi trên máy local
+
+```bash
+docker compose ps -a
+docker compose logs --tail 50 postgres ai-service backend frontend
+curl -fsS http://localhost:5080/api/health
+curl -fsS http://localhost:5080/api/health/deps
+curl -fsS http://localhost:3000/api/health
+```
+
+| Hiện tượng | Kiểm tra tiếp |
+|---|---|
+| Backend thoát khi startup | Kiểm tra DB healthy, chuỗi kết nối, log migration và phiên bản schema. |
+| Health đạt nhưng deps trả 503 | Kiểm tra log AI, tên mô hình, quyền đọc mount, SHA-256 checkpoint và RAM khả dụng. |
+| API trực tiếp đạt nhưng proxy lỗi | Đối chiếu đích rewrite lúc build và tên service trong mạng Docker. |
+| CI lỗi riêng ở inference | So sánh đầu ra FastAPI và proxy cho cùng ảnh, mã HTTP, nhãn và phiên bản model. |
+
+Che dữ liệu nhạy cảm trước khi chia sẻ log. Trên VM staging, dùng [lệnh kiểm tra có nạp override](tomari_deployment_guide.md#kiểm-tra-staging) vì cổng dịch vụ đã đóng.

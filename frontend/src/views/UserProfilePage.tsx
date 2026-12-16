@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { LogOut, ShieldCheck, Sprout, UserRound } from 'lucide-react';
+import { Bell, LogOut, ShieldCheck, Sprout, UserRound } from 'lucide-react';
 import { PrivateImage } from '@/components/common/PrivateImage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -123,15 +123,27 @@ export function UserProfilePage({
     .map((word) => word[0])
     .join('')
     .toUpperCase();
-  const role = account?.role === 'Admin' ? 'Quản trị viên' : 'Thành viên AgriAI';
+  const role = account?.role === 'Admin' ? 'Quản trị viên' : 'Thành viên Tomari';
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-8 sm:px-8 sm:py-10 lg:px-12">
-      <header className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">Tài khoản / Hồ sơ cá nhân</p>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Hồ sơ của bạn</h1>
-        <p className="text-base leading-7 text-muted-foreground">
-          Quản lý thông tin cá nhân và tùy chỉnh trải nghiệm AgriVision AI.
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-5 rounded-media border border-primary/15 bg-secondary/65 p-6 shadow-sm sm:p-8">
+        <div className="flex min-w-0 items-start gap-4">
+          <span className="hidden size-14 shrink-0 place-items-center rounded-full bg-surface text-primary sm:grid">
+            <UserRound aria-hidden="true" />
+          </span>
+          <div className="min-w-0 space-y-2">
+            <p className="text-sm text-muted-foreground">Tài khoản / Hồ sơ cá nhân</p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Hồ sơ của bạn</h1>
+            <p className="text-base leading-7 text-muted-foreground">
+              Quản lý thông tin cá nhân và tùy chỉnh trải nghiệm Tomari.
+            </p>
+          </div>
+        </div>
+        {onNotifications && (
+          <Button variant="outline" className="bg-surface" onClick={onNotifications}>
+            <Bell aria-hidden="true" /> Quản lý thông báo
+          </Button>
+        )}
       </header>
       {loadError ? (
         <section
@@ -150,7 +162,7 @@ export function UserProfilePage({
       ) : (
         <div className="grid items-start gap-8 lg:grid-cols-4">
           <aside
-            className="flex min-w-0 flex-col gap-4 rounded-card bg-surface p-6 lg:col-span-1"
+            className="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface p-6 shadow-sm lg:col-span-1"
             aria-label="Điều hướng tài khoản"
           >
             {account.avatarUrl ? (
@@ -210,7 +222,7 @@ export function UserProfilePage({
             <section
               id="personal-information"
               aria-labelledby="personal-title"
-              className="scroll-mt-24 rounded-card bg-surface p-6 sm:p-8"
+              className="scroll-mt-24 rounded-card border border-border bg-surface p-6 sm:p-8"
             >
               <form
                 onSubmit={save}

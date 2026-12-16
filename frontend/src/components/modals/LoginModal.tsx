@@ -241,7 +241,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           if (!open) onClose();
         }}
       >
-        <DialogContent>
+        <DialogContent className="gap-5 p-6 sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Xác minh đăng nhập</DialogTitle>
             <DialogDescription>Nhập mã 8 chữ số vừa được gửi đến email của bạn.</DialogDescription>
@@ -276,8 +276,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           if (!open) onClose();
         }}
       >
-        <DialogContent>
-          <PasswordRecoveryForm initialEmail={email} onBack={() => switchMode('login')} />
+        <DialogContent className="gap-0 overflow-x-hidden p-0 sm:max-w-lg md:min-h-[min(28rem,var(--dialog-max-height))] md:max-w-4xl md:grid-cols-2">
+          <div data-auth-background className="relative hidden bg-primary-hover md:block">
+            <AuthPanelVideo />
+          </div>
+          <div className="flex min-w-0 flex-col justify-center gap-5 p-6 sm:p-8">
+            <PasswordRecoveryForm initialEmail={email} onBack={() => switchMode('login')} />
+          </div>
         </DialogContent>
       </Dialog>
     );
@@ -291,6 +296,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       }}
     >
       <DialogContent
+        data-auth-dialog={mode}
         className="block h-(--auth-dialog-height) max-h-(--auth-dialog-max-height) overflow-hidden p-0 sm:max-w-lg md:max-w-4xl [&>[data-slot=dialog-close]]:z-30 [&>[data-slot=dialog-close]]:bg-surface"
         showCloseButton={!isSubmitting}
         onEscapeKeyDown={(event) => {
@@ -313,16 +319,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             className="auth-side-panel absolute inset-y-0 left-0 z-10 hidden w-1/2 flex-col items-center justify-center gap-5 px-8 py-12 text-center text-primary-foreground md:flex"
           >
             <p className="relative text-3xl font-semibold tracking-tight">
-              {mode === 'login' ? 'Chào bạn đến AgriAI' : 'Bạn đã có tài khoản?'}
+              {mode === 'login' ? 'Chào bạn đến Tomari' : 'Bạn đã có tài khoản?'}
             </p>
             <p className="relative max-w-xs leading-7">
               {mode === 'login'
                 ? 'Tạo tài khoản để lưu và xem lại những mẫu lá đã kiểm tra.'
-                : 'Đăng nhập để tiếp tục với những mẫu lá bạn đã lưu.'}
+                : 'Đăng nhập để xem lại những mẫu lá cà chua bạn đã lưu.'}
             </p>
             <Button
               variant="outlineOnDark"
-              className="relative"
+              className="relative rounded-full"
               disabled={isSubmitting}
               onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
             >
@@ -334,24 +340,41 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             className="auth-form-panel relative z-10 h-full min-w-0 space-y-5 overflow-y-auto overscroll-contain bg-surface p-6 sm:p-8 md:w-1/2"
           >
             <DialogHeader>
-              <Image
-                src="/images/agriai-leaf-mark.png"
-                alt="Logo AgriAI"
-                width={40}
-                height={40}
-                className="mb-2 size-10 object-contain"
-              />
+              {mode === 'login' ? (
+                <Image
+                  src="/images/tomari-mark.png"
+                  alt="Logo Tomari"
+                  width={40}
+                  height={40}
+                  className="mb-2 size-10 object-contain"
+                />
+              ) : (
+                <div className="mb-2 flex items-center gap-2.5">
+                  <Image
+                    src="/images/tomari-mark.png"
+                    alt="Logo Tomari"
+                    width={32}
+                    height={32}
+                    className="size-8 object-contain"
+                  />
+                  <span className="text-lg font-semibold tracking-tight text-foreground">
+                    Tomari
+                  </span>
+                </div>
+              )}
               <DialogTitle className="text-2xl font-semibold">
-                {mode === 'login' ? 'Chào mừng bạn trở lại' : 'Tạo tài khoản AgriAI'}
+                {mode === 'login' ? 'Chào mừng bạn trở lại' : 'Tạo tài khoản Tomari'}
               </DialogTitle>
               <DialogDescription>
                 {mode === 'login'
                   ? 'Đăng nhập để xem lại các mẫu lá đã lưu.'
-                  : 'Lưu kết quả phân loại để tiện đối chiếu về sau.'}
+                  : 'Lưu ảnh lá cà chua và theo dõi kết quả qua từng lần chụp.'}
               </DialogDescription>
             </DialogHeader>
             <Tabs value={mode} onValueChange={(value) => switchMode(value as AuthMode)}>
-              <TabsList className="w-full">
+              <TabsList
+                className={mode === 'login' ? 'w-full' : 'w-full rounded-xl bg-secondary p-1'}
+              >
                 <TabsTrigger value="login" disabled={isSubmitting}>
                   Đăng nhập
                 </TabsTrigger>

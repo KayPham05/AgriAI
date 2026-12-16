@@ -27,8 +27,6 @@ public sealed class SessionEventsHub(AppDbContext db) : Hub
 
         // Session-scoped groups keep a new login from receiving an old session's logout.
         await Groups.AddToGroupAsync(Context.ConnectionId, SessionGroup(sessionId), Context.ConnectionAborted);
-        await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(userId), Context.ConnectionAborted);
-        await Groups.AddToGroupAsync(Context.ConnectionId, CatalogGroup, Context.ConnectionAborted);
         // Recheck after joining so a revocation between JWT validation and group join is not missed.
         var session = await db.UserSessions.AsNoTracking().Include(s => s.User)
             .SingleOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, Context.ConnectionAborted);
@@ -44,6 +42,11 @@ public sealed class SessionEventsHub(AppDbContext db) : Hub
             await Clients.Caller.SendAsync(NoticeEvent, notice, Context.ConnectionAborted);
         else if (session.RevokedAt != null || session.ExpiresAt <= DateTime.UtcNow)
             Context.Abort();
+        else
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(userId), Context.ConnectionAborted);
+            await Groups.AddToGroupAsync(Context.ConnectionId, CatalogGroup, Context.ConnectionAborted);
+        }
         await base.OnConnectedAsync();
     }
 }

@@ -73,7 +73,7 @@ export function PasswordRecoveryForm({ initialEmail, onBack }: PasswordRecoveryF
       <DialogHeader>
         <DialogTitle className="text-center">Đặt lại mật khẩu</DialogTitle>
         <DialogDescription>
-          {step === 'email' && 'Nhập email bạn đã dùng để đăng ký AgriAI.'}
+          {step === 'email' && 'Nhập email bạn đã dùng để đăng ký Tomari.'}
           {step === 'code' && 'Nhập mã 8 chữ số trong email để tiếp tục.'}
           {step === 'password' && 'Tạo mật khẩu mới rồi xác nhận để hoàn tất.'}
           {step === 'done' && 'Mật khẩu đã được cập nhật. Bạn có thể đăng nhập bằng mật khẩu mới.'}

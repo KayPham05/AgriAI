@@ -7,7 +7,11 @@ import { getSessionIssue, reportSessionIssue, sessionFetch } from '@/services/se
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') ?? '';
 
 /** Receive session revocation while the page is idle, including public catalog pages. */
-export function useSessionEvents(token: string | undefined, blocked: boolean) {
+export function useSessionEvents(
+  token: string | undefined,
+  blocked: boolean,
+  onNotificationsChanged?: () => void,
+) {
   useEffect(() => {
     if (!token || blocked) return;
     const sessionToken = token;
@@ -71,7 +75,7 @@ export function useSessionEvents(token: string | undefined, blocked: boolean) {
           connection = new HubConnectionBuilder()
             .withUrl(`${baseUrl}/api/session-events`, {
               accessTokenFactory: () => sessionToken,
-              transport: HttpTransportType.LongPolling,
+              transport: HttpTransportType.WebSockets | HttpTransportType.LongPolling,
               withCredentials: false,
             })
             .withAutomaticReconnect([0, 2000, 5000, 10000])
@@ -80,11 +84,15 @@ export function useSessionEvents(token: string | undefined, blocked: boolean) {
           connection.on('SessionRevoked', (notice: unknown) => {
             if (!disposed) reportSessionIssue(401, notice, token);
           });
+          connection.on('DataChanged', (notice: { scope?: string } | null) => {
+            if (!stopped() && notice?.scope === 'notifications') onNotificationsChanged?.();
+          });
           connection.onreconnecting(() => {
             void checkSession();
           });
           connection.onreconnected(() => {
             attempts = 0;
+            onNotificationsChanged?.();
             void checkSession();
           });
           connection.onclose(() => {
@@ -94,6 +102,7 @@ export function useSessionEvents(token: string | undefined, blocked: boolean) {
         await connection.start();
         attempts = 0;
         if (stopped()) await connection.stop();
+        else onNotificationsChanged?.();
       } catch {
         await checkSession();
         scheduleRetry();
@@ -121,5 +130,5 @@ export function useSessionEvents(token: string | undefined, blocked: boolean) {
       document.removeEventListener('visibilitychange', resume);
       void connection?.stop();
     };
-  }, [token, blocked]);
+  }, [token, blocked, onNotificationsChanged]);
 }

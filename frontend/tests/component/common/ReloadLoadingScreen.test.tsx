@@ -7,12 +7,16 @@ afterEach(() => vi.useRealTimers());
 describe('ReloadLoadingScreen', () => {
   it('provides a named loading state without a fabricated percentage', () => {
     render(<ReloadLoadingScreen />);
-    expect(screen.getByRole('status', { name: 'Đang tải AgriAI' })).toHaveAttribute(
+    expect(screen.getByRole('status', { name: 'Đang tải Tomari' })).toHaveAttribute(
       'aria-busy',
       'true',
     );
     expect(screen.queryByRole('heading')).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe('');
+    expect(screen.getByRole('img', { name: 'Tomari' })).toHaveAttribute(
+      'src',
+      expect.stringContaining('tomari-mark.png'),
+    );
+    expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
     expect(screen.queryByText('Đang chuẩn bị trang…')).toBeNull();
     expect(screen.queryByText(/\d+%/)).toBeNull();
   });
@@ -22,6 +26,7 @@ describe('ReloadLoadingScreen', () => {
     const cancel = vi.fn();
     render(<ReloadLoadingScreen error="Không thể kết nối." onRetry={retry} onCancel={cancel} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Không thể kết nối.');
+    expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));

@@ -10,10 +10,13 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: 'AgriAI - Phân loại bệnh lá cây',
-  description: 'AgriAI hỗ trợ người Việt phân loại bệnh lá cây từ hình ảnh bằng trí tuệ nhân tạo.',
+  title: 'Tomari - Phân loại bệnh lá cây',
+  description: 'Tomari hỗ trợ người Việt phân loại bệnh lá cây từ hình ảnh bằng trí tuệ nhân tạo.',
+  icons: {
+    icon: { url: '/images/tomari-mark.png', type: 'image/png' },
+  },
   openGraph: {
-    title: 'AgriAI - Phân loại bệnh lá cây',
+    title: 'Tomari - Phân loại bệnh lá cây',
     description: 'Phân loại bệnh lá cây với kết quả rõ ràng và độ tin cậy minh bạch.',
     type: 'website',
   },

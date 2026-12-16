@@ -47,6 +47,161 @@ public class TomatoOnlyCatalogMigrationTests
     }
 
     [Fact]
+    public async Task ReferenceImages_BackfillOnlyMissingTomatoImages_AndRollbackKeepsExistingUploads()
+    {
+        const string referenceMigration = "20261213073000_CatalogReferenceImages";
+        const string prefix = "bundled/catalog/v1/";
+        await using var postgres = NewPostgres();
+        await postgres.StartAsync();
+        await using var db = NewContext(postgres);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(Target);
+
+        var leafMold = await db.Diseases.SingleAsync(d => d.Name == "Moc_la");
+        var existingImage = $"category/disease/{leafMold.Id:D}/{Guid.NewGuid():D}.webp";
+        leafMold.ImageKey = existingImage;
+        var shared = await db.Diseases.SingleAsync(d => d.Name == "Khoe_manh");
+        db.PlantDiseases.Add(new PlantDisease { Plant = new Plant { Name = "Custom" }, Disease = shared });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await migrator.MigrateAsync(referenceMigration);
+        (await db.Plants.Where(p => p.Name == "Ca_chua").Select(p => p.ImageKey).SingleAsync())
+            .Should().Be(prefix + "tomato-plant.jpg");
+        (await db.Diseases.CountAsync(d => d.ImageKey != null && d.ImageKey.StartsWith(prefix)))
+            .Should().Be(8);
+        (await db.Diseases.Where(d => d.Id == leafMold.Id).Select(d => d.ImageKey).SingleAsync())
+            .Should().Be(existingImage);
+        (await db.Diseases.Where(d => d.Id == shared.Id).Select(d => d.ImageKey).SingleAsync())
+            .Should().BeNull();
+
+        await migrator.MigrateAsync(Target);
+        (await db.Plants.AnyAsync(p => p.ImageKey != null)).Should().BeFalse();
+        (await db.Diseases.Where(d => d.ImageKey != null).Select(d => d.ImageKey).ToListAsync())
+            .Should().Equal(existingImage);
+    }
+
+    [Fact]
+    public async Task MedicinePackagingMigrations_BackfillOnlyMatchingProductsAtEachVersion()
+    {
+        await using var postgres = NewPostgres();
+        await postgres.StartAsync();
+        await using var db = NewContext(postgres);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261213073000_CatalogReferenceImages");
+
+        string[] withPhoto =
+        [
+            "Dithane M-45 80WP", "Insuran 50WG", "Infinito 687.5SC", "Danjiri 10SC", "Newtracon 70WP",
+            "Revus Opti 440SC", "BM Bordeaux M 25WP", "Profiler 711.1WG", "Amistar 250 SC",
+            "Ortiva 600SC", "Cevya 400SC", "Polyram 80WG", "Antracol 70WP", "Anti-xo 200WP",
+            "Anmite 40SC", "Prev-AM 5.4ME", "Mallot 50DC", "Movento 150OD", "Oshin 20WP"
+        ];
+        string[] additionalPhotos = ["Agrovertin 50EC", "Flint pro 648WG", "Penncozeb 75WG, 80 WP", "Rovral 50WP"];
+        string[] version3Photos = ["Triforce 500WG"];
+        string[] withoutPhoto = ["Perolis 170SC", "Regalia 12SL", "Amistar 250 WP"];
+        foreach (var name in withPhoto.Concat(additionalPhotos).Concat(version3Photos).Concat(withoutPhoto))
+            await InsertLegacyMedicine(db, Medicine(name));
+
+        await migrator.MigrateAsync("20261213152000_MedicineCatalogImages");
+        var originalReferences = await db.Medicines.AsNoTracking()
+            .Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName).ToListAsync();
+        originalReferences.Should().BeEquivalentTo(withPhoto);
+
+        await migrator.MigrateAsync("20261215120000_AdditionalMedicinePackagingImages");
+        var version2References = await db.Medicines.AsNoTracking()
+            .Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName).ToListAsync();
+        version2References.Should().BeEquivalentTo(withPhoto.Concat(additionalPhotos));
+
+        await db.Database.MigrateAsync();
+        await db.Database.MigrateAsync();
+
+        var medicines = await db.Medicines.ToListAsync();
+        medicines.Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName)
+            .Should().BeEquivalentTo(withPhoto.Concat(additionalPhotos).Concat(version3Photos));
+        medicines.Where(m => m.ReferenceImageUrl == null).Select(m => m.ProductName).Should().BeEquivalentTo(withoutPhoto);
+        medicines.Where(m => m.ReferenceImageUrl != null).Should().OnlyContain(m =>
+            m.ReferenceImageUrl!.StartsWith("https://") && m.ReferenceImageSourceUrl!.StartsWith("https://"));
+        medicines.Should().OnlyContain(m => m.ImageKey == null);
+    }
+
+    [Fact]
+    public async Task MedicinePackagingDowngrade_PreservesUploadedImageKeys()
+    {
+        await using var postgres = NewPostgres();
+        await postgres.StartAsync();
+        await using var db = NewContext(postgres);
+        await db.Database.MigrateAsync();
+        var medicine = Medicine("Medicine with packaging");
+        var key = $"category/medicine/{medicine.Id:D}/{Guid.NewGuid():D}/{Guid.NewGuid():D}.png";
+        medicine.ImageKey = key;
+        db.Medicines.Add(medicine);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        // Roll back only MedicineCatalogImages so its database guard is exercised.
+        var downgrade = () => db.GetService<IMigrator>().MigrateAsync("20261213120000_PendingImageDeletions");
+
+        await downgrade.Should().ThrowAsync<PostgresException>().WithMessage("*Remove uploaded medicine images*");
+        (await db.Medicines.Where(m => m.Id == medicine.Id).Select(m => m.ImageKey).SingleAsync()).Should().Be(key);
+        (await db.Database.GetAppliedMigrationsAsync()).Should().Contain("20261213152000_MedicineCatalogImages");
+    }
+
+    [Fact]
+    public async Task VietnameseDiseaseNamesMigration_NormalizesLegacyNames_PreservesCustomNames_AndRevertsCleanly()
+    {
+        const string beforeNames = "20261213152000_MedicineCatalogImages";
+        const string namesMigration = "20261215091500_TomatoVietnameseDiseaseNames";
+        const string customAdminName = "Bệnh cháy lá sớm (tùy chỉnh)";
+
+        await using var postgres = NewPostgres();
+        await postgres.StartAsync();
+        await using var db = NewContext(postgres);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(beforeNames);
+
+        // Simulate legacy unaccented / blank / raw-key names and one admin-customized disease name.
+        await db.Diseases.Where(d => d.Name == "Chay_la_som")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, customAdminName));
+        await db.Diseases.Where(d => d.Name == "Dom_la_Septoria")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, (string?)null));
+        await db.Diseases.Where(d => d.Name == "Dom_muc_tieu")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, "   "));
+        await db.Diseases.Where(d => d.Name == "Dom_vi_khuan")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, "Dom_vi_khuan"));
+        await db.Diseases.Where(d => d.Name == "Moc_la")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, "Moc la"));
+        db.ChangeTracker.Clear();
+
+        await migrator.MigrateAsync(namesMigration);
+
+        var afterUp = await db.Diseases.AsNoTracking().ToDictionaryAsync(d => d.Name, d => d.VietnameseName);
+        afterUp["Chay_la_som"].Should().Be(customAdminName);
+        afterUp["Dom_la_Septoria"].Should().Be("Đốm lá Septoria");
+        afterUp["Dom_muc_tieu"].Should().Be("Đốm mục tiêu");
+        afterUp["Dom_vi_khuan"].Should().Be("Đốm vi khuẩn");
+        afterUp["Moc_la"].Should().Be("Mốc lá");
+        afterUp["Moc_suong"].Should().Be("Mốc sương (Sương mai)");
+        afterUp["Nhen_do"].Should().Be("Nhện đỏ");
+        afterUp["Virus_kham_la"].Should().Be("Virus khảm lá (ToMV)");
+        afterUp["Virus_xoan_vang_la"].Should().Be("Virus xoăn vàng lá (TYLCV)");
+
+        // Down() reverts only normalized names back to replace(name, '_', ' ') and keeps admin-customized names.
+        await migrator.MigrateAsync(beforeNames);
+
+        var afterDown = await db.Diseases.AsNoTracking().ToDictionaryAsync(d => d.Name, d => d.VietnameseName);
+        afterDown["Chay_la_som"].Should().Be(customAdminName);
+        afterDown["Dom_la_Septoria"].Should().Be("Dom la Septoria");
+        afterDown["Dom_muc_tieu"].Should().Be("Dom muc tieu");
+        afterDown["Dom_vi_khuan"].Should().Be("Dom vi khuan");
+        afterDown["Moc_la"].Should().Be("Moc la");
+        afterDown["Moc_suong"].Should().Be("Moc suong");
+        afterDown["Nhen_do"].Should().Be("Nhen do");
+        afterDown["Virus_kham_la"].Should().Be("Virus kham la");
+        afterDown["Virus_xoan_vang_la"].Should().Be("Virus xoan vang la");
+    }
+
+    [Fact]
     public async Task Up_RemovesOtherPlantsAndTheirLinks_ButKeepsTomatoHistoryAndCustomRows()
     {
         await using var postgres = NewPostgres();
@@ -67,8 +222,10 @@ public class TomatoOnlyCatalogMigrationTests
         var dropped = Medicine("Dropped");
         var shared = Document("Shared with tomato");
         var coffeeOnly = Document("Coffee only");
-        db.AddRange(custom, kept, dropped, shared, coffeeOnly);
+        db.AddRange(custom, shared, coffeeOnly);
         await db.SaveChangesAsync();
+        await InsertLegacyMedicine(db, kept);
+        await InsertLegacyMedicine(db, dropped);
         db.MedicineUses.AddRange(
             new MedicineUse { MedicineId = kept.Id, PlantDiseaseId = coffee.Id, LabelDirections = "d" },
             new MedicineUse { MedicineId = kept.Id, PlantDiseaseId = tomato.Id, LabelDirections = "d" },
@@ -291,6 +448,15 @@ public class TomatoOnlyCatalogMigrationTests
         ProductName = name, ActiveIngredient = "x", TargetUse = "y", SourceUrl = "https://example.org",
         SafetyWarning = "w", LabelReference = "l", IsApproved = true, IsPublic = true
     };
+
+    private static Task<int> InsertLegacyMedicine(AppDbContext db, Medicine medicine) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO medicines (id, product_name, active_ingredient, target_use, source_url, safety_warning,
+                label_reference, is_approved, is_public, is_active, created_at, updated_at)
+            VALUES ({medicine.Id}, {medicine.ProductName}, {medicine.ActiveIngredient}, {medicine.TargetUse},
+                {medicine.SourceUrl}, {medicine.SafetyWarning}, {medicine.LabelReference},
+                {medicine.IsApproved}, {medicine.IsPublic}, {medicine.IsActive}, {medicine.CreatedAt}, {medicine.UpdatedAt});
+            """);
 
     private static KnowledgeDocument Document(string title) =>
         new() { Title = title, Content = "c", SourceUrl = "https://example.org" };

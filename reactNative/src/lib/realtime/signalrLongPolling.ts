@@ -188,10 +188,6 @@ export async function runSignalRLongPolling(options: SignalRLongPollingOptions):
         continue;
       }
 
-      // Connected cleanly — reset backoff and unauthorized counter.
-      backoffMs = INITIAL_BACKOFF_MS;
-      sameTokenUnauthorizedCount = 0;
-
       while (!options.signal.aborted) {
         const poll = await options.request(connectionUrl, {
           method: 'GET',
@@ -218,6 +214,9 @@ export async function runSignalRLongPolling(options: SignalRLongPollingOptions):
 
         const body = await poll.text();
         if (options.signal.aborted) break;
+        // Reset backoff and unauthorized counter only after an authenticated poll succeeds.
+        backoffMs = INITIAL_BACKOFF_MS;
+        sameTokenUnauthorizedCount = 0;
         const parsed = parseSignalRFrames(body);
         if (parsed.sessionRevoked) {
           options.onSessionRevoked?.();

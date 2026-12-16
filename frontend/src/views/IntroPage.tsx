@@ -1,20 +1,23 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGSAP } from '@gsap/react';
 import { gsap } from 'gsap';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Camera, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import leafTexture from '@/assets/banner-leaves/rice-leaf-cutout.png';
+import leafTexture from '@/assets/banner-leaves/tomato-foliage-cutout.png';
 import { CropMap } from '@/components/common/CropMap';
 import { CropFilmStrip } from '@/components/common/CropFilmStrip';
 import { IntroLeafBackdrop } from '@/components/home/IntroLeafBackdrop';
+import { TomatoHeroPhotos } from '@/components/home/TomatoHeroPhotos';
 import type { Plant } from '@/types';
-import { CROP_PHOTOS } from '@/data/cropPhotos';
+import { DiagnosisGuideVideo } from '@/components/home/DiagnosisGuideVideo';
+import { SUPPORTED_PLANTS } from '@/data/plantData';
+import { TOMATO_MAP_REGIONS } from '@/data/tomatoVarieties';
 import { LandingPredictionSection } from '@/features/introduction/LandingPredictionSection';
 
 gsap.registerPlugin(useGSAP);
@@ -26,15 +29,21 @@ interface IntroPageProps {
   onSaveGuestResult?: () => void;
 }
 
+const introSections = [
+  { id: 'explore', label: 'Khám phá cây trồng' },
+  { id: 'how-it-works', label: 'Cách hoạt động' },
+  { id: 'try-prediction', label: 'Thử dự đoán' },
+] as const;
+
 const workflowSteps = [
   {
     title: 'Chọn một ảnh lá rõ nét',
     description: 'Tải ảnh JPG hoặc PNG, ưu tiên một chiếc lá dưới ánh sáng tự nhiên.',
   },
   {
-    model: 'ConvNeXt-Tiny',
+    model: 'DINOv2-Base KD',
     title: 'Phân loại bệnh lá cây',
-    description: 'Ảnh được kiểm tra trước khi gửi tới mô hình phân loại của AgriAI.',
+    description: 'Ảnh được kiểm tra trước khi gửi tới mô hình phân loại của Tomari.',
   },
   {
     title: 'Đọc kết quả có ngữ cảnh',
@@ -50,6 +59,36 @@ const principles = [
 
 export function IntroPage({ plants, onLogin, onRegister, onSaveGuestResult }: IntroPageProps) {
   const pageRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const [currentSection, setCurrentSection] = useState<string | null>(null);
+
+  useEffect(() => {
+    const selectors = introSections.map(({ id }) => `#${id}`).join(', ');
+    const sections = Array.from(pageRef.current?.querySelectorAll(selectors) ?? []);
+    // Session restoration can mount the landing after the browser's initial anchor scroll.
+    if (window.scrollY === 0) {
+      const initialSection = sections.find((section) => `#${section.id}` === window.location.hash);
+      initialSection?.scrollIntoView?.({ behavior: 'instant', block: 'start' });
+    }
+    const updateCurrentSection = () => {
+      const reachedBottom =
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      const readingLine = (headerRef.current?.getBoundingClientRect().bottom ?? 0) + 16;
+      const current = reachedBottom
+        ? sections.at(-1)
+        : sections.findLast((section) => section.getBoundingClientRect().top <= readingLine);
+      setCurrentSection(current?.id ?? null);
+    };
+
+    updateCurrentSection();
+    window.addEventListener('scroll', updateCurrentSection, { passive: true });
+    window.addEventListener('resize', updateCurrentSection);
+    return () => {
+      window.removeEventListener('scroll', updateCurrentSection);
+      window.removeEventListener('resize', updateCurrentSection);
+    };
+  }, []);
 
   useGSAP(
     () => {
@@ -108,36 +147,57 @@ export function IntroPage({ plants, onLogin, onRegister, onSaveGuestResult }: In
   );
 
   return (
-    <div ref={pageRef} className="min-h-dvh bg-background text-foreground">
+    <div data-tomari="" ref={pageRef} className="min-h-dvh bg-background text-foreground">
       <a href="#intro" className="skip-link">
         Đến nội dung chính
       </a>
-      <header className="sticky top-0 z-40 px-5 py-3 sm:px-8 lg:px-12">
-        <div className="navigation-bar mx-auto flex min-h-18 max-w-7xl flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-surface px-3 py-2 sm:gap-3 sm:px-5 sm:py-0">
+      <header ref={headerRef} className="sticky top-0 z-40 px-2 py-2 sm:px-8 sm:py-3 lg:px-12">
+        <div className="navigation-bar mx-auto flex min-h-18 max-w-7xl flex-wrap items-center justify-between gap-1 rounded-card border border-border bg-surface px-1 py-1 sm:gap-3 sm:px-5 sm:py-0">
           <a
             href="#intro"
             className="flex shrink-0 items-center gap-3 rounded-lg"
-            aria-label="AgriAI - Trang giới thiệu"
+            aria-label="Tomari - Trang giới thiệu"
           >
             <Image
-              src="/images/agriai-leaf-mark.png"
-              alt="Logo AgriAI"
+              src="/images/tomari-mark.png"
+              alt="Logo Tomari"
+              loading="eager"
               width={44}
               height={44}
               className="size-11 object-contain"
             />
             <span className="hidden text-lg font-bold tracking-tight text-primary sm:inline">
-              AgriAI
+              Tomari
             </span>
           </a>
+          <nav
+            aria-label="Khám phá Tomari"
+            className="hidden items-center gap-1 text-primary lg:flex [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center"
+          >
+            {introSections.map(({ id, label }) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                aria-current={currentSection === id ? 'location' : undefined}
+                className="tomari-intro-link rounded-full px-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
           <div className="flex flex-wrap items-center gap-1 sm:gap-2">
             <Button asChild variant="ghost" className="px-2 sm:px-5">
               <Link href="/plants">Tra cứu</Link>
             </Button>
-            <Button type="button" variant="ghost" className="px-2 sm:px-5" onClick={onLogin}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="rounded-full px-2 sm:px-5"
+              onClick={onLogin}
+            >
               Đăng nhập
             </Button>
-            <Button type="button" className="px-2 sm:px-5" onClick={onRegister}>
+            <Button type="button" className="rounded-full px-2 sm:px-5" onClick={onRegister}>
               Tạo tài khoản
             </Button>
           </div>
@@ -146,31 +206,32 @@ export function IntroPage({ plants, onLogin, onRegister, onSaveGuestResult }: In
 
       <main id="intro" tabIndex={-1}>
         <section
-          aria-label="Giới thiệu AgriAI"
+          aria-label="Giới thiệu Tomari"
           className="relative isolate overflow-hidden border-b border-border"
         >
-          <IntroLeafBackdrop variant="hero" />
-          <div className="relative">
-            <CropMap plants={plants}>
-              <div data-intro-copy className="min-w-0">
+          <div className="relative mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:px-12">
+            <div className="tomari-hero grid items-stretch overflow-hidden rounded-[24px] border border-border bg-surface lg:grid-cols-2">
+              <div
+                data-intro-copy
+                className="flex min-w-0 flex-col items-start justify-center p-6 sm:p-10 lg:p-12"
+              >
                 <p
                   data-intro-reveal
                   className="intro-hero-eyebrow text-sm font-semibold text-primary"
                 >
-                  Phân loại bệnh lá cây từ ảnh
+                  Chẩn đoán lá cà chua
                 </p>
                 <h1
                   data-intro-reveal
-                  className="intro-hero-title mt-4 text-4xl font-bold leading-tight tracking-tight text-balance lg:text-5xl"
+                  className="intro-hero-title mt-4 text-4xl font-semibold leading-tight tracking-tight text-balance lg:text-5xl"
                 >
-                  Nhìn kỹ chiếc lá. <span className="text-primary">Hiểu thêm về cây.</span>
+                  Nhìn kỹ chiếc lá. <span className="block text-primary">Hiểu thêm về cây.</span>
                 </h1>
                 <p
                   data-intro-reveal
                   className="intro-hero-description mt-5 max-w-lg text-base leading-7 text-muted-foreground md:text-lg"
                 >
-                  AgriAI giúp bạn phân loại bệnh lá cây từ một bức ảnh và đọc kết quả để đối chiếu
-                  với những gì bạn quan sát.
+                  Phân loại bệnh lá từ ảnh và đối chiếu kết quả với dấu hiệu bạn quan sát trên cây.
                 </p>
                 <div
                   data-intro-reveal
@@ -179,59 +240,64 @@ export function IntroPage({ plants, onLogin, onRegister, onSaveGuestResult }: In
                   <Button
                     type="button"
                     size="lg"
-                    className="h-auto min-h-12 whitespace-normal"
-                    onClick={onRegister}
-                  >
-                    Tạo tài khoản <ArrowRight aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="lg"
-                    variant="outline"
-                    className="h-auto min-h-12 whitespace-normal"
+                    className="h-auto min-h-12 whitespace-normal rounded-full px-6"
                     asChild
                   >
                     <a href="#try-prediction">Thử dự đoán</a>
                   </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="secondary"
+                    className="h-auto min-h-12 whitespace-normal rounded-full px-6"
+                    onClick={onRegister}
+                  >
+                    Tạo tài khoản <ArrowRight aria-hidden="true" />
+                  </Button>
                 </div>
-                <CropFilmStrip />
               </div>
-            </CropMap>
+              <TomatoHeroPhotos
+                className="aspect-[16/9] max-h-80 w-full lg:aspect-[3/2] lg:h-full lg:max-h-[32rem]"
+                sizes="(min-width: 1024px) 50vw, 100vw"
+              />
+            </div>
           </div>
         </section>
 
-        <LandingPredictionSection onRequestLogin={onSaveGuestResult ?? onLogin} />
-
-        <section id="how-it-works" aria-label="Cách AgriAI hoạt động" className="bg-surface">
+        <section
+          id="explore"
+          aria-label="Khám phá cây trồng"
+          className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:px-12"
+        >
+          <CropMap
+            plants={plants.length ? plants : SUPPORTED_PLANTS}
+            regionData={TOMATO_MAP_REGIONS}
+          >
+            {(selectRegion, selection) => (
+              <div className="min-w-0">
+                <h2 className="text-3xl font-semibold">Cà chua theo vùng</h2>
+                <p className="my-4 text-muted-foreground">
+                  Chọn ảnh hoặc ghim trên bản đồ để xem cà chua của từng vùng.
+                </p>
+                <CropFilmStrip onSelectRegion={selectRegion} selection={selection} />
+              </div>
+            )}
+          </CropMap>
+        </section>
+        <section id="how-it-works" aria-label="Cách Tomari hoạt động" className="bg-surface">
           <div className="mx-auto grid max-w-7xl gap-8 px-5 py-12 sm:px-8 md:py-16 lg:grid-cols-2 lg:gap-12 lg:px-12">
             <div data-intro-reveal-group className="flex min-w-0 flex-col gap-6">
               <h2 data-intro-reveal className="text-3xl font-semibold tracking-tight text-balance">
                 Từ ảnh lá đến thông tin có thể đối chiếu.
               </h2>
-              <figure data-intro-reveal className="overflow-hidden rounded-media bg-secondary">
-                <Image
-                  src={CROP_PHOTOS.rice.imageSrc}
-                  alt={CROP_PHOTOS.rice.imageAlt}
-                  width={1536}
-                  height={1024}
-                  sizes="(min-width: 1280px) 560px, (min-width: 1024px) 46vw, 100vw"
-                  className="aspect-[4/3] w-full object-cover"
-                />
-                <figcaption className="flex items-start gap-3 px-4 py-4 text-sm leading-6 text-foreground sm:px-5">
-                  <Camera className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" />
-                  <span>
-                    Khung hình đủ sáng, một lá chính và nền ít nhiễu giúp mô hình nhận được tín hiệu
-                    hữu ích hơn.
-                  </span>
-                </figcaption>
-              </figure>
+              <DiagnosisGuideVideo />
             </div>
             <div data-intro-reveal-group className="flex min-w-0 flex-col gap-6">
               <p data-intro-reveal className="max-w-lg leading-7 text-muted-foreground">
                 Chọn ảnh, xem dự đoán rồi đối chiếu với triệu chứng trên cây. Đăng nhập nếu bạn muốn
                 lưu lịch sử trong khu vực tài khoản.
               </p>
-              <ol className="grid flex-1 auto-rows-fr gap-4" aria-label="Ba bước sử dụng AgriAI">
+              <ol className="grid flex-1 auto-rows-fr gap-4" aria-label="Ba bước sử dụng Tomari">
                 {workflowSteps.map(({ model, title, description }, index) => (
                   <li key={title} data-intro-reveal>
                     <article className="h-full">
@@ -267,16 +333,16 @@ export function IntroPage({ plants, onLogin, onRegister, onSaveGuestResult }: In
         <section
           data-intro-reveal-group
           aria-label="Sử dụng kết quả có trách nhiệm"
-          className="relative overflow-hidden bg-background"
+          className="relative overflow-hidden bg-background px-5 py-8 sm:px-8 lg:px-12"
         >
           <IntroLeafBackdrop />
-          <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-5 py-12 sm:px-8 md:py-14 lg:grid-cols-2 lg:gap-12 lg:px-12">
+          <div className="relative mx-auto grid max-w-7xl items-center gap-8 rounded-[20px] bg-[#eee5dc] p-6 sm:p-10 lg:grid-cols-2 lg:gap-12">
             <div data-intro-reveal>
               <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-balance">
                 AI hỗ trợ quan sát. Con người đưa ra quyết định.
               </h2>
               <p className="mt-4 max-w-xl leading-7 text-muted-foreground">
-                AgriAI trình bày kết quả và độ tin cậy để bạn có thêm căn cứ, không biến một dự đoán
+                Tomari trình bày kết quả và độ tin cậy để bạn có thêm căn cứ, không biến một dự đoán
                 thành kết luận tuyệt đối.
               </p>
             </div>
@@ -296,7 +362,7 @@ export function IntroPage({ plants, onLogin, onRegister, onSaveGuestResult }: In
         </section>
 
         <section
-          aria-label="Bắt đầu với AgriAI"
+          aria-label="Bắt đầu với Tomari"
           className="relative overflow-hidden bg-primary-hover text-primary-foreground"
         >
           <Image
@@ -340,11 +406,14 @@ export function IntroPage({ plants, onLogin, onRegister, onSaveGuestResult }: In
             </div>
           </div>
         </section>
+        <LandingPredictionSection onRequestLogin={onSaveGuestResult ?? onLogin} />
       </main>
 
       <footer className="border-t border-border bg-surface">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-7 text-sm text-muted-foreground sm:px-8 md:flex-row md:items-start md:justify-between lg:px-12">
-          <span className="shrink-0 font-semibold text-foreground">AgriAI · Vì cây trồng Việt</span>
+          <span className="shrink-0 font-semibold text-foreground">
+            Tomari · Nhật ký vườn cà chua
+          </span>
         </div>
       </footer>
     </div>

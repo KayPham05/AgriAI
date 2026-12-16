@@ -6,11 +6,12 @@ namespace AgriVision.UnitTests.Services;
 public class ImageStorageKeyTests
 {
     [Theory]
-    [InlineData("plants", ".png")]
-    [InlineData("plants", ".jpeg")]
-    [InlineData("diseases", ".jpg")]
-    [InlineData("plants", ".webp")]
-    public void CatalogKeys_AreScopedToOwnerKindAndRecord(string kind, string extension)
+    [InlineData("plants", "plant", ".png")]
+    [InlineData("plants", "plant", ".jpeg")]
+    [InlineData("diseases", "disease", ".jpg")]
+    [InlineData("plants", "plant", ".webp")]
+    [InlineData("medicines", "medicine", ".png")]
+    public void CatalogKeys_AreScopedToOwnerKindAndRecord(string kind, string category, string extension)
     {
         var owner = Guid.NewGuid();
         var record = Guid.NewGuid();
@@ -19,7 +20,7 @@ public class ImageStorageKeyTests
 
         var key = ImageStorageKey.Create(context, extension);
 
-        key.Should().Be($"category/{(kind == "plants" ? "plant" : "disease")}/{record:D}/{owner:D}/{image:D}{extension}");
+        key.Should().Be($"category/{category}/{record:D}/{owner:D}/{image:D}{extension}");
         ImageStorageKey.IsSupported(key).Should().BeTrue();
         ImageStorageKey.Matches(key, context).Should().BeTrue();
         ImageStorageKey.Matches(key, context with { UserId = Guid.NewGuid() }).Should().BeFalse();
@@ -43,7 +44,7 @@ public class ImageStorageKeyTests
             CatalogKind: "plants", CatalogId: Guid.NewGuid());
         context = scenario switch
         {
-            "unknown-kind" => context with { CatalogKind = "medicines" },
+            "unknown-kind" => context with { CatalogKind = "knowledge-documents" },
             "missing-record" => context with { CatalogId = null },
             "empty-record" => context with { CatalogId = Guid.Empty },
             "empty-owner" => context with { UserId = Guid.Empty },

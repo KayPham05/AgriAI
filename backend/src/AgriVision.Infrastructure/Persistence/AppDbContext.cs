@@ -1,5 +1,6 @@
 using AgriVision.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace AgriVision.Infrastructure.Persistence;
 
@@ -28,6 +29,11 @@ public class AppDbContext : DbContext
     public DbSet<Medicine> Medicines => Set<Medicine>();
     public DbSet<MedicineUse> MedicineUses => Set<MedicineUse>();
     public DbSet<AgriculturalProfile> AgriculturalProfiles => Set<AgriculturalProfile>();
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        optionsBuilder.ReplaceService<IMigrator, PreflightNpgsqlMigrator>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

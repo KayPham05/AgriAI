@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LoginModal } from '@/components/modals/LoginModal';
@@ -6,53 +6,26 @@ import { LoginModal } from '@/components/modals/LoginModal';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('LoginModal entry mode', () => {
-  it('keeps one supplied muted looping video in the shared background across auth modes', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: true,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  it('shows the Tomari logo in the existing login layout and switches to registration', async () => {
     render(<LoginModal isOpen onClose={vi.fn()} onAuthSuccess={vi.fn()} />);
-    const panel = screen.getByRole('dialog').querySelector('[data-auth-background]');
-    const video = panel?.querySelector('video');
-    expect(video).toHaveAttribute(
+    const dialog = screen.getByRole('dialog');
+    const panel = dialog.querySelector('[data-auth-background]');
+    expect(panel?.querySelector('video')).toBeNull();
+    expect(panel?.querySelector('img[alt=""]')).toBeInTheDocument();
+    expect(screen.getByAltText('Logo Tomari')).toHaveAttribute(
       'src',
-      'https://pub-5b7b85dc2aa84f1ca62aa18308983f37.r2.dev/auth/field-v1.mp4',
+      expect.stringContaining('tomari-mark.png'),
     );
-    expect(video).toHaveAttribute(
-      'poster',
-      'https://pub-5b7b85dc2aa84f1ca62aa18308983f37.r2.dev/auth/field-poster-v1.webp',
-    );
-    expect(video).toHaveAttribute('loop');
-    expect(video).toHaveAttribute('playsinline');
-    expect(video?.muted).toBe(true);
-    expect(screen.queryByRole('button', { name: /video nền/ })).toBeNull();
-    expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
+    expect(screen.getByText('Chào bạn đến Tomari')).toBeVisible();
+
     await userEvent.click(screen.getByRole('tab', { name: 'Đăng ký' }));
-    expect(panel?.querySelector('video')).toBe(video);
-    fireEvent.error(video as HTMLVideoElement);
     expect(panel?.querySelector('video')).toBeNull();
-    expect(panel?.querySelector('img[alt=""]')).toHaveAttribute(
-      'src',
-      'https://pub-5b7b85dc2aa84f1ca62aa18308983f37.r2.dev/auth/field-poster-v1.webp',
-    );
-    const poster = panel?.querySelector('img[alt=""]');
-    if (!poster) throw new Error('Expected video fallback poster');
-    fireEvent.error(poster);
-    expect(panel?.querySelector('img[alt=""]')).toBeNull();
-  });
-  it('uses the still frame without loading video when desktop motion is not enabled', () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
-    render(<LoginModal isOpen onClose={vi.fn()} onAuthSuccess={vi.fn()} />);
-    const panel = screen.getByRole('dialog').querySelector('[data-auth-background]');
-    expect(panel?.querySelector('video')).toBeNull();
-    expect(panel?.querySelector('img[alt=""]')).not.toBeNull();
+    expect(panel?.querySelector('img[alt=""]')).toBeInTheDocument();
+    expect(screen.getByText('Tạo tài khoản Tomari')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Đăng nhập' }));
+    expect(panel?.querySelector('img[alt=""]')).toBeInTheDocument();
+    expect(screen.getByText('Chào mừng bạn trở lại')).toBeVisible();
   });
   it('exposes the CAPTCHA and its refresh action as a named group', () => {
     render(<LoginModal isOpen onClose={vi.fn()} onAuthSuccess={vi.fn()} />);
@@ -65,12 +38,12 @@ describe('LoginModal entry mode', () => {
     render(<LoginModal isOpen initialMode="register" onClose={vi.fn()} onAuthSuccess={vi.fn()} />);
 
     expect(screen.getByRole('tab', { name: 'Đăng ký' })).toHaveAttribute('aria-selected', 'true');
-    const logoSource = screen.getByRole('img', { name: 'Logo AgriAI' }).getAttribute('src');
+    const logoSource = screen.getByRole('img', { name: 'Logo Tomari' }).getAttribute('src');
     expect(logoSource).not.toBeNull();
     expect(new URL(logoSource ?? '', 'http://localhost').searchParams.get('url')).toBe(
-      '/images/agriai-leaf-mark.png',
+      '/images/tomari-mark.png',
     );
-    expect(screen.getByRole('heading', { name: /Tạo tài khoản AgriAI/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Tạo tài khoản Tomari/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Họ và tên/i)).toBeInTheDocument();
   });
 
@@ -154,12 +127,13 @@ describe('LoginModal entry mode', () => {
     const user = userEvent.setup();
     render(<LoginModal isOpen onClose={vi.fn()} onAuthSuccess={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Quên mật khẩu?' }));
+    expect(screen.getByRole('dialog').querySelector('[data-auth-background] img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('tomato-garden-login.jpg'),
+    );
     await user.type(screen.getByLabelText('Email'), 'an@example.com');
     await user.click(screen.getByRole('button', { name: 'Gửi mã' }));
-    await user.type(
-      await screen.findByLabelText('Mã trong email'),
-      '01234567',
-    );
+    await user.type(await screen.findByLabelText('Mã trong email'), '01234567');
     await user.click(screen.getByRole('button', { name: 'Tiếp theo' }));
     await user.type(screen.getByLabelText('Mật khẩu mới'), 'new-password123');
     await user.type(screen.getByLabelText('Xác nhận mật khẩu mới'), 'new-password123');

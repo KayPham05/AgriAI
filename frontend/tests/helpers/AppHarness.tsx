@@ -12,7 +12,6 @@ import { PlantDetailRoute } from '@/features/plants/PlantDetailRoute';
 import { DiseasesRoute } from '@/features/diseases/DiseasesRoute';
 import { DiseaseDetailRoute } from '@/features/diseases/DiseaseDetailRoute';
 import { HistoryRoute } from '@/features/history/HistoryRoute';
-import { AboutRoute } from '@/features/about/AboutRoute';
 import { ProfileRoute } from '@/features/profile/ProfileRoute';
 import { AgriculturalProfilesRoute } from '@/features/agricultural-profiles/AgriculturalProfilesRoute';
 import { PublicCatalog } from '@/features/knowledge/PublicCatalog';
@@ -30,12 +29,10 @@ function TestRoute({ children }: { children?: ReactNode }) {
     plants: detailId ? <PlantDetailRoute id={detailId} /> : <PlantsRoute />,
     diseases: detailId ? <DiseaseDetailRoute id={detailId} /> : <DiseasesRoute />,
     history: <HistoryRoute />,
-    about: <AboutRoute />,
     profile: <ProfileRoute />,
     'agricultural-profiles': <AgriculturalProfilesRoute />,
     'plant-detail': null,
     'disease-detail': null,
-    knowledge: <PublicCatalog kind="knowledge-documents" id={detailId ?? undefined} />,
     medicines: <PublicCatalog kind="medicines" id={detailId ?? undefined} />,
   };
   return <AppShell>{children ?? pages[tab]}</AppShell>;

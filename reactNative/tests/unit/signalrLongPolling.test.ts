@@ -175,4 +175,33 @@ describe('signalrLongPolling', () => {
     expect(onUnauthorized).toHaveBeenCalledTimes(3);
     expect(request).toHaveBeenCalledTimes(3);
   });
+
+  it('stops with exponential backoff when poll returns 401 after handshake with an unchanged token', async () => {
+    const controller = new AbortController();
+    const onUnauthorized = jest.fn();
+    const delays: number[] = [];
+    const request = jest.fn(async (url: string, init: RequestInit) => {
+      if (url.includes('/negotiate')) {
+        return { status: 200, text: async () => JSON.stringify({ connectionToken: 'c1' }) };
+      }
+      if (init.method === 'POST') {
+        return { status: 200, text: async () => '{}\u001e' };
+      }
+      return { status: 401, text: async () => '' };
+    });
+
+    await runSignalRLongPolling({
+      apiOrigin: 'https://api.example.test',
+      readToken: async () => 'stale-jwt',
+      request,
+      signal: controller.signal,
+      onDataChanged: jest.fn(),
+      onUnauthorized,
+      delay: async (ms) => { delays.push(ms); },
+    });
+
+    expect(onUnauthorized).toHaveBeenCalledTimes(3);
+    expect(request).toHaveBeenCalledTimes(9);
+    expect(delays).toEqual([1000, 2000]);
+  });
 });

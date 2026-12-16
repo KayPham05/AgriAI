@@ -104,3 +104,9 @@
 
 - **Verified:** Complete mobile Jest passed 433/433 across 64 suites. TypeScript, ESLint and diff checks passed.
 - **Remaining:** Review PR #120 and verify catalog images on a device against the R2-enabled catalog backend.
+
+### [2026-12-15 19:50 +07:00] Address PR #120 re-review (`bfebbcb4`) and merge `origin/main`
+
+- **Changed:** Added `LoginThrottledException` (`429 LOGIN_RATE_LIMITED` without `retryAfterSeconds`) in `AuthService.cs` and `GlobalExceptionMiddleware.cs` so tracker-capacity throttling stays generic and uniform; moved SignalR `backoffMs` and unauthorized-counter resets in `signalrLongPolling.ts` to after a successful poll; merged `origin/main` (resolving 5 conflicts + `SessionEventsHub.cs` duplicate members and updating `ControllerClaimsAndErrorTests.cs` to `ChallengeCooldownException`; `docs/docker_database_guide.md` now matches P3).
+- **Verified:** `dotnet build backend/AgriVision.sln` (0 warnings, 0 errors, `net10.0`), `AgriVision.UnitTests` (395/395), mobile `typecheck` (0 errors), `lint` (0 warnings), `test:login` (34/34), `jest` (64/64 suites, 434/434 tests); Unrun/Blocked: `AgriVision.IntegrationTests` & `AgriVision.ApiTests` (Docker unavailable locally; to be verified by GitHub Actions CI).
+- **Remaining:** Commit and push on authorization, then await green CI and `@kats205` approval on PR #120.
