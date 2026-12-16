@@ -52,6 +52,17 @@ File backup được giữ trong `.cache/database-verification`, không đưa l�
 docker compose build backend
 ```
 
+#### Cơ sở dữ liệu dev từng chạy migration từ PR #120
+
+Hai migration dưới đây đã đổi ID sau review. Nếu database dev từng áp dụng ID cũ, EF sẽ thấy ID mới còn thiếu và có thể báo lỗi cột hoặc bảng đã tồn tại.
+
+| ID cũ | ID mới |
+|---|---|
+| 20261127080640_LoginLockout | 20261207080640_LoginLockout |
+| 20261128164702_AccountDeletionReceipts | 20261208164702_AccountDeletionReceipts |
+
+Sau khi backup, kiểm tra từng ID trong bảng `__EFMigrationsHistory` và đối chiếu schema với `Up()` tương ứng. Với mỗi migration có đúng ID cũ, chưa có ID mới và schema đã khớp, cập nhật `MigrationId` của dòng đó sang ID mới trong một transaction, giữ nguyên `ProductVersion`. Nếu không có dòng ID cũ, để EF áp dụng migration. Nếu cả hai ID tồn tại hoặc schema khác với `Up()`, dừng để kiểm tra trước khi chạy lại `--migrate`.
+
 ### Bước 3: Áp dụng migration
 
 ```powershell
@@ -188,11 +199,13 @@ dotnet ef migrations remove --project backend/src/AgriVision.Infrastructure --st
 
 ## 5. Chạy lại DB chính khi đã đổi catalog và migration
 
-Ảnh catalog mặc định gồm 11 ảnh cà chua và 19 ảnh bao bì thuốc. Backend đọc các ảnh này từ R2 private và trả về qua `/api/catalog/{kind}/{id}/image?v=...` (có cache `public, max-age=3600` cho bản ghi công khai khớp `?v=`, giữ `private, no-store` cho preview admin/bản ghi ẩn). Web chỉ dùng URL nguồn (`imageSourceUrl`) để ghi công, không tải ảnh trực tiếp từ website ngoài.
-Dùng cùng bucket R2 đã cấu hình của dự án, hoặc sao chép đủ 30 đối tượng sang bucket riêng trước khi triển khai (trên Docker local chưa cấu hình `R2__*`, endpoint ảnh trả `503` và giao diện hiện trạng thái rỗng mà không chặn điều hướng).
+Ảnh catalog mặc định gồm 11 ảnh cà chua và ảnh bao bì cho 24 mục thuốc. Backend đọc các ảnh này từ R2 private và trả về qua `/api/catalog/{kind}/{id}/image?v=...` (có cache `public, max-age=3600` cho bản ghi công khai khớp `?v=`, giữ `private, no-store` cho preview admin/bản ghi ẩn). Web dùng URL nguồn (`imageSourceUrl`) để ghi công.
+Dùng cùng bucket R2 đã cấu hình của dự án, hoặc sao chép đủ 36 đối tượng sang bucket riêng trước khi triển khai. Con số này gồm ảnh Penncozeb 80WP được lưu riêng. Trên Docker local chưa cấu hình `R2__*`, endpoint ảnh trả `503` và giao diện hiện trạng thái rỗng.
 Ảnh cà chua dùng tiền tố `category/tomato/reference/v1/` với 11 tệp nguồn upload trong [catalog cà chua](../backend/src/AgriVision.Infrastructure/Assets/Catalog) (thư mục này chỉ là nguồn đồng bộ lên R2, không còn nhúng vào runtime).
-Khóa của 19 ảnh thuốc nằm trong [catalog đối tượng thuốc](../backend/src/AgriVision.Application/Common/medicine_reference_objects.json).
+Khóa của 25 ảnh thuốc nằm trong [catalog đối tượng thuốc](../backend/src/AgriVision.Application/Common/medicine_reference_objects.json).
 DB mới nhận liên kết ảnh khi chạy migration và nạp nội dung đã duyệt theo các bước dưới đây.
+
+**Khi thành viên cập nhật Docker từ `main`.** Trong `.env` local, dùng endpoint và bucket R2 chung của nhóm qua `R2_SERVICE_URL`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID` và `R2_SECRET_ACCESS_KEY`. Bộ khóa cần quyền đọc các đối tượng catalog. Lấy khóa qua kênh chia sẻ bí mật của nhóm và giữ trong `.env` local. Sau khi pull, build backend/frontend, chạy `--migrate`, rồi dry-run và nạp catalog ở bước 4–5 nếu có thay đổi. Áp dụng cả với volume PostgreSQL đã có. Kiểm tra `/medicines` và URL `/api/catalog/medicines/{id}/image?v=...` sau khi khởi động lại stack.
 
 Dùng khi pull code có migration catalog mới (ví dụ `TomatoOnlyCatalog`) hoặc file nội dung [tomato_catalog_content.json](../database/content/tomato_catalog_content.json) đã được ký lại. DB chính là volume `postgres_data` của project Compose gốc (`agriai`, cổng `5432`). Làm tuần tự; bước nào lỗi thì dừng, không bỏ qua.
 
@@ -228,7 +241,7 @@ SELECT max("MigrationId") FROM "__EFMigrationsHistory";
 
 Kết quả phải là migration mới nhất trong thư mục Migrations. Migration `TomatoOnlyCatalog` dừng mà giữ nguyên dữ liệu nếu cây bị xóa còn ảnh lưu hoặc lượt chẩn đoán chưa có snapshot. Nếu gặp lỗi, đọc thông báo và báo người phụ trách trước khi sửa dữ liệu.
 
-**Ảnh bao bì thuốc sau khi cập nhật.** Nếu database đã có catalog cà chua, migration `MedicineCatalogImages` tự điền khóa tham chiếu và URL nguồn cho 19 thuốc đã khớp tên. Bản cài mới nhận các liên kết này khi nhập catalog cà chua ở bước 5 sau khi migrate. Bốn thuốc còn lại hiện “Chưa có ảnh bao bì”. Trình duyệt tải toàn bộ ảnh bao bì (cả ảnh mặc định lẫn ảnh Admin tải lên) từ kho R2 private qua `/api/catalog/medicines/{id}/image?v=...`; URL nguồn chỉ dùng cho liên kết ghi công. Trước khi triển khai lên staging, xác nhận bucket R2 đích đã có đủ 30 đối tượng tham chiếu, rồi thực hiện quy trình sao lưu và migration thủ công trước khi kích hoạt bản phát hành. [Hướng dẫn triển khai Tomari](notes/tomari_deployment_guide.md)
+**Ảnh bao bì thuốc sau khi cập nhật.** Migration `MedicineCatalogImages` gắn 19 ảnh cho các mục đã có. Migration `AdditionalMedicinePackagingImages` gắn thêm ảnh Agrovertin 50EC, Flint Pro 648WG, Penncozeb và Rovral 50WP. Migration `AdditionalMedicinePackagingImagesV3` gắn ảnh Triforce 500WG. Catalog hiện có một mục chung cho Penncozeb 75WG và 80WP nên hiển thị bao bì 75WG. Ảnh 80WP nhãn Việt Nam có khóa riêng trong R2. Bản cài mới nhận các liên kết khi nhập catalog đã duyệt ở bước 5. Perolis 170SC và Regalia 12SL hiện “Chưa có ảnh bao bì”. Khi triển khai lên staging, kiểm tra bucket R2 đích đã có đủ 36 đối tượng, rồi sao lưu và áp dụng migration. [Hướng dẫn triển khai Tomari](notes/tomari_deployment_guide.md)
 
 **Bước 4 — Dry-run nạp nội dung (không ghi gì).**
 
@@ -240,7 +253,7 @@ docker compose run --rm --no-deps -v ./database/content:/app/content:ro backend 
 
 | Kết quả | Việc cần làm |
 |---|---|
-| `66 approved, 0 pending, N changes`, không có mục `Warnings` | Sang bước 5 |
+| `79 approved, 0 pending, N changes`, không có mục `Warnings` | Sang bước 5 |
 | `... 0 changes` | DB đã khớp, bỏ qua bước 5 |
 | Có `PENDING` (chưa ký hoặc `contentHash does not match`) | Dừng. File nội dung có mục chưa duyệt hoặc đã bị sửa sau khi ký; báo người duyệt ký lại theo [hướng dẫn duyệt](../database/content/README.md) |
 | Lỗi `medicine '...' is public but has a use that is not approved` | Dừng. Thuốc trong DB bị sửa ngoài lệnh import (trigger bỏ duyệt nhưng vẫn để công khai); báo admin xử lý thuốc đó rồi chạy lại dry-run |
@@ -264,7 +277,7 @@ docker compose up -d --wait
 
 Mở `http://localhost:3000` và tải lại trang (Ctrl+F5):
 
-- `/diseases` có 10 mục cà chua, `/medicines` có 23 thuốc, `/knowledge` có 10 tài liệu.
+- `/diseases` có 10 mục cà chua, `/medicines` có 26 thuốc (24 mục có ảnh), `/knowledge` có 10 tài liệu.
 - Chẩn đoán một ảnh lá cà chua bệnh có Mô tả, Triệu chứng, Khuyến nghị xử lý và thuốc; ảnh lá khỏe không có thuốc; ảnh lá cây khác báo "Chỉ hỗ trợ lá cà chua".
 
 Compose gốc chạy `Production`, không tạo tài khoản demo; dùng tài khoản sẵn có hoặc đăng ký mới. Danh sách lỗi UI đang biết: [ui_report.md](reports/AGRI-200/ui_report.md).

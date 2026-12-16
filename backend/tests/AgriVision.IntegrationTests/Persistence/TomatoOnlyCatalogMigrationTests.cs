@@ -82,12 +82,13 @@ public class TomatoOnlyCatalogMigrationTests
     }
 
     [Fact]
-    public async Task MedicinePackagingMigration_BackfillsOnlyTheNineteenMatchingProducts()
+    public async Task MedicinePackagingMigrations_BackfillOnlyMatchingProductsAtEachVersion()
     {
         await using var postgres = NewPostgres();
         await postgres.StartAsync();
         await using var db = NewContext(postgres);
-        await db.GetService<IMigrator>().MigrateAsync("20261213073000_CatalogReferenceImages");
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261213073000_CatalogReferenceImages");
 
         string[] withPhoto =
         [
@@ -96,15 +97,28 @@ public class TomatoOnlyCatalogMigrationTests
             "Ortiva 600SC", "Cevya 400SC", "Polyram 80WG", "Antracol 70WP", "Anti-xo 200WP",
             "Anmite 40SC", "Prev-AM 5.4ME", "Mallot 50DC", "Movento 150OD", "Oshin 20WP"
         ];
-        string[] withoutPhoto = ["Agrovertin 50EC", "Perolis 170SC", "Regalia 12SL", "Triforce 500WG", "Amistar 250 WP"];
-        foreach (var name in withPhoto.Concat(withoutPhoto))
+        string[] additionalPhotos = ["Agrovertin 50EC", "Flint pro 648WG", "Penncozeb 75WG, 80 WP", "Rovral 50WP"];
+        string[] version3Photos = ["Triforce 500WG"];
+        string[] withoutPhoto = ["Perolis 170SC", "Regalia 12SL", "Amistar 250 WP"];
+        foreach (var name in withPhoto.Concat(additionalPhotos).Concat(version3Photos).Concat(withoutPhoto))
             await InsertLegacyMedicine(db, Medicine(name));
+
+        await migrator.MigrateAsync("20261213152000_MedicineCatalogImages");
+        var originalReferences = await db.Medicines.AsNoTracking()
+            .Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName).ToListAsync();
+        originalReferences.Should().BeEquivalentTo(withPhoto);
+
+        await migrator.MigrateAsync("20261215120000_AdditionalMedicinePackagingImages");
+        var version2References = await db.Medicines.AsNoTracking()
+            .Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName).ToListAsync();
+        version2References.Should().BeEquivalentTo(withPhoto.Concat(additionalPhotos));
 
         await db.Database.MigrateAsync();
         await db.Database.MigrateAsync();
 
         var medicines = await db.Medicines.ToListAsync();
-        medicines.Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName).Should().BeEquivalentTo(withPhoto);
+        medicines.Where(m => m.ReferenceImageUrl != null).Select(m => m.ProductName)
+            .Should().BeEquivalentTo(withPhoto.Concat(additionalPhotos).Concat(version3Photos));
         medicines.Where(m => m.ReferenceImageUrl == null).Select(m => m.ProductName).Should().BeEquivalentTo(withoutPhoto);
         medicines.Where(m => m.ReferenceImageUrl != null).Should().OnlyContain(m =>
             m.ReferenceImageUrl!.StartsWith("https://") && m.ReferenceImageSourceUrl!.StartsWith("https://"));
@@ -131,6 +145,60 @@ public class TomatoOnlyCatalogMigrationTests
         await downgrade.Should().ThrowAsync<PostgresException>().WithMessage("*Remove uploaded medicine images*");
         (await db.Medicines.Where(m => m.Id == medicine.Id).Select(m => m.ImageKey).SingleAsync()).Should().Be(key);
         (await db.Database.GetAppliedMigrationsAsync()).Should().Contain("20261213152000_MedicineCatalogImages");
+    }
+
+    [Fact]
+    public async Task VietnameseDiseaseNamesMigration_NormalizesLegacyNames_PreservesCustomNames_AndRevertsCleanly()
+    {
+        const string beforeNames = "20261213152000_MedicineCatalogImages";
+        const string namesMigration = "20261215091500_TomatoVietnameseDiseaseNames";
+        const string customAdminName = "Bệnh cháy lá sớm (tùy chỉnh)";
+
+        await using var postgres = NewPostgres();
+        await postgres.StartAsync();
+        await using var db = NewContext(postgres);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(beforeNames);
+
+        // Simulate legacy unaccented / blank / raw-key names and one admin-customized disease name.
+        await db.Diseases.Where(d => d.Name == "Chay_la_som")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, customAdminName));
+        await db.Diseases.Where(d => d.Name == "Dom_la_Septoria")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, (string?)null));
+        await db.Diseases.Where(d => d.Name == "Dom_muc_tieu")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, "   "));
+        await db.Diseases.Where(d => d.Name == "Dom_vi_khuan")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, "Dom_vi_khuan"));
+        await db.Diseases.Where(d => d.Name == "Moc_la")
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.VietnameseName, "Moc la"));
+        db.ChangeTracker.Clear();
+
+        await migrator.MigrateAsync(namesMigration);
+
+        var afterUp = await db.Diseases.AsNoTracking().ToDictionaryAsync(d => d.Name, d => d.VietnameseName);
+        afterUp["Chay_la_som"].Should().Be(customAdminName);
+        afterUp["Dom_la_Septoria"].Should().Be("Đốm lá Septoria");
+        afterUp["Dom_muc_tieu"].Should().Be("Đốm mục tiêu");
+        afterUp["Dom_vi_khuan"].Should().Be("Đốm vi khuẩn");
+        afterUp["Moc_la"].Should().Be("Mốc lá");
+        afterUp["Moc_suong"].Should().Be("Mốc sương (Sương mai)");
+        afterUp["Nhen_do"].Should().Be("Nhện đỏ");
+        afterUp["Virus_kham_la"].Should().Be("Virus khảm lá (ToMV)");
+        afterUp["Virus_xoan_vang_la"].Should().Be("Virus xoăn vàng lá (TYLCV)");
+
+        // Down() reverts only normalized names back to replace(name, '_', ' ') and keeps admin-customized names.
+        await migrator.MigrateAsync(beforeNames);
+
+        var afterDown = await db.Diseases.AsNoTracking().ToDictionaryAsync(d => d.Name, d => d.VietnameseName);
+        afterDown["Chay_la_som"].Should().Be(customAdminName);
+        afterDown["Dom_la_Septoria"].Should().Be("Dom la Septoria");
+        afterDown["Dom_muc_tieu"].Should().Be("Dom muc tieu");
+        afterDown["Dom_vi_khuan"].Should().Be("Dom vi khuan");
+        afterDown["Moc_la"].Should().Be("Moc la");
+        afterDown["Moc_suong"].Should().Be("Moc suong");
+        afterDown["Nhen_do"].Should().Be("Nhen do");
+        afterDown["Virus_kham_la"].Should().Be("Virus kham la");
+        afterDown["Virus_xoan_vang_la"].Should().Be("Virus xoan vang la");
     }
 
     [Fact]
@@ -219,17 +287,21 @@ public class TomatoOnlyCatalogMigrationTests
         await postgres.StartAsync();
         await using var db = NewContext(postgres);
         await db.GetService<IMigrator>().MigrateAsync(Before);
-        var admin = new User { Email = "admin@example.test", FullName = "Catalog admin", Role = "Admin" };
+        var adminId = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO users (id, full_name, email, role, created_at)
+            VALUES ({adminId}, 'Catalog admin', 'admin@example.test', 'Admin', now());
+            """);
         // A dataset disease an admin attached to a hand-made plant is custom data, as is a lone custom disease.
         var rust = await db.Diseases.SingleAsync(d => d.Name == "Gi_sat");
         var customUse = new PlantDisease { Plant = new Plant { Name = "Custom_plant" }, DiseaseId = rust.Id };
-        db.AddRange(admin, customUse, new Disease { Name = "Custom_disease" });
+        db.AddRange(customUse, new Disease { Name = "Custom_disease" });
         await db.SaveChangesAsync();
         var coffeeId = await db.Plants.Where(p => p.Name == "Ca_phe").Select(p => p.Id).SingleAsync();
         // Deleting a plant in the admin catalog removes its pairs but keeps every disease.
         await new CatalogDeletionService(db, new ImageUploadJournal(db, new ConfigurationBuilder().Build()),
             new ServiceCollection().BuildServiceProvider(), NullLogger<CatalogDeletionService>.Instance)
-            .DeleteAsync("plants", coffeeId, admin.Id);
+            .DeleteAsync("plants", coffeeId, adminId);
         db.ChangeTracker.Clear();
         (await db.Diseases.AnyAsync(d => d.Name == "Dom_chay_phoma" && !db.PlantDiseases.Any(p => p.DiseaseId == d.Id)))
             .Should().BeTrue("the earlier deletion leaves the coffee-only disease without a pair");

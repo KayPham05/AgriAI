@@ -334,3 +334,9 @@
 - **Changed:** Recorded full backend and frontend test verification results.
 - **Verified:** `AgriVision.UnitTests` passed (`291/291`), `AgriVision.ApiTests` (`Category!=RealCheckpoint&Category!=RealR2`) passed (`336/336`), and `AgriVision.IntegrationTests` (`Category!=RealCheckpoint&Category!=RealR2`) passed (`110/110`). Full Vitest (`--maxWorkers=3`) passed `667/668` while running concurrently with Docker Testcontainers (`App.adminEntrance.test.tsx` hit 10s timeout), and `App.adminEntrance.test.tsx` passed `2/2` on isolated rerun. Unrun: `RealCheckpoint`, `RealR2`, and Playwright E2E.
 - **Remaining:** Commit/push review fixes and update PR #126 description when requested.
+
+### [2026-12-15 10:19 +07:00] Add verified medicine packaging to the R2 catalog
+
+- **Changed:** Added five R2 object keys and their attribution, plus a migration for existing medicines and reference data for fresh imports. The combined Penncozeb entry displays 75WG; the Vietnamese 80WP package has its own R2 key.
+- **Verified:** R2 readback matched 5/5 SHA-256 hashes. The rebuilt Docker stack returned 23/23 exact image responses on both API and web ports; a fresh Docker database import produced 26 medicines and 23 with image references. Backend unit tests passed 304/304. Unrun: GitHub Actions and browser E2E. [Catalog report](../../reports/AGRI-201/README.md)
+- **Remaining:** Obtain verified package photos for Perolis 170SC, Regalia 12SL and Triforce 500WG.

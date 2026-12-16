@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Scheduled separately from staging deployment. The cleanup passfile lives only in a one-off
+# Scheduled separately from deployment. The cleanup passfile lives only in a one-off
 # container's private /tmp, never in the long-running HTTP backend that runs as tomari_runtime.
 set -euo pipefail
 umask 077
-[[ $(hostname -s) == tomari-staging-vm ]] || exit 2
+case "$(hostname -s)" in
+    tomari-staging-vm) state="$HOME/.local/state/tomari-staging" ;;
+    tomari-prod-vm) state="$HOME/.local/state/tomari-prod" ;;
+    *) exit 2 ;;
+esac
 cd "$HOME/agrivision"
-state="$HOME/.local/state/tomari-staging"
 mkdir -p "$state"
 
 exec 9>>"$state/lock"
-flock -n 9 || { echo "Another staging operation holds the lock, skipping" >&2; exit 0; }
+flock -n 9 || { echo "Another operation holds the lock, skipping" >&2; exit 0; }
 
 [[ -f docker-compose.security.local.yml && -f "$state/active.json" ]] || exit 2
 # active.json pins the deployed release, so the run uses the same backend image as the HTTP service.

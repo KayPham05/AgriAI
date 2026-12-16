@@ -16,4 +16,7 @@ public record MedicineDto(Guid Id, string ProductName, string ActiveIngredient, 
 }
 public record RecommendedMedicineDto(Guid MedicineId, Guid PlantDiseaseId, string ProductName,
     string ActiveIngredient, string TargetUse, string SourceUrl, string SafetyWarning,
-    string LabelReference, string LabelDirections, DateTime UpdatedAt);
+    string LabelReference, string LabelDirections, DateTime UpdatedAt)
+{
+    public string? ImageUrl { get; init; }
+}

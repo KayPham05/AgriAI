@@ -1,3 +1,6 @@
+# Historical JWT fixture for the isolated live-contract Docker Compose job (AGRI-145).
+c3a554384a91eea953164abc15ca3b52e9ea7893:.github/workflows/testcase-workflow.yml:generic-api-key:124
+
 # AGRI-213: AGRI-201 product_key values identify public medicine catalog entries.
 7e9c3cefeec6d2c02802e0b74f2f8866383463c9:backend/src/AgriVision.Infrastructure/Assets/MedicinePackagingReferences.v1.json:generic-api-key:3
 7e9c3cefeec6d2c02802e0b74f2f8866383463c9:backend/src/AgriVision.Infrastructure/Assets/MedicinePackagingReferences.v1.json:generic-api-key:28

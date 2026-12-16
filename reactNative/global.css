@@ -1,0 +1,128 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+@layer theme {
+  :where(.light, .light *) {
+    --primary: 166 55 47;
+    --primary-foreground: 255 255 255;
+    --card: 251 250 246;
+    --card-foreground: 38 38 41;
+    --secondary: 243 229 223;
+    --secondary-foreground: 53 42 39;
+    --background: 245 244 241;
+    --popover: 251 250 246;
+    --popover-foreground: 38 38 41;
+    --muted: 238 229 220;
+    --muted-foreground: 87 86 83;
+    --destructive: 184 58 50;
+    --foreground: 38 38 41;
+    --border: 222 210 203;
+    --input: 167 154 147;
+    --ring: 166 55 47;
+    --accent: 255 125 92;
+    --accent-foreground: 38 38 41;
+    --warning: 144 100 47;
+    --warning-muted: 238 234 224;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root:not(:where(.light, .light *, .dark, .dark *)) {
+      --primary: 166 55 47;
+      --primary-foreground: 255 255 255;
+      --card: 251 250 246;
+      --card-foreground: 38 38 41;
+      --secondary: 243 229 223;
+      --secondary-foreground: 53 42 39;
+      --background: 245 244 241;
+      --popover: 251 250 246;
+      --popover-foreground: 38 38 41;
+      --muted: 238 229 220;
+      --muted-foreground: 87 86 83;
+      --destructive: 184 58 50;
+      --foreground: 38 38 41;
+      --border: 222 210 203;
+      --input: 167 154 147;
+      --ring: 166 55 47;
+      --accent: 255 125 92;
+      --accent-foreground: 38 38 41;
+      --warning: 144 100 47;
+      --warning-muted: 238 234 224;
+    }
+  }
+
+  :where(.dark, .dark *) {
+    --primary: 255 125 92;
+    --primary-foreground: 38 38 41;
+    --card: 40 34 32;
+    --card-foreground: 245 244 241;
+    --secondary: 58 46 43;
+    --secondary-foreground: 243 229 223;
+    --background: 28 24 23;
+    --popover: 40 34 32;
+    --popover-foreground: 245 244 241;
+    --muted: 58 46 43;
+    --muted-foreground: 186 175 168;
+    --destructive: 229 90 80;
+    --foreground: 245 244 241;
+    --border: 74 63 59;
+    --input: 96 84 79;
+    --ring: 255 125 92;
+    --accent: 192 62 49;
+    --accent-foreground: 255 255 255;
+    --warning: 229 156 62;
+    --warning-muted: 58 43 20;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not(:where(.light, .light *, .dark, .dark *)) {
+      --primary: 166 55 47;
+      --primary-foreground: 255 255 255;
+      --card: 251 250 246;
+      --card-foreground: 38 38 41;
+      --secondary: 243 229 223;
+      --secondary-foreground: 53 42 39;
+      --background: 245 244 241;
+      --popover: 251 250 246;
+      --popover-foreground: 38 38 41;
+      --muted: 238 229 220;
+      --muted-foreground: 87 86 83;
+      --destructive: 184 58 50;
+      --foreground: 38 38 41;
+      --border: 222 210 203;
+      --input: 167 154 147;
+      --ring: 166 55 47;
+      --accent: 255 125 92;
+      --accent-foreground: 38 38 41;
+      --warning: 144 100 47;
+      --warning-muted: 238 234 224;
+    }
+  }
+}
+
+@theme inline {
+  --color-primary: rgb(var(--primary));
+  --color-primary-foreground: rgb(var(--primary-foreground));
+  --color-card: rgb(var(--card));
+  --color-card-foreground: rgb(var(--card-foreground));
+  --color-secondary: rgb(var(--secondary));
+  --color-secondary-foreground: rgb(var(--secondary-foreground));
+  --color-background: rgb(var(--background));
+  --color-popover: rgb(var(--popover));
+  --color-popover-foreground: rgb(var(--popover-foreground));
+  --color-muted: rgb(var(--muted));
+  --color-muted-foreground: rgb(var(--muted-foreground));
+  --color-destructive: rgb(var(--destructive));
+  --color-foreground: rgb(var(--foreground));
+  --color-border: rgb(var(--border));
+  --color-input: rgb(var(--input));
+  --color-ring: rgb(var(--ring));
+  --color-accent: rgb(var(--accent));
+  --color-accent-foreground: rgb(var(--accent-foreground));
+  --color-action: #1f5c42;
+  --color-action-ink: #ffffff;
+  --color-action-pressed: #164430;
+  --color-action-tint: #e9f2ed;
+  --color-action-border: #bdd4c7;
+  --color-warning: rgb(var(--warning));
+  --color-warning-muted: rgb(var(--warning-muted));
+}

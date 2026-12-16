@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -22,6 +24,34 @@ def _write_migration(directory: Path, mig_id: str, body: str = "// body") -> Non
 
 
 class TestCheckMigrations(unittest.TestCase):
+    def test_script_ranges_skip_applied_migrations_between_pending_groups(self) -> None:
+        head = ["init", "login", "receipts", "catalog", "queue", "new"]
+        self.assertEqual(
+            check_migrations.script_ranges(head, {"init", "catalog", "queue"}),
+            [("init", "receipts"), ("queue", "new")],
+        )
+        self.assertEqual(check_migrations.script_ranges(head, set(head)), [])
+        self.assertEqual(check_migrations.script_ranges(head, set()), [("0", "new")])
+
+    def test_script_ranges_cli_writes_full_expected_history_and_rejects_missing_ids(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for mid in ("01_init", "02_pending", "03_existing"):
+                _write_migration(root, mid)
+            applied = root / "applied.txt"
+            expected = root / "expected.txt"
+            args = ["script-ranges", "--applied", str(applied), "--head-dir", tmp, "--expected", str(expected)]
+            applied.write_text("01_init\n03_existing\n", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(check_migrations.main(args), 0)
+            self.assertEqual(output.getvalue(), "01_init 02_pending\n")
+            self.assertEqual(expected.read_text(encoding="utf-8").splitlines(), ["01_init", "02_pending", "03_existing"])
+
+            applied.write_text("04_missing\n", encoding="utf-8")
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                check_migrations.main(args)
+            self.assertEqual(error.exception.code, 2)
+
     def test_detect_delta_added_modified_deleted_and_assets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp) / "base"

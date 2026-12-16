@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Staging only. stdout is a single JSON receipt for staging.py.
+# Staging and Production PostgreSQL backup. stdout is a single JSON receipt.
 set -euo pipefail
 umask 077
 kind=${1:-manual}
@@ -9,10 +9,21 @@ case "$kind" in
   *) echo "Invalid backup type" >&2; exit 2 ;;
 esac
 [[ "$revision" == local || "$revision" =~ ^[a-f0-9]{40}$ ]] || exit 2
-[[ $(hostname -s) == tomari-staging-vm ]] || exit 2
+case "$(hostname -s)" in
+  tomari-staging-vm)
+    state="$HOME/.local/state/tomari-staging"
+    remote_bucket="r2-staging:agrivision-backups-staging"
+    ;;
+  tomari-prod-vm)
+    state="$HOME/.local/state/tomari-prod"
+    remote_bucket="r2-prod:agrivision-backups-prod"
+    ;;
+  *)
+    exit 2
+    ;;
+esac
 cd "$HOME/agrivision"
 config="$HOME/.config/tomari-backup"
-state="$HOME/.local/state/tomari-staging"
 mkdir -p "$state"
 work=$(mktemp -d "$state/dump.XXXXXXXX")
 trap 'rm -f -- "$work/db.dump" "$work/db.dump.age"; rmdir -- "$work"' EXIT
@@ -48,7 +59,7 @@ age -R "$config/public-key.txt" -o "$archive.age" "$archive"
 rm -f -- "$archive"
 
 object="$kind/$revision-$(date -u +%Y%m%dT%H%M%SZ)-${work##*.}.dump.age"
-remote="r2-staging:agrivision-backups-staging/$object"
+remote="$remote_bucket/$object"
 storage=(rclone --config "$config/rclone.conf" --s3-no-check-bucket)
 checksum=$(sha256sum < "$archive.age")
 "${storage[@]}" copyto --immutable "$archive.age" "$remote" >&2

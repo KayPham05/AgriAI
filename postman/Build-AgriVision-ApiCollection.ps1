@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$OutputPath = ''
 )
 
@@ -110,6 +110,9 @@ $collectionVariables = @(
     @{ key = 'userTwoFactorLoginChallengeId'; value = '' },
     @{ key = 'adminTwoFactorLoginChallengeId'; value = '' },
     @{ key = 'passwordChangeChallengeId'; value = '' },
+    @{ key = 'accountDeletionRequestId'; value = '' },
+    @{ key = 'accountDeletionChallengeId'; value = '' },
+    @{ key = 'accountDeletionStatusToken'; value = '' },
     @{ key = 'standaloneResumeTarget'; value = '' },
     @{ key = 'verificationCode'; value = '' },
     @{ key = 'guestToken'; value = '' },
@@ -174,6 +177,9 @@ function Convert-Route([string]$route, [string]$variant = '') {
         }
         '^/api/users/avatar/\{\*key\}$' {
             $r = '/api/users/avatar/{{avatarKey}}'
+        }
+        '^/api/users/account-deletion/\{requestId:guid\}$' {
+            $r = '/api/users/account-deletion/{{accountDeletionRequestId}}'
         }
         '^/api/admin/users/\{id:guid\}$' {
             $r = '/api/admin/users/{{targetUserId}}'
@@ -240,7 +246,8 @@ function Get-AuthMode([string]$method, [string]$route, [string]$variant = '') {
         '/api/auth/reset-password/verify',
         '/api/auth/two-factor/login',
         '/api/auth/two-factor/login/resend',
-        '/api/predictions/guest/image'
+        '/api/predictions/guest/image',
+        '/api/users/account-deletion/{requestId:guid}'
     )) { return 'noauth' }
 
     if ($method -eq 'GET' -and (
@@ -321,6 +328,7 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
         '/api/auth/logout',
         '/api/auth/two-factor/setup',
         '/api/users/change-password/code',
+        '/api/users/account-deletion/code',
         '/api/users/notifications/{id:guid}/read',
         '/api/users/notifications/read',
         '/api/admin/users/{id:guid}/logout-all'
@@ -378,6 +386,20 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
     }
     if ($route -eq '/api/users/change-password/code/resend') {
         return [ordered]@{ challengeId = '{{passwordChangeChallengeId}}' }
+    }
+    if ($route -eq '/api/users/account-deletion/code/resend') {
+        return [ordered]@{
+            requestId = '{{accountDeletionRequestId}}'
+            challengeId = '{{accountDeletionChallengeId}}'
+        }
+    }
+    if ($route -eq '/api/users/account-deletion') {
+        return [ordered]@{
+            requestId = '{{accountDeletionRequestId}}'
+            challengeId = '{{accountDeletionChallengeId}}'
+            code = '{{verificationCode}}'
+            acknowledgedImpact = $true
+        }
     }
     if ($route -eq '/api/users/change-password') {
         return [ordered]@{
@@ -800,7 +822,7 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
     }
 
     $lines = [System.Collections.Generic.List[string]]::new()
-    $haltOnGuard = if ($route -in @('/api/auth/two-factor/setup', '/api/auth/two-factor/setup/resend', '/api/auth/two-factor/setup/verify', '/api/users/change-password/code', '/api/users/change-password/code/resend', '/api/users/change-password', '/api/auth/reset-password/verify', '/api/auth/reset-password')) { 'true' } else { 'false' }
+    $haltOnGuard = if ($route -in @('/api/auth/two-factor/setup', '/api/auth/two-factor/setup/resend', '/api/auth/two-factor/setup/verify', '/api/users/change-password/code', '/api/users/change-password/code/resend', '/api/users/change-password', '/api/users/account-deletion/code', '/api/users/account-deletion/code/resend', '/api/users/account-deletion', '/api/auth/reset-password/verify', '/api/auth/reset-password')) { 'true' } else { 'false' }
     $helper = @(
         'const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
         "function abortRequest(msg) {",
@@ -1076,6 +1098,11 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
             $needsHelper = $true
             $guards.Add("if (!String(pm.variables.get('guestToken') || '').trim()) { abortRequest('guestToken is missing (run POST /api/predictions (Guest - No Auth) first).'); }")
         }
+        elseif ($route -eq '/api/users/account-deletion/{requestId:guid}') {
+            $needsHelper = $true
+            $guards.Add("requireGuid('accountDeletionRequestId', 'call POST /api/users/account-deletion/code first');")
+            $guards.Add("if (!String(pm.variables.get('accountDeletionStatusToken') || '').trim()) { abortRequest('accountDeletionStatusToken is missing (call POST /api/users/account-deletion/code first).'); }")
+        }
     }
     if ($method -eq 'POST' -and $route -eq '/api/predictions/guest/save') {
         $needsHelper = $true
@@ -1118,8 +1145,10 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         '/api/auth/two-factor/setup/verify',
         '/api/users/change-password/code',
         '/api/users/change-password/code/resend',
-        '/api/users/change-password'
-    )) {
+        '/api/users/change-password',
+        '/api/users/account-deletion/code',
+        '/api/users/account-deletion/code/resend'
+    ) -or ($method -eq 'POST' -and $route -eq '/api/users/account-deletion')) {
         $needsHelper = $true
         $guards.Add("const _uid = requireGuid('userId', 'logged-in fixture user required');")
         $guards.Add("const _tid = requireGuid('targetUserId', 'register a dedicated fixture user in this run');")
@@ -1142,7 +1171,12 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         $needsHelper = $true
         $guards.Add("requireGuid('passwordChangeChallengeId', 'call POST /api/users/change-password/code first');")
     }
-    if ($route -in @('/api/auth/two-factor/setup/verify', '/api/users/change-password', '/api/auth/reset-password/verify', '/api/auth/reset-password')) {
+    if ($route -eq '/api/users/account-deletion/code/resend' -or ($method -eq 'POST' -and $route -eq '/api/users/account-deletion')) {
+        $needsHelper = $true
+        $guards.Add("requireGuid('accountDeletionRequestId', 'call POST /api/users/account-deletion/code first');")
+        $guards.Add("requireGuid('accountDeletionChallengeId', 'call POST /api/users/account-deletion/code first');")
+    }
+    if ($route -in @('/api/auth/two-factor/setup/verify', '/api/users/change-password', '/api/auth/reset-password/verify', '/api/auth/reset-password') -or ($method -eq 'POST' -and $route -eq '/api/users/account-deletion')) {
         $needsHelper = $true
         $guards.Add("const _otp = String(pm.variables.get('verificationCode') || '').trim();")
         $guards.Add("if (!/^[0-9]{8}$/.test(_otp) || _otp === '00000000') { abortRequest('verificationCode must be set to a real 8-digit OTP before verification.'); }")
@@ -1570,6 +1604,34 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
         $lines.Add("  const nextPwd = pm.variables.get('new_password');")
         $lines.Add("  if (nextPwd) saveVar('standaloneCurrentPassword', nextPwd);")
         $lines.Add("}")
+    }
+    elseif ($method -eq 'GET' -and $route -eq '/api/users/account-deletion') {
+        $lines.Add("pm.test('Account deletion capability returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("pm.test('Account deletion capability returns available boolean', function () { pm.expect(json && typeof json.available === 'boolean').to.eql(true); });")
+    }
+    elseif ($route -eq '/api/users/account-deletion/code') {
+        $lines.Add("pm.test('Account deletion code returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("const verified = Boolean(json && isUsableGuid(json.requestId) && isUsableGuid(json.challengeId) && typeof json.statusToken === 'string' && json.statusToken.trim().length > 0);")
+        $lines.Add("pm.test('Account deletion code response contains requestId, challengeId, and statusToken', function () { pm.expect(verified).to.eql(true); });")
+        $lines.Add("if (pm.response.code === 200 && verified) { saveVar('accountDeletionRequestId', json.requestId); saveVar('accountDeletionChallengeId', json.challengeId); saveVar('accountDeletionStatusToken', json.statusToken); }")
+    }
+    elseif ($route -eq '/api/users/account-deletion/code/resend') {
+        $lines.Add("pm.test('Account deletion code resend returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("const challengeVerified = Boolean(json && isUsableGuid(json.challengeId));")
+        $lines.Add("pm.test('Account deletion resend returns a usable challengeId', function () { pm.expect(challengeVerified).to.eql(true); });")
+        $lines.Add("if (pm.response.code === 200 && challengeVerified) saveVar('accountDeletionChallengeId', json.challengeId);")
+    }
+    elseif ($method -eq 'POST' -and $route -eq '/api/users/account-deletion') {
+        $lines.Add("pm.test('Account deletion confirmation returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
+        $lines.Add("if (pm.response.code === 204) { clearVar('auth_token'); clearVar('userSessionRunId'); clearVar('verificationCode'); }")
+    }
+    elseif ($method -eq 'GET' -and $route -eq '/api/users/account-deletion/{requestId:guid}') {
+        $lines.Add("pm.test('Account deletion status returns 200', function () { pm.expect(pm.response.code).to.eql(200); });")
+        $lines.Add("const json = safeJson();")
+        $lines.Add("pm.test('Account deletion status contains non-empty state', function () { pm.expect(Boolean(json && typeof json.state === 'string' && json.state.trim().length > 0)).to.eql(true); });")
     }
     elseif ($route -eq '/api/auth/reset-password') {
         $lines.Add("pm.test('Password reset returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
@@ -2067,6 +2129,10 @@ function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [str
         }
     }
 
+    if ($method -eq 'GET' -and $route -eq '/api/users/account-deletion/{requestId:guid}') {
+        $headers.Add([ordered]@{ key = 'X-Deletion-Receipt'; value = '{{accountDeletionStatusToken}}' })
+    }
+
     $request.header = @($headers)
 
     $authNote = switch ($authMode) {
@@ -2296,7 +2362,12 @@ $orderedSpecs = @(
     @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/login'; name='POST /api/auth/login (User - Re-login after Password Reset)'; variant='standalone-relogin'; nextOn200='POST /api/auth/logout (Standalone Scenario User)'; resumeTarget='POST /api/auth/two-factor/login (User - After Password Reset)'; helper=$true },
     @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (User - After Password Reset)'; helper=$true },
     @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/logout'; name='POST /api/auth/logout (Standalone Scenario User)'; variant='standalone'; helper=$true },
-    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/google' }
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/google' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='GET';  route='/api/users/account-deletion' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/account-deletion/code' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/account-deletion/code/resend' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/account-deletion' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='GET';  route='/api/users/account-deletion/{requestId:guid}' }
 )
 
 # Verify 100% coverage of api_manifest.json

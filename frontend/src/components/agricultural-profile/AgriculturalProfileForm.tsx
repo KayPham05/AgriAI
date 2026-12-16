@@ -114,6 +114,7 @@ export function AgriculturalProfileForm({
           <Textarea
             id="agricultural-profile-description"
             value={description}
+            maxLength={2000}
             placeholder="Cây trồng, loại đất, diện tích, ngày trồng, phương pháp tưới..."
             rows={1}
             className="min-h-13 rounded-xl border-border px-3.5 py-3.5"

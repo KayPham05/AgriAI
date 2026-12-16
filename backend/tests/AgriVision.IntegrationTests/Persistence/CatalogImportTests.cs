@@ -307,7 +307,8 @@ public class CatalogImportTests
     }
 
     private static Task MigrateToLastCatalogEraAsync(AppDbContext database) =>
-        database.GetService<IMigrator>().MigrateAsync("20261107134812_PasswordChangeTokenPurpose");
+        database.GetService<IMigrator>().MigrateAsync(
+            database.Database.GetMigrations().TakeWhile(m => m != "20261206110000_TomatoOnlyCatalog").Last());
 
     private static Task MigrateToPreCatalogAsync(AppDbContext database) =>
         database.GetService<IMigrator>().MigrateAsync("20261006161042_ConfirmedRequirementsSchema");

@@ -91,7 +91,11 @@ class StagingTests(unittest.TestCase):
         self.manifest = None
         self.signal_at = None
         self.ports = []
+        self.host = "tomari-staging-vm"
+        self.origin = "https://staging.tomari.id.vn"
         self.addCleanup(patch.stopall)
+        patch.object(Path, "home", return_value=self.root).start()
+        patch.object(cd, "HOST", self.host).start()
         patch.object(cd, "STATE", self.root).start()
         patch.object(cd, "output", side_effect=self.command).start()
         patch.object(cd.shutil, "disk_usage", side_effect=lambda p: Mock(free=self.space)).start()
@@ -103,7 +107,7 @@ class StagingTests(unittest.TestCase):
         args = list(map(str, args))
         self.calls.append((args, timeout))
         if args[0] == "hostname":
-            return "tomari-staging-vm"
+            return self.host
         if args[0] == "git":
             if args[1] == "diff" and self.diff:
                 raise RuntimeError("changed")
@@ -133,7 +137,7 @@ class StagingTests(unittest.TestCase):
         if "config" in args:
             services.update(postgres={"ports": self.ports}, cloudflared={})
             services["backend"]["environment"] = {
-                "Swagger__Enabled": "false", "Cors__AllowedOrigins": "https://staging.tomari.id.vn",
+                "Swagger__Enabled": "false", "Cors__AllowedOrigins": self.origin,
                 "ASPNETCORE_ENVIRONMENT": "Production", "Google__ClientId": "demo"}
             return json.dumps({"services": services})
         if "ps" in args:
@@ -166,9 +170,9 @@ class StagingTests(unittest.TestCase):
     def order(self):
         return [a[-1] for a, _ in self.calls if "up" in a]
 
-    def seed(self):
+    def seed(self, state=None):
         previous = cd.release(OLD)
-        (self.root / "active.json").write_text(json.dumps(previous))
+        ((state or self.root) / "active.json").write_text(json.dumps(previous))
         self.live = {name: v["image"] for name, v in previous["services"].items()}
 
     def test_first_release_and_manual_return_to_local(self):
@@ -186,8 +190,98 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(self.state("previous.json"), cd.release(SHA))
         history = [json.loads(line) for line in (self.root / "history.jsonl").read_text().splitlines()]
         self.assertEqual(history[0]["backup_ref"], REF)
+        self.assertIs(history[0]["promote"], False)
         self.assertEqual(history[-1]["previous_sha"], SHA)
         self.assertEqual(history[-1]["sha"], "local")
+
+    def test_prod_promote_uses_its_own_state_and_accepted_sha(self):
+        self.host = "tomari-prod-vm"
+        self.origin = "https://tomari.id.vn"
+        self.head = OLD
+        prod = self.root / ".local/state/tomari-prod"
+        prod.mkdir(parents=True)
+        prior = '{"reason":"previous rollout failed"}'
+        (prod / "paused").write_text(prior)
+        self.seed(prod)
+        with patch.dict(sys.modules, fcntl=Mock(LOCK_EX=2, LOCK_NB=4)):
+            cd.run_locked("promote", SHA)
+        self.assertEqual(cd.STATE, prod)
+        self.assertEqual(self.order(), ["ai-service", "backend", "frontend"])
+        self.assertFalse(any("ls-remote" in a for a, _ in self.calls))
+        self.assertEqual(json.loads((prod / "active.json").read_text()), cd.release(SHA))
+        self.assertEqual(json.loads((prod / "previous.json").read_text()), cd.release(OLD))
+        self.assertFalse((prod / "paused").exists())
+        history = [json.loads(line) for line in (prod / "history.jsonl").read_text().splitlines()]
+        self.assertEqual([row["prior_pause"] for row in history if "prior_pause" in row], [prior])
+        self.assertEqual(history[-1]["backup_ref"], REF)
+        self.assertIs(history[-1]["promote"], True)
+
+    def test_prod_rollback_uses_prod_state_and_origin(self):
+        self.host = "tomari-prod-vm"
+        self.origin = "https://tomari.id.vn"
+        prod = self.root / ".local/state/tomari-prod"
+        prod.mkdir(parents=True)
+        self.seed(prod)
+        (prod / "previous.json").write_text(json.dumps(cd.release(SHA)))
+        with patch.dict(sys.modules, fcntl=Mock(LOCK_EX=2, LOCK_NB=4)):
+            cd.run_locked("rollback")
+        self.assertEqual(cd.STATE, prod)
+        self.assertEqual(self.order(), ["frontend", "backend", "ai-service"])
+        self.assertEqual(json.loads((prod / "active.json").read_text()), cd.release(SHA))
+        self.assertIs(json.loads((prod / "paused").read_text())["promote"], False)
+
+    def test_promote_active_sha_rejects_without_changing_pause(self):
+        self.seed()
+        (self.root / "paused").write_text("previous failure")
+        with self.assertRaisesRegex(ValueError, "Promote target is already active"):
+            cd.promote(OLD)
+        self.assertEqual((self.root / "paused").read_text(), "previous failure")
+        self.assertFalse(any("pre-deploy" in args for args, _ in self.calls))
+        self.assertFalse(self.order())
+
+    def test_prod_blocks_update(self):
+        self.host = "tomari-prod-vm"
+        with patch.dict(sys.modules, fcntl=Mock(LOCK_EX=2, LOCK_NB=4)), self.assertRaisesRegex(RuntimeError, "update"):
+            cd.run_locked("update")
+        self.assertFalse(self.order())
+
+    def test_promote_rolls_back_failed_backend(self):
+        self.seed()
+        original = self.live.copy()
+        self.failures.add(f"{cd.REGISTRY}/backend:{SHA}")
+        with self.assertRaisesRegex(RuntimeError, "unhealthy backend"):
+            cd.promote(SHA)
+        self.assertEqual(self.live, original)
+        self.assertEqual(self.state("active.json"), cd.release(OLD))
+        self.assertEqual(self.state("paused")["rollback_status"], "success")
+        self.assertIs(self.state("paused")["promote"], True)
+
+    def test_promote_rejects_invalid_targets_before_fetch(self):
+        for sha in ("local", "latest"):
+            with self.subTest(sha=sha), self.assertRaises(ValueError):
+                cd.promote(sha)
+        self.assertFalse(self.calls)
+
+    def test_promote_without_seed_or_local_images_stops_before_backup(self):
+        self.missing.update(self.live.values())
+        with self.assertRaisesRegex(RuntimeError, "No such image"):
+            cd.promote(SHA)
+        self.assertFalse(any("pre-deploy" in a for a, _ in self.calls))
+        self.assertFalse(self.order())
+
+    def test_promote_requires_both_commits_before_backup(self):
+        self.seed()
+        for missing in (SHA, OLD):
+            def shallow(*args, **kwargs):
+                if args[:2] == ("git", "diff") and missing in args:
+                    raise RuntimeError("bad revision")
+                return self.command(*args, **kwargs)
+
+            with self.subTest(missing=missing), patch.object(cd, "output", side_effect=shallow):
+                with self.assertRaisesRegex(RuntimeError, "bad revision"):
+                    cd.promote(SHA)
+        self.assertFalse(any("pre-deploy" in a for a, _ in self.calls))
+        self.assertFalse(self.order())
 
     def test_manual_sha_and_missing_registry_image(self):
         self.seed()
@@ -368,6 +462,7 @@ class StagingTests(unittest.TestCase):
         with patch.dict(sys.modules, fcntl=module), patch.object(cd, "update") as update:
             cd.run_locked("update")
             update.assert_not_called()
+            self.assertTrue((self.root / ".local/state/tomari-staging/lock").exists())
 
 
     def test_backup_timeout_and_change_during_backup(self):
@@ -483,11 +578,11 @@ class StagingTests(unittest.TestCase):
         self.assertFalse(self.order())
 
     def test_wrong_host_rejected_before_update(self):
-        with patch.dict(sys.modules, fcntl=Mock(LOCK_EX=2, LOCK_NB=4)), patch.object(cd, "output", return_value="other"), \
-                patch.object(cd, "update") as update:
+        self.host = "other"
+        with patch.dict(sys.modules, fcntl=Mock(LOCK_EX=2, LOCK_NB=4)), patch.object(Path, "mkdir") as mkdir:
             with self.assertRaisesRegex(RuntimeError, "Unexpected host"):
                 cd.run_locked("update")
-            update.assert_not_called()
+            mkdir.assert_not_called()
 
     def test_non_schema_changes_in_previous_release_allow_automatic_fallback(self):
         self.seed()
@@ -548,17 +643,17 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(last["result"], "failed")
         self.assertEqual(self.state("paused"), last)
 
-    def test_wrong_origin_and_oauth_mismatch_stop_before_rollout(self):
+    def test_cross_environment_origins_stop_before_backup(self):
+        for host, origin in [("tomari-prod-vm", "https://staging.tomari.id.vn"),
+                             ("tomari-staging-vm", "https://tomari.id.vn")]:
+            cd.HOST, self.origin = host, origin
+            with self.subTest(host=host), self.assertRaisesRegex(ValueError, "backend"):
+                cd.promote(SHA)
+        self.assertFalse(any("pre-deploy" in a for a, _ in self.calls))
+        self.assertFalse(self.order())
+
+    def test_oauth_mismatch_stops_before_rollout(self):
         command = self.command
-
-        def mismatch(*args, **kwargs):
-            if "config" in args:
-                return command(*args, **kwargs).replace("staging.tomari", "tomari")
-            return command(*args, **kwargs)
-
-        with patch.object(cd, "output", side_effect=mismatch), self.assertRaisesRegex(ValueError, "backend"):
-            cd.update()
-
         def changed_id(*args, **kwargs):
             return "other" if "Labels" in str(args) else command(*args, **kwargs)
 
@@ -610,7 +705,13 @@ unset POSTGRES_USER POSTGRES_DB
 mkdir -p agrivision .config/tomari-backup
 if [[ "$mode" != missing ]]; then echo fixture > .config/tomari-backup/pgpass; fi
 if [[ "$mode" == custom ]]; then touch agrivision/docker-compose.security.local.yml; fi
-hostname() { echo tomari-staging-vm; }
+hostname() {
+    case "$mode" in
+        prod) echo tomari-prod-vm ;;
+        unknown-host) echo other-vm ;;
+        *) echo tomari-staging-vm ;;
+    esac
+}
 docker() {
     if [[ "$mode" == custom && " $* " != *" -f docker-compose.security.local.yml "* ]]; then return 4; fi
     if [[ " $* " == *" postgres sh -ec "* ]]; then
@@ -641,6 +742,7 @@ age() {
 }
 rclone() {
     if [[ " $* " == *" copyto "* ]]; then
+        printf '%s\n' "${!#}" > "$HOME/remote"
         touch "$HOME/upload"
         [[ "$mode" != upload ]]
     elif [[ "$mode" == corrupt ]]; then
@@ -651,22 +753,30 @@ rclone() {
     fi
 }
 """
-        for mode in ("ok", "custom", "missing", "header", "dump", "list", "age", "upload", "corrupt", "readback", "term"):
+        for mode in ("ok", "custom", "prod", "unknown-host", "missing", "header", "dump", "list", "age", "upload", "corrupt", "readback", "term"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 result = subprocess.run([bash, "--noprofile", "--norc", "-s", "--", "pre-deploy", SHA],
                                         cwd=root, input=f"mode={mode}\n" + harness + script,
                                         capture_output=True, text=True, timeout=20)
-                self.assertEqual(result.returncode == 0, mode in ("ok", "custom"), result.stderr)
+                self.assertEqual(result.returncode == 0, mode in ("ok", "custom", "prod"), result.stderr)
+                if mode == "unknown-host":
+                    self.assertEqual(result.returncode, 2)
                 self.assertFalse(list(root.rglob("dump.*")))
-                self.assertEqual((root / "encrypt").exists(), mode not in ("missing", "header", "dump", "list", "term"))
+                self.assertEqual((root / "encrypt").exists(), mode not in ("unknown-host", "missing", "header", "dump", "list", "term"))
                 if mode == "term":
                     # The passfile path is from the simulated container's /tmp.
                     self.assertFalse(Path((root / "passfile").read_text().strip()).exists())
-                self.assertEqual((root / "upload").exists(), mode in ("ok", "custom", "upload", "corrupt", "readback"))
-                if mode in ("ok", "custom"):
+                self.assertEqual((root / "upload").exists(), mode in ("ok", "custom", "prod", "upload", "corrupt", "readback"))
+                if mode in ("ok", "custom", "prod"):
                     self.assertEqual((root / "args").read_text().splitlines(),
                                      ["-w", "-h", "postgres", "-U", "tomari_backup", "-d", "agrivision_db", "-Fc"])
+                    expected_bucket = (
+                        "r2-prod:agrivision-backups-prod"
+                        if mode == "prod"
+                        else "r2-staging:agrivision-backups-staging"
+                    )
+                    self.assertTrue((root / "remote").read_text().strip().startswith(f"{expected_bucket}/pre-deploy/{SHA}"))
                     with patch.object(cd, "output", return_value=result.stdout):
                         self.assertTrue(cd.backup(SHA)["object"].startswith("pre-deploy/" + SHA))
                 else:
@@ -674,17 +784,25 @@ rclone() {
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "POSIX flock")
     def test_cleanup_requires_private_passfile_and_deploy_lock(self):
+        for host, state in [("tomari-staging-vm", "tomari-staging"), ("tomari-prod-vm", "tomari-prod"),
+                            ("other", None)]:
+            with self.subTest(host=host):
+                self.check_cleanup(host, state)
+
+    def check_cleanup(self, host, state):
         import fcntl
 
         script = Path(__file__).with_name("expire-images-staging.sh").read_text()
 
         harness = r"""
 export HOME="$PWD"
-mkdir -p agrivision .config/tomari-cleanup .local/state/tomari-staging
-touch agrivision/docker-compose.security.local.yml .local/state/tomari-staging/active.json
-hostname() { echo tomari-staging-vm; }
+expected="$HOME/.local/state/$2"
+mkdir -p agrivision .config/tomari-cleanup "$expected"
+touch agrivision/docker-compose.security.local.yml "$expected/active.json"
+vm=$1
+hostname() { echo "$vm"; }
 docker() {
-    [[ " $* " == *" -f docker-compose.security.local.yml -f $HOME/.local/state/tomari-staging/active.json run --rm --no-deps --pull never -T --entrypoint sh backend -ec "* ]] || return 3
+    [[ " $* " == *" -f docker-compose.security.local.yml -f $expected/active.json run --rm --no-deps --pull never -T --entrypoint sh backend -ec "* ]] || return 3
     sh -ec 'dotnet() {
         test "$1 $2" = "AgriVision.API.dll --expire-images"
         case "$ConnectionStrings__DefaultConnection" in
@@ -701,12 +819,17 @@ docker() {
             root = Path(directory)
 
             def run():
-                return subprocess.run(["bash", "-c", harness + script], cwd=root, capture_output=True)
+                return subprocess.run(["bash", "-c", harness + script, "cleanup", host, state or "other"],
+                                      cwd=root, capture_output=True)
 
+            if state is None:
+                self.assertEqual(run().returncode, 2)
+                self.assertFalse(list(root.rglob("lock")))
+                return
             self.assertNotEqual(run().returncode, 0)
             self.assertFalse((root / "ran").exists())
             (root / ".config/tomari-cleanup/pgpass").write_text("fixture")
-            with (root / ".local/state/tomari-staging/lock").open("a") as lock:
+            with (root / ".local/state" / state / "lock").open("a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 self.assertEqual(run().returncode, 0)
                 self.assertFalse((root / "ran").exists())

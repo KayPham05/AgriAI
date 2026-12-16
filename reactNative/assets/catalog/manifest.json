@@ -1,0 +1,686 @@
+{
+  "maxDimension": 1280,
+  "webpQuality": 82,
+  "images": [
+    {
+      "key": "rice",
+      "source": "frontend/src/assets/banner/lúa banner.jpg",
+      "sourceSha256": "43ad4dabede7a340b7b57b1ead2491b8a32afa354fbed84d1e06ee8fd30d664d",
+      "file": "crops/rice.webp",
+      "sha256": "81e952d2f89c84456585d07db6a03192ee9206cfefef22b215511fcd344cae4a",
+      "bytes": 183830
+    },
+    {
+      "key": "tomato",
+      "source": "frontend/src/assets/banner/cà chua banner.jpg",
+      "sourceSha256": "3192c256551101c552f60b9bef8f371c5da61ecdbd7ead07b523517e123c2df7",
+      "file": "crops/tomato.webp",
+      "sha256": "946b6978f4d696a446d0fa6e5395072909ea6fd70de4eca778bde100b30ee110",
+      "bytes": 98020
+    },
+    {
+      "key": "corn",
+      "source": "frontend/src/assets/banner/ngô banner.jpg",
+      "sourceSha256": "3d3511814ca577d7a7cf81632682323f15c7b63b3f1d738745d468886ea46108",
+      "file": "crops/corn.webp",
+      "sha256": "1da97381ebfb1376037993bd35430a4de5ddc37223e3e5c97fab2393e7c030a2",
+      "bytes": 126430
+    },
+    {
+      "key": "potato",
+      "source": "frontend/src/assets/banner/khoai banner.jpg",
+      "sourceSha256": "2aeeb95dd05de85d7eb32bf8ebc9a2eacf6970d8cd9dc01a2353c0b3d5629215",
+      "file": "crops/potato.webp",
+      "sha256": "100328e2cb9613767afdabea785956f8281d85690e136a1e3314bb49ddb2b0ee",
+      "bytes": 239012
+    },
+    {
+      "key": "chili",
+      "source": "frontend/src/assets/banner/ớt banner.jpg",
+      "sourceSha256": "173f5205418b3de3843681389d7f02453bb6a93c3ce70c86d8097088b5c2d8dd",
+      "file": "crops/chili.webp",
+      "sha256": "d917d133a3c00158de1a0837c8fe42b77b1ca9939be062c1053e7c5d6d0d70e5",
+      "bytes": 67686
+    },
+    {
+      "key": "coffee",
+      "source": "frontend/src/assets/banner/cà phề banner.jpg",
+      "sourceSha256": "499fc23e6b7e7e0c45611bf5fc93a585639d578b0c8820aaf15c322d7982dc28",
+      "file": "crops/coffee.webp",
+      "sha256": "171df396a55a78919e4722e50a557d16f2c3592d9e548ca618abba62f429ac27",
+      "bytes": 178914
+    },
+    {
+      "key": "tea",
+      "source": "frontend/src/assets/banner/chè banner.jpg",
+      "sourceSha256": "a07a8dfb08874e8f22d548ed497a4f04eba736ac7ab28b6e2ba569d472ab5a7a",
+      "file": "crops/tea.webp",
+      "sha256": "7923167eb6acae21d363baa326468de2b17bdf1dde78cb136cc17bb15ad97c75",
+      "bytes": 359318
+    },
+    {
+      "key": "banana",
+      "source": "frontend/src/assets/banner/chuối banner.jpg",
+      "sourceSha256": "c06c02ef9a87a9b11823056b4611d9a48e3345e9fa50dbcf99113ad92ad744f3",
+      "file": "crops/banana.webp",
+      "sha256": "97b3d96b02504b6f492918fa89172a5b7160dddbd976d725f3b67f313a1dc6ab",
+      "bytes": 248916
+    },
+    {
+      "key": "watermelon",
+      "source": "frontend/src/assets/banner/dưa hấu.jpg",
+      "sourceSha256": "1927edc3bd59e71b4c5532db19cc4bf60c455d7c73083bf01a385fef160440ef",
+      "file": "crops/watermelon.webp",
+      "sha256": "d624c927d0547b97c58429792e3f5ae4be1fb844dbec50a73ce9b6147c7e00aa",
+      "bytes": 234318
+    },
+    {
+      "key": "orange",
+      "source": "frontend/src/assets/banner/cam banner.jpg",
+      "sourceSha256": "7b9c84af3ed60d05abb37ae9df66270e60f94efece39f4992f0b8d17d599901d",
+      "file": "crops/orange.webp",
+      "sha256": "40b419f10a4aff1236af062b5cae2e5fe66c94d671e5a5d05f39a2020099b75c",
+      "bytes": 226774
+    },
+    {
+      "key": "mango",
+      "source": "frontend/src/assets/banner/xoài banner.jpg",
+      "sourceSha256": "67f00d878dd0ff2bba2b47730cd77d82f99a9cd0a62738247c08a55c3a022dd5",
+      "file": "crops/mango.webp",
+      "sha256": "4b4bd400e8934be662e6a8819d9e360e9a91529a940ebfe653950b4d340a5839",
+      "bytes": 97990
+    },
+    {
+      "key": "durian",
+      "source": "frontend/src/assets/banner/sầu riêng banner.jpg",
+      "sourceSha256": "83e79ac9dd6206988190a12177d9b3dff6c7cf45d0c0e138f012c903157a405a",
+      "file": "crops/durian.webp",
+      "sha256": "9c0c9559cb4f26c98e23d7060f05d1a112d321208eb8a827828a17a36e3ea379",
+      "bytes": 180312
+    },
+    {
+      "key": "pomelo",
+      "source": "frontend/src/assets/banner/bưởi banner.jpg",
+      "sourceSha256": "671f8e7b96adc97f65b0671a3b94498cbc1760b81ce3b1b0687b7345b3851aee",
+      "file": "crops/pomelo.webp",
+      "sha256": "c08b0e06869064c8ef5cc4492cba5534f8d5bb11b773f022d3cfb58431bdb426",
+      "bytes": 70992
+    },
+    {
+      "key": "grape",
+      "source": "frontend/src/assets/banner/nho banner.jpg",
+      "sourceSha256": "ed0dd5c2b46214c5a110bfcacccf94569b2be713663fae84a78701e8eeb6e2a0",
+      "file": "crops/grape.webp",
+      "sha256": "17fb137a60ca2f6a45a348f3f82ca7e14a2a337247babca9d23a94886b57a6b9",
+      "bytes": 124070
+    },
+    {
+      "key": "pomelo-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Bưởi/bưởi khỏe mạnh.jpeg",
+      "sourceSha256": "cfdc5f126157539d60b1cc1109764a4deb2cc520274c62eb6f6b34d9d5656edd",
+      "file": "leaves/pomelo-healthy.webp",
+      "sha256": "8877f65c56af5f51b3ac9a97ff3c38ca9a343e6d594d8199022d3e9bc7990d35",
+      "bytes": 15214
+    },
+    {
+      "key": "pomelo-sooty-mold",
+      "source": "frontend/src/assets/Bệnh lá/Bưởi/Bưởi — bồ hóng.jpg",
+      "sourceSha256": "00b1f0cd51f7c7f43183ddee8727cef76b73a6031a85bc515ba2992006d558ac",
+      "file": "leaves/pomelo-sooty-mold.webp",
+      "sha256": "be774dc51b98b17ac79139535f03873066cd10f5aa93994c8951c2a9f2e2c260",
+      "bytes": 51284
+    },
+    {
+      "key": "pomelo-canker",
+      "source": "frontend/src/assets/Bệnh lá/Bưởi/Bưởi — loét vi khuẩn.jpg",
+      "sourceSha256": "36f5b456b5497e281c0c19b4aa805bc1de080d81584e4daae5e6f3674914378e",
+      "file": "leaves/pomelo-canker.webp",
+      "sha256": "500efa3d2d27a74563d358cb8ffca54d7b3447c8d4ccaeb12de7e69b3de3db49",
+      "bytes": 30836
+    },
+    {
+      "key": "citrus-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Cam/cam khỏe mạnh.jpg",
+      "sourceSha256": "de015fafb538c8269c07843a3ab332350a80edcea394d373cc544e0e383be8ba",
+      "file": "leaves/citrus-healthy.webp",
+      "sha256": "c1d33e8b86310a008fa539bca84fe4213c4fc234d515c97860eda19824956781",
+      "bytes": 52116
+    },
+    {
+      "key": "citrus-canker",
+      "source": "frontend/src/assets/Bệnh lá/Cam/Loét vi khuẩn.jpg",
+      "sourceSha256": "e227a6759980cda0b1e34801283dcbbefc9ebd48f1631b14eb41c88fe2c4bb87",
+      "file": "leaves/citrus-canker.webp",
+      "sha256": "4bd379a0c2ca416a5315b817c36c85dc34b34bbf84a346748521566655f98a78",
+      "bytes": 146576
+    },
+    {
+      "key": "citrus-nutrient-deficiency",
+      "source": "frontend/src/assets/Bệnh lá/Cam/Vàng lá thiếu dinh dưỡng.jpg",
+      "sourceSha256": "1803d95c588756cbbe5790b19c96c5f1d50fc9b823fe9f54d428ad96567cf76c",
+      "file": "leaves/citrus-nutrient-deficiency.webp",
+      "sha256": "30e59b3c3604600f7d55648cc28ca97ed263c9471968ea2d1d0d5eb495de22d8",
+      "bytes": 136130
+    },
+    {
+      "key": "banana-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Chuối/chuối khỏe mạnh.jpg",
+      "sourceSha256": "018bac866a66156301774d3200f629e9086eb33f45469fe867455aec18e895de",
+      "file": "leaves/banana-healthy.webp",
+      "sha256": "0a440ef5c01f31e4c3d909bdc150c127a8ad08979ed270ca4b8db9914d57d4bf",
+      "bytes": 32712
+    },
+    {
+      "key": "banana-leaf-speckle",
+      "source": "frontend/src/assets/Bệnh lá/Chuối/Đốm li ti trên lá.jpg",
+      "sourceSha256": "8217261a446ff10afdbfd8c4a784584c36c65996072ef50c8cda2b1d60d2a923",
+      "file": "leaves/banana-leaf-speckle.webp",
+      "sha256": "de4ef534ef4f152717afc054cf7be58da2a653e8e6cdf67c11d71ee8e3dfa36f",
+      "bytes": 72958
+    },
+    {
+      "key": "banana-sigatoka",
+      "source": "frontend/src/assets/Bệnh lá/Chuối/Đốm lá Sigatoka.jpg",
+      "sourceSha256": "daba5384181d63347f8ce396211431d4dbd64c324bf99e96305cb826b15745b0",
+      "file": "leaves/banana-sigatoka.webp",
+      "sha256": "531108b49035b016f8536b13fd017bd404716dc2e6101746d6f65991ecde7cd0",
+      "bytes": 272698
+    },
+    {
+      "key": "tea-brown-leaf-blight",
+      "source": "frontend/src/assets/Bệnh lá/Chè/Cháy lá nâu.webp",
+      "sourceSha256": "5ebdef711c48b6216db78e4f7e74b42c5ccebbb4e73b2bd1fa5abee10b164cfa",
+      "file": "leaves/tea-brown-leaf-blight.webp",
+      "sha256": "a4eea5b3231a2bd3502cf94860d7b0282c6c22508d21ee18c86dc6b3e2776a44",
+      "bytes": 19016
+    },
+    {
+      "key": "tea-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Chè/chè khỏe mạnh.jpg",
+      "sourceSha256": "354e82bc99a0a4d353f33a118adfbf4819c9e78e35cd381304887fb2cd7266bf",
+      "file": "leaves/tea-healthy.webp",
+      "sha256": "a15a1d16cc744e5b908b48a8121e1bfab9358c2b310dcbec348b15d46fcdb825",
+      "bytes": 231218
+    },
+    {
+      "key": "tea-brown-blight",
+      "source": "frontend/src/assets/Bệnh lá/Chè/Thán thư.jpg",
+      "sourceSha256": "b553dff678a1ec5974d3f714fda525a6b252df8f87d8d465107854d6a682258d",
+      "file": "leaves/tea-brown-blight.webp",
+      "sha256": "00ecc629d559f9b85214f7136e7ef325e0893ce8817994ff6b34cbdb05debbbb",
+      "bytes": 22576
+    },
+    {
+      "key": "tea-red-leaf-spot",
+      "source": "frontend/src/assets/Bệnh lá/Chè/Đốm lá đỏ.jpg",
+      "sourceSha256": "36437a566c1b50ae95b984d1924088f8b644b089524419f524dbe56fe5557d97",
+      "file": "leaves/tea-red-leaf-spot.webp",
+      "sha256": "e2e36d1b5d6e7e1091e174acb6e70de5025cc97f81717e4ce2bd28d916a7512b",
+      "bytes": 47144
+    },
+    {
+      "key": "tea-algal-spot",
+      "source": "frontend/src/assets/Bệnh lá/Chè/đốm rong.jpg",
+      "sourceSha256": "f6cbf7cf58f019a5e4d9c33a3d147d874ee879bb06f7d7fcbcadefbe2aecc962",
+      "file": "leaves/tea-algal-spot.webp",
+      "sha256": "2ce88d930a0e81c8180f3d5855121d0a826060ff4011ff0747a0f265a17a3b0d",
+      "bytes": 19676
+    },
+    {
+      "key": "tomato-early-blight",
+      "source": "frontend/src/assets/Bệnh lá/cà chua/Cháy lá sớm  đốm vòng.jpg",
+      "sourceSha256": "4818315ed2ec08880653770b49dac70c70467839a13505ed7fc6b5a672786425",
+      "file": "leaves/tomato-early-blight.webp",
+      "sha256": "3c0c31e6886bdc5c177c9f24a7e695f00386ab5221fa4ff3a3783cfa8c1f6750",
+      "bytes": 138080
+    },
+    {
+      "key": "tomato-healthy",
+      "source": "frontend/src/assets/Bệnh lá/cà chua/cà chua khỏe mạnh.webp",
+      "sourceSha256": "e439ab38f71e4f6df12fe17aa11b7c87f981d151ae4e0f32101dc055473bf6d4",
+      "file": "leaves/tomato-healthy.webp",
+      "sha256": "e42e059fe07d7badafb74ddccfa4b074dce742256f4665a3e0bca53a72d3ed0c",
+      "bytes": 54302
+    },
+    {
+      "key": "tomato-leaf-mold",
+      "source": "frontend/src/assets/Bệnh lá/cà chua/Mốc lá.jpg",
+      "sourceSha256": "026cf1ff244f727c85036b914a6f307119071e04020509a3a79e93b3c3fab347",
+      "file": "leaves/tomato-leaf-mold.webp",
+      "sha256": "83adb3e3c8dd112f497e9a9e0a4b51f490f38f54bbab0e7f0091744f890e6224",
+      "bytes": 35288
+    },
+    {
+      "key": "tomato-late-blight",
+      "source": "frontend/src/assets/Bệnh lá/cà chua/Mốc sương.jpg",
+      "sourceSha256": "903392bc64418fb74cdc73add4eb9028eb85af683f084fe96ea18bbb536963e8",
+      "file": "leaves/tomato-late-blight.webp",
+      "sha256": "7205db1c707948222643ce996dae71da7e242e559a2c531f040fcc23684f137f",
+      "bytes": 43550
+    },
+    {
+      "key": "tomato-spider-mite",
+      "source": "frontend/src/assets/Bệnh lá/cà chua/Nhện đỏ gây hại.jpg",
+      "sourceSha256": "75e2946db6012faa9c43a759787e2109f38eb82e962b65d814b44765e4bcdc0e",
+      "file": "leaves/tomato-spider-mite.webp",
+      "sha256": "1f44e76a51b2c449f7eb54eea452c8c2f1531e57aa7270545a8c20eef70fcc6d",
+      "bytes": 26956
+    },
+    {
+      "key": "tomato-mosaic-virus",
+      "source": "frontend/src/assets/Bệnh lá/cà chua/Virus khảm lá.jpg",
+      "sourceSha256": "4f0a9ef6fbc4a3f7f024a3e49d9676fbb098aa5fa9a2b229137dff0dae215326",
+      "file": "leaves/tomato-mosaic-virus.webp",
+      "sha256": "44085ecc4b53177dab4dba94035adff63b6b794e9df4678cb808023a4dc23a37",
+      "bytes": 41374
+    },
+    {
+      "key": "tomato-yellow-leaf-curl",
+      "source": "frontend/src/assets/Bệnh lá/cà chua/Virus xoăn vàng lá.jpg",
+      "sourceSha256": "58fb5c876102a753c37d09f4fc2e24e0be9ba2e2983325e12aba581ba695de54",
+      "file": "leaves/tomato-yellow-leaf-curl.webp",
+      "sha256": "41715f1ff96f7d8cb1cdb77f121888875f64ff566c0f069b144ac5bc02e2b086",
+      "bytes": 46818
+    },
+    {
+      "key": "tomato-septoria-leaf-spot",
+      "source": "frontend/src/assets/Bệnh lá/cà chua/Đốm lá Septoria.jpg",
+      "sourceSha256": "5f10f32f4cf965f6b5a3153860d3f6d8c357121c09e228b33ecf15006d852fc5",
+      "file": "leaves/tomato-septoria-leaf-spot.webp",
+      "sha256": "f1f22a4a126a0a07c3a6aa06317e412cf4cf9d0edf97a7dd03fd334fb98c757c",
+      "bytes": 58904
+    },
+    {
+      "key": "tomato-target-spot",
+      "source": "frontend/src/assets/Bệnh lá/cà chua/Đốm mục tiêu.jpg",
+      "sourceSha256": "a7ecb37e4c837078895d55a93ebf04e545164f23c746edb2e3e9bff0edcc29d2",
+      "file": "leaves/tomato-target-spot.webp",
+      "sha256": "200e74b2f3d6de9192f48ba36cc5d534c63ff339d453d4a4aadcf56ae6034d33",
+      "bytes": 84978
+    },
+    {
+      "key": "tomato-bacterial-spot",
+      "source": "frontend/src/assets/Bệnh lá/cà chua/Đốm vi khuẩn.webp",
+      "sourceSha256": "ea508fb31c0014dc0ab315fe40e055e932f39b4c2b3a6ad3f3ce1e2ab8e46e66",
+      "file": "leaves/tomato-bacterial-spot.webp",
+      "sha256": "cc43dac599ed61311f7567afc99022f2b364b5fada949df3d1f621bb3ccc77be",
+      "bytes": 10428
+    },
+    {
+      "key": "coffee-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Cà phê/cà phê khỏe mạnh.jpg",
+      "sourceSha256": "1162ce76822a99e3060051947c9a6422e049b1b69260bb236d7512ea4fed084e",
+      "file": "leaves/coffee-healthy.webp",
+      "sha256": "e2669bc3cd862810cb9ec2275a49e512721e36ad37df7b00c53e0f1ad9ba1c38",
+      "bytes": 29266
+    },
+    {
+      "key": "coffee-leaf-rust",
+      "source": "frontend/src/assets/Bệnh lá/Cà phê/Gỉ sắt.png",
+      "sourceSha256": "e9813c9215cb880060bef413c4f56ff41ab9182a41410efcab8b6640af9c8097",
+      "file": "leaves/coffee-leaf-rust.webp",
+      "sha256": "1d1edacb14f561b5592207590899102ce6dc3295910de038f4c301d2afa0c100",
+      "bytes": 67348
+    },
+    {
+      "key": "coffee-leaf-miner",
+      "source": "frontend/src/assets/Bệnh lá/Cà phê/Sâu đục lá .jpg",
+      "sourceSha256": "3e3a0bfeecec2348ff7c6ec73d8bbfc1db0deb7784e5bbbefb47148d88ebf2a2",
+      "file": "leaves/coffee-leaf-miner.webp",
+      "sha256": "d55342bcd8af05d8517f5ba13d7ef0a98ec9784596bc35e905e4a288082af7e0",
+      "bytes": 38382
+    },
+    {
+      "key": "coffee-phoma-blight",
+      "source": "frontend/src/assets/Bệnh lá/Cà phê/Đốm cháy Phoma.webp",
+      "sourceSha256": "4a9f96a4bc7f88e5729292ee642bc5e915c170356439ea75850067dd63474279",
+      "file": "leaves/coffee-phoma-blight.webp",
+      "sha256": "2a108727b87f7cc1005bfe8c72b8278d7b2ae503c0cb825ff4d9834986b4722a",
+      "bytes": 90114
+    },
+    {
+      "key": "coffee-brown-spot",
+      "source": "frontend/src/assets/Bệnh lá/Cà phê/Đốm lá Cercospora.jpg",
+      "sourceSha256": "9a266ba5d20f26bb9c3c2b6442ae221bce81db8b38ef538ecd1b5b028b041edf",
+      "file": "leaves/coffee-brown-spot.webp",
+      "sha256": "6c711cda9983dee0cc07122545c79f6763204815a21f6d593502090324ad7a7f",
+      "bytes": 76962
+    },
+    {
+      "key": "watermelon-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Dưa hấu/dưa hấu khỏe mạnh.webp",
+      "sourceSha256": "97c119ec14c194ca91a081ff36ba1696f1dd20ed73ff101d99b27a10257104a3",
+      "file": "leaves/watermelon-healthy.webp",
+      "sha256": "a90daae957f25c21824def8694881cb78aa11c990bae6bd230fea7d1c8b50507",
+      "bytes": 70472
+    },
+    {
+      "key": "watermelon-downy-mildew",
+      "source": "frontend/src/assets/Bệnh lá/Dưa hấu/Sương mai.jpg",
+      "sourceSha256": "4ea9a16084d534272709778dc278cd07d813e8351e389041c28212e9fede5f16",
+      "file": "leaves/watermelon-downy-mildew.webp",
+      "sha256": "9e3873315cb24483a0078bc69953cd2a487545959e057efcaf8756d53a73f9e3",
+      "bytes": 172744
+    },
+    {
+      "key": "watermelon-anthracnose",
+      "source": "frontend/src/assets/Bệnh lá/Dưa hấu/Thán thư.jpg",
+      "sourceSha256": "7439d7f5de7f873da487739c00571987f0a15181ca504bdb34433e8a91195411",
+      "file": "leaves/watermelon-anthracnose.webp",
+      "sha256": "c1082e906df314281e13921464aa7f49d6ec959d18c62d20c927aa9a5a2b3cd3",
+      "bytes": 26826
+    },
+    {
+      "key": "potato-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Khoai tây/khoai tây khỏe mạnh.jpg",
+      "sourceSha256": "689a1327c20b602ddd2210affe2a7ec80a047ffc5557782fb7ce51c0ee337514",
+      "file": "leaves/potato-healthy.webp",
+      "sha256": "6d2f3a755c27c866f661aaa7b41408b5da6ea00060be4e7d2ab2f8802f9e1833",
+      "bytes": 184840
+    },
+    {
+      "key": "potato-late-blight",
+      "source": "frontend/src/assets/Bệnh lá/Khoai tây/Mốc sương.jpg",
+      "sourceSha256": "92637442b79db67d140119774c4c9ec339bf173fe49993d452e9c40c38613234",
+      "file": "leaves/potato-late-blight.webp",
+      "sha256": "0d9ed6483d39052eaef5d18c46c081197d12b95b5333c94a8db1c3718441295b",
+      "bytes": 100758
+    },
+    {
+      "key": "potato-early-blight",
+      "source": "frontend/src/assets/Bệnh lá/Khoai tây/Đốm vòng.jpg",
+      "sourceSha256": "b02a16a6de7acc8a85366dfd79c7654ee556c71cac858296445206fd92f0a9c9",
+      "file": "leaves/potato-early-blight.webp",
+      "sha256": "c60e05fd27649113d5e84d6fef87361ca7dad58a647dc3cd61d43f74400d6661",
+      "bytes": 42706
+    },
+    {
+      "key": "rice-blast",
+      "source": "frontend/src/assets/Bệnh lá/Lúa/bệnh đạo ôn lúa.png",
+      "sourceSha256": "ef5e76627f4fe23600b153ea45fafc973811353cbbf83157efd59b117d6d36c2",
+      "file": "leaves/rice-blast.webp",
+      "sha256": "4562b86a36e7dbd65f4a101302ca26a28a07063a1ede3ad9af958ac1d337f68c",
+      "bytes": 37424
+    },
+    {
+      "key": "rice-bacterial-blight",
+      "source": "frontend/src/assets/Bệnh lá/Lúa/Bạc lá lúa.jpg",
+      "sourceSha256": "b5dbda36ae7e9aecea7bb23a0bf7708b1aeebf4fb2e1714d1901127fa1b1db67",
+      "file": "leaves/rice-bacterial-blight.webp",
+      "sha256": "242dfc9077138e4099176d3ed35dc369653ac12301bcd92830fd2fc2287ad0f9",
+      "bytes": 22774
+    },
+    {
+      "key": "rice-leaf-scorch",
+      "source": "frontend/src/assets/Bệnh lá/Lúa/Cháy lá.webp",
+      "sourceSha256": "29e0317623fc4f27206d73d296278240fd2987fa4d8ef984459c3facb90b000b",
+      "file": "leaves/rice-leaf-scorch.webp",
+      "sha256": "fc261c691897ac49202fb0b1e65ab68b34379b0f23ef45726ab0de339d03ce64",
+      "bytes": 140004
+    },
+    {
+      "key": "rice-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Lúa/lúa khỏe mạnh.jpg",
+      "sourceSha256": "ad34de8d7aef3766a686b31ae55fe949e63e372d6d575ec651bb76965f11d39d",
+      "file": "leaves/rice-healthy.webp",
+      "sha256": "59a1dd11d008bd581ad3af4bbd0a96961a166eaf895a4166f237e83186769193",
+      "bytes": 39746
+    },
+    {
+      "key": "rice-hispa",
+      "source": "frontend/src/assets/Bệnh lá/Lúa/Sâu gai ăn lá.jpg",
+      "sourceSha256": "40570046017cef535da96711a5f66665931c6c2d7fd61d58a58c0525bab45a01",
+      "file": "leaves/rice-hispa.webp",
+      "sha256": "d3c46d5de2edb7f669a9c492de8d254ec58b2b73411eb65e376ae2ee98217506",
+      "bytes": 23612
+    },
+    {
+      "key": "rice-tip-rot",
+      "source": "frontend/src/assets/Bệnh lá/Lúa/Thối chóp lá.jpg",
+      "sourceSha256": "791f37a8a26c92e3606e662c473797bb77365f6d717b1fcd0101ea9e62626857",
+      "file": "leaves/rice-tip-rot.webp",
+      "sha256": "68c2ab3df0daaed10c347e76178a57565e14b833f10f082ddd29ec1d024adb95",
+      "bytes": 30936
+    },
+    {
+      "key": "rice-yellowing",
+      "source": "frontend/src/assets/Bệnh lá/Lúa/Vàng lụi.jpg",
+      "sourceSha256": "90b23c4c7fb045bcc598df565a10c97e9c258944ec8dc85027085cf0ac9cb424",
+      "file": "leaves/rice-yellowing.webp",
+      "sha256": "c9a0a9acb32723ec8e622f233616d31f426872c745504b70aed39eb07b479f78",
+      "bytes": 35340
+    },
+    {
+      "key": "rice-brown-spot",
+      "source": "frontend/src/assets/Bệnh lá/Lúa/Đốm nâu.jpg",
+      "sourceSha256": "b90aae046ee0351b2f47d6cb64fdcb31856df0505dd41e4db01d1f4ecb0381c5",
+      "file": "leaves/rice-brown-spot.webp",
+      "sha256": "3cb7c5ac0290ab1815945042336fef132c49d2cf268355cf3eeb3c9902dd2ced",
+      "bytes": 76386
+    },
+    {
+      "key": "rice-leaf-stem-spot",
+      "source": "frontend/src/assets/Bệnh lá/Lúa/Đốm thân lá.jpg",
+      "sourceSha256": "7bb21b010f578e531ccbd31d359d8de07b33a9e609fe22322fdbb570c45a4ae2",
+      "file": "leaves/rice-leaf-stem-spot.webp",
+      "sha256": "f78cbb9dd3cd501ad8a20c0a7e33c7c02e780d59ef1ee529ea0289ea3173a762",
+      "bytes": 28096
+    },
+    {
+      "key": "corn-leaf-blight",
+      "source": "frontend/src/assets/Bệnh lá/Ngô/Cháy lá.jpg",
+      "sourceSha256": "19963bf71b686046c8043bb6dc02a36f037583e8ab458e39b271307a3e246eb2",
+      "file": "leaves/corn-leaf-blight.webp",
+      "sha256": "6598c8dcc4145b9d0db4e2f42b44c19b9318cc147106b2b510f82b348c30ba5f",
+      "bytes": 43354
+    },
+    {
+      "key": "corn-common-rust",
+      "source": "frontend/src/assets/Bệnh lá/Ngô/Gỉ sắt.jpg",
+      "sourceSha256": "f4ce532551caf74545311eeaeca7abdc8b183edb474061f7f4299c321181bcd3",
+      "file": "leaves/corn-common-rust.webp",
+      "sha256": "c4b3124894d50a5da12302321532f0475683d9914a615125726ce162fa51ea5f",
+      "bytes": 97250
+    },
+    {
+      "key": "corn-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Ngô/ngô khỏe mạnh.jpg",
+      "sourceSha256": "46a2399777b65dbf7de215a959bad637ca74284ccc6a14e77a284de65610ba18",
+      "file": "leaves/corn-healthy.webp",
+      "sha256": "3e6fdeffcfbe5876ecc260cdccb56b1e8ad80cc09276e0a8cdc3c61cdfc05d39",
+      "bytes": 25130
+    },
+    {
+      "key": "corn-cercospora-leaf-spot",
+      "source": "frontend/src/assets/Bệnh lá/Ngô/Đốm lá xám.jpg",
+      "sourceSha256": "0364ff44229c70666216343057f9ae77d82438a7f842b30af1ffabb786061a7e",
+      "file": "leaves/corn-cercospora-leaf-spot.webp",
+      "sha256": "8bd3fcb28de1de98f3d5e9edb1da673a709dab02300ec60a0b59a0bed3341ef8",
+      "bytes": 120024
+    },
+    {
+      "key": "grape-leaf-blight",
+      "source": "frontend/src/assets/Bệnh lá/Nho/Cháy lá.webp",
+      "sourceSha256": "c65d1391c7ea2f15639c520df0b51d13f110ddd75d8adf0d93106b8fcf81eedd",
+      "file": "leaves/grape-leaf-blight.webp",
+      "sha256": "2d417760df837083f0e3bbf9e73a5bde7a946359ace0569c215557e6ff761cf6",
+      "bytes": 72006
+    },
+    {
+      "key": "grape-esca",
+      "source": "frontend/src/assets/Bệnh lá/Nho/Esca.jpg",
+      "sourceSha256": "f30fa2c933a6ee1f66ddc081c313b48919c32d4388fe82ba7630152f0df73543",
+      "file": "leaves/grape-esca.webp",
+      "sha256": "47f84e373b5171dad3e26411137991053aec73bc1a9d6239eb440b5f0075101b",
+      "bytes": 56184
+    },
+    {
+      "key": "grape-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Nho/nho khỏe mạnh.jpg",
+      "sourceSha256": "4232bec6bc00bf9137f77d942b885a46e03b9b04437873b10df2accb50e2ab5c",
+      "file": "leaves/grape-healthy.webp",
+      "sha256": "3fe7e96ddc4b256fe6cc09da75c0badefc022b66e4daf0a6fbbb979106e4c1a1",
+      "bytes": 37800
+    },
+    {
+      "key": "grape-black-rot",
+      "source": "frontend/src/assets/Bệnh lá/Nho/Thối đen.jpg",
+      "sourceSha256": "08017aadf7495b9d4e0c5105f1a72ab1bc92d7cf8f7e5040c5e324e9839807e8",
+      "file": "leaves/grape-black-rot.webp",
+      "sha256": "b867b62f1bfb8435229db3d0ed7711824a8fa99b552a01404ef0bcc10a3bc770",
+      "bytes": 30636
+    },
+    {
+      "key": "durian-leaf-scorch",
+      "source": "frontend/src/assets/Bệnh lá/Sầu riêng/Cháy lá.jpg",
+      "sourceSha256": "340427571b7e5d54f868dbe06ec6d944ac1f4b2e2c4fb669a998fb233ab499a3",
+      "file": "leaves/durian-leaf-scorch.webp",
+      "sha256": "87590b8c6451ce7cf131ac9c2015a618a6b6305f3aac2645721a4e169ab8a48b",
+      "bytes": 36260
+    },
+    {
+      "key": "durian-psyllid",
+      "source": "frontend/src/assets/Bệnh lá/Sầu riêng/Rầy gây hại.webp",
+      "sourceSha256": "0b8226a132620279050e2b6814712bcfbb8a7945878fc210de6a3e25c212f607",
+      "file": "leaves/durian-psyllid.webp",
+      "sha256": "5cc907414de80ecf5558585f0a65f28bf6ef957fd623651e45d5460c65ac30f5",
+      "bytes": 40924
+    },
+    {
+      "key": "durian-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Sầu riêng/sầu riêng khỏe mạnh.webp",
+      "sourceSha256": "80e32d740b4546d2acb61eabef9cd4baf31af4cad096d43b07e469bb8257f04d",
+      "file": "leaves/durian-healthy.webp",
+      "sha256": "50eb59b46fe5cd1d7b6f5fd7cab861e8699e2e1c28b23d8849d91afe86c78439",
+      "bytes": 58942
+    },
+    {
+      "key": "durian-phomopsis-leaf-spot",
+      "source": "frontend/src/assets/Bệnh lá/Sầu riêng/Đốm lá Phomopsis.jpg",
+      "sourceSha256": "6dc35a62a3160675ebd9e814945c1930cb9b9b99069600d5d35d2ebc4b691478",
+      "file": "leaves/durian-phomopsis-leaf-spot.webp",
+      "sha256": "4024c1a924d09e248d4295edb388d909f6462e166daaf2258b4eefa2c9dad30a",
+      "bytes": 42374
+    },
+    {
+      "key": "durian-algal-spot",
+      "source": "frontend/src/assets/Bệnh lá/Sầu riêng/Đốm tảo.jpg",
+      "sourceSha256": "7cd8288820e6000b9f96f83446339b417d27b9346f6dccc996bbcfe1777a1833",
+      "file": "leaves/durian-algal-spot.webp",
+      "sha256": "03f493134ff7db843475640238f84b8812e954ee9e6cc4163c5e3af201e3b06f",
+      "bytes": 124268
+    },
+    {
+      "key": "mango-leaf-cutting-weevil",
+      "source": "frontend/src/assets/Bệnh lá/Xoài/Bọ cắt lá.jpg",
+      "sourceSha256": "a871a2fdf77a700b37456fee8f2ed7bef3fee82ab95664d7bc4e0d315e263151",
+      "file": "leaves/mango-leaf-cutting-weevil.webp",
+      "sha256": "80c9e126bc40181db6631a812e28162329bfcab1fbe114a87a175261fefcebea",
+      "bytes": 90628
+    },
+    {
+      "key": "mango-bug-damage",
+      "source": "frontend/src/assets/Bệnh lá/Xoài/Bọ xít.jpg",
+      "sourceSha256": "9fc3d43ada5a53d6d8bbf1ba570f6686d2376a5f5e0dee2198decdafb5ce0e7d",
+      "file": "leaves/mango-bug-damage.webp",
+      "sha256": "44f552e0ad08ea19943b25206a0d5af5008838e9b45c7628f138b839fc7e4cdd",
+      "bytes": 71236
+    },
+    {
+      "key": "mango-sooty-mold",
+      "source": "frontend/src/assets/Bệnh lá/Xoài/Bồ hóng.jpg",
+      "sourceSha256": "49328204b079ab25ade58dbe3fbabd930d8de575dc136b96f5620b251437f7cf",
+      "file": "leaves/mango-sooty-mold.webp",
+      "sha256": "1ddb67d6c78abb26afbc910f9ea20e7cb77be4b5501d66bbdeda8e9ab6477390",
+      "bytes": 64128
+    },
+    {
+      "key": "mango-dieback",
+      "source": "frontend/src/assets/Bệnh lá/Xoài/Khô cành.webp",
+      "sourceSha256": "1dd26b4298981ba525a2f951d8e96c2b8da91dc5f073ddfa33f96bff9d8c5911",
+      "file": "leaves/mango-dieback.webp",
+      "sha256": "49589d2be8ce367e3780f4518b6904486433aa4d40cf7b5c27b2088136e66cce",
+      "bytes": 36852
+    },
+    {
+      "key": "mango-bacterial-canker",
+      "source": "frontend/src/assets/Bệnh lá/Xoài/Loét vi khuẩn.jpg",
+      "sourceSha256": "753a22658900e0d601984a493d9a4966e4b535a000b1a38d174d20a5c95b89a9",
+      "file": "leaves/mango-bacterial-canker.webp",
+      "sha256": "440d5b5f92a149a519d2f602ac169704f6d8cf542fd3005e76c739b8234bdd5d",
+      "bytes": 99302
+    },
+    {
+      "key": "mango-powdery-mildew",
+      "source": "frontend/src/assets/Bệnh lá/Xoài/Phấn trắng.jpg",
+      "sourceSha256": "821734272c17f08d8f6e4f832275a478d691268e5272ebd3590a89bb72ebc6e2",
+      "file": "leaves/mango-powdery-mildew.webp",
+      "sha256": "1701bd68256fa69a29a1bd718cee80bf950c6cea483af3347162890b63479c5e",
+      "bytes": 189424
+    },
+    {
+      "key": "mango-anthracnose",
+      "source": "frontend/src/assets/Bệnh lá/Xoài/Thán thư.jpg",
+      "sourceSha256": "8f26fa550a5174a9566f39117b581911d2ac2f91997efa0325643755ea5a9781",
+      "file": "leaves/mango-anthracnose.webp",
+      "sha256": "d47fb8634fc56b7f7324b228104ba85bed59200830e9242c44d0f73d5121d93f",
+      "bytes": 40230
+    },
+    {
+      "key": "mango-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Xoài/xoài khỏe mạnh.jpg",
+      "sourceSha256": "502c8034ac70ef354277af334fd0cfc15ea1b018dcb11717bfaae061dd3534db",
+      "file": "leaves/mango-healthy.webp",
+      "sha256": "1328f7ae378cbfe79b4cede26a10da62c461ae43e741a29fdb11f6e0c0a2779a",
+      "bytes": 36124
+    },
+    {
+      "key": "chili-powdery-mildew",
+      "source": "frontend/src/assets/Bệnh lá/Ớt/Phấn trắng.jpg",
+      "sourceSha256": "2b4be511d661a4de17b490da4794a673dae078ca500597fdd4f8782c3cd3be0c",
+      "file": "leaves/chili-powdery-mildew.webp",
+      "sha256": "55b1e3380480579834e4f8e5a751dfc409dccf0571747eb1b1b6099cf9ec0b50",
+      "bytes": 12480
+    },
+    {
+      "key": "chili-nutrient-deficiency",
+      "source": "frontend/src/assets/Bệnh lá/Ớt/Thiếu dinh dưỡng.jpg",
+      "sourceSha256": "c1763fbaac55689018cef51b471f38dbafbdd49568f503d853d83b509ca4b581",
+      "file": "leaves/chili-nutrient-deficiency.webp",
+      "sha256": "d8768fbbb4df05a2b2a466f102642fde40484d141d582be09ef39f2138815dc0",
+      "bytes": 136408
+    },
+    {
+      "key": "chili-leaf-curl-virus",
+      "source": "frontend/src/assets/Bệnh lá/Ớt/Virus xoăn lá.jpg",
+      "sourceSha256": "6eab1270d8d7279ec9944bd3be7d8bb6568c509fb45c5142dc0299eeb803e2d7",
+      "file": "leaves/chili-leaf-curl-virus.webp",
+      "sha256": "e679bc55e3dd3975ce7af32f3bbe96564a53f5fe87ad7c5398129f40aa7bd7d6",
+      "bytes": 54722
+    },
+    {
+      "key": "chili-cercospora-leaf-spot",
+      "source": "frontend/src/assets/Bệnh lá/Ớt/Đốm lá Cercospora.jpg",
+      "sourceSha256": "894a4768f55eeb6a50a6830fd044108bb9ba92b42c936b207a8d538af2d2d7c0",
+      "file": "leaves/chili-cercospora-leaf-spot.webp",
+      "sha256": "8af2f56bcc7318e20e6ef3282040a78c3da5cfbe31a21c382452fa2664790586",
+      "bytes": 39180
+    },
+    {
+      "key": "chili-bacterial-spot",
+      "source": "frontend/src/assets/Bệnh lá/Ớt/Đốm vi khuẩn.jpg",
+      "sourceSha256": "35ab369bc63ad762020ebd3bf667040ed4254ed0b77b6795418d803d1db6b448",
+      "file": "leaves/chili-bacterial-spot.webp",
+      "sha256": "4a33903b4ddd59908a624d40fd99588fa80c06d8c44fc158029f1c24c34841c8",
+      "bytes": 48056
+    },
+    {
+      "key": "chili-healthy",
+      "source": "frontend/src/assets/Bệnh lá/Ớt/ớt khỏe mạnh.jpg",
+      "sourceSha256": "63e90288623ca3de1ffd75482713ef7915932c91b635b3d5893280e87d7d81ea",
+      "file": "leaves/chili-healthy.webp",
+      "sha256": "3c6c3c1150462c69d40ea61064447de06ce3a42f74aceb0567bc771ab495ce89",
+      "bytes": 49696
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 using AgriVision.Application.Common.Interfaces.Persistence;
 using AgriVision.Application.DTOs.Prediction;
+using AgriVision.Application.Services.Interfaces;
 using AgriVision.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,13 +9,14 @@ namespace AgriVision.Infrastructure.Persistence.Repositories;
 public class PredictionRepository : IPredictionRepository
 {
     private readonly AppDbContext _context;
-
     private readonly ImageDeletionTarget _target;
+    private readonly IDataChangePublisher? _dataChanges;
 
-    public PredictionRepository(AppDbContext context, ImageDeletionTarget target)
+    public PredictionRepository(AppDbContext context, ImageDeletionTarget target, IDataChangePublisher? dataChanges = null)
     {
-        _target = target;
         _context = context;
+        _target = target;
+        _dataChanges = dataChanges;
     }
 
     public async Task<Prediction?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -128,6 +130,8 @@ public class PredictionRepository : IPredictionRepository
             .Where(p => p.Id == id && p.UserId == userId && p.AgriculturalProfileId == profileId &&
                 _context.AgriculturalProfiles.Any(profile => profile.Id == profileId && profile.UserId == userId))
             .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.AgriculturalProfileId, (Guid?)null), cancellationToken);
+        if (affected == 1 && _dataChanges is not null)
+            await _dataChanges.PublishUserChangesAsync(userId, [DataChangeScopes.Predictions, DataChangeScopes.Profiles]);
         return affected == 1;
     }
 
@@ -139,6 +143,8 @@ public class PredictionRepository : IPredictionRepository
                 (p.AgriculturalProfileId == null || p.AgriculturalProfileId == profileId) &&
                 _context.AgriculturalProfiles.Any(profile => profile.Id == profileId && profile.UserId == userId))
             .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.AgriculturalProfileId, (Guid?)profileId), cancellationToken);
+        if (affected == 1 && _dataChanges is not null)
+            await _dataChanges.PublishUserChangesAsync(userId, [DataChangeScopes.Predictions, DataChangeScopes.Profiles]);
         return affected == 1;
     }
 

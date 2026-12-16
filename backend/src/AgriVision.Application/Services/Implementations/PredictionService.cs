@@ -195,7 +195,7 @@ public class PredictionService : IPredictionService
                 if (existing.UserId != userId) throw new KeyNotFoundException("Không tìm thấy kết quả.");
                 entry.OwnerId = userId;
                 entry.IsSaved = true;
-                return ReadStoredResult(existing);
+                return await ReadStoredResultAsync(existing, cancellationToken);
             }
             if (entry.IsSaved)
                 throw new KeyNotFoundException("Kết quả đã được lưu trước đó và không còn trong lịch sử. Vui lòng kiểm tra lá lại.");
@@ -307,7 +307,7 @@ public class PredictionService : IPredictionService
             return null;
         }
 
-        return ReadStoredResult(prediction);
+        return await ReadStoredResultAsync(prediction, cancellationToken);
     }
 
     public async Task<PagedResult<PredictionHistoryDto>> GetPredictionHistoryAsync(Guid userId, int pageNumber = 1, int pageSize = 10, CancellationToken cancellationToken = default)
@@ -320,6 +320,11 @@ public class PredictionService : IPredictionService
         if (filterParams.PageNumber < 1 || filterParams.PageSize < 1)
         {
             throw new ArgumentException("Page number and page size must be positive.");
+        }
+
+        if (filterParams.PageNumber > 1_000_000 || filterParams.PageSize > 100)
+        {
+            throw new ArgumentException("Page number must not exceed 1000000 and page size must not exceed 100.");
         }
 
         if (filterParams.FromDate.HasValue && filterParams.ToDate.HasValue && filterParams.FromDate.Value > filterParams.ToDate.Value)
@@ -475,6 +480,33 @@ public class PredictionService : IPredictionService
         // Preserve legacy content without claiming it was captured at prediction time.
         snapshot["capturedBeforeCatalogDeletion"] = true;
         prediction.ResultSnapshotJson = snapshot.ToJsonString();
+    }
+
+    private async Task<PredictionResultDto> ReadStoredResultAsync(Prediction prediction, CancellationToken cancellationToken)
+    {
+        var result = ReadStoredResult(prediction);
+        if (result.RecommendedMedicines.Count == 0 ||
+            !result.RecommendedMedicines.Any(m => string.IsNullOrWhiteSpace(m.ImageUrl)))
+        {
+            return result;
+        }
+
+        var missingIds = result.RecommendedMedicines
+            .Where(m => string.IsNullOrWhiteSpace(m.ImageUrl))
+            .Select(m => m.MedicineId)
+            .Distinct()
+            .ToArray();
+        var resolved = await _medicineService.ResolveImageUrlsAsync(missingIds, cancellationToken);
+        if (resolved == null || resolved.Count == 0) return result;
+
+        var updated = result.RecommendedMedicines
+            .Select(m => string.IsNullOrWhiteSpace(m.ImageUrl) &&
+                resolved.TryGetValue(m.MedicineId, out var url) &&
+                !string.IsNullOrWhiteSpace(url)
+                ? m with { ImageUrl = url }
+                : m)
+            .ToList();
+        return result with { RecommendedMedicines = updated };
     }
 
     private static PredictionResultDto ReadStoredResult(Prediction prediction)

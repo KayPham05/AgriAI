@@ -655,6 +655,39 @@
             "reviewedAt": "2026-12-07",
             "contentHash": "171b7b8f7c7b6624663970e2e0ddb4f5056c7e806c9a06fdd568f8c0e1d251ad"
           }
+        },
+        {
+          "className": "Ca_chua___Dom_la_Septoria",
+          "classIndex": 1,
+          "labelDirections": "Áp dụng cho bệnh đốm lá Septoria theo đối tượng đăng ký đốm lá/cà chua trong Danh mục. Theo hướng dẫn Syngenta Việt Nam cho bệnh đốm lá cà chua: liều 1,5 lít/ha (lượng nước 400–600 lít/ha), phun khi bệnh mới chớm xuất hiện, thời gian cách ly 7 ngày. Không phun liên tiếp với thuốc cùng nhóm FRAC 11 (Amistar 250 SC, Flint pro 648WG, Triforce 500WG) để hạn chế kháng thuốc; đối chiếu lại nhãn chai thực tế trước khi dùng. Thông tin này không thay thế nhãn thuốc.",
+          "review": {
+            "status": "approved",
+            "reviewer": "Phạm Tấn Kha",
+            "reviewedAt": "2026-12-15",
+            "contentHash": "af6dca01e870a3c4a68b689e422dea0e2ef617c6d33fa344b4ea423241c39e91"
+          }
+        },
+        {
+          "className": "Ca_chua___Dom_muc_tieu",
+          "classIndex": 2,
+          "labelDirections": "LƯU Ý PHẠM VI NHÃN: Danh mục thuốc BVTV VN ghi chung đối tượng đốm lá/cà chua (chưa tách riêng tên đốm mục tiêu Corynespora cassiicola). Phối hợp Azoxystrobin (FRAC 11) + Chlorothalonil (FRAC M05) giúp hỗ trợ quản lý nấm đốm lá và giảm rủi ro kháng nhóm QoI nhờ có Chlorothalonil đa điểm. Liều tham khảo theo nhãn đốm lá cà chua của Syngenta VN: 1,5 lít/ha (400–600 lít nước/ha), phun khi bệnh mới chớm, thời gian cách ly 7 ngày; luân phiên khác nhóm FRAC 11 và kiểm tra nhãn chai thực tế trước khi dùng. Thông tin này không thay thế nhãn thuốc.",
+          "review": {
+            "status": "approved",
+            "reviewer": "Phạm Tấn Kha",
+            "reviewedAt": "2026-12-15",
+            "contentHash": "fc1206d0b7d063679b8a6c9f3555d2f00ab0cec0490f9564d9166257bc776b78"
+          }
+        },
+        {
+          "className": "Ca_chua___Moc_la",
+          "classIndex": 5,
+          "labelDirections": "LƯU Ý PHẠM VI NHÃN & NHÀ KÍNH: Danh mục thuốc BVTV VN ghi chung đối tượng đốm lá/cà chua (chưa tách riêng tên mốc lá Passalora fulva). Cần ưu tiên thông gió hạ ẩm độ dưới 85% trước và cùng lúc xử lý thuốc. Nhiều chế phẩm chứa Chlorothalonil bị hạn chế hoặc không khuyến cáo dùng trong nhà kính/nhà màng kín — kiểm tra kỹ hướng dẫn trên nhãn chai thực tế của Syngenta VN trước khi phun trong nhà màng. Liều tham khảo cho đốm lá cà chua: 1,5 lít/ha (400–600 lít nước/ha), thời gian cách ly 7 ngày. Thông tin này không thay thế nhãn thuốc.",
+          "review": {
+            "status": "approved",
+            "reviewer": "Phạm Tấn Kha",
+            "reviewedAt": "2026-12-15",
+            "contentHash": "4dc1bc1ab62570e790acade661ad9e618ab9f5fa0998deab220e7e4e14cab04b"
+          }
         }
       ]
     },
@@ -978,6 +1011,131 @@
             "reviewer": "Nguyễn Phạm Bảo Khanh",
             "reviewedAt": "2026-12-07",
             "contentHash": "f26293a4a309abf0a94fe39dd232eaf48a664e0bab8b4aaaa3c78cd77f312b14"
+          }
+        }
+      ]
+    },
+    {
+      "productName": "Flint pro 648WG",
+      "activeIngredient": "Propineb 613 g/kg + Trifloxystrobin 35 g/kg",
+      "targetUse": "Bệnh đốm lá trên cà chua (đối tượng đăng ký trong Danh mục: đốm lá/bắp cải, cà chua; đề xuất gắn cho Đốm lá Septoria, Đốm mục tiêu và Mốc lá sau khi chuyên gia phê duyệt).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026 — không bị rút hoặc thay đổi). Đối tượng đăng ký: đốm lá/bắp cải, cà chua. Tổ chức đăng ký: Bayer Vietnam Ltd (BVL). Kiểm tra số đăng ký (2620/CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn (tham khảo 7 ngày trên cà chua). Luân phiên hoạt chất khác nhóm cơ chế tác động (nhóm FRAC M03 + 11 — tránh phun liên tiếp với thuốc cùng nhóm FRAC 11 như Ortiva 600SC, Amistar 250 SC, Triforce 500WG hoặc cùng nhóm M03 như Antracol 70WP, Newtracon 70WP, Penncozeb) để hạn chế kháng thuốc. Mang đầy đủ đồ bảo hộ (găng tay, khẩu trang, kính, quần áo bảo hộ) khi pha và phun; không phun khi sắp mưa, gió to hoặc nắng gắt; không để thuốc và bao bì rơi vào nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định. Nếu bị dính thuốc hoặc có dấu hiệu ngộ độc, sơ cứu theo nhãn và mang theo bao bì thuốc đến cơ sở y tế.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": {
+        "status": "approved",
+        "reviewer": "Phạm Tấn Kha",
+        "reviewedAt": "2026-12-15",
+        "contentHash": "c2289184bfb8eed62f3d511d091ec68dbd06ed1e6caac992616bdef234419366"
+      },
+      "uses": [
+        {
+          "className": "Ca_chua___Dom_la_Septoria",
+          "classIndex": 1,
+          "labelDirections": "Áp dụng cho bệnh đốm lá Septoria theo đối tượng đăng ký đốm lá/cà chua trong Danh mục. Liều lượng tham khảo cho cà chua: 1,25 kg/ha (khoảng 50 g pha bình 16 lít, phun 25 bình/ha), phun khi bệnh mới chớm xuất hiện hoặc tỷ lệ bệnh khoảng 5–10%; thời gian cách ly tham khảo 7 ngày. Luân phiên với thuốc khác nhóm FRAC M03 + 11 và đối chiếu đúng nhãn gói thuốc trước khi dùng. Thông tin này không thay thế nhãn thuốc.",
+          "review": {
+            "status": "approved",
+            "reviewer": "Phạm Tấn Kha",
+            "reviewedAt": "2026-12-15",
+            "contentHash": "71a22c28ec04b040c1ceb1481bf823be628ef20beb71fac0bc5cb2ca9d1db4de"
+          }
+        },
+        {
+          "className": "Ca_chua___Dom_muc_tieu",
+          "classIndex": 2,
+          "labelDirections": "LƯU Ý PHẠM VI NHÃN: Danh mục thuốc BVTV VN ghi chung đối tượng đốm lá/cà chua (chưa tách riêng tên đốm mục tiêu Corynespora cassiicola). Phối hợp Propineb đa điểm (FRAC M03) + Trifloxystrobin (FRAC 11) giúp phòng trị nấm đốm lá và hạn chế nguy cơ kháng QoI khi luân phiên đúng nhóm FRAC. Liều tham khảo: 1,25 kg/ha (50 g/bình 16 lít), phun khi bệnh mới chớm, thời gian cách ly tham khảo 7 ngày; kiểm tra nhãn thực tế trước khi dùng. Thông tin này không thay thế nhãn thuốc.",
+          "review": {
+            "status": "approved",
+            "reviewer": "Phạm Tấn Kha",
+            "reviewedAt": "2026-12-15",
+            "contentHash": "0aa896b07ccc26fce91180b5544d9fbb02bcba72b373f88ab974ee659a4c67b2"
+          }
+        },
+        {
+          "className": "Ca_chua___Moc_la",
+          "classIndex": 5,
+          "labelDirections": "LƯU Ý PHẠM VI NHÃN: Danh mục thuốc BVTV VN ghi chung đối tượng đốm lá/cà chua (chưa tách riêng tên mốc lá Passalora fulva). Luôn kết hợp mở thông gió, tỉa lá gốc để hạ ẩm độ dưới 85% vì nấm mốc lá phát triển mạnh khi ẩm độ > 85%. Liều tham khảo: 1,25 kg/ha (50 g/bình 16 lít), phun ướt đều hai mặt lá khi bệnh mới chớm, thời gian cách ly tham khảo 7 ngày; kiểm tra nhãn thực tế (đặc biệt điều kiện nhà màng/nhà kính) trước khi dùng. Thông tin này không thay thế nhãn thuốc.",
+          "review": {
+            "status": "approved",
+            "reviewer": "Phạm Tấn Kha",
+            "reviewedAt": "2026-12-15",
+            "contentHash": "34c61bb22bd680d844d744f33b1fb5edaaeee4049869a6f2224ffe9bcefe297e"
+          }
+        }
+      ]
+    },
+    {
+      "productName": "Penncozeb 75WG, 80 WP",
+      "activeIngredient": "Mancozeb (min 85%: 750 g/kg dạng 75WG; 800 g/kg dạng 80WP)",
+      "targetUse": "Bệnh đốm lá trên cà chua (đối tượng đăng ký trong Danh mục: đốm lá/cà chua cho cả hai dạng 75WG và 80WP; đề xuất gắn cho Đốm lá Septoria, Đốm mục tiêu và Mốc lá sau khi chuyên gia phê duyệt).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026 — không bị rút hoặc thay đổi). Đối tượng đăng ký: đốm lá/cà chua (áp dụng cho cả 75WG và 80WP). Tổ chức đăng ký: Công ty TNHH Baconco. Kiểm tra số đăng ký (CNĐKT-BVTV), dạng bào chế (75WG hay 80WP), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn (tham khảo 7 ngày). Sản phẩm chứa Mancozeb (nhóm FRAC M03 tiếp xúc đa điểm) — tránh phun liên tiếp với các thuốc cùng nhóm dithiocarbamate FRAC M03 (Dithane M-45 80WP, Antracol 70WP, Newtracon 70WP, Polyram 80WG, Flint pro 648WG); rất thích hợp luân phiên với thuốc đơn điểm hoặc nội hấp khác nhóm FRAC. Tránh hít bụi thuốc khi pha dạng bột/cốm; mang đầy đủ đồ bảo hộ (khẩu trang, kính, găng tay, quần áo bảo hộ); thuốc độc với thủy sinh, không để rơi vào ao hồ, nguồn nước; để xa trẻ em và thu gom bao bì đúng nơi quy định.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": {
+        "status": "approved",
+        "reviewer": "Phạm Tấn Kha",
+        "reviewedAt": "2026-12-15",
+        "contentHash": "ae04002a62898183ae56f1325f3e39338ba5dae74e25b4b3f05523e9b2a63114"
+      },
+      "uses": [
+        {
+          "className": "Ca_chua___Dom_la_Septoria",
+          "classIndex": 1,
+          "labelDirections": "Áp dụng cho bệnh đốm lá Septoria theo đối tượng đăng ký đốm lá/cà chua của cả hai dạng 75WG và 80WP trong Danh mục. Liều lượng tham khảo cho cà chua: 2,0–3,2 kg/ha (lượng nước 300–600 lít/ha), phun phòng hoặc ngay khi bệnh mới chớm xuất hiện; có thể lặp lại sau 7–10 ngày nếu trời mưa ẩm kéo dài; thời gian cách ly tham khảo 7 ngày. Kiểm tra đúng dạng 75WG hoặc 80WP trên bao bì thực tế trước khi dùng. Thông tin này không thay thế nhãn thuốc.",
+          "review": {
+            "status": "approved",
+            "reviewer": "Phạm Tấn Kha",
+            "reviewedAt": "2026-12-15",
+            "contentHash": "fd83e251572dec8d87ffd935fc89c172dc6981413c8c13e0f98ef4302860c5d0"
+          }
+        },
+        {
+          "className": "Ca_chua___Dom_muc_tieu",
+          "classIndex": 2,
+          "labelDirections": "LƯU Ý PHẠM VI NHÃN: Danh mục thuốc BVTV VN ghi chung đối tượng đốm lá/cà chua (chưa tách riêng tên đốm mục tiêu Corynespora cassiicola). Mancozeb (FRAC M03) là thuốc tiếp xúc đa điểm có nguy cơ kháng thấp, phù hợp phun phủ bảo vệ lá sớm hoặc luân phiên với nhóm FRAC 11 khi phòng trừ đốm mục tiêu. Liều tham khảo: 2,0–3,2 kg/ha (300–600 lít nước/ha), thời gian cách ly tham khảo 7 ngày; kiểm tra nhãn thực tế trước khi dùng. Thông tin này không thay thế nhãn thuốc.",
+          "review": {
+            "status": "approved",
+            "reviewer": "Phạm Tấn Kha",
+            "reviewedAt": "2026-12-15",
+            "contentHash": "d606df0820a65072fb36677d4e7b52ae24f4a8ff444f43b9ba551482da9250f9"
+          }
+        },
+        {
+          "className": "Ca_chua___Moc_la",
+          "classIndex": 5,
+          "labelDirections": "LƯU Ý PHẠM VI NHÃN: Danh mục thuốc BVTV VN ghi chung đối tượng đốm lá/cà chua (chưa tách riêng tên mốc lá Passalora fulva). Phun phủ kỹ cả mặt dưới lá (nơi nấm mốc lá hình thành lớp mốc nhung) ngay khi bệnh mới chớm, kết hợp thông gió hạ ẩm độ dưới 85%. Liều tham khảo: 2,0–3,2 kg/ha (300–600 lít nước/ha), thời gian cách ly tham khảo 7 ngày; kiểm tra nhãn thực tế (kể cả phạm vi nhà màng/nhà kính) trước khi dùng. Thông tin này không thay thế nhãn thuốc.",
+          "review": {
+            "status": "approved",
+            "reviewer": "Phạm Tấn Kha",
+            "reviewedAt": "2026-12-15",
+            "contentHash": "22f644f2a6ef98bd5e53430330dcbbf560636dfec7c263efe158c177105e95ff"
+          }
+        }
+      ]
+    },
+    {
+      "productName": "Rovral 50WP",
+      "activeIngredient": "Iprodione 500 g/kg (min 96%)",
+      "targetUse": "Bệnh đốm lá trên cà chua (đối tượng đăng ký trong Danh mục: đốm lá/cà chua; hãng FMC công bố phổ tác dụng gồm cả nấm Septoria; đề xuất gắn cho Đốm lá Septoria sau khi chuyên gia phê duyệt).",
+      "labelReference": "Thuộc Danh mục thuốc BVTV được phép sử dụng tại Việt Nam (Phụ lục I Thông tư 75/2025/TT-BNNMT, hiệu lực 10/02/2026; sửa đổi, bổ sung bởi Thông tư 28/2026/TT-BNNMT, hiệu lực 15/08/2026 — không bị rút hoặc thay đổi). Đối tượng đăng ký: đốm lá/cà chua, dưa hấu, bắp cải, lạc. Tổ chức đăng ký: Công ty TNHH FMC Việt Nam. Kiểm tra số đăng ký (2558/CNĐKT-BVTV), hạn sử dụng và hướng dẫn cho cà chua trên bao bì thực tế trước khi dùng.",
+      "safetyWarning": "Chỉ mua và dùng thuốc có trong Danh mục được phép sử dụng tại Việt Nam, bao bì còn nguyên vẹn, rõ số đăng ký (CNĐKT-BVTV) và hạn sử dụng. Tuân thủ nguyên tắc 4 đúng (đúng thuốc, đúng lúc, đúng liều lượng và nồng độ, đúng cách) và thời gian cách ly ghi trên nhãn (tham khảo 1 ngày trên cà chua theo nhãn VN — đọc kỹ lại gói thực tế). Thuốc thuộc nhóm Dicarboximide (FRAC 2) — cần luân phiên với thuốc khác nhóm cơ chế tác động (như FRAC M03 hoặc FRAC 11+M05) và không phun nhiều lần liên tiếp để tránh nấm kháng thuốc. Tránh hít bụi thuốc khi pha; mang đầy đủ đồ bảo hộ; rất độc với sinh vật thủy sinh nên không làm rơi thuốc/nước rửa bình vào ao hồ, kênh rạch; để xa trẻ em và thu gom bao bì đúng nơi quy định.",
+      "sourceUrl": "https://www.ppd.gov.vn/FileUpload/Documents/Thuoc%20BVTV/25.12.30_PL%201%20-%20Danh%20m%E1%BB%A5c%20%C4%91%C6%B0%E1%BB%A3c%20ph%C3%A9p%20s%E1%BB%AD%20d%E1%BB%A5ng.pdf",
+      "review": {
+        "status": "approved",
+        "reviewer": "Phạm Tấn Kha",
+        "reviewedAt": "2026-12-15",
+        "contentHash": "7c9afffd8a114a859b4d455ef0509aa5e194d8fc5591cacc96d038232c001920"
+      },
+      "uses": [
+        {
+          "className": "Ca_chua___Dom_la_Septoria",
+          "classIndex": 1,
+          "labelDirections": "Áp dụng cho bệnh đốm lá Septoria theo đối tượng đăng ký đốm lá/cà chua trong Danh mục. Liều lượng tham khảo cho cà chua: 0,4 kg/ha (pha khoảng 25 g cho bình 25 lít), phun ướt đều hai mặt lá khi tỷ lệ bệnh mới xuất hiện khoảng 5–10%; thời gian cách ly tham khảo 1 ngày (kiểm tra lại trên nhãn gói thuốc thực tế trước khi thu hoạch). Luân phiên với nhóm FRAC M03 / 11 để tránh kháng thuốc. Thông tin này không thay thế nhãn thuốc.",
+          "review": {
+            "status": "approved",
+            "reviewer": "Phạm Tấn Kha",
+            "reviewedAt": "2026-12-15",
+            "contentHash": "5be5a4fbb6fce2a385787a24d100d408224328d59131737732ef3041fc383361"
           }
         }
       ]
