@@ -83,7 +83,7 @@ export function HomePage({
               className="rounded-full px-4 font-semibold text-primary hover:bg-surface/70"
               onClick={() => onNavigate('diagnose')}
             >
-              Xem cách chụp
+              Đến trang phân tích
             </Button>
           </div>
         </div>

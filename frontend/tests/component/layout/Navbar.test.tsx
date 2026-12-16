@@ -69,6 +69,27 @@ describe('Navbar', () => {
       'page',
     );
   });
+  it('links to medicines on both menus while viewing a medicine detail', async () => {
+    const route = getAppRoute('/medicines/abc');
+    expect(route.detailId).toBe('abc');
+    render(
+      <Navbar
+        currentTab={route.tab}
+        unreadNotificationsCount={0}
+        onOpenNotifications={vi.fn()}
+        userProfile={profile}
+        isAuthenticated
+        onOpenLogin={vi.fn()}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'Thuốc' });
+    expect(link).toHaveAttribute('href', '/medicines');
+    expect(link).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(screen.getByRole('button', { name: 'Mở menu' }));
+    const menu = within(screen.getByRole('dialog'));
+    expect(menu.getByRole('link', { name: 'Thuốc' })).toHaveAttribute('href', '/medicines');
+  });
+
   it('announces the actual unread count and opens notifications', async () => {
     const onOpenNotifications = vi.fn();
     render(

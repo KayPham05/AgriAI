@@ -1,8 +1,6 @@
 import Image from 'next/image';
-import { Pause, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import healthyLeaf from '@/assets/Bệnh lá/cà chua/cà chua khỏe mạnh.webp';
-import { Button } from '@/components/ui/button';
 import { CROP_PHOTOS } from '@/data/cropPhotos';
 import { cn } from '@/lib/utils';
 
@@ -22,9 +20,7 @@ export function TomatoHeroPhotos({
   className = 'aspect-[3/2] h-full max-h-[28rem] min-h-56',
   sizes = '(min-width: 768px) 50vw, 100vw',
 }: TomatoHeroPhotosProps) {
-  const [motionAllowed, setMotionAllowed] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [paused, setPaused] = useState(false);
   const [slide, setSlide] = useState({ active: 0, previous: -1 });
   const [loaded, setLoaded] = useState<Set<number>>(() => new Set());
   const [failed, setFailed] = useState<Set<number>>(() => new Set());
@@ -33,33 +29,26 @@ export function TomatoHeroPhotos({
     .find((index) => index !== slide.active && !failed.has(index));
 
   useEffect(() => {
-    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    const syncMotion = () => setMotionAllowed(!media?.matches);
     const syncVisibility = () => setHidden(document.hidden);
-    syncMotion();
     syncVisibility();
-    media?.addEventListener('change', syncMotion);
     document.addEventListener('visibilitychange', syncVisibility);
-    return () => {
-      media?.removeEventListener('change', syncMotion);
-      document.removeEventListener('visibilitychange', syncVisibility);
-    };
+    return () => document.removeEventListener('visibilitychange', syncVisibility);
   }, []);
 
   useEffect(() => {
-    if (!motionAllowed || paused || hidden || next === undefined || !loaded.has(next)) return;
+    if (hidden || next === undefined || !loaded.has(next)) return;
     const timer = window.setTimeout(() => {
       setSlide(({ active }) => ({ active: next, previous: active }));
     }, ROTATION_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [motionAllowed, paused, hidden, next, loaded]);
+  }, [hidden, next, loaded]);
 
   return (
     <div className={cn('relative isolate min-w-0 overflow-hidden bg-surface-muted', className)}>
       {photos.map((photo, index) => {
         const active = index === slide.active;
         const previous = index === slide.previous;
-        if (!active && (!motionAllowed || (!previous && index !== next))) return null;
+        if (!active && !previous && index !== next) return null;
 
         return (
           <div
@@ -85,18 +74,6 @@ export function TomatoHeroPhotos({
           </div>
         );
       })}
-      {motionAllowed && next !== undefined && (
-        <Button
-          type="button"
-          size="icon"
-          variant="outline"
-          className="absolute right-3 bottom-3 z-20 size-11 border-border bg-surface/95 text-primary shadow-sm"
-          aria-label={paused ? 'Tiếp tục đổi ảnh' : 'Tạm dừng đổi ảnh'}
-          onClick={() => setPaused((current) => !current)}
-        >
-          {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-        </Button>
-      )}
     </div>
   );
 }
