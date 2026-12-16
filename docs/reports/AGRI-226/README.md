@@ -12,3 +12,4 @@
 
 - `test_prod_promote_no_rollback_requires_versioned_active_release` tái hiện hai trường hợp thiếu `active.json` và dùng `local`. Controller chặn promote trên Prod trước backup để tránh ghi sai `previous.json`.
 - Chạy lại hai lệnh unittest ở trên sau khi sửa, đạt 71/71 controller và 131/131 toàn bộ, 0 skip. `py_compile` đạt, `node --test .github/scripts/test_lint_commits.cjs` đạt 1/1.
+- [Quy tắc phiên bản §1.5](../../../.agents/rules/project_rules.md#15-web-and-mobile-releases) tách tag web và mobile. Đối chiếu với bộ lọc tag của controller và `expo.version` trong [app.json](../../../reactNative/app.json).

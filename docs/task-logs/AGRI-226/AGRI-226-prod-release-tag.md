@@ -15,3 +15,8 @@
 - **Changed:** Chặn promote trên Prod khi thiếu SHA đang chạy, bổ sung test và hướng dẫn khôi phục trạng thái.
 - **Verified:** Tái hiện hai trường hợp trước khi sửa. Linux đạt 71/71 controller và 131/131 toàn bộ unittest script, 0 skip. `py_compile` và test commitlint đạt. Xem [báo cáo](../../reports/AGRI-226/README.md).
 - **Remaining:** Theo dõi CI sau push. Chưa thay đổi Jira, VM, cron hoặc tạo tag và phát hành.
+
+### [2026-12-16 17:58 +07:00] Ghi quy tắc nâng phiên bản web và mobile
+- **Changed:** Bổ sung [§1.5](../../../.agents/rules/project_rules.md#15-web-and-mobile-releases) về SemVer, tag và số build trên từng nền tảng.
+- **Verified:** Đối chiếu định dạng tag với controller và phiên bản Expo trong `reactNative/app.json`. `git diff --check` đạt cho thay đổi quy tắc.
+- **Remaining:** Kiểm tra CI trên commit tài liệu mới. Chưa phát hành phiên bản nào.
