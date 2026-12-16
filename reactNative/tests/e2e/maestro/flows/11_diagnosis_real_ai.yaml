@@ -1,0 +1,68 @@
+appId: host.exp.exponent
+name: "MOB-E2E-11 - Real AI Tomato Leaf Diagnosis End-to-End"
+tags:
+  - authenticated
+  - diagnosis
+  - ai
+  - p1
+---
+- addMedia:
+    - "../fixtures/tomato_leaf_sample.jpg"
+
+- runFlow: ../subflows/launch_authenticated_session.yaml
+
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-diagnosis"
+      SCREEN_ID: "trial-camera-screen"
+
+- assertVisible: "Quét lá AI"
+- assertVisible:
+    id: "trial-camera-library-button"
+- takeScreenshot: "11_01_diagnosis_entry"
+
+# Pick the newly pushed tomato leaf photo from device library
+- tapOn:
+    id: "trial-camera-library-button"
+- runFlow: ../subflows/pick_latest_gallery_photo.yaml
+
+# Wait for inline photo quality check and review state
+- extendedWaitUntil:
+    visible:
+      id: "trial-analysis-photo"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "diagnosis-confirm-analyze-button"
+    timeout: 15000
+- assertVisible: "Ảnh đã sẵn sàng"
+- takeScreenshot: "11_02_image_preview_ready"
+
+- tapOn:
+    id: "diagnosis-confirm-analyze-button"
+
+# Wait for live backend + DINOv2-Base KD inference result
+- extendedWaitUntil:
+    visible:
+      id: "trial-result-inline"
+    timeout: 45000
+- assertVisible: "Kết quả quét"
+- assertVisible: ".*Cà chua.*"
+- takeScreenshot: "11_03_diagnosis_result"
+
+# Return without attaching a profile (prediction stays saved in history for MOB-E2E-12)
+- tapOn:
+    id: "diagnosis-result-back-button"
+- runFlow:
+    when:
+      visible:
+        id: "confirm-dialog-cancel-button"
+    commands:
+      - tapOn:
+          id: "confirm-dialog-cancel-button"
+- extendedWaitUntil:
+    visible:
+      id: "trial-camera-screen"
+    timeout: 15000
+- takeScreenshot: "11_04_diagnosis_returned"

@@ -1,0 +1,52 @@
+appId: host.exp.exponent
+---
+# Guest launch: supports fast warm-start (-e WARM_START=true) when already on welcome-screen,
+# falling back automatically to a clean cold-start (clearState: true) when needed.
+- runFlow:
+    when:
+      true: "${typeof WARM_START === 'undefined' || WARM_START !== 'true'}"
+    commands:
+      - launchApp:
+          appId: "${typeof APP_ID !== 'undefined' && APP_ID ? APP_ID : 'host.exp.exponent'}"
+          clearState: true
+          permissions:
+            camera: allow
+            medialibrary: allow
+      - runFlow:
+          when:
+            true: "${typeof EXPO_URL !== 'undefined' && EXPO_URL !== ''}"
+          commands:
+            - openLink: "${EXPO_URL}"
+            - runFlow:
+                when:
+                  visible: "Development servers"
+                commands:
+                  - openLink: "${EXPO_URL}"
+
+- runFlow:
+    when:
+      true: "${typeof WARM_START !== 'undefined' && WARM_START === 'true'}"
+      notVisible:
+        id: "welcome-screen"
+    commands:
+      - launchApp:
+          appId: "${typeof APP_ID !== 'undefined' && APP_ID ? APP_ID : 'host.exp.exponent'}"
+          clearState: true
+          permissions:
+            camera: allow
+            medialibrary: allow
+      - runFlow:
+          when:
+            true: "${typeof EXPO_URL !== 'undefined' && EXPO_URL !== ''}"
+          commands:
+            - openLink: "${EXPO_URL}"
+            - runFlow:
+                when:
+                  visible: "Development servers"
+                commands:
+                  - openLink: "${EXPO_URL}"
+
+- extendedWaitUntil:
+    visible:
+      id: "welcome-screen"
+    timeout: 75000

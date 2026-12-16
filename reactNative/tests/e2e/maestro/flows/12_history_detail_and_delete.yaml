@@ -1,0 +1,57 @@
+appId: host.exp.exponent
+name: "MOB-E2E-12 - History Prediction Detail and Deletion"
+tags:
+  - authenticated
+  - history
+  - p1
+---
+- runFlow: ../subflows/launch_authenticated_session.yaml
+
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-history"
+      SCREEN_ID: "history-screen"
+
+# Open the latest saved diagnosis record (created by MOB-E2E-11)
+- extendedWaitUntil:
+    visible:
+      id: "history-item-0"
+    timeout: 15000
+- takeScreenshot: "12_01_history_with_prediction"
+
+- tapOn:
+    id: "history-item-0"
+- extendedWaitUntil:
+    visible:
+      id: "prediction-detail-screen"
+    timeout: 15000
+- assertVisible: "Kết quả chẩn đoán"
+- assertVisible:
+    id: "prediction-detail-delete-button"
+- takeScreenshot: "12_02_prediction_detail"
+
+# Expand optional detail disclosure if present
+- runFlow:
+    when:
+      visible: "Các khả năng khác"
+    commands:
+      - tapOn: "Các khả năng khác"
+
+# Delete the E2E prediction and verify undo notice on History screen
+- tapOn:
+    id: "prediction-detail-delete-button"
+- assertVisible: "Xóa kết quả chẩn đoán"
+- takeScreenshot: "12_03_prediction_delete_confirm"
+- tapOn:
+    id: "confirm-dialog-confirm-button"
+
+- extendedWaitUntil:
+    notVisible:
+      id: "prediction-detail-delete-button"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "history-screen"
+    timeout: 15000
+- takeScreenshot: "12_04_history_after_delete"

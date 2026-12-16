@@ -68,9 +68,10 @@ export function AnalyzingScreen({
   }
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+    <SafeAreaView testID="analyzing-screen" edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
         <Pressable
+          testID="analyzing-back-button"
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
           onPress={() => {

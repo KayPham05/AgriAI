@@ -1,0 +1,14 @@
+appId: host.exp.exponent
+---
+- assertVisible:
+    id: "welcome-screen"
+- assertVisible:
+    id: "welcome-login-button"
+- assertVisible:
+    id: "welcome-settings-button"
+- assertVisible:
+    id: "welcome-diagnose-button"
+- assertVisible:
+    id: "welcome-catalog-button"
+- assertVisible: "Kiểm tra lá"
+- assertVisible: "Tra cứu bệnh lá"

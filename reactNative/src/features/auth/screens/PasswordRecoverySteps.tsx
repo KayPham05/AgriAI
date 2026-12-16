@@ -103,19 +103,19 @@ export function PasswordRecoverySteps({ email, actions, onResend, onChangeEmail,
                 setPending(undefined);
         }
     }
-    return (<View style={styles.form}>
+    return (<View testID="recovery-steps" style={styles.form}>
       <Text accessibilityRole="header" style={styles.heading}>{step === 'code' ? 'Kiểm tra email' : step === 'password' ? 'Đặt mật khẩu mới' : 'Đổi mật khẩu thành công'}</Text>
       {step === 'code' && <>
         <Text style={styles.body}>Nếu email khớp với tài khoản hợp lệ, bạn sẽ nhận được mã đặt lại mật khẩu. Kiểm tra cả thư rác.</Text>
         <Text style={styles.email} selectable>{email}</Text>
         <View style={styles.field}>
           <Text style={styles.label}>Mã đặt lại mật khẩu</Text>
-          <TextInput accessibilityLabel="Mã đặt lại mật khẩu" accessibilityHint={error === 'invalid-code' ? invalidCode : 'Nhập mã 8 số trong email.'} autoComplete="one-time-code" keyboardType="number-pad" returnKeyType="done" value={code} placeholder="Nhập mã 8 số" placeholderTextColor={theme.colors.textMuted} editable={!pending} onChangeText={value => { setCode(value.replace(/[^0-9]/g, '').slice(0, 8)); setError(undefined); }} onFocus={() => setFocused('code')} onBlur={() => setFocused(undefined)} onSubmitEditing={() => void run('verify')} style={[styles.input, styles.code, focused === 'code' && styles.focused, error === 'invalid-code' && styles.invalid]}/>
+          <TextInput testID="recovery-code-input" accessibilityLabel="Mã đặt lại mật khẩu" accessibilityHint={error === 'invalid-code' ? invalidCode : 'Nhập mã 8 số trong email.'} autoComplete="one-time-code" keyboardType="number-pad" returnKeyType="done" value={code} placeholder="Nhập mã 8 số" placeholderTextColor={theme.colors.textMuted} editable={!pending} onChangeText={value => { setCode(value.replace(/[^0-9]/g, '').slice(0, 8)); setError(undefined); }} onFocus={() => setFocused('code')} onBlur={() => setFocused(undefined)} onSubmitEditing={() => void run('verify')} style={[styles.input, styles.code, focused === 'code' && styles.focused, error === 'invalid-code' && styles.invalid]}/>
           <Text style={styles.helper}>Có thể dán hoặc tự điền mã từ thiết bị.</Text>
         </View>
-        <TomatoPillButton label="Xác minh mã" busy={pending === 'verify'} onPress={!pending && code.length === 8 ? () => void run('verify') : undefined}/>
-        <TomatoPillButton label="Gửi lại mã" variant="secondary" busy={pending === 'resend'} onPress={!pending ? () => void run('resend') : undefined}/>
-        <TomatoPillButton label="Thay đổi email" variant="secondary" onPress={!pending ? () => { setCode(''); clearPasswords(); onChangeEmail(); } : undefined}/>
+        <TomatoPillButton testID="recovery-verify-button" label="Xác minh mã" busy={pending === 'verify'} onPress={!pending && code.length === 8 ? () => void run('verify') : undefined}/>
+        <TomatoPillButton testID="recovery-resend-button" label="Gửi lại mã" variant="secondary" busy={pending === 'resend'} onPress={!pending ? () => void run('resend') : undefined}/>
+        <TomatoPillButton testID="recovery-change-email-button" label="Thay đổi email" variant="secondary" onPress={!pending ? () => { setCode(''); clearPasswords(); onChangeEmail(); } : undefined}/>
         {resent && <Text accessibilityLiveRegion="polite" style={styles.body}>Yêu cầu gửi mã mới đã được tiếp nhận. Vui lòng kiểm tra email.</Text>}
       </>}
       {step === 'password' && <>
@@ -127,7 +127,7 @@ export function PasswordRecoverySteps({ email, actions, onResend, onChangeEmail,
                 return <View key={field} style={styles.field}>
             <Text style={styles.label}>{label}</Text>
             <View style={[styles.passwordRow, focused === field && styles.focused, Boolean(message) && styles.invalid]}>
-              <TextInput ref={field === 'confirmPassword' ? confirmation : undefined} accessibilityLabel={label} accessibilityHint={message} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} editable={!pending} secureTextEntry={!visible[field]} value={field === 'password' ? password : confirmPassword} returnKeyType={field === 'password' ? 'next' : 'go'} submitBehavior="submit" onChangeText={value => { if (field === 'password')
+              <TextInput ref={field === 'confirmPassword' ? confirmation : undefined} testID={field === 'password' ? 'recovery-password-input' : 'recovery-confirm-password-input'} accessibilityLabel={label} accessibilityHint={message} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} editable={!pending} secureTextEntry={!visible[field]} value={field === 'password' ? password : confirmPassword} returnKeyType={field === 'password' ? 'next' : 'go'} submitBehavior="submit" onChangeText={value => { if (field === 'password')
                     setPassword(value);
                 else
                     setConfirmPassword(value); setFields(current => ({ ...current, [field]: undefined })); setError(undefined); }} onFocus={() => setFocused(field)} onBlur={() => setFocused(undefined)} onSubmitEditing={() => field === 'password' ? confirmation.current?.focus() : void run('reset')} style={styles.passwordInput}/>
@@ -138,7 +138,7 @@ export function PasswordRecoverySteps({ email, actions, onResend, onChangeEmail,
             {message && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{message}</Text>}
           </View>;
             })}
-        <TomatoPillButton label="Đổi mật khẩu" busy={pending === 'reset'} onPress={!pending ? () => void run('reset') : undefined}/>
+        <TomatoPillButton testID="recovery-submit-button" label="Đổi mật khẩu" busy={pending === 'reset'} onPress={!pending ? () => void run('reset') : undefined}/>
         <TomatoPillButton label="Quay lại nhập mã" variant="secondary" onPress={!pending ? returnToCode : undefined}/>
       </>}
       {step === 'done' && <Text accessibilityLiveRegion="polite" style={styles.body}>Mật khẩu đã được cập nhật. Bạn có thể quay lại đăng nhập bằng mật khẩu mới.</Text>}

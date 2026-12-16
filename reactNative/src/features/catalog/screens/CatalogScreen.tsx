@@ -82,7 +82,7 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
   const tomato = liveData?.plants.find(item => item.photoName === 'Ca_chua' || item.title === 'Cà chua');
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
+    <SafeAreaView testID="catalog-screen" edges={['top', 'left', 'right']} style={styles.screen}>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
           <Text accessibilityRole="header" style={styles.title}>Tra cứu</Text>
@@ -94,18 +94,18 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
                 <View style={styles.searchLens} />
                 <View style={styles.searchHandle} />
               </View>
-              <TextInput accessibilityLabel="Tìm cây trồng, sâu bệnh" placeholder="Tìm cây trồng, sâu bệnh…"
+              <TextInput testID="catalog-search-input" accessibilityLabel="Tìm cây trồng, sâu bệnh" placeholder="Tìm cây trồng, sâu bệnh…"
                 placeholderTextColor={theme.colors.textMuted} value={search} onChangeText={setSearch}
                 autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={styles.searchInput} />
               {search.length > 0 && (
-                <Pressable accessibilityRole="button" accessibilityLabel="Xóa tìm kiếm" onPress={() => setSearch('')}
+                <Pressable testID="catalog-search-clear-button" accessibilityRole="button" accessibilityLabel="Xóa tìm kiếm" onPress={() => setSearch('')}
                   style={styles.clearButton}>
                   <Text accessible={false} style={styles.clearGlyph}>×</Text>
                 </Pressable>
               )}
             </View>
             {onOpenSaved && (
-              <Pressable accessibilityRole="button" accessibilityLabel={savedCount == null ? 'Đã lưu' : `Đã lưu ${savedCount} mục`}
+              <Pressable testID="catalog-saved-button" accessibilityRole="button" accessibilityLabel={savedCount == null ? 'Đã lưu' : `Đã lưu ${savedCount} mục`}
                 onPress={onOpenSaved} style={({ pressed }) => [styles.saved, pressed && styles.pressed]}>
                 <View accessible={false} style={styles.bookmark} />
                 <Text style={styles.savedText}>Đã lưu</Text>
@@ -140,7 +140,7 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
           ) : (
             <View style={styles.list}>
               <View style={[styles.card, styles.plantCard]}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Cây trồng. ${plantCount} loại cây quen thuộc`}
+                <Pressable testID="catalog-plants-card" accessibilityRole="button" accessibilityLabel={`Cây trồng. ${plantCount} loại cây quen thuộc`}
                   onPress={() => onSelectCategory('plants')} style={({ pressed }) => [styles.plantLink, pressed && styles.pressed]}>
                   <View style={styles.plantPhoto}>
                     <CatalogPhoto category="plants" id={tomato?.id ?? ''} title="Cà chua" imageUrl={tomato?.imageUrl} thumbnail />
@@ -168,7 +168,7 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
                 </View>
               </View>
 
-              <Pressable accessibilityRole="button" accessibilityLabel="Bệnh và tình trạng. Triệu chứng và cách chăm sóc"
+              <Pressable testID="catalog-diseases-tile" accessibilityRole="button" accessibilityLabel="Bệnh và tình trạng. Triệu chứng và cách chăm sóc"
                 onPress={() => onSelectCategory('diseases')}
                 style={({ pressed }) => [styles.card, styles.medicine, pressed && styles.pressed]}>
                 <View style={styles.iconTile}>
@@ -181,7 +181,7 @@ export function CatalogScreen({ onSelectCategory, onOpenItem, onOpenSaved, saved
                 <Image accessible={false} source={chevron} style={styles.chevron} />
               </Pressable>
 
-              <Pressable accessibilityRole="button" accessibilityLabel={`Thuốc tham khảo. ${medicineSubtitle}`}
+              <Pressable testID="catalog-medicines-card" accessibilityRole="button" accessibilityLabel={`Thuốc tham khảo. ${medicineSubtitle}`}
                 onPress={() => onSelectCategory('medicines')}
                 style={({ pressed }) => [styles.card, styles.medicine, pressed && styles.pressed]}>
                 <View style={[styles.iconTile, styles.medicineIcon]}>

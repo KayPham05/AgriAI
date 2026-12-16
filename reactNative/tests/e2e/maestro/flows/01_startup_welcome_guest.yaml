@@ -1,0 +1,41 @@
+appId: host.exp.exponent
+name: "MOB-E2E-01 - Startup, Welcome Screen, and Device Settings (Guest)"
+tags:
+  - smoke
+  - guest
+  - p0
+---
+- runFlow: ../subflows/launch_guest_session.yaml
+- runFlow: ../subflows/assert_welcome_screen.yaml
+
+- assertVisible:
+    id: "welcome-tomato-photo"
+- assertVisible: "AgriAI"
+- assertVisible: "Chụp một chiếc lá để kiểm tra dấu hiệu bệnh."
+- takeScreenshot: "01_01_welcome_initial"
+
+# Open Device Settings from Welcome header
+- tapOn:
+    id: "welcome-settings-button"
+
+- extendedWaitUntil:
+    visible:
+      id: "support-screen"
+    timeout: 10000
+
+- assertVisible: "Cài đặt"
+- assertVisible: "Máy ảnh"
+- assertVisible: "Ảnh trên thiết bị"
+- takeScreenshot: "01_02_device_settings_top"
+- scrollUntilVisible:
+    element: "Mở cài đặt hệ thống"
+    direction: DOWN
+    timeout: 8000
+- takeScreenshot: "01_03_device_settings_system_btn"
+
+# Navigate back to Welcome
+- tapOn:
+    id: "support-back-button"
+
+- runFlow: ../subflows/assert_welcome_screen.yaml
+- takeScreenshot: "01_04_welcome_returned"

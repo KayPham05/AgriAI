@@ -1,0 +1,102 @@
+appId: host.exp.exponent
+---
+# Handle runtime media permission prompt if Android displays one
+- runFlow:
+    when:
+      visible: "Cho phép"
+    commands:
+      - tapOn: "Cho phép"
+
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+
+- runFlow:
+    when:
+      visible: "Allow all"
+    commands:
+      - tapOn: "Allow all"
+
+- runFlow:
+    when:
+      visible: "Cho phép tất cả"
+    commands:
+      - tapOn: "Cho phép tất cả"
+
+# Select the newest photo (pushed via addMedia) across Android 14 Photo Picker / DocumentsUI / ColorOS Gallery
+- runFlow:
+    when:
+      visible:
+        id: ".*icon_thumbnail.*"
+    commands:
+      - tapOn:
+          id: ".*icon_thumbnail.*"
+          index: 0
+
+- runFlow:
+    when:
+      notVisible:
+        id: "trial-analysis-photo"
+      visible:
+        id: ".*icon_thumb.*"
+    commands:
+      - tapOn:
+          id: ".*icon_thumb.*"
+          index: 0
+
+- runFlow:
+    when:
+      notVisible:
+        id: "trial-analysis-photo"
+      visible:
+        id: ".*thumbnail.*"
+    commands:
+      - tapOn:
+          id: ".*thumbnail.*"
+          index: 0
+
+- runFlow:
+    when:
+      notVisible:
+        id: "trial-analysis-photo"
+      visible:
+        id: ".*media_thumbnail.*"
+    commands:
+      - tapOn:
+          id: ".*media_thumbnail.*"
+          index: 0
+
+# Confirm selection if Android Photo Picker displays an Add / Done button
+- runFlow:
+    when:
+      notVisible:
+        id: "trial-analysis-photo"
+      visible: "Thêm"
+    commands:
+      - tapOn: "Thêm"
+
+- runFlow:
+    when:
+      notVisible:
+        id: "trial-analysis-photo"
+      visible: "Add"
+    commands:
+      - tapOn: "Add"
+
+- runFlow:
+    when:
+      notVisible:
+        id: "trial-analysis-photo"
+      visible: "Xong"
+    commands:
+      - tapOn: "Xong"
+
+- runFlow:
+    when:
+      notVisible:
+        id: "trial-analysis-photo"
+      visible: "Done"
+    commands:
+      - tapOn: "Done"

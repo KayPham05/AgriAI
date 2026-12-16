@@ -1,0 +1,104 @@
+appId: host.exp.exponent
+name: "MOB-E2E-10 - Account Settings, Security, and Notifications Inbox"
+tags:
+  - authenticated
+  - account
+  - notifications
+  - p1
+---
+- runFlow: ../subflows/launch_authenticated_session.yaml
+
+# Open Account tab
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-account"
+      SCREEN_ID: "account-screen"
+
+- assertVisible: "Tài khoản"
+- assertVisible:
+    id: "account-dest-edit-account"
+- assertVisible:
+    id: "account-dest-security"
+- assertVisible:
+    id: "account-dest-profiles"
+- takeScreenshot: "10_01_account_overview"
+
+# Open Personal Info settings screen and navigate back
+- tapOn:
+    id: "account-dest-edit-account"
+- extendedWaitUntil:
+    visible:
+      id: "account-settings-screen"
+    timeout: 10000
+- assertVisible: "Thông tin cá nhân"
+- takeScreenshot: "10_02_account_personal_info"
+- tapOn:
+    id: "account-settings-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 10000
+
+# Open Security settings screen and navigate back
+- tapOn:
+    id: "account-dest-security"
+- extendedWaitUntil:
+    visible:
+      id: "account-settings-screen"
+    timeout: 10000
+- assertVisible: "Bảo mật tài khoản"
+- takeScreenshot: "10_03_account_security"
+- tapOn:
+    id: "account-settings-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 10000
+
+# Open Notifications inbox from Account
+- scrollUntilVisible:
+    element:
+      id: "account-dest-notifications"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    id: "account-dest-notifications"
+- extendedWaitUntil:
+    visible:
+      id: "notifications-screen"
+    timeout: 10000
+- assertVisible: "Thông báo"
+- takeScreenshot: "10_04_notifications_inbox"
+
+# Exercise multi-select toggle when inbox has items
+- runFlow:
+    when:
+      visible:
+        id: "notifications-select-button"
+    commands:
+      - tapOn:
+          id: "notifications-select-button"
+      - extendedWaitUntil:
+          visible:
+            id: "notifications-cancel-select-button"
+          timeout: 6000
+      - tapOn:
+          id: "notifications-cancel-select-button"
+
+- tapOn:
+    id: "notifications-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 10000
+
+# Verify Logout action is present (do not sign out automatically to keep authenticated session reusable)
+- scrollUntilVisible:
+    element:
+      id: "account-logout-button"
+    direction: DOWN
+    visibilityPercentage: 50
+    timeout: 20000
+- assertVisible:
+    id: "account-logout-button"

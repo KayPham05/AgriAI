@@ -1,0 +1,67 @@
+appId: host.exp.exponent
+---
+# Launches the app preserving an existing authenticated session in SecureStore.
+# Never bypasses Login CAPTCHA; requires a pre-authenticated QA account on the device/emulator.
+# When WARM_START=true, attempts to return directly to Home tab (~80-95s faster/flow)
+# and self-heals with a clean cold relaunch if the app was left on a nested stack screen.
+- runFlow:
+    when:
+      true: "${typeof WARM_START !== 'undefined' && WARM_START === 'true'}"
+      visible:
+        id: "shell-tab-bar"
+      notVisible:
+        id: "home-screen"
+    commands:
+      - tapOn:
+          id: "tab-home"
+          optional: true
+
+- runFlow:
+    when:
+      true: "${typeof WARM_START === 'undefined' || WARM_START !== 'true'}"
+    commands:
+      - launchApp:
+          appId: "${typeof APP_ID !== 'undefined' && APP_ID ? APP_ID : 'host.exp.exponent'}"
+          clearState: false
+          stopApp: true
+      - runFlow:
+          when:
+            true: "${typeof EXPO_URL !== 'undefined' && EXPO_URL !== ''}"
+          commands:
+            - openLink: "${EXPO_URL}"
+            - runFlow:
+                when:
+                  visible: "Development servers"
+                commands:
+                  - openLink: "${EXPO_URL}"
+
+- runFlow:
+    when:
+      true: "${typeof WARM_START !== 'undefined' && WARM_START === 'true'}"
+      notVisible:
+        id: "home-screen"
+    commands:
+      - launchApp:
+          appId: "${typeof APP_ID !== 'undefined' && APP_ID ? APP_ID : 'host.exp.exponent'}"
+          clearState: false
+          stopApp: true
+      - runFlow:
+          when:
+            true: "${typeof EXPO_URL !== 'undefined' && EXPO_URL !== ''}"
+          commands:
+            - openLink: "${EXPO_URL}"
+            - runFlow:
+                when:
+                  visible: "Development servers"
+                commands:
+                  - openLink: "${EXPO_URL}"
+
+- extendedWaitUntil:
+    visible:
+      id: "shell-tab-bar"
+    timeout: 75000
+
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 15000

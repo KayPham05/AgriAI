@@ -71,9 +71,9 @@ export function ProfileEditorScreen({
   }
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+    <SafeAreaView testID="profile-editor-screen" edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={handleBackPress} style={styles.backBtn}>
+        <Pressable testID="profile-editor-back-button" accessibilityRole="button" accessibilityLabel="Quay lại" onPress={handleBackPress} style={styles.backBtn}>
           <Text style={styles.backText}>← Quay lại</Text>
         </Pressable>
         <Text accessibilityRole="header" style={styles.headerTitle}>
@@ -85,6 +85,7 @@ export function ProfileEditorScreen({
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
           <View style={styles.content}>
             <TextField
+              testID="profile-editor-name-input"
               label="Tên hồ sơ"
               value={name}
               onChangeText={(val) => {
@@ -99,6 +100,7 @@ export function ProfileEditorScreen({
             />
 
             <TextField
+              testID="profile-editor-description-input"
               label="Mô tả (tùy chọn)"
               value={description}
               onChangeText={(val) => {
@@ -116,7 +118,7 @@ export function ProfileEditorScreen({
               </Text>
             )}
 
-            <ActionButton label="Lưu hồ sơ" busy={saving} onPress={() => void handleSubmit()} />
+            <ActionButton testID="profile-editor-save-button" label="Lưu hồ sơ" busy={saving} onPress={() => void handleSubmit()} />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

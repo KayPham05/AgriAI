@@ -1,0 +1,145 @@
+appId: host.exp.exponent
+name: "MOB-E2E-08 - Agricultural Profiles Full CRUD and Unsaved Discard Guard"
+tags:
+  - authenticated
+  - profiles
+  - p1
+---
+- runFlow: ../subflows/launch_authenticated_session.yaml
+
+# Open Agricultural Profiles from Home tile
+- scrollUntilVisible:
+    element:
+      id: "home-profiles-tile"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    id: "home-profiles-tile"
+
+- extendedWaitUntil:
+    visible:
+      id: "profiles-screen"
+    timeout: 10000
+- assertVisible: "Hồ sơ nông nghiệp"
+- takeScreenshot: "08_01_profiles_list"
+
+# Open Create Profile editor
+- tapOn:
+    id: "profiles-add-button"
+- extendedWaitUntil:
+    visible:
+      id: "profile-editor-screen"
+    timeout: 10000
+- assertVisible: "Tạo hồ sơ nông nghiệp"
+
+# Validate required name
+- tapOn:
+    id: "profile-editor-save-button"
+- assertVisible: "Vui lòng nhập tên hồ sơ."
+- takeScreenshot: "08_02_profile_name_validation"
+
+# Fill synthetic profile and verify unsaved discard guard dialog
+- tapOn:
+    id: "profile-editor-name-input"
+- inputText: "E2E Vuon Ca Chua"
+- tapOn:
+    id: "profile-editor-description-input"
+- inputText: "Ho so thu nghiem tu dong Maestro"
+- hideKeyboard
+
+- tapOn:
+    id: "profile-editor-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-dialog"
+    timeout: 6000
+- assertVisible: "Bỏ thay đổi?"
+- takeScreenshot: "08_03_profile_discard_dialog"
+- tapOn:
+    id: "confirm-dialog-cancel-button"
+- extendedWaitUntil:
+    notVisible:
+      id: "confirm-dialog"
+    timeout: 6000
+
+# Save new profile
+- tapOn:
+    id: "profile-editor-save-button"
+- extendedWaitUntil:
+    visible:
+      id: "profiles-screen"
+    timeout: 15000
+
+# Open created profile detail and edit it
+- scrollUntilVisible:
+    element: "E2E Vuon Ca Chua"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "E2E Vuon Ca Chua"
+
+- extendedWaitUntil:
+    visible:
+      id: "profile-detail-screen"
+    timeout: 10000
+- assertVisible: "Chi tiết hồ sơ"
+- assertVisible: "E2E Vuon Ca Chua"
+- takeScreenshot: "08_04_profile_detail_created"
+
+- tapOn:
+    id: "profile-detail-edit-button"
+- extendedWaitUntil:
+    visible:
+      id: "profile-editor-screen"
+    timeout: 10000
+- assertVisible: "Sửa hồ sơ nông nghiệp"
+- tapOn:
+    id: "profile-editor-name-input"
+- inputText: " Cap Nhat"
+- hideKeyboard
+- tapOn:
+    id: "profile-editor-save-button"
+
+- extendedWaitUntil:
+    visible:
+      id: "profiles-screen"
+    timeout: 15000
+
+# Re-open updated synthetic profile and clean up by deleting it
+- scrollUntilVisible:
+    element: "E2E Vuon Ca Chua Cap Nhat"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "E2E Vuon Ca Chua Cap Nhat"
+
+- extendedWaitUntil:
+    visible:
+      id: "profile-detail-screen"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "profile-detail-delete-button"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "profile-detail-delete-button"
+
+- extendedWaitUntil:
+    visible:
+      id: "confirm-dialog"
+    timeout: 6000
+- assertVisible: "Xóa hồ sơ nông nghiệp"
+- takeScreenshot: "08_05_profile_delete_confirm"
+- tapOn:
+    id: "confirm-dialog-confirm-button"
+
+- extendedWaitUntil:
+    visible:
+      id: "profiles-screen"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible:
+      id: "profile-detail-delete-button"
+    timeout: 15000
+- takeScreenshot: "08_06_profiles_after_delete"
+- tapOn:
+    id: "profiles-back-button"

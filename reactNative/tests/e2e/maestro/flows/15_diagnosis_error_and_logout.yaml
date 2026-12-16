@@ -1,0 +1,75 @@
+appId: host.exp.exponent
+name: "MOB-E2E-15 - Diagnosis Error Recovery and Session Logout"
+tags:
+  - authenticated
+  - diagnosis
+  - error-recovery
+  - logout
+  - p1
+---
+- addMedia:
+    - "../fixtures/non_tomato_sample.jpg"
+
+- runFlow: ../subflows/launch_authenticated_session.yaml
+
+# 1. Submit an out-of-scope (non-tomato) photo to verify real 422 API error handling & recovery
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-diagnosis"
+      SCREEN_ID: "trial-camera-screen"
+
+- tapOn:
+    id: "trial-camera-library-button"
+- runFlow: ../subflows/pick_latest_gallery_photo.yaml
+
+- extendedWaitUntil:
+    visible:
+      id: "diagnosis-confirm-analyze-button"
+    timeout: 15000
+- takeScreenshot: "15_01_non_tomato_preview"
+
+- tapOn:
+    id: "diagnosis-confirm-analyze-button"
+
+- extendedWaitUntil:
+    visible: "Chỉ hỗ trợ lá cà chua"
+    timeout: 45000
+- assertVisible: "Chọn ảnh khác"
+- takeScreenshot: "15_02_unsupported_species_error"
+
+# Recover cleanly back to scanner
+- tapOn: "Chọn ảnh khác"
+- extendedWaitUntil:
+    visible:
+      id: "trial-camera-library-button"
+    timeout: 10000
+- takeScreenshot: "15_03_error_recovered_preview"
+
+# 2. Sign out cleanly at the end of the authenticated suite
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-account"
+      SCREEN_ID: "account-screen"
+
+- swipe:
+    start: 50%, 75%
+    end: 50%, 25%
+- scrollUntilVisible:
+    element:
+      id: "account-logout-button"
+    direction: DOWN
+    visibilityPercentage: 100
+    centerElement: true
+    timeout: 20000
+- takeScreenshot: "15_04_account_before_logout"
+
+- tapOn:
+    id: "account-logout-button"
+- extendedWaitUntil:
+    visible:
+      id: "welcome-screen"
+    timeout: 20000
+- runFlow: ../subflows/assert_welcome_screen.yaml
+- takeScreenshot: "15_05_welcome_after_logout"

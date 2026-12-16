@@ -4,10 +4,15 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '@/theme/tokens';
 
-export function SupportScreen({ title, children, onBack }: { title: string; children: ReactNode; onBack?: () => void }) {
-  return <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={supportStyles.screen}>
+export function SupportScreen({ title, children, onBack, testID = 'support-screen' }: {
+  title: string;
+  children: ReactNode;
+  onBack?: () => void;
+  testID?: string;
+}) {
+  return <SafeAreaView testID={testID} edges={['top', 'bottom', 'left', 'right']} style={supportStyles.screen}>
     <View style={supportStyles.header}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" style={supportStyles.back}
+      <Pressable testID="support-back-button" accessibilityRole="button" accessibilityLabel="Quay lại" style={supportStyles.back}
         onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/(tabs)/account'))}>
         <Image accessible={false} source={require('../../../assets/login/back.png')} style={supportStyles.icon} />
       </Pressable>

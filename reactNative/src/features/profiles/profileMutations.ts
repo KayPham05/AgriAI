@@ -1,9 +1,10 @@
+// Keep explicit .ts extension for Node 24 ESM integration tests (verified Metro-compatible via export:android).
 import {
   parseAgriculturalProfile,
   profilesBaseUrl,
   type AgriculturalProfileItem,
   type ProfilesRequestDeps,
-} from '@/features/profiles/fetchAgriculturalProfiles';
+} from './fetchAgriculturalProfiles.ts';
 
 export const MAX_PROFILE_NAME_LENGTH = 150;
 
