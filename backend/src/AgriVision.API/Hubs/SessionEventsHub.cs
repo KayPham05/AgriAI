@@ -10,10 +10,11 @@ namespace AgriVision.API.Hubs;
 [Authorize]
 public sealed class SessionEventsHub(AppDbContext db) : Hub
 {
-    public const string DataChangedEvent = "DataChanged";
-    public static string UserGroup(Guid userId) => $"user:{userId:D}";
     public const string NoticeEvent = "SessionRevoked";
+    public const string DataChangedEvent = "DataChanged";
     public static string SessionGroup(Guid sessionId) => $"session:{sessionId:D}";
+    public static string UserGroup(Guid userId) => $"user:{userId:D}";
+    public const string CatalogGroup = "catalog";
 
     public override async Task OnConnectedAsync()
     {
@@ -42,7 +43,10 @@ public sealed class SessionEventsHub(AppDbContext db) : Hub
         else if (session.RevokedAt != null || session.ExpiresAt <= DateTime.UtcNow)
             Context.Abort();
         else
+        {
             await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(userId), Context.ConnectionAborted);
+            await Groups.AddToGroupAsync(Context.ConnectionId, CatalogGroup, Context.ConnectionAborted);
+        }
         await base.OnConnectedAsync();
     }
 }

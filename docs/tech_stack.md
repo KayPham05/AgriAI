@@ -36,6 +36,7 @@ Khi xem lại ảnh, API kiểm tra chủ sở hữu và thời hạn trước k
 | Phần | Công nghệ | Vai trò / trạng thái |
 |---|---|---|
 | Web | Next.js 16.4.5, React 19.2.0, TypeScript, Tailwind CSS 4, pnpm 10.34.5 | Giao diện Tomari và proxy `/api/*` (`output: 'standalone'`). |
+| Mobile | Expo 58, React Native 0.88.1, React 19.3.0, TypeScript, Expo Router, Uniwind, pnpm 10.34.5 | Ứng dụng di động Guest/User (chụp/chọn ảnh, chẩn đoán, lịch sử, hồ sơ, danh mục, đồng bộ realtime SignalR LongPolling); chạy cục bộ qua `reactNative/pnpm.ps1`. |
 | Backend | ASP.NET Core Web API trên .NET 10, Entity Framework Core 10, Npgsql | API nghiệp vụ, xác thực, hồ sơ nông nghiệp, danh mục, lịch sử, R2 storage; cấu hình trong `backend/src/` và `backend/Dockerfile`. |
 | Cơ sở dữ liệu | PostgreSQL 16 | Lưu dữ liệu ứng dụng, 10 lớp cà chua và snapshot chẩn đoán; dùng `postgres:16-alpine` trong Compose, migration riêng qua `--migrate`. |
 | Lưu trữ ảnh | Cloudflare R2 (private) | Lưu ảnh chẩn đoán của người dùng đăng nhập (hết hạn sau 30 ngày, dọn bằng `--expire-images`); ảnh khách lưu tạm trong bộ nhớ 1 giờ. |
@@ -56,4 +57,4 @@ Khi xem lại ảnh, API kiểm tra chủ sở hữu và thời hạn trước k
 | Triển khai | Python stdlib, flock, Docker Compose | [Controller](../.github/scripts/staging.py) lưu trạng thái release và biên nhận backup. Đã diễn tập rollback hai chiều về `cde40a2b`. Cron kiểm tra đầu main mỗi 5 phút và đã tự triển khai `39236ddd`. |
 | Backup và khôi phục | PostgreSQL 16, age, rclone, Cloudflare R2 | [Script backup](../.github/scripts/backup-postgres.sh) kiểm tra archive và đọc lại bản mã từ R2. Đã restore thử trên Windows. Khôi phục qua IAP trên VM đạt 12/12 kiểm tra. |
 
-Nguồn cấu hình chính: [`frontend/package.json`](../frontend/package.json), [`backend/Directory.Build.props`](../backend/Directory.Build.props), [`backend/Dockerfile`](../backend/Dockerfile), [`ai/requirements.txt`](../ai/requirements.txt), [`docker-compose.yml`](../docker-compose.yml), [CI workflow](../.github/workflows/ci.yml), [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md).
+Nguồn cấu hình chính: [`frontend/package.json`](../frontend/package.json), [`reactNative/package.json`](../reactNative/package.json), [`backend/Directory.Build.props`](../backend/Directory.Build.props), [`backend/Dockerfile`](../backend/Dockerfile), [`ai/requirements.txt`](../ai/requirements.txt), [`docker-compose.yml`](../docker-compose.yml), [CI workflow](../.github/workflows/ci.yml), [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md).

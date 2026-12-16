@@ -8,6 +8,7 @@ on:
       - 'database/content/**'
       - '.github/workflows/migration-check.yml'
       - '.github/scripts/check_migrations.py'
+      - '.github/scripts/test_check_migrations.py'
   workflow_dispatch:
 
 permissions:
@@ -57,6 +58,9 @@ jobs:
             9.0.x
             10.0.x
 
+      - name: Test migration checks
+        run: python3 .github/scripts/test_check_migrations.py
+
       - name: Prepare base worktree and install dotnet-ef
         id: prep
         run: |
@@ -82,21 +86,21 @@ jobs:
           PGPASSWORD=ci_migration_password psql -h 127.0.0.1 -U agrivision_user -d agrivision_db -X -w -qAt \
             -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"' \
             > .cache/migration-check/ef_base_ids.txt
-          LAST_BASE_ID="$(tail -n 1 .cache/migration-check/ef_base_ids.txt)"
-          echo "last_base_id=$LAST_BASE_ID" >> "$GITHUB_OUTPUT"
-
           dotnet build backend/AgriVision.sln --verbosity quiet
-          .cache/dotnet-tools/dotnet-ef migrations list --no-build \
-              --project backend/src/AgriVision.Infrastructure \
-              --startup-project backend/src/AgriVision.API > .cache/migration-check/ef_list.txt
-          if grep -q "(Pending)" .cache/migration-check/ef_list.txt; then
-            .cache/dotnet-tools/dotnet-ef migrations script "$LAST_BASE_ID" --no-transactions --no-build \
+          CHECK_DIR=.cache/migration-check
+          python3 .github/scripts/check_migrations.py script-ranges \
+            --applied "$CHECK_DIR/ef_base_ids.txt" \
+            --head-dir backend/src/AgriVision.Infrastructure/Persistence/Migrations \
+            --expected "$CHECK_DIR/expected_ids.txt" > "$CHECK_DIR/ranges.txt"
+          : > "$CHECK_DIR/migration.sql"
+          while read -r FROM_ID TO_ID; do
+            .cache/dotnet-tools/dotnet-ef migrations script "$FROM_ID" "$TO_ID" --no-transactions --no-build \
               --project backend/src/AgriVision.Infrastructure \
               --startup-project backend/src/AgriVision.API \
-              --output .cache/migration-check/migration.sql
-          else
-            : > .cache/migration-check/migration.sql
-          fi
+              --output "$CHECK_DIR/range.sql"
+            # Strip each EF file's UTF-8 BOM before concatenating disjoint ranges.
+            sed '1s/^\xEF\xBB\xBF//' "$CHECK_DIR/range.sql" >> "$CHECK_DIR/migration.sql"
+          done < "$CHECK_DIR/ranges.txt"
 
       - name: Apply SQL and test base backend compatibility
         id: compat
@@ -110,11 +114,14 @@ jobs:
               APPLY_OK=false
             fi
           fi
-          echo "apply_ok=$APPLY_OK" >> "$GITHUB_OUTPUT"
 
           PGPASSWORD=ci_migration_password psql -h 127.0.0.1 -U agrivision_user -d agrivision_db -X -w -qAt \
             -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"' \
             > .cache/migration-check/ef_head_ids.txt
+          if ! diff -u .cache/migration-check/{expected_ids,ef_head_ids}.txt; then
+            APPLY_OK=false
+          fi
+          echo "apply_ok=$APPLY_OK" >> "$GITHUB_OUTPUT"
 
           dotnet run --no-build --no-launch-profile --project .cache/base-src/backend/src/AgriVision.API \
             > .cache/migration-check/base_backend.log 2>&1 &
