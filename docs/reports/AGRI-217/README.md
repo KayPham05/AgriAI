@@ -1,6 +1,6 @@
 # AGRI-217 · Monitoring và cảnh báo (Staging)
 
-- **Trạng thái:** In Progress (7/8 AC đạt trên `tomari-staging-vm` & GCP; chỉ còn theo dõi 24h AC #8 từ `2026-12-15 09:49 +07:00`).
+- **Trạng thái:** Done (8/8 AC đạt trên Staging). Đã kiểm tra AC #8 trên GCP lúc `2026-12-16 09:51 +07:00`.
 - **Kế hoạch triển khai:** [AGRI-217-staging-monitoring-plan.md](../../plans/AGRI-217-staging-monitoring-plan.md) · **Task log:** [AGRI-217-staging-monitoring-alerting.md](../../task-logs/AGRI-217/AGRI-217-staging-monitoring-alerting.md).
 - **Tài nguyên liên quan:** [docker-compose.staging-security.yml](../../../docker-compose.staging-security.yml), [.github/scripts/check-container-restarts.sh](../../../.github/scripts/check-container-restarts.sh), [.github/scripts/test_check_container_restarts.py](../../../.github/scripts/test_check_container_restarts.py), [.gitattributes](../../../.gitattributes), [docs/vps_deployment.md](../../vps_deployment.md).
 
@@ -28,4 +28,6 @@
 | AC #5 | Log 5 service trên Cloud Logging + `0` dòng lộ 4 mẫu token | Đạt | `PROBE3_CLEAN` lên đúng với `labels.service: agri217-probe`; 5 dòng thử (`PROBE3_DROP_1..5`) ứng với 4 regex (`access_token=`, `eyJ[A-Za-z0-9_-]{8,}[.]`, `CF_Authorization=`, và 2 biến thể hoa/thường `Authorization: Bearer` / `authorization: bearer` cho `(?i)Authorization:[[:space:]]*Bearer`) bị loại (`0` dòng lọt); đủ `5/5` container (`postgres: 1`, `ai-service: 5`, `backend: 5`, `frontend: 5`, `cloudflared: 5`). |
 | AC #6 | Kill `agrivision-frontend-1` tăng `RestartCount` & gửi email | Đạt | `RestartPolicy=always`; `sudo kill -9` trên `agrivision-frontend-1` tăng `RestartCount 0 → 1`, cron ghi `tomari-restart` lên syslog/Cloud Logging và Gmail nhận email Log alert fired `[Staging] Container restart bat thuong (syslog)` lúc `09:49 +07:00` (`02:49 UTC`). |
 | AC #7 | Deploy / `--force-recreate` không nổ cảnh báo restart | Đạt | `--force-recreate frontend` tạo container mới `count=0`; sau 65s `NEW_TOMARI_RESTART_LINES = 0`. |
-| AC #8 | `cloudflared` `context canceled` không kích hoạt alert trong 24h | Đang theo dõi 24h | Bộ lọc `tomari_staging_app_errors` loại trừ `context canceled` (lần nổ duy nhất lúc `09:44 +07:00` là 5 dòng `ERR` đóng tunnel khi `--force-recreate cloudflared` ở bước 7.3a, đã tự recovered sau `4m03s`); bắt đầu theo dõi 24h từ `2026-12-15 09:49 +07:00`. |
+| AC #8 | `cloudflared` `context canceled` không kích hoạt alert trong 24h | Đạt | Từ 09:49 ngày 15/12 đến 09:49 ngày 16/12/2026 (+07:00), `tomari_staging_app_errors` loại cả 4 dòng `ERR` chứa `context canceled`. Không có cảnh báo giả do các dòng này. |
+
+Trong 24 giờ, Cloud Logging và Cloud Monitoring cùng ghi nhận 10 lỗi được tính vào metric (4 backend, 6 `cloudflared`). [Incident duy nhất của policy #7](https://console.cloud.google.com/monitoring/alerting/incidents/0.og8d5rkfm7to?project=tomari-staging) mở lúc 13:26:17 và đóng lúc 13:30:20 ngày 15/12 (+07:00). Riêng 6 lỗi `connection refused` tới cổng 3000 lúc 13:22 đã vượt ngưỡng 5 lỗi trong 5 phút.
