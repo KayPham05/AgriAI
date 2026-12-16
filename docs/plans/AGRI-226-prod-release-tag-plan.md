@@ -122,9 +122,11 @@ Tham khảo GitHub [cách tạo ruleset](https://docs.github.com/en/repositories
 
 **Nếu có sự cố:** Dừng phát hành tiếp, giữ pause và bằng chứng. Khi được duyệt, vô hiệu hóa riêng lịch mới, kiểm tra tiến trình đang chạy rồi khôi phục controller dưới lock nếu cần. Không xóa hoặc dời tag. Nếu container đã đổi, kiểm tra schema và trạng thái rollback theo [quy trình phục hồi](ci_cd_plan.md#cập-nhật-và-rollback) trước khi can thiệp.
 
-Bước 2.4 chỉ kiểm tra ghi nhận cùng SHA và tính lặp lại. AGRI-225 đã diễn tập bằng controller cũ. Deploy SHA mới, rollback thật và thay đổi AC Jira cần quyết định riêng.
+**Phạm vi nghiệm thu theo [AGRI-226](https://phamtan.atlassian.net/browse/AGRI-226).** Bước 2.4 đạt khi cron ghi nhận tag thật `v1.0.0` trên SHA đang chạy và lượt sau giữ nguyên marker. AC yêu cầu không rollback Production thật vì [AGRI-225, bước 1.6](../reports/AGRI-225/README.md) đã diễn tập với controller cũ. Deploy SHA khác và diễn tập rollback bằng controller mới nằm ngoài AC của ticket này.
 
 ## Giai đoạn 3 — Tài liệu, report, task log
 
 - [x] **3.1** Hoàn thiện [quy trình Production](ci_cd_plan.md#production), [lịch cron](../vps_deployment.md#lịch-production) và [cảnh báo](../vps_deployment.md#giám-sát-và-cảnh-báo-google-cloud-monitoring). Xem [xử lý sự cố](ci_cd_plan.md#xử-lý-sự-cố-phát-hành) khi fetch lỗi, thiếu manifest, guard chặn, tag bị thay đổi, ghi marker lỗi hoặc cần rollback.
 - [x] **3.2** Cập nhật [report](../reports/AGRI-226/README.md#production-23-và-24) và [task log](../task-logs/AGRI-226/AGRI-226-prod-release-tag.md) với bằng chứng 2.3–2.4 và giới hạn nghiệm thu.
+
+**Kết luận.** Đã đủ [bằng chứng cho bốn AC](../reports/AGRI-226/README.md#đối-chiếu-ac-và-dod). Để merge PR #140, cần nhánh cập nhật với `main`, ba check bắt buộc đạt và approval hợp lệ cho lần push cuối. Không cần tạo thêm tag để hoàn tất AGRI-226.

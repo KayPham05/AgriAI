@@ -1,8 +1,8 @@
 # AGRI-226 · Phát hành Production theo tag
 
 - **Owner:** `@kats205` | **Branch:** `AGRI-226-prod-release-tag` | **Pull request:** [#140](https://github.com/KayPham05/AgriAI/pull/140)
-- **Report:** [README.md](../../reports/AGRI-226/README.md) | **Status:** In Progress
-- **Next / Blocker:** Đã nghiệm thu 2.3–2.4 cùng SHA và cập nhật tài liệu giai đoạn 3. Cần quyết định riêng về thử SHA mới và rollback trước khi kết luận DoD.
+- **Report:** [README.md](../../reports/AGRI-226/README.md) | **Status:** Ready for PR
+- **Next / Blocker:** Đạt 4/4 AC. Kiểm tra `ci-gate`, `testcase-gate`, `bug-fix-pr` và approval trên HEAD cuối trước khi merge.
 
 ## Log
 
@@ -50,3 +50,8 @@
 - **Changed:** Làm rõ [trường hợp tạo tag vá](../../plans/ci_cd_plan.md#xử-lý-sự-cố-phát-hành) khi bản lỗi chưa ghi marker. Giữ pause trong lúc duyệt và xác minh tag vá.
 - **Verified:** Đối chiếu hướng dẫn với controller tại `3332ca14`. Chạy lại `python -B -m unittest discover -s .github/scripts -p test_staging.py` trên Windows ngoài sandbox sau khi Git Bash bị chặn. 69 test đạt, 2 test POSIX bỏ qua. Commitlint đạt.
 - **Remaining:** Giới hạn nghiệm thu 2.4 giữ nguyên. Chưa triển khai SHA mới hoặc diễn tập rollback bằng controller mới.
+
+### [2026-12-16 22:30 +07:00] Đối chiếu phạm vi nghiệm thu với Jira
+- **Changed:** Chỉnh kết luận trong [plan](../../plans/AGRI-226-prod-release-tag-plan.md#24-nghiệm-thu-cùng-sha-bằng-tag-thật) và [report](../../reports/AGRI-226/README.md#đối-chiếu-ac-và-dod). Đính chính nhận định trước đây về yêu cầu thử SHA mới và rollback thật.
+- **Verified:** Đối chiếu bốn AC với kết quả Linux, ruleset, email, hai lượt cron và tài liệu. Jira yêu cầu dùng SHA đang chạy và không rollback Production thật. [AGRI-225 §1.6](../../reports/AGRI-225/README.md) đã diễn tập với controller cũ.
+- **Remaining:** Chờ các check bắt buộc và review hợp lệ trên HEAD cuối. Giữ Jira mở đến khi hoàn tất quy trình PR.

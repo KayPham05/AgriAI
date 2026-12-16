@@ -1,8 +1,8 @@
 # AGRI-226 · Phát hành Production theo tag
 
-**In Progress · DoD chưa đạt.** [PR #140](https://github.com/KayPham05/AgriAI/pull/140) · [Plan](../../plans/AGRI-226-prod-release-tag-plan.md) · [Task log](../../task-logs/AGRI-226/AGRI-226-prod-release-tag.md)
+**Ready for PR · Đạt 4/4 AC. DoD còn phần review và merge.** [PR #140](https://github.com/KayPham05/AgriAI/pull/140) · [Plan](../../plans/AGRI-226-prod-release-tag-plan.md) · [Task log](../../task-logs/AGRI-226/AGRI-226-prod-release-tag.md)
 
-**Hiện tại:** Đã nghiệm thu [cron và v1.0.0 cùng SHA](#production-23-và-24). Đã cập nhật [quy trình phát hành](../../plans/ci_cd_plan.md#production) và [vận hành VM](../../vps_deployment.md#lịch-production). Chưa thử deploy SHA mới và rollback bằng controller mới.
+**Hiện tại:** [Nghiệm thu v1.0.0](#production-23-và-24) hoàn tất. Xem [đối chiếu AC và DoD](#đối-chiếu-ac-và-dod) và [quy trình phát hành](../../plans/ci_cd_plan.md#production).
 
 ## 2026-12-16 · Kiểm tra cục bộ trên nền `7785c0fd`
 
@@ -78,3 +78,16 @@ Ngày 16/12/2026 (+07). Ảnh KayPham05 mở lại ruleset đã lưu, mục **By
 | 22:11:01 | Fetch mới lúc 22:11:03. Timestamp, thời điểm sửa và SHA-256 marker (`476c74b9…5d1e5eae`) không đổi. `release.log` vẫn chỉ có một dòng ghi nhận phát hành. |
 
 Cả hai lượt giữ nguyên `active.json` (SHA ứng dụng `cd4d5d33`), `previous.json` (`71979aa5`) và `history.jsonl` theo đối chiếu checksum. Cả 5 container giữ nguyên ID, thời điểm khởi động và 0 restart. Danh sách backup R2 `pre-deploy/` không đổi. Không có pause, lock đã nhả, hai API health trả 200 DYNAMIC, DB và AI Healthy.
+
+## Đối chiếu AC và DoD
+
+Ngày 16/12/2026, đối chiếu [Jira AGRI-226](https://phamtan.atlassian.net/browse/AGRI-226). Bảng tổng hợp bằng chứng đã ghi nhận, không phải lần chạy lại trên Production.
+
+| AC | Kết quả |
+|---|---|
+| 1 · Unit test | Linux đạt 131/131, 0 skip, gồm 71 test controller. [Các ca kiểm tra](../../../.github/scripts/test_staging.py) bao gồm thứ tự tag, guard, pause, cảnh báo, ghi marker và bỏ qua tag cũ sau rollback. |
+| 2 · Quyền tạo tag | [Ruleset](#ruleset-29687574) Active, chỉ admin bypass theo ảnh đã lưu. GitHub chặn tài khoản có quyền ghi bằng GH013. |
+| 3 · Production và email | [Hai lượt cron](#production-23-và-24) ghi nhận cùng SHA đúng một lần. [Thử cảnh báo](#production-21-và-22) lần đầu chỉ thấy log, lần hai có một incident và một email khớp. |
+| 4 · Tài liệu và bảo mật | Đã cập nhật [CI/CD](../../plans/ci_cd_plan.md#production), [VPS](../../vps_deployment.md#lịch-production), report và task log. [Secret scan](https://github.com/KayPham05/AgriAI/actions/runs/49832536469/job/153544104996) đạt tại `3e13dfe0281323faaecd9e67bae66fc576e166f7`. |
+
+**DoD.** Đã đủ bằng chứng kỹ thuật. Còn kiểm tra các điều kiện merge trên HEAD cuối và hoàn tất PR. AC không yêu cầu deploy SHA khác và ghi rõ không rollback Production thật. [AGRI-225 §1.6](../AGRI-225/README.md) dùng controller cũ. Hai thao tác này chưa được thử trên Production với controller mới.
