@@ -7,7 +7,7 @@
 
 **Điều kiện phát hành.** Chính Git tag kích hoạt cron, kể cả khi chưa có GitHub Release. Trước khi tạo tag, đối chiếu SHA đầy đủ đã nghiệm thu trên Staging với commit thuộc `main` và digest của cả ba image trong bản publish tương ứng. Kiểm tra tag chưa tồn tại và không có tag cao hơn đang chờ. Cron chọn phiên bản cao nhất, có thể bỏ qua bản trung gian. Kiểm tra tổ tiên Git không chứng minh đã nghiệm thu.
 
-**Ngoài phạm vi:** nút Approve qua GitHub Environments, SSH từ Actions, tự migrate, changelog, ruleset mới, build mobile (`mobile-v*`), tạo tag thử `vX.Y.Z` trên GitHub, đồng bộ script lên Staging VM và dọn Docker image.
+**Ngoài phạm vi:** nút Approve qua GitHub Environments, SSH từ Actions, tự migrate, changelog, thay đổi ruleset khác ngoài `production-release-tags`, build mobile (`mobile-v*`), tạo tag thử `vX.Y.Z` trên GitHub, đồng bộ script lên Staging VM và dọn Docker image.
 
 ## Luồng `deploy-tag` (chỉ `tomari-prod-vm`, chạy trong `run_locked`)
 
@@ -49,21 +49,74 @@
   7. Lock bận thì bỏ lượt. Ghi tag lỗi sau khi deploy thì giữ pause và biên nhận backup. Thử lại cùng SHA sau kiểm tra không backup hay deploy lần nữa.
 - [x] **0.3** Chạy `python -m py_compile` và `git diff --check`. Chạy một lần toàn bộ `.github/scripts` bằng `python -B -m unittest discover` trên Docker `python:3.12-bookworm`: phải đạt 100%, 0 skip.
 
-## Giai đoạn 1 — Ruleset
+## Giai đoạn 1 — Bảo vệ tag Production
 
-- [ ] **1.1** KayPham05 chụp ảnh ruleset tag `v*` ở trạng thái Active, chặn tạo, sửa, xóa với người không phải admin.
-- [ ] **1.2** Tài khoản có quyền push nhưng không phải admin chạy `git push origin <SHA>:refs/tags/v0.0.0-ruleset-check` và phải bị từ chối. Nếu push lọt thì xóa tag ngay. Tag này không khớp `TAG` nên VM bỏ qua.
+**Đạt kiểm tra cấu hình và phép thử chặn tạo tag lúc 18:19:15 ngày 16/12/2026 (+07).** Xem [bằng chứng và giới hạn xác minh](../reports/AGRI-226/README.md#ruleset-29687574). Không lặp lại phép thử.
 
-## Giai đoạn 2 — VM Prod
+### 1.1 KayPham05 cấu hình trên GitHub
 
-- [ ] **2.1** Dưới lock, cài `~/scripts/staging.py` với `chmod 700`. SHA-256 phải khớp Git blob và `py_compile` phải đạt.
-- [ ] **2.2** Tạo Log-based Alert `tomari-release`: chép filter của Policy #6 `tomari-restart` và gửi tới `Tomari Prod Ops Email`. Chạy `logger -t tomari-release "test"` và xác nhận nhận đúng 1 email.
-- [ ] **2.3** Trước khi bật cron, kiểm tra các tag hiện có, trạng thái pause, quyền fetch không tương tác và đủ lịch sử Git. Cài cron `1-59/5 * * * *`. Deploy kéo dài vẫn có thể chặn lịch dọn ảnh hết hạn 20:30 UTC do chung `flock -n`. Kiểm tra `cleanup.log` và chạy bù theo quy trình được duyệt nếu bị bỏ lượt. Exit 0 có thể chỉ là bỏ lượt.
-  - Dùng env giống dòng cron Staging: `umask 077`, `PATH`, `GIT_TERMINAL_PROMPT=0`. Bỏ `GIT_SSH_COMMAND` vì Prod clone bằng HTTPS ([AGRI-224 plan:28](AGRI-224-prod-infrastructure-plan.md)).
-  - Ghi log vào `~/.local/state/tomari-prod/release.log` và thêm logrotate giống `update.log`.
-- [ ] **2.4** Chỉ sau khi được duyệt riêng và kiểm tra lại điều kiện phát hành, xác nhận SHA active trên Prod vẫn là `cd4d5d3323815293d526acee5d34235e58039b11` của AGRI-225, đủ ba ID và health đạt. Nếu lệch thì dừng. Dự kiến dùng `gh release create v1.0.0 --target cd4d5d3323815293d526acee5d34235e58039b11`.
-  - Lượt cron kế tiếp phải ghi `release-tag.json` mà không deploy. Lượt sau đó không làm gì.
-  - Bước này chỉ nghiệm thu ghi nhận cùng SHA và lần chạy lặp. AGRI-225 diễn tập bằng controller cũ. Chưa nghiệm thu deploy SHA mới hoặc rollback thật qua controller này. Chờ duyệt riêng về AC Jira.
+1. Đăng nhập bằng tài khoản quản trị, mở [KayPham05/AgriAI → Settings → Rules → Rulesets](https://github.com/KayPham05/AgriAI/settings/rules). Nếu đã có ruleset bảo vệ `v*`, dừng để đối chiếu trước khi tạo thêm.
+2. Chọn **New ruleset → New tag ruleset**. Kiểm tra biểu mẫu có mục **Target tags**. Đặt **Ruleset name** là `production-release-tags` và **Enforcement status** là **Active**.
+3. Trong **Bypass list**, chọn **Add bypass**, tìm vai trò **Repository admin**, chọn **Add Selected** và giữ **Always allow**. Chỉ thêm vai trò này. Không thêm Write, Maintain, ứng dụng hay deploy key.
+4. Trong **Target tags**, chọn **Add a target → Include by pattern**, nhập đúng `v*` rồi xác nhận. Để trống phần loại trừ. Không chọn tất cả tag. Mẫu này bao phủ `v1.0.0` và `v0.0.0-ruleset-check`, đồng thời để `mobile-v1.0.0` ngoài phạm vi.
+5. Trong **Rules**, bật đủ **Restrict creations**, **Restrict updates** và **Restrict deletions** để chỉ người có quyền bypass được tạo, sửa hoặc xóa tag khớp mẫu. Admin vẫn phải tuân thủ [quy tắc phiên bản §1.5](../../.agents/rules/project_rules.md#15-web-and-mobile-releases), không dời, xóa hoặc dùng lại tag đã phát hành.
+6. Rà lại tên repo, đối tượng **Tags**, mẫu, bypass và ba hạn chế rồi chọn **Create**. Quy tắc **Active** có hiệu lực ngay. Mở lại ruleset vừa lưu và gửi URL cùng ảnh chụp các trường trên cho người nghiệm thu. Che thông tin ngoài phạm vi. Không cần mở Releases hoặc tạo tag.
+
+- [x] **1.1** KayPham05 đã tạo [production-release-tags #29687574](https://github.com/KayPham05/AgriAI/settings/rules/29687574) và gửi ảnh. Danh sách ruleset và API xác nhận trạng thái Active.
+
+### 1.2 Đối chiếu chỉ đọc
+
+- [x] **1.2** API trả về `target=tag`, `enforcement=active`, chỉ include `refs/tags/v*`, không exclude và đủ `creation`, `update`, `deletion`. Có thêm `non_fast_forward`.
+
+```sh
+gh api --method GET 'repos/KayPham05/AgriAI/rulesets?targets=tag&includes_parents=true' --paginate --jq '.[] | {id,name,target,enforcement}'
+gh api --method GET 'repos/KayPham05/AgriAI/rulesets/29687574' --jq '{name,target,enforcement,conditions,rules:[.rules[].type],bypass_actors}'
+```
+
+Ảnh **New tag ruleset** cho thấy chỉ **Repository admin → Always allow**. API của tài khoản kiểm tra ẩn `bypass_actors`. Cần xem lại danh sách đã lưu bằng tài khoản admin trước khi bật cron.
+
+### 1.3 Kết quả thử quyền tạo tag
+
+- [x] **1.3** Sau khi được duyệt, `kats205` (có quyền ghi, không phải admin) thử tạo `v0.0.0-ruleset-check` đúng một lần. GitHub từ chối với `GH013` do hạn chế tạo ref. Git và API xác nhận tag không tồn tại sau phép thử.
+
+Phép thử này chỉ xác minh quyền tạo. Đối chiếu quyền sửa và xóa qua cấu hình, không thử trên tag phát hành. Chỉ xem xét giai đoạn 2 sau khi nghiệm thu giai đoạn 1 và được duyệt riêng.
+
+Tham khảo GitHub [cách tạo ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository), [các hạn chế](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) và [quyền đọc bypass qua API](https://docs.github.com/en/rest/repos/rules#get-a-repository-ruleset).
+
+## Giai đoạn 2 — Checklist Production
+
+**Đã kiểm tra chỉ đọc ngày 16/12/2026, 18:23–18:26 (+07).** [Kết quả 2.0](../reports/AGRI-226/README.md#production-20). Chờ chốt controller và duyệt riêng từng bước 2.1–2.4. Kiểm tra lại trạng thái trước khi thao tác và dừng nếu có sai lệch.
+
+### 2.0 Kiểm tra chỉ đọc trước cửa sổ triển khai
+
+- [x] Đúng `tomari-prod-vm`, repo HTTPS `KayPham05/AgriAI`, đọc Git và registry không tương tác được. Clone đầy đủ lịch sử của hai bản đang giữ. VM và remote đều có 0 tag. Kiểm tra lại tag chỉ có ở VM trước khi bật lịch vì controller fetch với `--prune`.
+- [x] Đối chiếu với [AGRI-225](../reports/AGRI-225/README.md). Active `cd4d5d33`, previous `71979aa5`, 6/6 digest khớp registry. Hai API health trả 200, đã kiểm tra backup và trạng thái triển khai. Không có `paused` hoặc `release-tag.json`.
+- [x] CI đạt trên commit ứng viên `39b76efb`. Controller trên VM vẫn khớp `main` tại `8f2703cb`. Không chạy `deploy-tag` để kiểm tra thử vì lệnh có thể thay container.
+- [ ] Chốt SHA controller được duyệt và xác minh CI, checksum của đúng SHA đó trước bước 2.1. PR #140 còn yêu cầu review tại thời điểm kiểm tra.
+
+### 2.1 Cài controller
+
+- [ ] Giữ lock `~/.local/state/tomari-prod/lock` trong lúc sao lưu script cũ và thay riêng `~/scripts/staging.py` bằng Git blob đã duyệt. Nếu lock bận thì dừng. Không ghi đè cấu hình VM, Compose, script backup hoặc dữ liệu trạng thái.
+- [ ] Kiểm tra chủ sở hữu, quyền `700`, SHA-256, `py_compile` và `deploy-tag --help`. [Blob tham chiếu tại 39b76efb](https://github.com/KayPham05/AgriAI/blob/39b76efb6a5d1a05f8e00bbb40fcb6fa4c9200a7/.github/scripts/staging.py) có SHA-256 `18637fa3087e772f8c30672897954d8ef211f9b0b6e6c38aa021d10c4fde3f68`. Tính lại nếu đổi commit. Nếu kiểm tra lỗi, khôi phục script cũ dưới lock trước khi tiếp tục.
+
+### 2.2 Cảnh báo
+
+- [ ] Tạo policy riêng theo mẫu Policy #6, đổi bộ lọc từ `tomari-restart` sang `tomari-release` trên VM Prod, giữ kênh `Tomari Prod Ops Email`. Phát một log thử có thời điểm nhận diện. Xác nhận log, incident và đúng một email tương ứng trước khi bật lịch.
+
+### 2.3 Bật cron
+
+- [ ] KayPham05 mở lại ruleset đã lưu và xác nhận chỉ admin bypass. Kiểm tra lại không có tag phát hành chờ, không có pause hoặc thao tác bảo trì. Sao lưu crontab hiện tại. Giữ lịch backup 20:00 và dọn ảnh hết hạn 20:30 UTC.
+- [ ] Thêm duy nhất một dòng `1-59/5 * * * *` chạy `python3 "$HOME/scripts/staging.py" deploy-tag` với `umask 077`, PATH phù hợp và `GIT_TERMINAL_PROMPT=0`. Prod dùng HTTPS. Ghi stdout và stderr vào `~/.local/state/tomari-prod/release.log`, cấu hình logrotate như Staging.
+- [ ] Đọc lại crontab và quan sát một lượt không có tag qua nhật ký cron và trạng thái trước/sau. Lượt không có tag có thể không ghi log. Lock bận cũng thoát 0. Kiểm tra `cleanup.log` nếu deploy kéo dài qua 20:30 UTC và xin duyệt chạy bù nếu bị bỏ lượt.
+
+### 2.4 Nghiệm thu cùng SHA bằng tag thật
+
+- [ ] Chỉ sau khi duyệt riêng việc phát hành, kiểm tra lại điều kiện đầu plan và xác nhận `active.json` vẫn là `cd4d5d3323815293d526acee5d34235e58039b11`, đúng ba ID, health đạt và `v1.0.0` chưa tồn tại. Nếu khác thì dừng vì cron có thể deploy thật. Admin dự kiến dùng `gh release create v1.0.0 --repo KayPham05/AgriAI --target cd4d5d3323815293d526acee5d34235e58039b11`.
+- [ ] Đối chiếu tag remote với SHA đã duyệt. Lượt cron đầu ghi đúng tag, SHA và timestamp trong `release-tag.json`. Lượt kế tiếp giữ nguyên cả timestamp. Xác nhận hai lượt không đổi active, previous, ID hoặc restart count, không tạo backup pre-deploy, không phát sinh pause và health vẫn đạt.
+
+**Nếu có sự cố:** Dừng phát hành tiếp, giữ pause và bằng chứng. Khi được duyệt, vô hiệu hóa riêng lịch mới, kiểm tra tiến trình đang chạy rồi khôi phục controller dưới lock nếu cần. Không xóa hoặc dời tag. Nếu container đã đổi, kiểm tra schema và trạng thái rollback theo [quy trình phục hồi](ci_cd_plan.md#cập-nhật-và-rollback) trước khi can thiệp.
+
+Bước 2.4 chỉ kiểm tra ghi nhận cùng SHA và tính lặp lại. AGRI-225 đã diễn tập bằng controller cũ. Deploy SHA mới, rollback thật và thay đổi AC Jira cần quyết định riêng.
 
 ## Giai đoạn 3 — Tài liệu, report, task log
 
