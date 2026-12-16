@@ -1,18 +1,18 @@
-# CI/CD staging Tomari
+# CI/CD Tomari
 
-**Ngày 14/12/2026, staging chạy image registry `39236ddd` qua Cloudflare Access.** GitHub đã bật publish. Lượt publish và deploy đầu tiên do người vận hành kích hoạt. Cron trên VM đã bật từ ngày 14/12 (+07). Production nằm ngoài phạm vi quy trình này.
+Staging tự cập nhật từ `main`. [Production](#production) kiểm tra tag web `vX.Y.Z` mỗi 5 phút và dùng lại các image đã nghiệm thu trên Staging.
 
 - [Các bước kiểm tra CI](../notes/docker_pipeline.md) · [Cấu hình VM](../vps_deployment.md) · [Báo cáo AGRI-213](../reports/AGRI-213/README.md)
 - [Nhật ký staging](../notes/tomari_staging_deployment.md) · [Kiểm tra bảo mật](../notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) — ưu tiên SEC-12 về JWT trong log SignalR.
 
-## Hiện trạng triển khai và CD — 2026-12-14
+## Hiện trạng triển khai và CD — 2026-12-16
 
 | Môi trường | Project và VM | Đường truy cập |
 |---|---|---|
 | Staging | `tomari-staging` · `tomari-staging-vm` · e2-medium 4 GB | `staging.tomari.id.vn` → Access OTP → tunnel `tomari-staging` |
-| Production | `tomari-prod` · `tomari-prod-vm` · e2-standard-2 8 GB | `tomari.id.vn` → tunnel `tomari-prod`. Chưa triển khai ứng dụng, cần xác minh redirect `www`. |
+| Production | `tomari-prod` · `tomari-prod-vm` · e2-standard-2 8 GB | `tomari.id.vn` → tunnel `tomari-prod` → `http://frontend:3000`. [AGRI-226](../reports/AGRI-226/README.md#production-23-và-24) ghi nhận `v1.0.0` trên SHA `cd4d5d33` đã chạy từ [AGRI-225](../reports/AGRI-225/README.md). |
 
-Hai VM chạy Ubuntu 24.04 ở `asia-southeast1-a` với đĩa `pd-balanced` 40 GB. Lịch snapshot chạy lúc 02:00 giờ Việt Nam. Staging có 4 GiB swap, production cần xác minh. Quản trị qua IAP và OS Login. Runner chỉ ghi image lên Artifact Registry.
+Hai VM chạy Ubuntu 24.04 ở `asia-southeast1-a` với đĩa `pd-balanced` 40 GB. Lịch snapshot chạy lúc 02:00 giờ Việt Nam. Cả hai VM có 4 GiB swap. Quản trị qua IAP và OS Login. Runner chỉ ghi image lên Artifact Registry.
 
 Bản staging hiện tại chạy Next.js, .NET 9, PostgreSQL 16, DINOv2-Base KD và R2. CI kiểm tra inference thật qua proxy. Sàn branch coverage của backend, frontend và Python lần lượt là 70%, 65% và 40%. Mục tiêu từng thành phần là 80%.
 
@@ -138,6 +138,53 @@ flowchart TD
 - **Chặn local.** Khi dùng `--no-rollback`, script chỉ tạo `local-incompatible` nếu EF Migrations khác `LOCAL_BASE`. Cờ đã tồn tại tiếp tục chặn image local. Đừng xóa volume hoặc bỏ cờ để ép chạy bản không tương thích.
 - Trước khi tiếp tục, đối chiếu ba container, schema, proxy, Access và SHA mong muốn trên main. Lưu bằng chứng rồi đổi tên `paused` sang tệp có thời gian riêng. Nếu main vẫn là bản lỗi, giữ pause để tránh deploy lại. Tắt biến GitHub chỉ dừng publish mới, không dừng VM pull tag đã có.
 
+#### Production
+
+**Git tag kích hoạt phát hành kể cả khi chưa tạo GitHub Release.** Trên `tomari-prod-vm`, [controller](../../.github/scripts/staging.py) chạy `deploy-tag` theo [lịch Production](../vps_deployment.md#lịch-production). Không chạy thử lệnh này bằng tay. VM từ chối `update`. Khi dựng VM mới, chỉ khởi tạo `active.json` lần đầu theo [AGRI-225 §1.4](AGRI-225-prod-release-plan.md).
+
+##### Trước khi tạo tag
+
+1. Chọn phiên bản web theo [§1.5](../../.agents/rules/project_rules.md#15-web-and-mobile-releases). Dành `v*` cho web, backend và AI. VM chỉ nhận `vX.Y.Z` với ba số nguyên không âm, không có số 0 thừa. Mobile dùng `mobile-vX.Y.Z` riêng. Backend phải tương thích với các phiên bản mobile đã cài còn được hỗ trợ.
+2. Đối chiếu SHA đủ 40 ký tự với nghiệm thu Staging, lịch sử `main` và lần publish thành công. So sánh digest của cả ba image frontend, backend và AI trên Artifact Registry với bản đã nghiệm thu. Dừng nếu thiếu bằng chứng, có thay đổi cần bảo trì hoặc chưa có bản dự phòng tương thích.
+3. Kiểm tra `active.json`, `previous.json`, ID container, hai API health và trạng thái khóa. Với phát hành thông thường, dừng nếu có `paused`, thao tác khác đang chạy hoặc tag chờ xử lý. Khi cần phát hành tag vá để bỏ qua bản lỗi, xem [quy trình sự cố](#xử-lý-sự-cố-phát-hành). Dùng `git ls-remote --refs origin 'refs/tags/v*'` và đối chiếu với `release-tag.json` nếu đã có. Chọn số phiên bản cao hơn mọi tag web, kể cả bản lỗi. Cron chọn phiên bản lớn nhất theo thứ tự số và có thể bỏ qua bản trung gian.
+4. Sau khi được duyệt, admin kiểm tra [ruleset](https://github.com/KayPham05/AgriAI/settings/rules/29687574) và tài khoản bằng `gh api user --jq .login`. Trên máy phát hành, dùng Bash và đặt `TAG` và `SHA` theo giá trị đã duyệt. Không dùng tên nhánh làm đích. Nếu lệnh lỗi, kiểm tra ref trước khi thử lại. Không dời, xóa hay dùng lại tag.
+
+```sh
+gh release create "${TAG:?}" --repo KayPham05/AgriAI --target "${SHA:?}"
+```
+
+##### Xác minh hai lượt cron
+
+Kiểm tra `git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}"` trên máy phát hành. Với tag có chú thích, dùng SHA của dòng `^{}`. Nếu khác SHA đã duyệt, dừng phát hành tiếp và báo ngay cho người vận hành vì cron có thể triển khai ở lượt kế tiếp. Qua IAP, chạy các lệnh chỉ đọc sau bằng tài khoản cron.
+
+```sh
+state="$HOME/.local/state/tomari-prod"
+sudo journalctl -u cron --since '15 minutes ago' --no-pager | grep 'staging.py deploy-tag'
+stat "$HOME/agrivision/.git/FETCH_HEAD"
+tail -n 10 "$state/release.log" "$state/history.jsonl"
+if test -f "$state/release-tag.json"; then cat "$state/release-tag.json"; fi
+if test -e "$state/paused"; then echo "Production paused"; fi
+```
+
+- **Lượt đầu** kiểm tra `tag`, `sha`, `timestamp` trong `release-tag.json`. Nếu SHA đã active, controller chỉ kiểm tra ba ID và health rồi ghi marker. Không pull, sao lưu hoặc khởi động lại. Nếu SHA khác, controller dùng luồng promote có kiểm tra tương thích, backup `pre-deploy` và rollback tự động khi kích hoạt lỗi. Đối chiếu `tag`, `backup_ref`, `result`, active và previous với thực tế. Sau khi thay ứng dụng, controller chỉ gỡ pause khi ghi marker thành công.
+- **Lượt kế tiếp** phải có lần fetch mới. Nếu không có tag mới hơn, marker giữ nguyên cả timestamp. Kiểm tra ID, thời điểm khởi động, restart count, history và danh sách backup không đổi giữa hai lượt. Cả hai lượt cần `/api/health` và `/api/health/deps` trả 200, DB và AI Healthy. Lock bận cũng thoát 0 nên cần kiểm tra journal và `FETCH_HEAD`.
+
+##### Xử lý sự cố phát hành
+
+| Dấu hiệu | Cách xử lý |
+|---|---|
+| Fetch lỗi hoặc log `Waiting for frontend` | Cron thử lại, không tự pause hay phát cảnh báo `tomari-release`. Nếu lặp hai lượt, kiểm tra mạng, quyền Git, registry và kết quả publish đủ ba image. Lỗi quyền registry hoặc lỗi pull image khác có thể gây pause. |
+| Có `paused` hoặc cảnh báo | Dừng phát hành, giữ bằng chứng và kiểm tra `release.log`, `history.jsonl`, `paused` và `rollback_status`. Lượt sau bỏ qua trước khi fetch. Khi cần can thiệp, dừng riêng lịch phát hành sau khi được duyệt và chờ lock nhả. |
+| Tag trong marker bị dời hoặc xóa | Đối chiếu SHA gốc với lịch sử. Chỉ khôi phục tham chiếu gốc khi được duyệt. Tag vá mới không vượt qua kiểm tra này. Giữ nguyên marker. |
+| Ứng dụng healthy nhưng ghi marker lỗi hoặc bị ngắt | Giữ pause. Dưới lock, đối chiếu history, backup, active, previous, container, health và tag cao nhất. Sửa lỗi lưu trữ. Nếu marker chưa ghi và SHA vẫn active, cho phép thử lại sau khi duyệt. Nếu marker đã ghi, cron bỏ qua tag đó ngay cả sau rollback. |
+| Tag lỗi chưa ghi marker | Rollback vẫn để tag chờ. Để bỏ qua bản lỗi, giữ pause, xác minh SHA và image của bản vá như khi phát hành thông thường rồi xin duyệt tag cao hơn. Tạo và xác minh tag vá trên remote trước khi gỡ pause. Tránh promote tay SHA khác vì promote thành công gỡ pause và cron có thể chạy lại tag lỗi. |
+
+**Khôi phục.** Theo [quy trình rollback](#cập-nhật-và-rollback), dùng `python3 ~/scripts/staging.py rollback` để về previous hoặc `python3 ~/scripts/staging.py rollback --repair` để dựng lại active mà giữ previous. Cả hai giữ pause. Lệnh tự lấy lock, không bọc thêm khóa ngoài. Nếu rollback thất bại hoặc còn pending, cô lập lưu lượng và kiểm tra từng service cùng schema.
+
+**Khi guard chặn.** Giữ pause, đối chiếu checkout và SHA đích. Với Compose, catalog hoặc checkpoint, xử lý nguyên nhân và giữ rollback nếu tương thích. Riêng migration một chiều đã duyệt, dừng lịch phát hành, mở cửa sổ bảo trì, lưu biên nhận `pre-migration`, checkout đúng SHA và [migrate thủ công](../docker_database_guide.md). Sau khi xác minh schema, dùng `python3 ~/scripts/staging.py promote --no-rollback <SHA>` cho đúng bản đã duyệt. Promote trùng SHA active sẽ bị từ chối. Khi đổi SHA, lệnh lưu `prior_pause` nếu có và ghi `promote: true` vào `history.jsonl`. Lệnh vẫn tạo backup trước khi thay ứng dụng, không tự migrate hoặc phục hồi backend cũ.
+
+**Tiếp tục.** Đối chiếu schema, image, health, marker và tag cao nhất trên remote. Khi được duyệt, lưu lại bằng chứng, đổi tên `paused` nếu còn và khôi phục đúng một lịch phát hành. Theo dõi hai lượt như trên.
+
 #### Diễn tập rollback lần đầu trên staging
 
 Chỉ thực hiện trong cửa sổ bảo trì. Đối chiếu `active.json` với ba image đang chạy, `previous.json` với ba tag local và từng ID với `local-images.json`. Kiểm tra không có `paused` hoặc `local-incompatible`, không có migration lệch, cron đã tắt và đủ dung lượng. Lưu SHA registry đầy đủ trước khi chuyển.
@@ -203,7 +250,7 @@ Khi khôi phục thật cần phê duyệt riêng. Dừng lịch, chặn ghi, ch
 
 ### Cron và xoay log
 
-Chỉ bật sau khi diễn tập thành công. Tạo trước `$state` quyền 700, file log quyền 600. Kiểm tra `command -v docker docker-credential-gcloud gcloud rclone age git python3` dưới cùng user và thêm thư mục thực tế vào PATH nếu cần.
+Lịch dưới đây dành riêng cho Staging. Chỉ bật sau khi diễn tập thành công. Tạo trước `$state` quyền 700, file log quyền 600. Kiểm tra `command -v docker docker-credential-gcloud gcloud rclone age git python3` dưới cùng user và thêm thư mục thực tế vào PATH nếu cần.
 
 ```cron
 */5 * * * * umask 077 && PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes" /usr/bin/python3 "$HOME/scripts/staging.py" update >> "$HOME/.local/state/tomari-staging/update.log" 2>&1

@@ -84,7 +84,7 @@ function loadBackendAuthContract() {
 
     const bodyStart = classMatch.index + classMatch[0].length;
     const body = src.slice(bodyStart);
-    const actionRe = /((?:\s*\[(?:[^\]"]|"[^"]*")*\]\s*)+)\s*public\s+(?:async\s+)?Task\b/g;
+    const actionRe = /((?:\s*\[(?:[^\]"]|"[^"]*")*\]\s*)+)\s*public\s+(?:async\s+)?(?:Task|IActionResult)\b/g;
     let m;
     while ((m = actionRe.exec(body)) !== null) {
       const attrs = m[1];

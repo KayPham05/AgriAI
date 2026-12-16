@@ -1,4 +1,4 @@
-"""GitHub release gate and Tomari staging VM controller (Python stdlib only)."""
+"""GitHub release gate and Tomari VM controller (Python stdlib only)."""
 
 import argparse
 import json
@@ -14,12 +14,18 @@ from pathlib import Path
 
 REGISTRY = "asia-southeast1-docker.pkg.dev/tomari-staging/tomari"
 APPS = ("ai-service", "backend", "frontend")
-STATE = Path.home() / ".local/state/tomari-staging"
+HOSTS = {
+    "tomari-staging-vm": ("tomari-staging", "https://staging.tomari.id.vn"),
+    "tomari-prod-vm": ("tomari-prod", "https://tomari.id.vn"),
+}
+HOST = "tomari-staging-vm"
+STATE = Path.home() / ".local/state" / HOSTS[HOST][0]
 BACKUP = Path.home() / "scripts/backup-postgres.sh"
 LOCAL_BASE = "2aa178845069cd52cd4aa9e53e0df1d7a0d671b5"
 MIGRATIONS = "backend/src/AgriVision.Infrastructure/Persistence/Migrations"
 GUARDED = ("docker-compose.yml", MIGRATIONS,
            "database/content/", ".github/scripts/download_dinov2_base_kd.sh")
+TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 GIB = 1024**3
 
 
@@ -145,13 +151,13 @@ def validate(services):
     if set(services) != {*APPS, "postgres", "cloudflared"} or any(
         service.get("ports") for service in services.values()
     ):
-        raise ValueError("Expected five staging services without published ports")
+        raise ValueError("Expected five services without published ports")
     env = services["backend"]["environment"]
-    if (env.get("Cors__AllowedOrigins") != "https://staging.tomari.id.vn"
+    if (env.get("Cors__AllowedOrigins") != HOSTS[HOST][1]
             or env.get("ASPNETCORE_ENVIRONMENT") != "Production"
             or str(env.get("Swagger__Enabled")).lower() != "false"
             or not env.get("Google__ClientId")):
-        raise ValueError("Check staging backend configuration")
+        raise ValueError(f"Check backend configuration on {HOST}")
 
 
 def compose(override):
@@ -231,7 +237,7 @@ def check_vm(dc, minimum):
             raise RuntimeError(f"Need at least {minimum} GiB free on {path}")
 
 
-def check_images(path, *, running=False):
+def check_images(path, *, running=False, pull_missing=True):
     images = json.loads(path.read_text())
     local = version(images) == "local"
     dc = compose(path)
@@ -242,7 +248,7 @@ def check_images(path, *, running=False):
         try:
             image_id = output(*inspect)
         except RuntimeError as exc:
-            if local or "no such image" not in str(exc).lower():
+            if local or not pull_missing or "no such image" not in str(exc).lower():
                 raise
             check_vm(dc, 6)
             output(*dc, "pull", "--policy", "missing", app, timeout=900)
@@ -294,9 +300,17 @@ def backup(sha):
     return receipt
 
 
+def preserve_pause(paused):
+    if paused.exists():
+        with (STATE / "history.jsonl").open("a") as history:
+            history.write(json.dumps({"timestamp": now(), "prior_pause": paused.read_text()}) + "\n")
+
+
 def activate(candidate, fallback, event, *, manual=False, no_rollback=False):
     paused = STATE / "paused"
     active = STATE / "active.json"
+    if event["promote"]:
+        preserve_pause(paused)
     record(event, reason="manual rollback" if manual else "deploying", rollback_status="pending")
     save(paused, event)
     try:
@@ -323,18 +337,23 @@ def activate(candidate, fallback, event, *, manual=False, no_rollback=False):
         raise
     record(event, reason="manual rollback" if manual else "healthy", result="success",
            rollback_status="success" if manual else "not_needed")
-    if manual:
+    if manual or "tag" in event:
+        # Keep the final status visible until deploy_tag persists the release marker.
         save(paused, event)
     else:
         paused.unlink()
 
 
-def prepare(target, *, manual=False, no_rollback=False, repair=False):
+def prepare(target, *, manual=False, no_rollback=False, repair=False, promote=False, tag=None):
     active = STATE / "active.json"
     old = json.loads(active.read_text()) if active.exists() else release("local")
     previous_sha = version(old)
+    if promote and HOST == "tomari-prod-vm" and previous_sha == "local":
+        raise ValueError("Production promote requires a versioned active.json")
     sha = version(target)
     if old == target and not (manual and repair):
+        if promote:
+            raise ValueError("Promote target is already active")
         if manual:
             raise ValueError("Rollback target is already active")
         return
@@ -365,25 +384,28 @@ def prepare(target, *, manual=False, no_rollback=False, repair=False):
         if client != services["backend"]["environment"]["Google__ClientId"]:
             raise ValueError("OAuth client mismatch")
     check_vm(dc, 2)
-    if no_rollback and migrations_changed("local"):
+    # Production never runs unversioned local images.
+    if no_rollback and HOST != "tomari-prod-vm" and migrations_changed("local"):
         save(STATE / "local-incompatible", {"sha": sha, "timestamp": now()})
     event = dict(sha=sha, previous_sha=previous_sha, backup_ref=None, manual=manual, repair=repair,
-                 no_rollback=no_rollback, rollback_status="not_started")
+                 promote=promote, no_rollback=no_rollback, rollback_status="not_started")
+    if tag:
+        event["tag"] = tag
     try:
-        if not manual:
+        if not manual and not promote:
             require_current_main(sha)
         event["backup_ref"] = backup(sha)
         record(event, reason="backup verified")
         if auto_rollback:
             check_images(fallback, running=True)
         check_images(candidate)
-        if not manual:
+        if not manual and not promote:
             require_current_main(sha)
     except (Exception, KeyboardInterrupt) as exc:
         if manual:
             event["rollback_status"] = "failed"
         record(event, reason=str(exc), result="aborted")
-        if manual:
+        if manual or tag:
             save(STATE / "paused", event)
         raise
     activate(candidate, fallback, event, manual=manual, no_rollback=no_rollback)
@@ -399,25 +421,90 @@ def update(no_rollback=False):
     active = STATE / "active.json"
     if active.exists() and json.loads(active.read_text()) == target:
         return
+    if image_published(target):
+        prepare(target, no_rollback=no_rollback)
+
+
+def image_published(target):
     try:
         output("docker", "manifest", "inspect", target["services"]["frontend"]["image"], timeout=45)
     except RuntimeError as exc:
         if re.search(r"manifest unknown|manifest_unknown|no such manifest|name_unknown|name unknown",
                      str(exc), re.IGNORECASE):
-            log(f"Waiting for frontend:{sha}")
-            return
+            log(f"Waiting for frontend:{version(target)}")
+            return False
         raise
-    prepare(target, no_rollback=no_rollback)
+    return True
+
+
+def release_key(tag):
+    return tuple(map(int, TAG.fullmatch(tag).groups()))
+
+
+def deploy_tag():
+    paused = STATE / "paused"
+    if paused.exists():
+        log("Production paused. Inspect services before resuming.")
+        return
+    # Network errors stay outside the try: the next cron run retries without pausing.
+    output("git", "fetch", "origin", "--prune", "+refs/tags/*:refs/tags/*", timeout=120)
+    output("git", "fetch", "origin", "refs/heads/main", timeout=120)
+    main_sha = output("git", "rev-parse", "FETCH_HEAD")
+    saved = STATE / "release-tag.json"
+    tag = sha = None
+    try:
+        if saved.exists():
+            last = json.loads(saved.read_text())
+            tag, sha = last["tag"], last["sha"]
+            if output("git", "rev-parse", f"refs/tags/{tag}^{{commit}}") != sha:
+                raise RuntimeError(f"Released tag {tag} no longer points to {sha}")
+        tags = [name for name in output("git", "tag", "-l", "v*").split() if TAG.fullmatch(name)]
+        latest = max(tags, key=release_key, default=None)
+        if not latest or (tag and release_key(latest) <= release_key(tag)):
+            return
+        tag, sha = latest, None
+        sha = output("git", "rev-parse", f"refs/tags/{tag}^{{commit}}")
+        if output("git", "merge-base", sha, main_sha) != sha:
+            raise RuntimeError(f"{tag} is not on main")
+        target = release(sha)
+        active = STATE / "active.json"
+        already_active = active.exists() and json.loads(active.read_text()) == target
+        if already_active:
+            check_images(active, running=True, pull_missing=False)
+            health(compose(active))
+        else:
+            if not image_published(target):
+                return
+            prepare(target, promote=True, tag=tag)
+        save(saved, {"tag": tag, "sha": sha, "timestamp": now()})
+        if not already_active:
+            paused.unlink()
+        log(f"Released {tag} at {sha}")
+    except (Exception, KeyboardInterrupt) as exc:
+        if not paused.exists():
+            event = dict(tag=tag, sha=sha, reason=f"{type(exc).__name__}: {exc}")
+            record(event, result="aborted")
+            save(paused, event)
+        try:
+            output("logger", "-t", "tomari-release", " ".join(f"deploy-tag {tag} {sha}: {exc}".split())[:300])
+        except (Exception, KeyboardInterrupt) as alert_error:
+            log(f"tomari-release alert failed: {alert_error}")
+        raise
+
+
+def promote(sha, no_rollback=False):
+    if sha == "local":
+        raise ValueError("Cannot promote local images")
+    target = release(sha)
+    output("git", "fetch", "origin", "refs/heads/main", timeout=120)
+    prepare(target, promote=True, no_rollback=no_rollback)
 
 
 def rollback(sha=None, *, repair=False):
     paused = STATE / "paused"
     pending = dict(timestamp=now(), sha=sha, previous_sha=None, backup_ref=None,
-                   reason="manual rollback preflight", rollback_status="pending", manual=True)
-    if paused.exists():
-        # Preserve operator evidence even when a prior rollout crashed.
-        with (STATE / "history.jsonl").open("a") as history:
-            history.write(json.dumps({"timestamp": now(), "prior_pause": paused.read_text()}) + "\n")
+                   reason="manual rollback preflight", rollback_status="pending", manual=True, promote=False)
+    preserve_pause(paused)
     preflight = pending.copy()
     save(paused, preflight)
     try:
@@ -445,18 +532,30 @@ def rollback(sha=None, *, repair=False):
 def run_locked(action, sha=None, no_rollback=False, repair=False):
     import fcntl
 
+    global HOST, STATE
+    host = output("hostname", "-s")
+    if host not in HOSTS:
+        raise RuntimeError("Unexpected host")
+    if host == "tomari-prod-vm" and action == "update":
+        raise RuntimeError("Production does not allow update")
+    if host != "tomari-prod-vm" and action == "deploy-tag":
+        raise RuntimeError("Only production deploys release tags")
+    HOST = host
+    STATE = Path.home() / ".local/state" / HOSTS[HOST][0]
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (STATE / "lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            log("Another staging operation holds the lock, skipping")
+            log("Another operation holds the lock, skipping")
             return
-        if output("hostname", "-s") != "tomari-staging-vm":
-            raise RuntimeError("Unexpected host")
         os.chdir(Path.home() / "agrivision")
         if action == "rollback":
             rollback(sha, repair=repair)
+        elif action == "promote":
+            promote(sha, no_rollback)
+        elif action == "deploy-tag":
+            deploy_tag()
         else:
             update(no_rollback)
 
@@ -466,6 +565,10 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("gate")
     commands.add_parser("update").add_argument("--no-rollback", action="store_true")
+    promote_parser = commands.add_parser("promote")
+    promote_parser.add_argument("sha")
+    promote_parser.add_argument("--no-rollback", action="store_true")
+    commands.add_parser("deploy-tag")
     target = commands.add_parser("rollback").add_mutually_exclusive_group()
     target.add_argument("sha", nargs="?")
     target.add_argument("--repair", action="store_true", help="Restore the active release without rotating previous.json")

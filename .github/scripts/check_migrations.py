@@ -98,6 +98,24 @@ def discover_migrations(migrations_dir: Path) -> dict[str, dict[str, str]]:
     return dict(sorted(found.items()))
 
 
+def script_ranges(head: list[str], applied: set[str]) -> list[tuple[str, str]]:
+    """EF scripts exclude the start ID and include the end ID of each pending run."""
+    ranges = []
+    previous = "0"
+    start = None
+    for migration in head:
+        if migration in applied:
+            if start is not None:
+                ranges.append((start, previous))
+                start = None
+        elif start is None:
+            start = previous
+        previous = migration
+    if start is not None:
+        ranges.append((start, previous))
+    return ranges
+
+
 def detect_migration_delta(
     base_dir: Path,
     head_dir: Path,
@@ -497,6 +515,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only migration check helper")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
+    ranges_p = sub.add_parser("script-ranges")
+    ranges_p.add_argument("--applied", type=Path, required=True)
+    ranges_p.add_argument("--head-dir", type=Path, required=True)
+    ranges_p.add_argument("--expected", type=Path, required=True)
+
     probe_p = sub.add_parser("probe-compat")
     probe_p.add_argument("--base-url", required=True)
     probe_p.add_argument("--out", required=True)
@@ -516,6 +539,16 @@ def main(argv: list[str] | None = None) -> int:
     ana_p.add_argument("--report-out", required=True)
 
     args = parser.parse_args(argv)
+
+    if args.cmd == "script-ranges":
+        applied = set(args.applied.read_text(encoding="utf-8").splitlines())
+        head = list(discover_migrations(args.head_dir))
+        if not head or not applied.issubset(head):
+            parser.error("Head migrations must include all applied migration IDs")
+        args.expected.write_text("".join(f"{mid}\n" for mid in head), encoding="utf-8")
+        for start, end in script_ranges(head, applied):
+            print(start, end)
+        return 0
 
     if args.cmd == "probe-compat":
         meds = _load_json(args.medicines_json)

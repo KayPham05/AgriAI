@@ -52,6 +52,17 @@ File backup được giữ trong `.cache/database-verification`, không đưa l�
 docker compose build backend
 ```
 
+#### Cơ sở dữ liệu dev từng chạy migration từ PR #120
+
+Hai migration dưới đây đã đổi ID sau review. Nếu database dev từng áp dụng ID cũ, EF sẽ thấy ID mới còn thiếu và có thể báo lỗi cột hoặc bảng đã tồn tại.
+
+| ID cũ | ID mới |
+|---|---|
+| 20261127080640_LoginLockout | 20261207080640_LoginLockout |
+| 20261128164702_AccountDeletionReceipts | 20261208164702_AccountDeletionReceipts |
+
+Sau khi backup, kiểm tra từng ID trong bảng `__EFMigrationsHistory` và đối chiếu schema với `Up()` tương ứng. Với mỗi migration có đúng ID cũ, chưa có ID mới và schema đã khớp, cập nhật `MigrationId` của dòng đó sang ID mới trong một transaction, giữ nguyên `ProductVersion`. Nếu không có dòng ID cũ, để EF áp dụng migration. Nếu cả hai ID tồn tại hoặc schema khác với `Up()`, dừng để kiểm tra trước khi chạy lại `--migrate`.
+
 ### Bước 3: Áp dụng migration
 
 ```powershell

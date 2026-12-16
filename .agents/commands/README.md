@@ -10,7 +10,9 @@ For the shared Vietnamese migration workflow, see [Docker and database guide](..
 | Backup, explicit migrations and image expiry | [Database](database.md) |
 | Unit, integration and live API/DB tests | [Backend](backend.md) |
 | Next.js development and tests | [Frontend](frontend.md) |
+| Expo / React Native mobile app | [Mobile](mobile.md) |
 | Python unit tests | [AI](ai.md) |
+| Staging performance testing (AGRI-221) | [k6 reports and load tests](performance.md) |
 | Git diff and commit-message checks | [Change checks](checks.md) |
 
 ## Run one use case

@@ -10,6 +10,14 @@ namespace AgriVision.Application.Services.Implementations;
 
 public class AuthService : IAuthService
 {
+    private const int MaxFailedAttemptsPerLockout = 5;
+    private const long BaseLockoutSeconds = 300;
+    private const long MaxLockoutSeconds = 3600;
+    private const int CapacityRetryAfterSeconds = 60;
+    private static readonly TimeSpan LockoutDecayWindow = TimeSpan.FromHours(24);
+    private static readonly string DummyPasswordHash =
+        BCrypt.Net.BCrypt.HashPassword("agrivision-dummy-password-timing-parity", workFactor: 11);
+
     private readonly IUserRepository _userRepository;
     private readonly IUserSessionRepository _userSessionRepository;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
@@ -18,6 +26,8 @@ public class AuthService : IAuthService
     private readonly IAccountEmailSender? _emailSender;
     private readonly ILogger<AuthService>? _logger;
     private readonly IEmailTwoFactor? _twoFactor;
+    private readonly TimeProvider _clock;
+    private readonly UnknownEmailLockoutStore _unknownEmailLockouts;
 
     public AuthService(
         IUserRepository userRepository,
@@ -26,7 +36,9 @@ public class AuthService : IAuthService
         IUnitOfWork unitOfWork,
         IAccountEmailSender? emailSender = null,
         ILogger<AuthService>? logger = null,
-        IEmailTwoFactor? twoFactor = null)
+        IEmailTwoFactor? twoFactor = null,
+        TimeProvider? timeProvider = null,
+        UnknownEmailLockoutStore? unknownEmailLockouts = null)
     {
         _userRepository = userRepository;
         _jwtTokenGenerator = jwtTokenGenerator;
@@ -35,6 +47,8 @@ public class AuthService : IAuthService
         _emailSender = emailSender;
         _logger = logger;
         _twoFactor = twoFactor;
+        _clock = timeProvider ?? TimeProvider.System;
+        _unknownEmailLockouts = unknownEmailLockouts ?? new UnknownEmailLockoutStore();
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
@@ -78,17 +92,68 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var atCapacity = _unknownEmailLockouts.IsAtCapacity(now);
+        var missingCredential = false;
         User? authenticatedUser = null;
+        Exception? failure = null;
         var response = await _unitOfWork.ExecuteInTransactionAsync<AuthResponse?>(async () =>
         {
             var user = await _userRepository.GetByEmailForUpdateAsync(request.Email, cancellationToken);
-            if (user == null || user.PasswordHash == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
-                throw new UnauthorizedAccessException("Invalid email or password.");
+            if (user == null || user.PasswordHash == null)
+            {
+                missingCredential = true;
+                return null;
+            }
             if (!user.IsActive)
-                throw new UnauthorizedAccessException("Tài khoản đã bị vô hiệu hóa.");
+            {
+                if (BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+                    throw new UnauthorizedAccessException("T\u00e0i kho\u1ea3n \u0111\u00e3 b\u1ecb v\u00f4 hi\u1ec7u h\u00f3a.");
+
+                failure = new UnauthorizedAccessException("Invalid email or password.");
+                return null;
+            }
+            if (user.LoginLockedUntil is { } until && until > now)
+            {
+                if (atCapacity)
+                    _ = BCrypt.Net.BCrypt.Verify(request.Password, DummyPasswordHash);
+
+                failure = new LoginLockedException((long)Math.Ceiling((until - now).TotalSeconds));
+                return null;
+            }
+            if (user.LoginLockedUntil is { } expired && now - expired >= LockoutDecayWindow)
+            {
+                user.FailedLoginAttempts = 0;
+                user.LoginLockoutLevel = 0;
+                user.LoginLockedUntil = null;
+            }
+            if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+            {
+                user.FailedLoginAttempts++;
+                if (user.FailedLoginAttempts >= MaxFailedAttemptsPerLockout)
+                {
+                    user.FailedLoginAttempts = 0;
+                    user.LoginLockoutLevel = Math.Min(user.LoginLockoutLevel + 1, 16);
+                    var seconds = ComputeLockoutSeconds(user.LoginLockoutLevel);
+                    user.LoginLockedUntil = now.AddSeconds(seconds);
+                    failure = new LoginLockedException(seconds);
+                }
+                else failure = new UnauthorizedAccessException("Invalid email or password.");
+                await _userRepository.UpdateAsync(user, cancellationToken);
+                return null;
+            }
             authenticatedUser = user;
             return user.EmailTwoFactorEnabled ? null : await CreateSessionAsync(user, cancellationToken);
         }, cancellationToken);
+
+        if (missingCredential)
+            failure = HandleMissingCredentialLogin(request.Email, request.Password, now, atCapacity);
+
+        // Commit failed-attempt updates before mapping all credential failures to a generic throttle at capacity.
+        if (failure is not null)
+            throw atCapacity || _unknownEmailLockouts.IsAtCapacity(now)
+                ? new LoginThrottledException(CapacityRetryAfterSeconds)
+                : failure;
 
         // Persist the challenge after the credential transaction commits; the 202 signal throws.
         if (response is null)
@@ -119,6 +184,9 @@ public class AuthService : IAuthService
             var account = await _userRepository.GetByEmailForUpdateAsync(user.Email, cancellationToken);
             if (account is not { IsActive: true })
                 throw new UnauthorizedAccessException("Invalid email or password.");
+            var now = _clock.GetUtcNow().UtcDateTime;
+            if (account.LoginLockedUntil is { } until && until > now)
+                throw new LoginLockedException((long)Math.Ceiling((until - now).TotalSeconds));
             return await CreateSessionAsync(account, cancellationToken);
         }, cancellationToken);
         await SendLoginNoticeAsync(user, cancellationToken);
@@ -127,6 +195,13 @@ public class AuthService : IAuthService
 
     private async Task<AuthResponse> CreateSessionAsync(User user, CancellationToken cancellationToken)
     {
+        if (user.FailedLoginAttempts != 0 || user.LoginLockoutLevel != 0 || user.LoginLockedUntil is not null)
+        {
+            user.FailedLoginAttempts = 0;
+            user.LoginLockoutLevel = 0;
+            user.LoginLockedUntil = null;
+            await _userRepository.UpdateAsync(user, cancellationToken);
+        }
         var session = new UserSession
         {
             Id = Guid.NewGuid(), UserId = user.Id,
@@ -171,5 +246,54 @@ public class AuthService : IAuthService
     public async Task LogoutAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default)
     {
         await _userSessionRepository.RevokeSessionAsync(userId, sessionId, cancellationToken);
+    }
+
+    private static long ComputeLockoutSeconds(int level)
+    {
+        var shift = Math.Clamp(level - 1, 0, 4);
+        return Math.Min(BaseLockoutSeconds << shift, MaxLockoutSeconds);
+    }
+
+    private Exception HandleMissingCredentialLogin(string email, string password, DateTime now, bool atCapacity)
+    {
+        if (atCapacity || _unknownEmailLockouts.GetOrAdd(email, now) is not { } state)
+        {
+            _ = BCrypt.Net.BCrypt.Verify(password, DummyPasswordHash);
+            return new LoginThrottledException(CapacityRetryAfterSeconds);
+        }
+
+        lock (state)
+        {
+            if (state.LockedUntil is { } until && until > now)
+                return new LoginLockedException((long)Math.Ceiling((until - now).TotalSeconds));
+
+            if (state.LockedUntil is { } expired && now - expired >= LockoutDecayWindow)
+            {
+                state.FailedAttempts = 0;
+                state.LockoutLevel = 0;
+                state.LockedUntil = null;
+            }
+        }
+
+        // Run BCrypt against a dummy hash so non-existent emails match real-account response timing.
+        _ = BCrypt.Net.BCrypt.Verify(password, DummyPasswordHash);
+
+        lock (state)
+        {
+            if (state.LockedUntil is { } until && until > now)
+                return new LoginLockedException((long)Math.Ceiling((until - now).TotalSeconds));
+
+            state.FailedAttempts++;
+            if (state.FailedAttempts >= MaxFailedAttemptsPerLockout)
+            {
+                state.FailedAttempts = 0;
+                state.LockoutLevel = Math.Min(state.LockoutLevel + 1, 16);
+                var seconds = ComputeLockoutSeconds(state.LockoutLevel);
+                state.LockedUntil = now.AddSeconds(seconds);
+                return new LoginLockedException(seconds);
+            }
+
+            return new UnauthorizedAccessException("Invalid email or password.");
+        }
     }
 }
