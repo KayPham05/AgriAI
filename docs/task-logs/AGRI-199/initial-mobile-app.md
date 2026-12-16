@@ -2,7 +2,7 @@
 
 - **Branch:** `AGRI-199-initial-mobile-app` | **Pull request:** [#120](https://github.com/KayPham05/AgriAI/pull/120)
 - **Report:** [README.md](../../reports/AGRI-199/README.md) | **Status:** In Progress
-- **Next / Blocker:** Verify R2 catalog photos and live diagnosis on a mobile device.
+- **Next / Blocker:** Await publication, green PR checks and domain approval. Verify R2 photos and live diagnosis on a device.
 
 ## 2026-11-20 — Project-local runtime
 
@@ -110,3 +110,8 @@
 - **Changed:** Added `LoginThrottledException` (`429 LOGIN_RATE_LIMITED` without `retryAfterSeconds`) in `AuthService.cs` and `GlobalExceptionMiddleware.cs` so tracker-capacity throttling stays generic and uniform; moved SignalR `backoffMs` and unauthorized-counter resets in `signalrLongPolling.ts` to after a successful poll; merged `origin/main` (resolving 5 conflicts + `SessionEventsHub.cs` duplicate members and updating `ControllerClaimsAndErrorTests.cs` to `ChallengeCooldownException`; `docs/docker_database_guide.md` now matches P3).
 - **Verified:** `dotnet build backend/AgriVision.sln` (0 warnings, 0 errors, `net10.0`), `AgriVision.UnitTests` (395/395), mobile `typecheck` (0 errors), `lint` (0 warnings), `test:login` (34/34), `jest` (64/64 suites, 434/434 tests); Unrun/Blocked: `AgriVision.IntegrationTests` & `AgriVision.ApiTests` (Docker unavailable locally; to be verified by GitHub Actions CI).
 - **Remaining:** Commit and push on authorization, then await green CI and `@kats205` approval on PR #120.
+
+### [2026-12-16 09:42 +07:00] Recheck PR #120 after fast-forward to 12dc1b89
+- **Changed:** Preserved EF IDs, generated SQL for each pending range, checked applied history and replaced the fixed API baseline count with the catalog boundary. Rechecked five GitHub review comments.
+- **Verified:** Local PostgreSQL 16 upgrade 25 to 27 (REVIEW), migration tests 9/9, backend unit 395/395, API 402/402 on retry (first 401/402, [details](../../reports/AGRI-199/README.md)), login 34/34, Jest 434/434 (64 suites). YAML and six Bash steps parsed.
+- **Remaining:** Remote CI and approval pending. Full integration, base API compatibility probes, real R2/checkpoint and device verification were not rerun locally. Revisit the mobile branch rule after merge.

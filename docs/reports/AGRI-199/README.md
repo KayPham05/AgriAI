@@ -3,6 +3,8 @@
 ## Status and scope
 
 - Branch: `AGRI-199-initial-mobile-app` | [PR #120](https://github.com/KayPham05/AgriAI/pull/120) | Status: In Review.
+- Local PR #120 recheck on 2026-12-16 (base `03c46eb4`, head `12dc1b89` plus local changes). [Migration Check](../../../.github/workflows/migration-check.yml) now scripts pending ranges and verifies the resulting IDs. A disposable PostgreSQL 16 upgrade matched 27/27 IDs from 25, with 7 SQL statements classified for review. Existing IDs and the [dev mapping](../../docker_database_guide.md) are preserved.
+- [API upgrade test](../../../backend/tests/AgriVision.ApiTests/ImageDeletionWorkerTests.cs) now checks through the catalog ID. API rerun 402/402 after one transient failure in `Delete_CommitsBeforeStorageAndRetriesInWorker` (also passed separately). See [task log](../../task-logs/AGRI-199/initial-mobile-app.md) for scope. [Latest review](https://github.com/KayPham05/AgriAI/pull/120#issuecomment-7756989805) still needs remote CI and approval.
 - Local Tomari follow-up: tomato-only photo guidance, dedicated recovery for an unsupported species, and disease and medicine links from saved results. Existing document routes remain available through legacy links.
 - Re-review: a full 4,096-entry email tracker gives credential failures a shared 60-second retry response. Forced session cleanup reports unconfirmed prediction deletions.
 - Mobile verification on 2026-12-14: Jest 433/433 across 64 suites, TypeScript and lint passed. Latest Android/iOS exports and API checks are recorded in the task log.
