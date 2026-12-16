@@ -19,7 +19,7 @@
       "summary_labels": {"total": ["Total Testcase", "Total"], "passed": ["Passed"], "failed": ["Failed"], "blocked": ["Blocked"], "not_run": ["Not run", "Not Run"], "automation": ["Auto"], "manual": ["Manual"], "na": ["N/A"]}
     },
     "screen": {
-      "id": "1p1CN5KM1PVFcYvPD_rvfziO8rxcYgljG56LUb0DSCIQ",
+      "id": "1xCrhC5Tm5P_BjwHGAV5F7UffqelIwamjdiYSE6t3JMQ",
       "summary_tabs": ["Report"],
       "summary_tab": "Report",
       "template_tab": "WEB-DIAG-01 Diagnosis",
