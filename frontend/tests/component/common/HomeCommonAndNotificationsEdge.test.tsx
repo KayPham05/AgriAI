@@ -143,7 +143,7 @@ describe('TomatoHeroPhotos, HomeBannerLeaves, and HomePage', () => {
     vi.useRealTimers();
   });
 
-  it('rotates TomatoHeroPhotos after preload, pauses/resumes, and skips failed images', async () => {
+  it('rotates TomatoHeroPhotos automatically after preload without manual controls', async () => {
     vi.useFakeTimers();
     vi.stubGlobal(
       'matchMedia',
@@ -177,18 +177,16 @@ describe('TomatoHeroPhotos, HomeBannerLeaves, and HomePage', () => {
     });
     expect(screen.getByAltText('Cận cảnh lá cà chua khỏe mạnh')).toBeInTheDocument();
 
-    // Pause and resume toggle
-    const pauseBtn = screen.getByRole('button', { name: 'Tạm dừng đổi ảnh' });
-    fireEvent.click(pauseBtn);
-    expect(screen.getByRole('button', { name: 'Tiếp tục đổi ảnh' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục đổi ảnh' }));
+    expect(screen.queryByRole('button')).toBeNull();
 
     // Trigger error on next image so it is marked failed
     const updatedImgs = document.querySelectorAll('img');
     const lastImg = updatedImgs[updatedImgs.length - 1];
     if (!lastImg) throw new Error('Expected last hero image');
     fireEvent.error(lastImg);
-    fireEvent.error(lastImg);
+    await act(async () => fireEvent.load(imgs[0]));
+    act(() => vi.advanceTimersByTime(6500));
+    expect(screen.queryByAltText('Cận cảnh lá cà chua khỏe mạnh')).toBeNull();
   });
 
   it('animates HomeBannerLeaves for rice and corn, handling image load/error and visibility sync', async () => {
@@ -259,7 +257,7 @@ describe('TomatoHeroPhotos, HomeBannerLeaves, and HomePage', () => {
       <HomePage plants={[]} onNavigate={onNavigate} onSelectPlant={vi.fn()} />,
     );
     expect(screen.queryByText('Lần chẩn đoán gần đây')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Xem cách chụp' }));
+    await user.click(screen.getByRole('button', { name: 'Đến trang phân tích' }));
     expect(onNavigate).toHaveBeenCalledWith('diagnose');
 
     rerender(

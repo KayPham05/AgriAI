@@ -28,20 +28,17 @@ interface NavbarProps {
   onOpenLogin: () => void;
 }
 
-const navItems: Array<{ id: NavigationTab; label: string }> = [
-  { id: 'home', label: 'Trang chủ' },
-  { id: 'diagnose', label: 'Kiểm tra lá' },
-  { id: 'plants', label: 'Cây trồng' },
-  { id: 'diseases', label: 'Bệnh thường gặp' },
-  { id: 'history', label: 'Mẫu đã lưu' },
-  { id: 'agricultural-profiles', label: 'Hồ sơ nông nghiệp' },
-];
-const publicNavItems: typeof navItems = [
+const publicNavItems: Array<{ id: NavigationTab; label: string }> = [
   { id: 'home', label: 'Trang chủ' },
   { id: 'diagnose', label: 'Kiểm tra lá' },
   { id: 'plants', label: 'Cây trồng' },
   { id: 'diseases', label: 'Bệnh thường gặp' },
   { id: 'medicines', label: 'Thuốc' },
+];
+const navItems: typeof publicNavItems = [
+  ...publicNavItems,
+  { id: 'history', label: 'Mẫu đã lưu' },
+  { id: 'agricultural-profiles', label: 'Hồ sơ nông nghiệp' },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -101,7 +98,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               asChild
               variant={selected === item.id ? 'secondary' : 'ghost'}
               aria-current={selected === item.id ? 'page' : undefined}
-              className="h-11 rounded-lg px-3"
+              className="h-11 rounded-lg px-2 2xl:px-3"
             >
               <Link href={destination(item.id)}>{item.label}</Link>
             </Button>

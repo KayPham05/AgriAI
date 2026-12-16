@@ -8,7 +8,7 @@ const RECOVERY_DELAY_MS = 20000;
 
 interface SeedlingLoadingScreenProps {
   userName?: string;
-  mode?: 'loading' | 'logout';
+  mode?: 'loading' | 'logging-out' | 'logout';
   error?: string;
   onRetry?: () => void;
   onCancel?: () => void;
@@ -29,10 +29,11 @@ export function SeedlingLoadingScreen({
   const name = userName?.trim();
   const salutation = mode === 'logout' ? 'Tạm biệt' : 'Xin chào';
   const greeting = name ? `${salutation}, ${name}.` : `${salutation}.`;
+  const signingOut = mode === 'logging-out';
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: An explicit retry resets the recovery window.
   useEffect(() => {
-    if (error || mode === 'logout') return;
+    if (error || mode !== 'loading') return;
     const timer = window.setTimeout(() => setStalled(true), RECOVERY_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [error, attempt, mode]);
@@ -49,27 +50,37 @@ export function SeedlingLoadingScreen({
       className={`seed-loading seed-loading-${variant}`}
       style={{ background: 'var(--background)' }}
       role="status"
-      aria-label={mode === 'logout' ? 'Đã đăng xuất Tomari' : 'Đang tải Tomari'}
-      aria-busy={mode === 'loading' && !failure}
+      aria-label={
+        signingOut
+          ? 'Đang đăng xuất Tomari'
+          : mode === 'logout'
+            ? 'Đã đăng xuất Tomari'
+            : 'Đang tải Tomari'
+      }
+      aria-busy={!failure}
     >
       <div className="flex w-full max-w-sm flex-col items-center gap-8 text-center sm:gap-10 [@media(max-height:500px)]:gap-4">
-        <TomariLoadingMark loading={mode === 'loading' && !failure} />
-        <div className="flex w-full flex-col items-center">
-          <h1 aria-label={greeting} className="flex max-w-full flex-col gap-1 wrap-anywhere">
-            <span className="text-sm font-medium text-muted-foreground">
-              {salutation}
-              {name ? ',' : ''}
-            </span>
-            {name && (
-              <span className="text-2xl font-bold leading-tight tracking-tight text-foreground">
-                {name}
+        <TomariLoadingMark loading={!failure} />
+        {signingOut ? (
+          <p className="font-semibold text-primary">Đang đăng xuất…</p>
+        ) : (
+          <div className="flex w-full flex-col items-center">
+            <h1 aria-label={greeting} className="flex max-w-full flex-col gap-1 wrap-anywhere">
+              <span className="text-sm font-medium text-muted-foreground">
+                {salutation}
+                {name ? ',' : ''}
               </span>
-            )}
-          </h1>
-          <p className="mt-3 text-xs font-semibold tracking-widest text-ring">
-            {failure ? 'TẠM DỪNG' : mode === 'logout' ? 'HẸN GẶP LẠI' : 'ĐANG TẢI'}
-          </p>
-        </div>
+              {name && (
+                <span className="text-2xl font-bold leading-tight tracking-tight text-foreground">
+                  {name}
+                </span>
+              )}
+            </h1>
+            <p className="mt-3 text-xs font-semibold tracking-widest text-ring">
+              {failure ? 'TẠM DỪNG' : mode === 'logout' ? 'HẸN GẶP LẠI' : 'ĐANG TẢI'}
+            </p>
+          </div>
+        )}
         {failure ? (
           <div className="mt-6 space-y-4">
             <p role="alert" className="text-sm text-destructive">

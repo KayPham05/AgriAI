@@ -409,10 +409,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const logoutPending = useRef(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const logout = useCallback(async () => {
     if (logoutPending.current) return;
     const session = authSession ?? loginPendingSession;
     logoutPending.current = true;
+    setIsLoggingOut(true);
     try {
       if (session) await revokeSession(session.token);
     } catch {
@@ -424,6 +426,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return;
     } finally {
       logoutPending.current = false;
+      setIsLoggingOut(false);
     }
     setLogoutName(session?.user.fullName ?? '');
     clearAuthSession();
@@ -671,6 +674,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }}
       />
     );
+  if (isLoggingOut) return <SeedlingLoadingScreen mode="logging-out" />;
   if (logoutName !== null) return <SeedlingLoadingScreen mode="logout" userName={logoutName} />;
   if (isRestoringSession && !publicPage) return <AppSplashScreen />;
   if (loginPendingSession && !publicPage) {
