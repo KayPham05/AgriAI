@@ -4,9 +4,24 @@ import { Platform } from 'react-native';
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
 const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
 
-export const googleSignInAvailable = Boolean(webClientId)
-  && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient
-  && (Platform.OS === 'android' || (Platform.OS === 'ios' && Boolean(iosClientId)));
+type GoogleSignInConfig = {
+  platform: string;
+  expoGo: boolean;
+  webId?: string;
+  iosId?: string;
+};
+
+export function isGoogleSignInAvailable({ platform, expoGo, webId, iosId }: GoogleSignInConfig) {
+  if (expoGo || !webId) return false;
+  return platform === 'android' || (platform === 'ios' && Boolean(iosId));
+}
+
+export const googleSignInAvailable = isGoogleSignInAvailable({
+  platform: Platform.OS,
+  expoGo: Constants.executionEnvironment === ExecutionEnvironment.StoreClient,
+  webId: webClientId,
+  iosId: iosClientId,
+});
 
 export async function chooseGoogleAccount(signal: AbortSignal): Promise<string | null> {
   if (signal.aborted) return null;

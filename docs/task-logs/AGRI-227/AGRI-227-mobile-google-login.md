@@ -1,7 +1,8 @@
 # AGRI-227 — Mobile Google sign-in
-- **Owner** Unassigned | **Branch** `AGRI-227-mobile-google-login` | **Pull request** Pending
-- **Report** [README.md](../../reports/AGRI-227/README.md) | **Status** In Progress
-- **Next** Confirm Android package and debug SHA-1 in the target Google Cloud project, then test native sign-in.
+- **Owner** KayPham05 (PR author, Jira unassigned) | **Branch** `AGRI-227-mobile-google-login`
+- **Pull request** [#145](https://github.com/KayPham05/AgriAI/pull/145) | **Status** In Review
+- **Report** [README.md](../../reports/AGRI-227/README.md)
+- **Next** Confirm staging access from mobile, then test account switching after logout and rejection on Android and iOS.
 
 ## Log
 
@@ -29,3 +30,13 @@
 - **Changed** Returned the ignored emulator configuration to the local API and matching Compose client.
 - **Verified** Reran 36/36 Node and 37/37 Jest tests. The installed debug build and emulator API HTTP 200 were confirmed earlier.
 - **Remaining** Real Google sign-in and iOS verification. No native release published.
+
+### [2026-12-17 00:35 +07:00] Address Google login review locally
+- **Changed** Aligned HTTP 400 feedback and device checks with AGRI-212. Added missing ID token, platform availability and retry tests. Updated only the checklist on GitHub.
+- **Verified** Local Node 36/36 and Jest 45/45, typecheck, lint, diff whitespace and Android/iOS exports passed. [Mobile CI 49856789287](https://github.com/KayPham05/AgriAI/actions/runs/49856789287/job/153630570086) passed on the earlier PR head `a8a2898f`.
+- **Remaining** Expo flagged eight dependency versions. Real Android/iOS account switching and live sign-in remain untested.
+
+### [2026-12-17 00:41 +07:00] Prepare review fixes for staging
+- **Changed** Pointed the ignored mobile environment file at the staging origin and prepared the review changes for PR #145.
+- **Verified** Git ignores the environment file. The staging health request returned HTTP 302 to Cloudflare Access.
+- **Remaining** Confirm authorized access from the native app before testing sign-in on staging.

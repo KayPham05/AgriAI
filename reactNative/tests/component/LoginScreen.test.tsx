@@ -8,6 +8,21 @@ import { readRegistrationTerms } from './readRegistrationTerms';
 
 afterEach(() => jest.restoreAllMocks());
 
+it('allows another Google account after rejection without assuming a password conflict', async () => {
+  const onGoogle = jest.fn()
+    .mockResolvedValueOnce({ kind: 'error', error: 'google-rejected' })
+    .mockResolvedValueOnce({ kind: 'authenticated', userId: 'second', fullName: 'An' });
+  const onAuthenticated = jest.fn();
+  await render(<LoginScreen onBack={jest.fn()} onSubmit={jest.fn()}
+    onGoogle={onGoogle} onAuthenticated={onAuthenticated} />);
+  const google = () => screen.getByRole('button', { name: 'Đăng nhập bằng Google' });
+  await fireEvent.press(google());
+  expect(screen.getByText('Không thể hoàn tất đăng nhập Google. Hãy thử lại hoặc chọn tài khoản khác.')).toBeVisible();
+  expect(onAuthenticated).not.toHaveBeenCalled();
+  await fireEvent.press(google());
+  expect(onAuthenticated).toHaveBeenCalledWith(expect.objectContaining({ userId: 'second' }));
+});
+
 it('allows retry after cancelling Google and routes a challenge to the existing OTP form', async () => {
   const onGoogle = jest.fn().mockResolvedValueOnce({ kind: 'cancelled' })
     .mockResolvedValueOnce({ kind: 'otp-required', challengeId: 'google-challenge' });

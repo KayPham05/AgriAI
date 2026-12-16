@@ -34,7 +34,7 @@ test('Google defers storage for OTP and rejects malformed challenges, admins and
     [202, { challengeId: 'challenge' }, { kind: 'otp-required', challengeId: 'challenge' }],
     [202, { token, user }, { kind: 'error', error: 'service' }],
     [200, { token, user: { ...user, role: 'Admin' } }, { kind: 'error', error: 'unsupported-account' }],
-    [400, {}, { kind: 'error', error: 'google-password' }],
+    [400, {}, { kind: 'error', error: 'google-rejected' }],
     [401, {}, { kind: 'error', error: 'google' }],
     [429, {}, { kind: 'error', error: 'rate-limited' }],
   ]) {

@@ -7,7 +7,7 @@ export type LoginFieldErrors = {
 };
 export type LoginError =
   | 'credentials' | 'login-locked' | 'rate-limited' | 'service' | 'unsupported-account'
-  | 'network' | 'timeout' | 'storage' | 'registration-rejected' | 'google' | 'google-password';
+  | 'network' | 'timeout' | 'storage' | 'registration-rejected' | 'google' | 'google-rejected';
 export type LoginResult =
   | { kind: 'invalid'; fields: LoginFieldErrors }
   | { kind: 'error'; error: LoginError; retryAfterSeconds?: number }
@@ -158,7 +158,7 @@ export async function submitGoogleLogin(credential: string, deps: LoginDependenc
   if (!isNonEmpty(credential) || credential.length > 8192) return { kind: 'error', error: 'google' };
   const response = await postAuth('google', { credential }, deps);
   if (response.kind !== 'response') return response;
-  if (response.status === 400) return { kind: 'error', error: 'google-password' };
+  if (response.status === 400) return { kind: 'error', error: 'google-rejected' };
   if (response.status === 401) return { kind: 'error', error: 'google' };
   return completeLogin(response, deps);
 }

@@ -23,7 +23,7 @@ const tg = tomatoGlass.colors;
 
 const errorText: Record<LoginError, string> = {
   google: 'Không thể đăng nhập bằng Google. Vui lòng thử lại với tài khoản Gmail hoặc Google Workspace đã xác minh.',
-  'google-password': 'Nếu email đã có tài khoản AgriAI, hãy đăng nhập bằng mật khẩu.',
+  'google-rejected': 'Không thể hoàn tất đăng nhập Google. Hãy thử lại hoặc chọn tài khoản khác.',
   credentials: 'Email hoặc mật khẩu không đúng, hoặc tài khoản không còn hoạt động.',
   'login-locked': 'Tài khoản tạm khóa do nhập sai mật khẩu nhiều lần.',
   'rate-limited': 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
