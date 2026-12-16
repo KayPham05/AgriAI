@@ -37,15 +37,20 @@ public class GlobalExceptionMiddleware
     {
         context.Response.ContentType = "application/json";
 
+        // EF may wrap a connection failure, including a lost COMMIT acknowledgement.
+        var databaseUnavailable = exception is NpgsqlException { IsTransient: true }
+            or InvalidOperationException { InnerException: NpgsqlException { IsTransient: true } }
+            or DbUpdateException { InnerException: NpgsqlException { IsTransient: true } };
         var statusCode = exception switch
         {
+            _ when databaseUnavailable => HttpStatusCode.ServiceUnavailable,
             UnsupportedSpeciesException => HttpStatusCode.UnprocessableEntity,
             InvalidAiResponseException => HttpStatusCode.BadGateway,
             DbUpdateException { InnerException: PostgresException { SqlState: "23505", ConstraintName: "ix_plants_name" or "ix_diseases_name" } } => HttpStatusCode.BadRequest,
             AiServiceException aiServiceException => aiServiceException.StatusCode,
             ImageStorageException => HttpStatusCode.ServiceUnavailable,
             KeyNotFoundException => HttpStatusCode.NotFound,
-            LoginLockedException => HttpStatusCode.TooManyRequests,
+            LoginLockedException or LoginThrottledException => HttpStatusCode.TooManyRequests,
             UnauthorizedAccessException => HttpStatusCode.Unauthorized,
             ArgumentException or InvalidOperationException => HttpStatusCode.BadRequest,
             FluentValidation.ValidationException => HttpStatusCode.BadRequest,
@@ -61,6 +66,11 @@ public class GlobalExceptionMiddleware
             response = new { StatusCode = (int)statusCode, Message = locked.Message,
                 Code = "LOGIN_LOCKED", RetryAfterSeconds = locked.RetryAfterSeconds };
         }
+        else if (exception is LoginThrottledException throttled)
+        {
+            context.Response.Headers.RetryAfter = throttled.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+            response = new { StatusCode = (int)statusCode, Message = throttled.Message, Code = "LOGIN_RATE_LIMITED" };
+        }
         else if (exception is UnsupportedSpeciesException)
         {
             response = new { StatusCode = (int)statusCode, Message = exception.Message, Code = UnsupportedSpeciesException.Code };
@@ -72,7 +82,9 @@ public class GlobalExceptionMiddleware
         }
         else
         {
-            var message = exception is DbUpdateException && statusCode == HttpStatusCode.BadRequest
+            var message = databaseUnavailable
+                ? "Database temporarily unavailable. Check the current state before retrying."
+                : exception is DbUpdateException && statusCode == HttpStatusCode.BadRequest
                 ? "A record with that name already exists."
                 : statusCode == HttpStatusCode.InternalServerError
                     ? "An unexpected error occurred. Please try again later."

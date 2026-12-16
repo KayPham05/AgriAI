@@ -7,29 +7,28 @@ import { theme } from '@/theme/tokens';
 import { fetchCatalogRelations, type CatalogDetailData, type CatalogPair } from './catalogDetailApi';
 import { localCatalogRelations } from './localCatalog';
 import { CatalogPhoto } from './CatalogPhoto';
-import { localDiseasePhoto, plantReferencePhoto } from './catalogPhotos';
+import { fetchCatalogList } from './catalogApi';
 import { CatalogPager } from './CatalogPager';
 import { liveCatalogOrigin } from './useCatalogList';
 
 const relatedPageSize = 4;
 
-function RelatedEntry({ category, id, title }: { category: 'plants' | 'diseases'; id: string; title: string }) {
+function RelatedEntry({ category, id, title, imageUrl }: { category: 'plants' | 'diseases'; id: string; title: string; imageUrl?: string }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={title}
     onPress={() => router.push({ pathname: `/catalog/${category}/[id]`, params: { id } })}
     style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
     <View style={styles.thumbnail}>
-      <CatalogPhoto category={category} id={id} title={title} thumbnail
-        reference={category === 'plants' ? plantReferencePhoto(id, title) : localDiseasePhoto(id)} />
+      <CatalogPhoto category={category} id={id} title={title} imageUrl={imageUrl} thumbnail />
     </View>
     <Text style={styles.linkTitle}>{title}</Text>
     <Image accessible={false} source={require('../../../assets/shell/chevron-right.png')} style={styles.icon} />
   </Pressable>;
 }
 
-function PairLinks({ pair, detail }: { pair: CatalogPair; detail: CatalogDetailData }) {
+function PairLinks({ pair, detail, photos }: { pair: CatalogPair; detail: CatalogDetailData; photos: ReadonlyMap<string, string> }) {
   return <View style={styles.links}>
-    {detail.category !== 'plants' && <RelatedEntry category="plants" id={pair.plantId} title={pair.plantName || 'Xem cây trồng'} />}
-    {detail.category !== 'diseases' && <RelatedEntry category="diseases" id={pair.diseaseId} title={pair.diseaseName || 'Xem bệnh và tình trạng'} />}
+    {detail.category !== 'plants' && <RelatedEntry category="plants" id={pair.plantId} imageUrl={photos.get(pair.plantId)} title={pair.plantName || 'Xem cây trồng'} />}
+    {detail.category !== 'diseases' && <RelatedEntry category="diseases" id={pair.diseaseId} imageUrl={photos.get(pair.diseaseId)} title={pair.diseaseName || 'Xem bệnh và tình trạng'} />}
   </View>;
 }
 
@@ -38,6 +37,22 @@ export function CatalogRelations({ detail }: { detail: CatalogDetailData }) {
   const isLive = origin !== null && detail.local !== true;
   const [page, setPage] = useState(1);
   const [livePairs, setLivePairs] = useState<CatalogPair[]>([]);
+  const [photos, setPhotos] = useState<ReadonlyMap<string, string>>(() => new Map());
+
+  useEffect(() => {
+    if (!isLive || !origin) return;
+    const controller = new AbortController();
+    const categories = (['plants', 'diseases'] as const).filter(category => category !== detail.category);
+    const request = { apiOrigin: origin, allowHttp: __DEV__, request: fetch, signal: controller.signal };
+    void Promise.all(categories.map(category => fetchCatalogList({ ...request, category }))).then(results => {
+      if (controller.signal.aborted) return;
+      const photoEntries = results.flatMap(result => result.kind === 'loaded'
+        ? result.items.flatMap(item => item.imageUrl ? [[item.id, item.imageUrl] as const] : [])
+        : []);
+      setPhotos(new Map(photoEntries));
+    });
+    return () => controller.abort();
+  }, [isLive, origin, detail.category]);
 
   useEffect(() => {
     if (!isLive || !origin) return;
@@ -71,9 +86,9 @@ export function CatalogRelations({ detail }: { detail: CatalogDetailData }) {
   const visiblePairs = paginate ? pairs.slice(offset, offset + relatedPageSize) : pairs;
   return <View style={styles.section}>
     <Text accessibilityRole="header" style={styles.heading}>{detail.category === 'plants' ? 'Bệnh và tình trạng liên quan' : detail.category === 'diseases' ? 'Cây trồng liên quan' : 'Cây trồng và tình trạng liên quan'}</Text>
-    {detail.category !== 'medicines' && visiblePairs.map((pair) => <PairLinks key={pair.id} pair={pair} detail={detail} />)}
+    {detail.category !== 'medicines' && visiblePairs.map((pair) => <PairLinks key={pair.id} pair={pair} detail={detail} photos={photos} />)}
     {detail.uses.map((use, index) => <View key={`${use.plantDiseaseId}-${index}`} style={styles.section}>
-      {pairs.filter((pair) => pair.id === use.plantDiseaseId).map((pair) => <PairLinks key={pair.id} pair={pair} detail={detail} />)}
+      {pairs.filter((pair) => pair.id === use.plantDiseaseId).map((pair) => <PairLinks key={pair.id} pair={pair} detail={detail} photos={photos} />)}
       <Text style={styles.text}>{use.labelDirections || 'Hướng dẫn trên nhãn đang cập nhật.'}</Text>
       <Text style={styles.note}>{use.isApproved ? 'Hướng dẫn này đã được duyệt.' : 'Hướng dẫn này chưa được duyệt.'}</Text>
       {!pairs.some((pair) => pair.id === use.plantDiseaseId) && <Text style={styles.note}>Chưa xác định được cây và tình trạng từ quan hệ công khai.</Text>}

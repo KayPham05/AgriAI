@@ -18,12 +18,11 @@ with sync_playwright() as p:
         page.route('**/api/auth/me', lambda route: pending.append(route))
         page.add_init_script('localStorage.setItem("leafai_auth_session", '+json.dumps(json.dumps(session))+')')
         page.goto('http://localhost:3000/admin', wait_until='domcontentloaded')
-        loading = page.get_by_role('status', name='Đang tải AgriAI', exact=True)
+        loading = page.get_by_role('status', name='Đang tải Tomari', exact=True)
         expect(loading).to_be_visible()
-        expect(loading.locator('[data-reload-block]')).to_have_count(4)
+        expect(loading.get_by_role('img', name='Tomari')).to_be_visible()
         expect(loading.get_by_role('heading')).to_have_count(0)
-        expect(loading.get_by_role('progressbar')).to_have_count(0)
-        block = loading.locator('[data-reload-block]').first
+        block = loading.get_by_role('progressbar')
         transforms = block.evaluate('''async el=>{const before=getComputedStyle(el).transform;await new Promise(r=>setTimeout(r,250));return [before,getComputedStyle(el).transform]}''')
         assert len(set(transforms)) == (1 if reduced else 2), transforms
         page.screenshot(path=str(output / f'reload-{width}.png'))
@@ -37,14 +36,14 @@ with sync_playwright() as p:
         expect(page.get_by_role('heading', name='Tổng quan vận hành', exact=True)).to_be_visible()
         page.wait_for_load_state('networkidle')
         page.reload(wait_until='domcontentloaded')
-        expect(page.get_by_role('status', name='Đang tải AgriAI', exact=True)).to_be_visible()
+        expect(page.get_by_role('status', name='Đang tải Tomari', exact=True)).to_be_visible()
         expect(page.get_by_role('heading', name='Xin chào, System Admin.', exact=True)).to_have_count(0)
         release_auth()
         expect(page.get_by_role('heading', name='Tổng quan vận hành', exact=True)).to_be_visible()
         page.wait_for_load_state('networkidle')
         if width >= 1024:
-            brand = page.get_by_role('link', name='AgriAI, về trang tổng quan')
-            expect(brand.locator('img')).to_have_attribute('src', re.compile('agriai-leaf-mark'))
+            brand = page.get_by_role('link', name='Tomari, về trang tổng quan')
+            expect(brand.locator('img')).to_have_attribute('src', re.compile('tomari-mark'))
             assert brand.locator('img').evaluate('el=>el.complete && el.naturalWidth>0')
             page.get_by_role('button', name='Người dùng', exact=True).click()
             expect(page.get_by_role('heading', name='Người dùng', exact=True)).to_be_visible()
@@ -52,7 +51,7 @@ with sync_playwright() as p:
             page.evaluate('''() => {
                 window.logoLoadingSeen = false;
                 window.logoObserver = new MutationObserver(() => {
-                    if (document.querySelector('[role="status"][aria-label="Đang kết nối AgriAI"], [role="status"][aria-label="Đang tải AgriAI"]')) window.logoLoadingSeen = true;
+                    if (document.querySelector('[role="status"][aria-label="Đang kết nối Tomari"], [role="status"][aria-label="Đang tải Tomari"]')) window.logoLoadingSeen = true;
                 });
                 window.logoObserver.observe(document.body, {childList:true, subtree:true});
             }''')
@@ -67,7 +66,7 @@ with sync_playwright() as p:
             page.get_by_role('button', name='Mở menu quản trị', exact=True).click()
         start = time.monotonic()
         page.get_by_role('button', name='Đăng xuất', exact=True).last.click()
-        farewell = page.get_by_role('status', name='Đã đăng xuất AgriAI', exact=True)
+        farewell = page.get_by_role('status', name='Đã đăng xuất Tomari', exact=True)
         expect(farewell.get_by_role('heading', name='Tạm biệt, System Admin.', exact=True)).to_be_visible()
         expect(farewell.get_by_text('HẸN GẶP LẠI', exact=True)).to_be_visible()
         expect(farewell.get_by_role('progressbar')).to_have_count(0)

@@ -173,3 +173,12 @@ test('keeps generic throttling for invalid or missing account lock duration', as
     assert.deepEqual(await submitLogin(credentials, deps), { kind: 'error', error: 'rate-limited' });
   }
 });
+
+test('maps generic login rate limit responses without asserting account lock', async () => {
+  const deps = fixture(() => Response.json(
+    { code: 'LOGIN_RATE_LIMITED', message: 'Too many login attempts. Please try again later.' },
+    { status: 429 },
+  ));
+  assert.deepEqual(await submitLogin(credentials, deps), { kind: 'error', error: 'rate-limited' });
+  assert.deepEqual(deps.saved, []);
+});

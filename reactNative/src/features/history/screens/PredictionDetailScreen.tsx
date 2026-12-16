@@ -37,6 +37,7 @@ export interface PredictionDetailScreenProps {
   onDeleted?: () => void;
   onBack: () => void;
   onDiagnose?: () => void;
+  onOpenReference?: (category: 'diseases' | 'medicines', id: string) => void;
 }
 
 /** S16 historical prediction snapshot screen with profile attach/remove and delete confirmation. */
@@ -55,6 +56,7 @@ export function PredictionDetailScreen({
   onDeleted,
   onBack,
   onDiagnose,
+  onOpenReference,
 }: PredictionDetailScreenProps) {
   const { fontScale, height } = useWindowDimensions();
   const showDiagnose = Boolean(detail && !loading && !notFound && !error && onDiagnose);
@@ -69,6 +71,7 @@ export function PredictionDetailScreen({
 
   const attachedProfile = profiles.find((p) => p.id === detail?.agriculturalProfileId);
   const pd = detail ? resolvePlantDiseaseInfo(detail.predictedPlantDisease) : null;
+  const diseaseId = detail?.predictedPlantDisease?.diseaseId?.trim();
   const symptom = pd?.symptoms;
   const preview = getSymptomPreview(symptom);
   const allowMedicines = Boolean(
@@ -160,6 +163,10 @@ export function PredictionDetailScreen({
                 confidence={detail.confidence} lowConfidenceWarning={detail.confidence <= 0.8 || Boolean(detail.warning)}
                 informationPending={detail.informationPending} snapshot={detail.hasHistoricalSnapshot} />
               {preview && <ResultSymptomPreview text={preview} start={0} />}
+              {diseaseId && onOpenReference && (
+                <TomatoPillButton label="Xem chi tiết bệnh" variant="secondary"
+                  onPress={() => onOpenReference('diseases', diseaseId)} />
+              )}
 
               {pd?.description && (
                 <ResultDisclosure title="Tổng quan">
@@ -200,13 +207,18 @@ export function PredictionDetailScreen({
                 <ResultDisclosure title="Thuốc tham khảo">
                   {detail.recommendedMedicines.map((item, idx) => {
                     const med = resolveMedicineInfo(item, idx);
+                    const medicineId = item.medicineId?.trim();
+                    const openMedicine = medicineId && onOpenReference
+                      ? () => onOpenReference('medicines', medicineId)
+                      : undefined;
                     return (
                       <View key={med.key} style={styles.medItem}>
                         <Text style={styles.medName}>{med.name}</Text>
                         {med.activeIngredient && <Text style={styles.caption}>{`Hoạt chất: ${med.activeIngredient}`}</Text>}
-                        {med.usageInstructions && <Text style={styles.bodyText}>{med.usageInstructions}</Text>}
+                        {!openMedicine && med.usageInstructions && <Text style={styles.bodyText}>{med.usageInstructions}</Text>}
                         {med.warnings && <Text style={styles.caption}>{`Lưu ý: ${med.warnings}`}</Text>}
-                        {med.source && <Text style={styles.caption}>{`Nguồn: ${med.source}`}</Text>}
+                        {!openMedicine && med.source && <Text style={styles.caption}>{`Nguồn: ${med.source}`}</Text>}
+                        {openMedicine && <TomatoPillButton label={`Xem chi tiết ${med.name}`} variant="secondary" onPress={openMedicine} />}
                       </View>
                     );
                   })}

@@ -89,9 +89,9 @@ describe('bundled catalog lists', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('retains plant information and navigation when its bundled thumbnail fails', async () => {
+  it('retains offline plant information and navigation without a fallback photo', async () => {
     await render(<CatalogList category="plants" />);
-    await fireEvent(screen.getByLabelText('Ảnh Lúa nước'), 'error');
+    expect(screen.queryByLabelText('Ảnh Lúa nước')).toBeNull();
     expect(screen.getByText('Lúa nước')).toBeVisible();
     expect(screen.getByText('Oryza sativa')).toBeVisible();
     await userEvent.setup().press(screen.getByRole('button', { name: 'Lúa nước. Oryza sativa' }));
@@ -108,10 +108,11 @@ describe('bundled catalog lists', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('selects the matching web leaf without downloading relation pages', async () => {
+  it('keeps matching offline disease text available without a bundled photo', async () => {
     await render(<CatalogList category="diseases" />);
     await fireEvent.changeText(screen.getByLabelText('Tìm bệnh và tình trạng'), 'dom nau');
-    expect(await screen.findByLabelText('Ảnh Đốm nâu')).toHaveProp('source', require('../../assets/catalog/leaves/rice-brown-spot.webp'));
+    expect(await screen.findByText('Đốm nâu')).toBeVisible();
+    expect(screen.queryByLabelText('Ảnh Đốm nâu')).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 

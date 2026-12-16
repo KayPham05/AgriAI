@@ -116,6 +116,10 @@ export default function PredictionDetailRoute() {
       } : undefined}
       onDeleted={() => router.dismissTo('/(tabs)/history')}
       onDiagnose={() => router.push('/(tabs)/diagnosis')}
+      onOpenReference={(category, id) => router.push({
+        pathname: category === 'diseases' ? '/catalog/diseases/[id]' : '/catalog/medicines/[id]',
+        params: { id },
+      })}
       onBack={() => router.back()}
     />
   );

@@ -143,16 +143,23 @@ describe('StartupSessionProvider, PredictionDeletionProvider, ImagePreviewScreen
     await view.unmount();
   });
 
-  it('PredictionDeletionProvider covers undo, duplicate schedule, error + dismissFailure, not-found deleted, and unmount flush', async () => {
+  it('PredictionDeletionProvider covers undo, duplicate schedule, error + dismissFailure, not-found deleted, before-session-end flush, and unmount abort', async () => {
     jest.useFakeTimers();
     let ctx!: NonNullable<ReturnType<typeof usePredictionDeletion>>;
+    let flushBeforeEnd: (() => Promise<boolean>) | null = null;
+    const registerBeforeSessionEnd = jest.fn((flush: () => Promise<boolean>) => {
+      flushBeforeEnd = flush;
+      return () => {
+        if (flushBeforeEnd === flush) flushBeforeEnd = null;
+      };
+    });
     function Reader() {
       ctx = usePredictionDeletion()!;
       return <Text>{String(ctx.entries.length)}</Text>;
     }
 
     const view = await render(
-      <PredictionDeletionProvider>
+      <PredictionDeletionProvider registerBeforeSessionEnd={registerBeforeSessionEnd}>
         <Reader />
       </PredictionDeletionProvider>,
     );
@@ -160,6 +167,7 @@ describe('StartupSessionProvider, PredictionDeletionProvider, ImagePreviewScreen
     const reqFail = jest.fn().mockRejectedValueOnce(new Error('boom'));
     const reqNotFound = jest.fn().mockResolvedValueOnce({ kind: 'not-found' });
     const reqFlush = jest.fn().mockRejectedValueOnce(new Error('ignore'));
+    const reqUnmountAbort = jest.fn().mockResolvedValueOnce({ kind: 'ok' });
 
     await act(async () => {
       ctx.schedule('d-undo', jest.fn());
@@ -186,12 +194,23 @@ describe('StartupSessionProvider, PredictionDeletionProvider, ImagePreviewScreen
     });
     expect(ctx.failure).toBeNull();
 
-    // Pending job flushes on unmount
+    // Pending job flushes through registerBeforeSessionEnd before logout/expiry
     await act(async () => {
       ctx.schedule('d-flush', reqFlush);
     });
-    await view.unmount();
+    let flushOk = true;
+    await act(async () => {
+      flushOk = (await flushBeforeEnd?.()) ?? true;
+    });
     expect(reqFlush).toHaveBeenCalledTimes(1);
+    expect(flushOk).toBe(false);
+
+    // Pending job is aborted on unmount rather than firing after teardown
+    await act(async () => {
+      ctx.schedule('d-unmount', reqUnmountAbort);
+    });
+    await view.unmount();
+    expect(reqUnmountAbort).not.toHaveBeenCalled();
     jest.useRealTimers();
   });
 

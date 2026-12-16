@@ -1,4 +1,4 @@
-import { catalogImageSource } from '@/lib/catalogImages';
+import { catalogImageCandidates } from '@/lib/catalogImages';
 import { plantCategory } from '@/lib/plantCategories';
 import { ALL_DISEASES, SUPPORTED_PLANTS } from '../data/plantData';
 import { LEAF_PHOTOS, LEAF_PHOTO_NOTE } from '../data/leafPhotos';
@@ -109,8 +109,7 @@ export async function getPlants(signal?: AbortSignal): Promise<Plant[]> {
         backendId: record.id,
         catalogKey: record.name,
         imageUrl:
-          catalogImageSource(record.imageUrl) ??
-          template?.imageUrl ??
+          catalogImageCandidates(record.imageUrl, template?.imageUrl)[0] ??
           '/images/agriai-leaf-mark.png',
         category: plantCategory(record.category),
         name: record.vietnameseName ?? template?.name ?? record.name,
@@ -131,7 +130,9 @@ const diseaseIdHints: Record<string, string[]> = {
   yellowleafcurlvirus: ['leaf-curl-virus', 'yellow-leaf-curl'],
 };
 
-const leafConditionAliases: Record<string, string> = {
+export const leafConditionAliases: Record<string, string> = {
+  'tomato-healthy': 'Khoe_manh',
+  'tomato-spider-mite': 'Nhen_do',
   'tea-algal-spot': 'Dom_tao',
   'durian-algal-spot': 'Dom_tao',
   'tea-brown-leaf-blight': 'Chay_la_nau',
@@ -162,7 +163,7 @@ export async function getDiseases(): Promise<Disease[]> {
       ...disease,
       backendId: record.id,
       name: disease.name,
-      heroImage: catalogImageSource(record.imageUrl) ?? disease.heroImage,
+      heroImage: catalogImageCandidates(record.imageUrl, disease.heroImage)[0] ?? disease.heroImage,
       overview: record.description
         ? `${record.description}${photo ? ` ${LEAF_PHOTO_NOTE}` : ''}`
         : disease.overview,

@@ -31,6 +31,10 @@ describe('web catalog photo identities', () => {
 
   it('allows only the matching public backend image path', () => {
     expect(serverCatalogPhoto('https://api.example.test', 'plants', 'id', '/api/catalog/plants/id/image')).toEqual({ uri: 'https://api.example.test/api/catalog/plants/id/image' });
+    const versioned = '/api/catalog/medicines/amistar/image?v=amistar.jpg';
+    expect(serverCatalogPhoto('https://api.example.test', 'medicines', 'amistar', versioned))
+      .toEqual({ uri: `https://api.example.test${versioned}` });
+    expect(serverCatalogPhoto('https://api.example.test', 'medicines', 'amistar', `${versioned}&extra=1`)).toBeUndefined();
     expect(serverCatalogPhoto('https://api.example.test', 'plants', 'id', 'https://other.test/private')).toBeUndefined();
     expect(serverCatalogPhoto('https://api.example.test', 'plants', 'id', '/api/catalog/plants/other/image')).toBeUndefined();
   });

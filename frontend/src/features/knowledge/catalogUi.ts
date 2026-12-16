@@ -1,13 +1,15 @@
 import type { CatalogKind, CatalogRecord } from '@/services/knowledgeApi';
 
+export type PublicCatalogKind = Exclude<CatalogKind, 'knowledge-documents'>;
+
 export const catalogLabels: Record<CatalogKind, string> = {
   plants: 'Cây trồng',
   diseases: 'Bệnh cây',
   medicines: 'Thuốc bảo vệ thực vật',
   'knowledge-documents': 'Trích xuất',
 };
-export function publicPath(kind: CatalogKind): string {
-  return kind === 'knowledge-documents' ? '/knowledge' : `/${kind}`;
+export function publicPath(kind: PublicCatalogKind): string {
+  return `/${kind}`;
 }
 export function isPublicCatalogPath(path: string): boolean {
   return /^\/(plants|diseases|medicines|knowledge)(\/[^/]+)?\/?$/.test(path);

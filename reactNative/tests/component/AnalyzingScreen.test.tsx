@@ -25,6 +25,26 @@ const sampleResult: PredictionResult = {
 };
 
 describe('S13 Analyzing (AGRI-170)', () => {
+  it('returns to the preview to replace an unsupported image', async () => {
+    const onSubmit = jest.fn().mockResolvedValue({ kind: 'error', reason: 'unsupported-species' });
+    const onCancel = jest.fn();
+    await render(
+      <AnalyzingScreen
+        image={{ uri: 'file:///leaf.jpg', fileName: 'leaf.jpg', mimeType: 'image/jpeg' }}
+        isAuthenticated
+        onSubmit={onSubmit}
+        onCompleted={jest.fn()}
+        onCancel={onCancel}
+      />,
+    );
+
+    expect(await screen.findByRole('header', { name: 'Chỉ hỗ trợ lá cà chua' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Quay lại để đổi ảnh' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it('S13-T1: single-flight guard runs only one POST on mount', async () => {
     const onSubmit = jest.fn(() => new Promise<never>(() => undefined));
     await render(

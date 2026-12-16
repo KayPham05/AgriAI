@@ -70,8 +70,17 @@ public class AgriculturalProfileService : IAgriculturalProfileService
         return trimmedName;
     }
 
-    private static string? NormalizeDescription(string? description) =>
-        string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    public const int MaxDescriptionLength = 2000;
+
+    private static string? NormalizeDescription(string? description)
+    {
+        var trimmed = description?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            return null;
+        if (trimmed.Length > MaxDescriptionLength)
+            throw new ArgumentException($"Profile description must not exceed {MaxDescriptionLength} characters.");
+        return trimmed;
+    }
 
     private static AgriculturalProfileDto MapToDto(AgriculturalProfile profile, int predictionCount) =>
         new(profile.Id, profile.UserId, profile.Name, profile.Description,

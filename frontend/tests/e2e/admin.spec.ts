@@ -63,7 +63,7 @@ test('test_admin_portal_blocks_guest_and_normal_user_and_allows_admin', {
   await new ApiStub({ user: null }).mount(guest.page);
   await guest.page.goto('/admin', { waitUntil: 'networkidle' });
   await expect(
-    guest.page.getByRole('heading', { name: 'Quản trị AgriAI', exact: true }),
+    guest.page.getByRole('heading', { name: 'Quản trị Tomari', exact: true }),
   ).toBeVisible();
   await expect(
     guest.page

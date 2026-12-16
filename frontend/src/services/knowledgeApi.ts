@@ -1,4 +1,5 @@
 import { sessionFetch } from './sessionFetch';
+import { formatDiseaseDisplayName } from '@/lib/diseaseNames';
 import { rankCatalog } from '@/lib/catalogText';
 export type CatalogKind = 'plants' | 'diseases' | 'medicines' | 'knowledge-documents';
 export interface Publication {
@@ -10,6 +11,7 @@ export interface CatalogRecord {
   id: string;
   name?: string;
   imageUrl?: string | null;
+  imageSourceUrl?: string | null;
   vietnameseName?: string | null;
   scientificName?: string | null;
   category?: string | null;
@@ -131,8 +133,7 @@ export function recordName(record: CatalogRecord): string {
   return (
     record.productName ||
     record.title ||
-    record.vietnameseName?.trim() ||
-    record.name ||
+    formatDiseaseDisplayName(record.vietnameseName?.trim() || record.name) ||
     'Chưa có tên'
   );
 }
@@ -183,7 +184,12 @@ export async function loadAllPairs(
       `/api/${token ? 'admin/' : ''}plant-diseases?pageNumber=${pageNumber}&pageSize=100`,
       { token, signal },
     );
-    pairs.push(...page.items);
+    pairs.push(
+      ...page.items.map((pair) => ({
+        ...pair,
+        diseaseName: formatDiseaseDisplayName(pair.diseaseName) || pair.diseaseName,
+      })),
+    );
     hasNextPage = page.hasNextPage;
     pageNumber++;
   }

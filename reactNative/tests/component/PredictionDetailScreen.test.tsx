@@ -26,6 +26,28 @@ const snapshotDetail: PredictionResult = {
 };
 
 describe('S16 PredictionDetail (AGRI-173)', () => {
+  it('opens the disease and medicine references from a saved result', async () => {
+    const onOpenReference = jest.fn();
+    await render(
+      <PredictionDetailScreen
+        detail={{
+          ...snapshotDetail,
+          confidence: 0.92,
+          recommendedMedicines: [{ medicineId: 'medicine-1', productName: 'Thuốc mẫu' }],
+        }}
+        onOpenReference={onOpenReference}
+        onBack={jest.fn()}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Xem chi tiết bệnh' }));
+    expect(onOpenReference).toHaveBeenNthCalledWith(1, 'diseases', 'di-1');
+    await user.press(screen.getByRole('button', { name: 'Thuốc tham khảo' }));
+    await user.press(screen.getByRole('button', { name: 'Xem chi tiết Thuốc mẫu' }));
+    expect(onOpenReference).toHaveBeenNthCalledWith(2, 'medicines', 'medicine-1');
+  });
+
   it('S16-T1: renders historical snapshot label and preserved disease name', async () => {
     await render(
       <PredictionDetailScreen

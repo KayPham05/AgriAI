@@ -7,6 +7,20 @@ public sealed class SessionNoticePublisher(
     IHubContext<SessionEventsHub> hub,
     ILogger<SessionNoticePublisher> logger) : ISessionNoticePublisher
 {
+    public async Task PublishNotificationsChangedAsync(Guid userId)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try
+        {
+            await hub.Clients.Group(SessionEventsHub.UserGroup(userId))
+                .SendAsync(SessionEventsHub.DataChangedEvent, new { scope = "notifications" }, timeout.Token);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Notification change committed, but live delivery failed.");
+        }
+    }
+
     public async Task PublishAsync(IReadOnlyCollection<Guid> sessionIds, SessionNotice notice)
     {
         if (sessionIds.Count == 0) return;

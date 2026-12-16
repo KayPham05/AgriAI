@@ -24,6 +24,8 @@ public sealed class CatalogDeletionService(AppDbContext db, IImageUploadJournal 
             {
                 var medicine = await db.Medicines.FromSqlInterpolated($"SELECT * FROM medicines WHERE id = {id} FOR UPDATE").SingleOrDefaultAsync(ct)
                     ?? throw new KeyNotFoundException("Không tìm thấy thuốc.");
+                imageKey = medicine.ImageKey;
+                if (imageKey != null) await journal.RetireCatalogAsync(actorId, kind, id, imageKey, ct);
                 db.Medicines.Remove(medicine);
             }
             else
@@ -55,6 +57,7 @@ public sealed class CatalogDeletionService(AppDbContext db, IImageUploadJournal 
                     .Include(p => p.Images).ToListAsync(ct);
                 foreach (var history in histories) PredictionService.PreserveBeforeCatalogDeletion(history);
                 await db.SaveChangesAsync(ct);
+                if (TomatoReferenceObjects.IsReference(imageKey)) imageKey = null;
                 if (imageKey != null) await journal.RetireCatalogAsync(actorId, kind, id, imageKey, ct);
                 await db.MedicineUses.Where(u => pairIds.Contains(u.PlantDiseaseId)).ExecuteDeleteAsync(ct);
                 await db.KnowledgeDocumentPlantDiseases.Where(l => pairIds.Contains(l.PlantDiseaseId)).ExecuteDeleteAsync(ct);

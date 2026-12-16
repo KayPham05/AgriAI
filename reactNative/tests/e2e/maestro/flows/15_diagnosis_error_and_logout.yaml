@@ -33,14 +33,13 @@ tags:
     id: "diagnosis-confirm-analyze-button"
 
 - extendedWaitUntil:
-    visible: "Không thể phân tích ảnh"
+    visible: "Chỉ hỗ trợ lá cà chua"
     timeout: 45000
-- assertVisible: "Thử lại"
-- assertVisible: "Chụp lại"
+- assertVisible: "Chọn ảnh khác"
 - takeScreenshot: "15_02_unsupported_species_error"
 
 # Recover cleanly back to scanner
-- tapOn: "Chụp lại"
+- tapOn: "Chọn ảnh khác"
 - extendedWaitUntil:
     visible:
       id: "trial-camera-library-button"

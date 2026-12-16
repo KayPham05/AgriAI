@@ -80,26 +80,6 @@ tags:
       id: "catalog-screen"
     timeout: 10000
 
-# Navigate to Documents category and back
-- scrollUntilVisible:
-    element:
-      id: "catalog-documents-tile"
-    direction: DOWN
-    visibilityPercentage: 50
-    timeout: 12000
-- tapOn:
-    id: "catalog-documents-tile"
-- extendedWaitUntil:
-    visible:
-      id: "catalog-back-button"
-    timeout: 10000
-- tapOn:
-    id: "catalog-back-button"
-- extendedWaitUntil:
-    visible:
-      id: "catalog-screen"
-    timeout: 10000
-
 # Navigate to Medicines category and back
 - scrollUntilVisible:
     element:

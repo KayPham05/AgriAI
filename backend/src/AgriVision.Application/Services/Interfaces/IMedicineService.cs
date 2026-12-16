@@ -15,4 +15,5 @@ public interface IMedicineService
     Task<MedicineUseDto> AssignUseAsync(Guid id, Guid plantDiseaseId, AssignMedicineUseRequest request, CancellationToken cancellationToken = default);
     Task RemoveUseAsync(Guid id, Guid plantDiseaseId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<RecommendedMedicineDto>> RecommendAsync(Guid plantDiseaseId, float confidence, CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<Guid, string?>> ResolveImageUrlsAsync(IEnumerable<Guid> medicineIds, CancellationToken cancellationToken = default);
 }

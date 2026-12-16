@@ -85,4 +85,24 @@ describe('AgriculturalProfileForm', () => {
       description: 'Đất phù sa',
     });
   });
+
+  it('enforces maxLength attributes matching backend name and description limits', () => {
+    render(
+      <AgriculturalProfileForm
+        ownerName="Nguyễn Minh An"
+        isSubmitting={false}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Tên hồ sơ *' })).toHaveAttribute(
+      'maxLength',
+      '150',
+    );
+    expect(screen.getByRole('textbox', { name: 'Mô tả và thông tin canh tác' })).toHaveAttribute(
+      'maxLength',
+      '2000',
+    );
+  });
 });

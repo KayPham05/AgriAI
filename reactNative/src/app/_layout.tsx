@@ -74,7 +74,7 @@ function SessionStack() {
 }
 
 function SessionExperience() {
-  const { session } = useStartupSession();
+  const { session, isEndingSession, registerBeforeSessionEnd } = useStartupSession();
   const owner = session.status === 'user' ? session.userId : null;
   const [scope, setScope] = useState({ owner, generation: 0 });
   if (scope.owner !== owner) {
@@ -83,7 +83,17 @@ function SessionExperience() {
     // before the next owner can render the previous owner's data.
     setScope({ owner, generation: scope.generation + (scope.owner === null ? 0 : 1) });
   }
-  return <DiagnosisDraftProvider key={scope.generation}><PredictionDeletionProvider key={owner}><SessionStack /></PredictionDeletionProvider></DiagnosisDraftProvider>;
+  return (
+    <DiagnosisDraftProvider key={scope.generation}>
+      <PredictionDeletionProvider
+        key={owner}
+        isEndingSession={isEndingSession}
+        registerBeforeSessionEnd={registerBeforeSessionEnd}
+      >
+        <SessionStack />
+      </PredictionDeletionProvider>
+    </DiagnosisDraftProvider>
+  );
 }
 
 export default function RootLayout() {

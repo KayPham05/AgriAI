@@ -142,7 +142,7 @@ public class AdminWorkspaceTests(AgriVisionFactory factory) : IClassFixture<Agri
     }
 
     [Fact]
-    public async Task ImageDeletion_WhenStorageFails_PreservesImageAndHistoryForRetry()
+    public async Task ImageDeletion_WhenStorageFails_CommitsOnceAndQueuesCleanup()
     {
         using var owner = factory.CreateClient();
         var user = await ApiTestClient.Register(owner);
@@ -157,15 +157,17 @@ public class AdminWorkspaceTests(AgriVisionFactory factory) : IClassFixture<Agri
         db.PredictionImages.Add(image);
         await db.SaveChangesAsync();
         var storage = new FailedStorage();
-        var service = new AdminImageService(db, storage);
+        var service = new AdminImageService(db, storage, scope.ServiceProvider.GetRequiredService<ImageDeletionTarget>());
         (await service.ReadAsync(image.Id, default)).Should().BeNull();
-        Func<Task> delete = () => service.DeleteAsync(user.User.Id, image.Id, default);
-        await delete.Should().ThrowAsync<ImageStorageException>();
-        storage.DeleteCalls.Should().Be(1);
+        await service.DeleteAsync(user.User.Id, image.Id, default);
+        await service.DeleteAsync(user.User.Id, image.Id, default);
+        storage.DeleteCalls.Should().Be(0);
         db.ChangeTracker.Clear();
-        (await db.PredictionImages.SingleAsync(i => i.Id == image.Id)).DeletedAt.Should().BeNull();
-        (await db.Predictions.SingleAsync(p => p.Id == prediction.Id)).ImagePublicId.Should().Be(image.ImagePublicId);
-        (await db.AdminAuditLogs.AnyAsync(a => a.Action == "DeleteImage_" + image.Id)).Should().BeFalse();
+        (await db.PredictionImages.SingleAsync(i => i.Id == image.Id)).DeletedAt.Should().NotBeNull();
+        (await db.PredictionImages.SingleAsync(i => i.Id == image.Id)).ImagePublicId.Should().BeNull();
+        (await db.Predictions.SingleAsync(p => p.Id == prediction.Id)).ImagePublicId.Should().BeNull();
+        (await db.AdminAuditLogs.CountAsync(a => a.Action == "DeleteImage_" + image.Id)).Should().Be(1);
+        (await db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pending_image_deletions WHERE image_id = {image.Id}").SingleAsync()).Should().Be(1);
     }
 
     private sealed class FailedStorage : IImageStorage

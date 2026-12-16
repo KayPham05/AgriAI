@@ -19,10 +19,8 @@ it('shows available category counts and leaves empty reference categories usable
   await render(<CatalogRoute />);
   expect(screen.getByText('14 loại cây quen thuộc')).toBeVisible();
   const medicine = screen.getByRole('button', { name: /^Thuốc tham khảo\./ });
-  const documents = screen.getByRole('button', { name: /^Tài liệu\./ });
   expect(within(medicine).getByText('Sắp có')).toBeVisible();
   expect(within(medicine).getByText('Đang bổ sung dữ liệu hoạt chất')).toBeVisible();
-  expect(within(documents).getByText('Hướng dẫn và kiến thức')).toBeVisible();
   await userEvent.setup().press(medicine);
   expect(router.push).toHaveBeenCalledWith('/catalog/medicines');
   expect(fetch).not.toHaveBeenCalled();

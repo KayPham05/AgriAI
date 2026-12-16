@@ -12,7 +12,6 @@ import { readableCatalogText, safeExternalLink } from './catalogContent';
 import { fetchCatalogDetail, type CatalogDetailData } from './catalogDetailApi';
 import { CatalogRelations } from './CatalogRelations';
 import { CatalogPhoto } from './CatalogPhoto';
-import { localDiseasePhoto, plantReferencePhoto } from './catalogPhotos';
 import { localCatalogDetail } from './localCatalog';
 import { CatalogHeader } from './CatalogHeader';
 import { CatalogBookmarkButton } from './CatalogBookmarkButton';
@@ -68,7 +67,6 @@ export function CatalogDetail({ category, id }: { category: CatalogCategory; id:
   const backToList = () => router.replace(`/catalog/${category}`);
   const remoteStatus = remote.key === requestKey ? remote.status : 'loading';
   const detail = isLive ? (remote.key === requestKey ? remote.detail : null) : (localResult?.kind === 'loaded' ? localResult.detail : null);
-  const reference = detail && (category === 'plants' ? plantReferencePhoto(detail.photoName ?? '', detail.title) : localDiseasePhoto(id));
   const scientificName = category === 'plants' ? detail?.sections.find(section => section.title === 'Tên khoa học')?.content : null;
   const plantGroup = category === 'plants' ? detail?.sections.find(section => section.title === 'Nhóm cây')?.content : null;
   const sections = detail?.sections.filter(section => category !== 'plants' || !['Tên khoa học', 'Nhóm cây'].includes(section.title)) ?? [];
@@ -87,7 +85,8 @@ export function CatalogDetail({ category, id }: { category: CatalogCategory; id:
         <StatePanel kind="empty" title="Nội dung không khả dụng" message="Nội dung không tồn tại hoặc không còn công khai." actionLabel="Về danh sách" onAction={backToList} />
       )}
       {detail && <>
-        {(category === 'plants' || category === 'diseases') && <CatalogPhoto key={id} category={category} id={id} title={detail.title} imageUrl={detail.imageUrl} reference={reference ?? undefined} local={detail.local} />}
+        {category !== 'documents' && <CatalogPhoto key={id} category={category} id={detail.id}
+          title={detail.title} imageUrl={detail.imageUrl} />}
         <View style={styles.identity}>
           <Text accessibilityRole="header" style={styles.title}>{detail.title}</Text>
           {scientificName ? <Text selectable style={styles.scientificName}>{scientificName}</Text> : null}

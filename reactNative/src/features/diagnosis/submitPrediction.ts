@@ -110,7 +110,7 @@ export interface PredictionResult {
 export type SubmitPredictionResult =
   | { kind: 'succeeded'; result: PredictionResult }
   | { kind: 'unauthorized' }
-  | { kind: 'error'; reason: 'network' | 'timeout' | 'service' }
+  | { kind: 'error'; reason: 'network' | 'timeout' | 'service' | 'unsupported-species' }
   | { kind: 'cancelled' };
 
 export interface SubmitPredictionDeps {
@@ -205,6 +205,14 @@ export async function submitPrediction(deps: SubmitPredictionDeps): Promise<Subm
 
     if (controller.signal.aborted) return aborted();
     if (response.status === 401) return { kind: 'unauthorized' };
+    if (response.status === 422) {
+      const body: unknown = await response.json();
+      if (controller.signal.aborted) return aborted();
+      if (body && typeof body === 'object' && 'code' in body && body.code === 'UNSUPPORTED_SPECIES') {
+        return { kind: 'error', reason: 'unsupported-species' };
+      }
+      return { kind: 'error', reason: 'service' };
+    }
     if (response.status !== 200 && response.status !== 201) return { kind: 'error', reason: 'service' };
 
     const body: unknown = await response.json();

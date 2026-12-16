@@ -24,7 +24,7 @@ export default function NotFound() {
           </h1>
           <p className="mt-5 max-w-md leading-7 text-muted-foreground">
             Đường dẫn này không tồn tại hoặc đã thay đổi. Hãy trở về trang chủ để tiếp tục khám phá
-            AgriAI.
+            Tomari.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild className="min-h-11">
@@ -54,7 +54,7 @@ export default function NotFound() {
         </div>
       </main>
       <footer className="mx-auto w-full max-w-6xl px-5 py-6 text-sm text-muted-foreground sm:px-8 lg:px-12">
-        AgriAI · Vì cây trồng Việt
+        Tomari · Vì cây trồng Việt
       </footer>
     </div>
   );

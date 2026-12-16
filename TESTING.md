@@ -1,6 +1,6 @@
 # TESTING — Quy chuẩn kiểm thử AgriVision AI
 
-Quy chuẩn chung cho người phát triển và agent, áp dụng cho Next.js → ASP.NET Core (.NET 9) → PostgreSQL, FastAPI/ConvNeXt-Tiny và các ranh giới storage. Tài liệu quy định cách thiết kế, viết, chạy và đánh giá test; không phải báo cáo mọi chức năng đã được nghiệm thu.
+Quy chuẩn chung cho người phát triển và agent, áp dụng cho Next.js → ASP.NET Core (.NET 10) → PostgreSQL, FastAPI (mô hình mặc định DINOv2-Base KD `dinov2-base-kd`, rollback `gsmocnn-v8`) và các ranh giới storage (Cloudflare R2). Tài liệu quy định cách thiết kế, viết, chạy và đánh giá test; không phải báo cáo mọi chức năng đã được nghiệm thu.
 
 **Bắt buộc** là điều kiện phải đáp ứng trong phạm vi thay đổi. **Khuyến nghị** có thể điều chỉnh nếu ghi rõ lý do. Chỉ dẫn trực tiếp của người dùng được ưu tiên; tài liệu này không tự cấp quyền commit, deploy, migrate DB ứng dụng, chạy scanner/load test hoặc thay đổi nghiệp vụ.
 
@@ -10,6 +10,7 @@ Quy chuẩn chung cho người phát triển và agent, áp dụng cho Next.js �
 - Hành vi mong đợi lấy từ yêu cầu đã chốt, contract/DTO, frontend consumer và ràng buộc dữ liệu. Khi nguồn mâu thuẫn, ghi nhận và làm rõ; không chọn hành vi đang lỗi làm expected chỉ để test xanh.
 - Đường dẫn, runner, dependency và gate thực thi lấy từ project/package/config và [CI](.github/workflows/ci.yml). Nếu khác tài liệu, xác minh rồi sửa tài liệu hoặc implementation; không âm thầm bỏ yêu cầu.
 - Tài liệu này là quy chuẩn hiện hành. [Chiến lược cũ](docs/notes/testing_strategy.md) và report theo Jira giữ vai trò lịch sử/bằng chứng theo ngày, không ghi đè cấu hình hiện tại.
+- Lệnh chạy chi tiết nằm ở [command guides](.agents/commands/README.md); quy tắc registry testcase và Google Sheets nằm ở [testcase workflow rules](.agents/rules/testcase_workflow_rules.md) và [README của tool](tools/testcase-workflow/README.md).
 - Không thêm test cho chức năng chưa triển khai rồi ghi thành coverage hiện có. Ghi riêng đề xuất, phần chưa làm, blocked và không áp dụng.
 
 ## 2. Thế nào là kiểm thử đầy đủ?
@@ -52,11 +53,14 @@ Ma trận phải bao gồm alias và các nhánh lỗi áp dụng. Khi một hà
 | Frontend Component | UI riêng lẻ qua Testing Library | `frontend/tests/component/` |
 | Frontend Integration | Composition giữa UI/provider/routing/service với network có kiểm soát | `frontend/tests/integration/` |
 | Frontend Tooling | Kiểm tra công cụ/quy tắc thực tế | `frontend/tests/tooling/` |
-| Browser E2E (Playwright Test) | 40 ca `E2E-*` trên Next.js production với ApiStub; chạy `pnpm test:e2e` trong `frontend/` | `frontend/tests/e2e/` |
-| Browser checks | Script Python Playwright có scope (hành trình `LIVE-*`, kiểm tra giao diện), gồm cả trường hợp dùng response giả | `frontend/tests/browser/` |
-| Python Unit | Data/preprocessing/mapping/metrics/predictor logic với fixture tổng hợp | `ai/tests/unit/` |
+| Browser E2E (Playwright Test) | 40 ca `E2E-*` (TypeScript, 7 file `*.spec.ts`) trên Next.js production với ApiStub; chạy `pnpm test:e2e` trong `frontend/` | `frontend/tests/e2e/` |
+| Browser checks | Script Python Playwright có scope (hành trình `LIVE-*` trên hệ thống thật, kiểm tra giao diện), gồm cả trường hợp dùng response giả | `frontend/tests/browser/` |
+| Python Unit | Data/preprocessing/mapping/metrics/predictor logic (kể cả `dinov2_base_kd`) với fixture tổng hợp | `ai/tests/unit/` |
 | Python Integration | FastAPI HTTP và contract với model fake | `ai/tests/integration/` |
-| Checkpoint/manual | Checkpoint thật hoặc chẩn đoán phần cứng theo yêu cầu | `ai/tests/checkpoint/`, `ai/tests/manual/` |
+| Checkpoint/manual | Checkpoint thật (DINOv2-Base KD mặc định, GSMOCNN v8 rollback) hoặc chẩn đoán phần cứng theo yêu cầu | `ai/tests/checkpoint/`, `ai/tests/manual/` |
+| Postman/Newman | Collection API gồm cả generator, validator và mock regression bằng Node `node:test` | `postman/` (`postman/tests/*.test.cjs`) |
+| Testcase workflow | Registry testcase, runner, sheets sync/Run History (unittest) | `tools/testcase-workflow/tests/`, `tools/testcase-workflow/config/cases/` |
+| CI scripts | Kiểm tra coverage, PR bug-fix, commitlint | `.github/scripts/test_*.py`, `.github/scripts/test_lint_commits.cjs` |
 
 API là cách kiểm ranh giới HTTP; API test backend về kỹ thuật cũng đi qua nhiều thành phần tích hợp. Ba project backend được tách theo trách nhiệm vận hành và chẩn đoán lỗi, không phải ba khái niệm loại trừ nhau tuyệt đối.
 
@@ -64,7 +68,7 @@ Frontend kiểm request/response adapter bằng mock HTTP không thay thế prov
 
 Browser chạy với mock API là browser UI test; chỉ gọi là E2E toàn hệ thống khi đi qua các thành phần thật trong phạm vi đã công bố. Các script browser hiện có không tạo thành một E2E gate đầy đủ. jsdom không chứng minh layout, browser navigation thật hoặc backend persistence.
 
-Giữ xUnit/FluentAssertions/WebApplicationFactory/Testcontainers, Vitest/Testing Library và Python unittest/coverage hiện có. Không tự thêm Postman/Newman, framework, broker, scanner hoặc dịch vụ trả phí để đáp ứng tài liệu này.
+Giữ xUnit/FluentAssertions/WebApplicationFactory/Testcontainers, Vitest/Testing Library, Playwright Test, Python unittest/coverage và Postman/Newman (chỉ trong `postman/`) hiện có. Không tự thêm framework, broker, scanner hoặc dịch vụ trả phí khác để đáp ứng tài liệu này.
 
 ## 4. Quy trình cho mỗi thay đổi
 
@@ -112,6 +116,16 @@ Các hành vi bắt buộc xem xét khi sửa API liên quan:
 
 Đọc giá trị giới hạn từ source/config hiện hành rồi xác định expected độc lập. Phân biệt kích thước file, multipart section và toàn request; TestServer không chứng minh đầy đủ Kestrel. Dùng real test host khi kiểm transport/server limit. Không ép mọi lỗi thành một status/envelope mới; ví dụ model binding có thể trả ProblemDetails khác middleware.
 
+### 6.1. Postman/Newman
+
+Collection API ở [postman/](postman/) là lớp kiểm thử HTTP bổ sung trên stack thật, không thay thế API test backend. Quy tắc riêng nằm ở [postman/AGENTS.md](postman/AGENTS.md).
+
+1. Collection JSON được sinh từ [generator](postman/Build-AgriVision-ApiCollection.ps1); sửa generator rồi sinh lại và kiểm parity, không sửa tay file JSON.
+2. [Validator](postman/validate_collection.cjs) đối chiếu request với route trong `api_manifest.json` và auth của controller; mock regression `postman/tests/*.test.cjs` chạy Newman với localhost mock cho luồng lỗi, teardown và recovery.
+3. Với bug hành vi, chạy cùng test/probe trước và sau khi sửa. Luồng nhiều bước phải kiểm request thực tế đã gửi, token/ID dùng và trạng thái để lại; chỉ lưu ID/token sau khi điều kiện đã được xác minh.
+4. CI `compose-smoke` chạy parity, validator, mock regression, rồi Newman trên stack Compose thật (các folder `00`–`08` và `10`, hai iteration, kiểm số bản ghi SQL và session sau teardown) và kiểm khôi phục sau run bị gián đoạn. Folder `09` (R2 thật) và `12` (SMTP/Google thật) là opt-in, không nằm trong CI.
+5. Báo cáo tách riêng bằng chứng mock, API thật và GitHub Actions, kèm SHA; ghi rõ phần chưa chạy.
+
 ## 7. PostgreSQL, fixture và dịch vụ ngoài
 
 - Integration/API dùng PostgreSQL disposable, schema/migration thật và synthetic accounts. Không dùng DB ứng dụng, tài khoản người dùng thật hoặc bucket chứa dữ liệu thật cho suite thông thường.
@@ -139,17 +153,20 @@ Các hành vi bắt buộc xem xét khi sửa API liên quan:
 - Mock đúng DTO/status hiện hành, gồm null/empty/error; tránh fixture chỉ chứa happy path. Mock frontend không chứng minh authorization hoặc validation server.
 - Với UI bị thay đổi, xem xét keyboard/focus/label, loading/error/retry, disabled/double submit, responsive, reduced motion và nội dung dài. Chỉ chạy nhóm áp dụng; ghi rõ tự động hay kiểm thủ công.
 - Browser checks phải công bố base URL, build mode, viewport/browser, API thật hay intercepted và checkpoint thật hay fake. Ảnh chụp màn hình không thay assertion chức năng; jsdom không dùng để kết luận layout thật.
-- Báo cáo Playwright phải ghi tên test và kết quả thực thi cho từng ID. Các hành trình live có phạm vi khác contract browser dùng ID riêng. Dùng cơ sở dữ liệu thử nghiệm riêng và chỉ xóa tài nguyên có ID trả về từ thao tác tạo trong lượt hiện tại.
-- E2E ưu tiên hành trình quan trọng: Guest diagnosis; đăng nhập → diagnosis → đọc history/ảnh owner; foreign user bị chặn; Admin quản lý quyền. Chỉ triển khai/chạy khi có scope và môi trường phù hợp, không coi danh sách này là suite đã có.
+- Playwright Test (`frontend/tests/e2e/`): tiêu đề test bằng `selector` trong registry, kèm tag `@E2E-<ID>` và `@P0|@P1|@P2`; reporter tùy chỉnh xuất JSON cho `tools/testcase-workflow/` khi đặt `PLAYWRIGHT_JSON_REPORT`. Server mặc định `E2E_BASE_URL` (`http://127.0.0.1:3000`) là bản production; đặt `PLAYWRIGHT_AUTO_START=1` để Playwright tự chạy bản standalone. Config dùng 1 worker trên CI, không retry và `forbidOnly`; Vitest bỏ qua `*.spec.ts`.
+- Báo cáo Playwright phải ghi tên test và kết quả thực thi cho từng ID. Các hành trình live (`LIVE-*`, chạy bằng `frontend/tests/browser/e2e/run_live_suite.py`) có phạm vi khác contract browser và dùng ID riêng; chúng cần stack thật, và luồng email/OTP dùng Mailpit từ [docker-compose.e2e.yml](docker-compose.e2e.yml), không dùng mailbox thật. Dùng cơ sở dữ liệu thử nghiệm riêng và chỉ xóa tài nguyên có ID trả về từ thao tác tạo trong lượt hiện tại.
+- E2E ưu tiên hành trình quan trọng: Guest diagnosis; đăng nhập → diagnosis → đọc history/ảnh owner; foreign user bị chặn; Admin quản lý quyền. Suite `E2E-*` dùng ApiStub nên chỉ chứng minh hành vi UI; bằng chứng trên hệ thống thật đến từ `LIVE-*`, live contract của Testcase workflow và `compose-smoke`. Chỉ triển khai/chạy khi có scope và môi trường phù hợp.
 - **Tách biệt tuyệt đối E2E tự động (Automation) và Manual test từ tài liệu đến code:** Không được để chung các ca E2E tự động và các ca kiểm thử thủ công (Manual test) trong cùng một file đặc tả, checklist, test script hay cấu hình (`cases.json`, `test-groups.json`). Tài liệu E2E tự động (ví dụ `frontend_e2e_test_specification.md`) và tài liệu Manual test (`manual_e2e_test_cases.md`) phải tách thành các file độc lập, không trùng mã testcase (`overlap = 0`); mã nguồn/runner/config automation chỉ được chứa các mã E2E tự động.
 - Không thêm bypass CAPTCHA/auth hoặc production flag để tiện test. Dùng cơ chế fixture/test được thiết kế riêng; phần cần người dùng tương tác được ghi blocked cho tới khi hoàn tất.
 
 ## 10. FastAPI, model và dữ liệu AI
 
 - Phân biệt: unit logic với tensor tổng hợp; HTTP contract với fake model; checkpoint smoke thật; đánh giá chất lượng trên held-out split. Một nhóm pass không suy ra nhóm còn lại pass.
-- Giữ dataset v1.4, 59-class mapping đã chốt, class index/order, split, preprocessing và metric semantics. Kiểm payload/confidence/top-k/mapping ở các boundary liên quan.
+- Mô hình phục vụ mặc định là DINOv2-Base KD (`AGRIVISION_MODEL_VERSION=dinov2-base-kd`), rollback `gsmocnn-v8`. Kiểm hai boundary: FastAPI (`/predict`, `/v1/predictions`) và proxy Next.js → backend. Ảnh ngoài phạm vi loài phải trả `422 UNSUPPORTED_SPECIES` ở mọi lớp; `modelVersion` trong payload phải khớp mô hình đang phục vụ.
+- Từ migration `TomatoOnlyCatalog`, catalog trong DB chỉ có cà chua (10 lớp). Dataset v1.4, mapping 59 lớp, split, preprocessing và metric semantics vẫn được giữ cho thực nghiệm ConvNeXt-Tiny. Kiểm payload/confidence/top-k/mapping và class index/order ở các boundary liên quan.
 - Biên confidence/guidance phải theo nghiệp vụ đã chốt; không đổi expected theo output tình cờ của một checkpoint.
 - Artifact thật cần provenance/version/SHA-256 được xác minh; thiếu/sai artifact trong explicit checkpoint run phải fail rõ. Không tải/train/đổi checkpoint hay split để làm xanh nếu chưa có yêu cầu.
+- Suite checkpoint DINOv2-Base KD (`ai.tests.checkpoint.test_dinov2_base_kd_checkpoint`) dùng fixture độc lập, gồm ảnh private tải bằng `HF_TOKEN` read-only; thiếu fixture phải fail rõ, không giảm ngưỡng hay bỏ ảnh để xanh. Không ghi token vào tài liệu, log hoặc Git. Chi tiết ngưỡng và lệnh tải ở [AI tests guide](ai/tests/README.md).
 - Không dùng dữ liệu test để huấn luyện/chọn tham số. Không báo accuracy/Macro-F1 từ vài ảnh smoke; metric phải kèm dataset/split, model, command và nguồn kết quả.
 - Dataset/checkpoint/ảnh người dùng và output lớn không đưa vào Git. Fixture nhỏ phải synthetic hoặc có quyền sử dụng và không chứa dữ liệu nhạy cảm.
 
@@ -166,7 +183,12 @@ Các hành vi bắt buộc xem xét khi sửa API liên quan:
 - Merge bằng công cụ hiện có, cùng source/build/config và đúng ba report thành công. Không trộn baseline, retry, report cũ hoặc các build khác. Dùng results directory mới; báo covered/valid branches cùng phần trăm.
 - So baseline cùng scope/exclusion khi task yêu cầu non-regression; giải thích thay đổi mẫu số. Chỉ thêm test chạy qua code nhưng không assert hành vi không đáp ứng quy chuẩn.
 - Mỗi suite bắt buộc được discover và có test thực thi; exit0 chỉ build hoặc zero tests không phải pass. Skip/exclusion phải công bố. Real-service opt-in excluded không được tính pass.
-- CI backend chạy ba suite riêng sau build, suite khác vẫn được chạy khi một suite fail nếu môi trường cho phép; job/gate cuối chỉ xanh khi mọi suite bắt buộc và coverage đều đạt. Giữ TRX/coverage artifacts để chẩn đoán.
+- CI backend chạy ba suite riêng sau build (Unit, API, Integration), suite khác vẫn được chạy khi một suite fail nếu môi trường cho phép; job/gate cuối chỉ xanh khi mọi suite bắt buộc và coverage đều đạt. Giữ TRX/coverage artifacts để chẩn đoán.
+- [CI](.github/workflows/ci.yml) gồm các job `commitlint`, `secret-scan`, `compose-smoke`, `python-tests`, `ai-checkpoint-tests`, `backend-tests`, `frontend` và `ci-gate`; `ci-gate` chỉ xanh khi mọi job thành công.
+  - `compose-smoke` dựng Compose thật với checkpoint DINOv2-Base KD đã xác minh SHA-256, chạy Postman/Newman (§6.1), kiểm health, suy luận FastAPI và proxy Next.js (chấp nhận ảnh cà chua, trả `422 UNSUPPORTED_SPECIES` cho ảnh ngoài phạm vi, `modelVersion == "dinov2-base-kd"`), ảnh private cần xác thực và `503` ở health dependency khi AI dừng.
+  - `ai-checkpoint-tests` chỉ chạy khi `ai/**` hoặc script tải checkpoint thay đổi, hoặc khi chạy tay (`workflow_dispatch`); khi bị bỏ qua thì không tính là bằng chứng checkpoint cho thay đổi khác.
+  - `python-tests` còn chạy unittest của `.github/scripts`; frontend CI chạy `lint`, `test:coverage` và `build`.
+- [Testcase workflow](.github/workflows/testcase-workflow.yml) là gate riêng: smoke của tool và `sync --dry-run`, Playwright (`E2E-*`), Vitest (Screen), API (ưu tiên TRX từ CI cùng SHA), live contract (`API-HEALTH-01`, `API-PRED-GUEST-01` trên Compose thật) và `testcase-gate`. `sheets-sync` chỉ chạy trên `main` sau gate khi được bật; xem [AGENTS.md](AGENTS.md) và README của tool. Hai workflow là bằng chứng khác nhau; ghi rõ workflow, run ID và SHA.
 - Local pass, build pass, manifest pass và GitHub Actions pass là các kết quả khác nhau. Chỉ ghi GitHub Actions pass khi có run thực tế đúng revision và có URL/run ID.
 
 ## 12. Lệnh chạy và phạm vi xác minh
@@ -199,7 +221,30 @@ corepack pnpm test:coverage
 corepack pnpm build
 ```
 
-Chọn `test` cho phản hồi nhanh hoặc `test:coverage` khi cần đo; không cần chạy cả hai liên tiếp nếu không có lý do. Có scripts `test:unit`, `test:component`, `test:integration`, `test:tooling`; nhóm riêng không thay thế full coverage. Browser scripts cần server và runtime riêng, không nằm trong Vitest gate. Xem [frontend tests](frontend/tests/README.md).
+Chọn `test` cho phản hồi nhanh hoặc `test:coverage` khi cần đo; không cần chạy cả hai liên tiếp nếu không có lý do. Có scripts `test:unit`, `test:component`, `test:integration`, `test:tooling`; nhóm riêng không thay thế full coverage. `check` gộp typecheck, lint và test; `check:ci` thêm `format:check` và build (CI hiện chạy `lint`, `test:coverage`, `build`). Browser scripts cần server và runtime riêng, không nằm trong Vitest gate. Xem [frontend tests](frontend/tests/README.md).
+
+Playwright Test cần Chromium (`corepack pnpm exec playwright install chromium`) và Next.js production đang chạy ở `E2E_BASE_URL` (hoặc `PLAYWRIGHT_AUTO_START=1` sau `build`):
+
+```powershell
+corepack pnpm test:e2e
+python tools/testcase-workflow/workflow.py run-case E2E-AUTH-01
+```
+
+Hành trình `LIVE-*` và script Python trong `frontend/tests/browser/` không thuộc `test:e2e`; xem [frontend guide](.agents/commands/frontend.md#playwright-e2e).
+
+### Postman và tool testcase
+
+Từ root, cần Node và Newman đã cài (CI dùng `newman@6.2.3`) cho mock regression:
+
+```powershell
+node postman/validate_collection.cjs
+$env:NODE_PATH = (npm root --global); node --test postman/tests/*.test.cjs
+python tools/testcase-workflow/workflow.py sync --dry-run
+python -m unittest discover -s tools/testcase-workflow -p 'test_*.py'
+python -m unittest discover -s .github/scripts -p 'test_*.py'
+```
+
+Chạy Newman trên API thật cần stack Compose cô lập và biến môi trường riêng như step `compose-smoke` trong CI; không chạy với database ứng dụng thật. Registry/Sheets: xem [testcase workflow rules](.agents/rules/testcase_workflow_rules.md); ghi Google Sheets thật cần ủy quyền riêng.
 
 ### Python
 
@@ -210,7 +255,14 @@ python -m unittest discover -s ai/tests/unit -t . -p 'test_*.py'
 python -m unittest discover -s ai/tests/integration -t . -p 'test_*.py'
 ```
 
-Coverage chạy Unit bằng `coverage run`, Integration bằng `coverage run --append`, sau đó xuất XML theo [AI tests guide](ai/tests/README.md). Explicit checkpoint command chỉ chạy khi có artifact được xác minh. Không chạy discovery toàn `ai/tests` rồi bỏ qua lỗi thiếu checkpoint như một ordinary-suite pass.
+Coverage chạy Unit bằng `coverage run`, Integration bằng `coverage run --append`, sau đó xuất XML theo [AI tests guide](ai/tests/README.md). Explicit checkpoint command chỉ chạy khi có artifact được xác minh:
+
+```powershell
+python -m unittest ai.tests.checkpoint.test_dinov2_base_kd_checkpoint -v   # mặc định, cần checkpoint và HF_TOKEN cho fixture private
+python -m unittest ai.tests.checkpoint.test_real_checkpoint -v             # rollback gsmocnn-v8
+```
+
+Không chạy discovery toàn `ai/tests` rồi bỏ qua lỗi thiếu checkpoint như một ordinary-suite pass.
 
 ## 13. Review, nghiệm thu và bằng chứng
 
@@ -259,3 +311,4 @@ Cập nhật tài liệu này khi thay contract, phân loại/thư mục test, r
 |---|---|---|
 | 2026-10-23 | AGRI-130 | Tạo quy chuẩn root: phân loại, thiết kế/assertion, isolation, manifest, stability, AI/UI, CI và nghiệm thu. |
 | 2026-12-08 | AGRI-145 | Thêm §13.1: luồng báo lỗi Jira → `Bug List` → PR `bug` → retest, cột `Bug ID` và `Run History`. |
+| 2026-12-11 | AGRI-213 | Đồng bộ với repo hiện tại: mô hình mặc định DINOv2-Base KD và catalog chỉ cà chua; Postman/Newman (§6.1); Playwright Test, `LIVE-*` và Mailpit; danh sách job CI và Testcase workflow; thêm lệnh Postman, tool testcase, checkpoint. |

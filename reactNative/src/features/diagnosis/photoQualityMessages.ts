@@ -16,3 +16,8 @@ export const qualityMessages: Record<Exclude<PhotoQuality, 'acceptable'>, { titl
     message: 'Hãy chụp lại hoặc chọn một ảnh JPEG hay PNG khác.',
   },
 };
+
+export const unsupportedSpeciesMessage = {
+  title: 'Chỉ hỗ trợ lá cà chua',
+  message: 'Hãy chụp hoặc chọn một ảnh lá cà chua rõ nét.',
+};

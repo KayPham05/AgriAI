@@ -46,7 +46,13 @@ export function localDiseasePhoto(id: string): ReferencePhoto | undefined {
   return photo ? { key: photo.key, source: photo.source, note: LEAF_PHOTO_NOTE } : undefined;
 }
 
-export function serverCatalogPhoto(origin: string | null, category: 'plants' | 'diseases', id: string, imageUrl?: string | null): { uri: string } | undefined {
+export type CatalogPhotoCategory = 'plants' | 'diseases' | 'medicines';
+
+export function serverCatalogPhoto(origin: string | null, category: CatalogPhotoCategory, id: string,
+  imageUrl?: string | null): { uri: string } | undefined {
+  if (!origin || !id || !imageUrl) return undefined;
   const expected = `/api/catalog/${category}/${encodeURIComponent(id)}/image`;
-  return origin && imageUrl === expected ? { uri: `${origin}${expected}` } : undefined;
+  if (imageUrl !== expected &&
+      !(imageUrl.startsWith(expected) && /^\?v=[a-z0-9._-]+$/i.test(imageUrl.slice(expected.length)))) return undefined;
+  return { uri: origin + imageUrl };
 }

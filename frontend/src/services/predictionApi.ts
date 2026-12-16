@@ -1,3 +1,4 @@
+import { formatDiseaseDisplayName } from '@/lib/diseaseNames';
 import { sessionFetch, reportSessionIssue } from './sessionFetch';
 import type { DiagnosisResult, RecommendedMedicine, TopPrediction } from '../types';
 import type { DiseaseDto, PlantDto } from './catalogApi';
@@ -44,6 +45,7 @@ interface PredictionDetailDto {
 }
 
 interface PredictionResultDto {
+  agriculturalProfileId?: string | null;
   id: string;
   imagePath: string;
   imagePublicId: string | null;
@@ -57,6 +59,7 @@ interface PredictionResultDto {
 }
 
 interface PredictionHistoryDto {
+  agriculturalProfileId?: string | null;
   id: string;
   imagePath: string;
   plantName: string;
@@ -145,10 +148,11 @@ function mapTopPredictions(
     ];
   }
   return details.map((detail) => {
-    const label =
+    const rawLabel =
       detail.plantDisease?.disease.vietnameseName ??
       detail.plantDisease?.disease.name ??
       detail.className;
+    const label = formatDiseaseDisplayName(rawLabel) || rawLabel;
     const plant = detail.plantDisease?.plant.vietnameseName ?? detail.plantDisease?.plant.name;
     return {
       className: detail.className,
@@ -182,6 +186,10 @@ export function mapRecommendedMedicines(value: unknown): RecommendedMedicine[] {
     if (medicineTextFields.some((field) => typeof record[field] !== 'string')) return [];
     // The ids form the list key, so an item without both would collide with another.
     if (!isNonEmptyString(record.medicineId) || !isNonEmptyString(record.plantDiseaseId)) return [];
+    const normalizedImageUrl =
+      typeof record.imageUrl === 'string' && record.imageUrl.trim() !== ''
+        ? record.imageUrl.trim()
+        : null;
     return [
       {
         medicineId: record.medicineId,
@@ -193,6 +201,7 @@ export function mapRecommendedMedicines(value: unknown): RecommendedMedicine[] {
         safetyWarning: record.safetyWarning as string,
         labelReference: record.labelReference as string,
         labelDirections: record.labelDirections as string,
+        imageUrl: normalizedImageUrl,
       },
     ];
   });
@@ -202,7 +211,8 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
   const plant = dto.predictedPlantDisease.plant;
   const disease = dto.predictedPlantDisease.disease;
   const plantLabel = plant.vietnameseName ?? plant.name;
-  const diseaseLabel = disease.vietnameseName ?? disease.name;
+  const rawDiseaseLabel = disease.vietnameseName ?? disease.name;
+  const diseaseLabel = formatDiseaseDisplayName(rawDiseaseLabel) || rawDiseaseLabel;
   const isHealthy = isHealthyPair(
     dto.predictedPlantDisease,
     dto.predictedPlantDisease.className,
@@ -211,6 +221,7 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
 
   return {
     id: dto.id,
+    agriculturalProfileId: dto.agriculturalProfileId,
     timestamp: formatTimestamp(dto.createdAt),
     plant: plantLabel,
     scientificName: plant.scientificName ?? undefined,
@@ -218,6 +229,11 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
     plantId: plant.id,
     diseaseId: disease.id,
     recommendedMedicines: mapRecommendedMedicines(dto.recommendedMedicines),
+    diseaseGuidance: {
+      description: disease.description,
+      symptoms: disease.symptoms,
+      treatment: disease.treatment,
+    },
     confidence: dto.confidence,
     confidenceCategory: getConfidenceCategory(dto.confidence),
     top_predictions: mapTopPredictions(
@@ -236,9 +252,11 @@ export function mapPredictionResult(dto: PredictionResultDto): DiagnosisResult {
 
 function mapHistoryItem(item: PredictionHistoryDto): DiagnosisResult {
   const plantLabel = item.plantVietnameseName || item.plantName;
-  const diseaseLabel = item.diseaseVietnameseName || item.diseaseName;
+  const rawDiseaseLabel = item.diseaseVietnameseName || item.diseaseName;
+  const diseaseLabel = formatDiseaseDisplayName(rawDiseaseLabel) || rawDiseaseLabel;
   return {
     id: item.id,
+    agriculturalProfileId: item.agriculturalProfileId,
     timestamp: formatTimestamp(item.createdAt),
     plant: plantLabel,
     prediction: diseaseLabel,

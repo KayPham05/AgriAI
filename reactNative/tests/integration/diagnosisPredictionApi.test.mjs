@@ -90,7 +90,7 @@ test('live guest diagnosis rejects out-of-scope non-tomato image with HTTP 422',
   });
 
   assert.equal(capturedStatus, 422, `Expected HTTP 422 UNSUPPORTED_SPECIES, got HTTP ${capturedStatus}`);
-  assert.deepEqual(outcome, { kind: 'error', reason: 'service' });
+  assert.deepEqual(outcome, { kind: 'error', reason: 'unsupported-species' });
 });
 
 test('saveGuestPrediction enforces Bearer auth against live API', async () => {

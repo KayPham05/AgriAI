@@ -375,12 +375,13 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         ownerRead.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var ownerImage = await owner.GetAsync(result.ImagePath);
         ownerImage.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        storage.Objects.Should().BeEmpty();
+        storage.DeleteRequests.Should().BeEmpty();
+        storage.Objects.Should().ContainSingle();
     }
 
     [Fact]
     [Trait("ApiCase", "predictions.delete_retry_preserves_history")]
-    public async Task Delete_WhenStorageFailsRetainsHistoryAndAllowsRetry()
+    public async Task Delete_CommitsBeforeStorageAndRetriesInWorker()
     {
         var storage = new StorageDouble { FailDelete = true };
         using var app = App(new PredictDouble(), storage);
@@ -392,35 +393,31 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         var imageKey = storage.Objects.Keys.Should().ContainSingle().Which;
         var originalBytes = storage.Objects[imageKey];
 
-        using var rejected = await owner.DeleteAsync(detailPath);
-        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ApiTestClient.Json(rejected)).GetProperty("message").GetString()
-            .Should().Be("Image deletion failed; the history record has been retained.");
-        using var detail = await owner.GetAsync(detailPath);
-        detail.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ApiTestClient.Json(detail)).GetProperty("id").GetGuid().Should().Be(prediction.Id);
-        using var image = await owner.GetAsync(prediction.ImagePath);
-        image.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await image.Content.ReadAsByteArrayAsync()).Should().Equal(originalBytes);
+        using var response = await owner.DeleteAsync(detailPath);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        storage.DeleteRequests.Should().BeEmpty();
+        storage.Objects[imageKey].Should().Equal(originalBytes);
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        (await db.Predictions.AnyAsync(item => item.Id == prediction.Id)).Should().BeTrue();
-        var metadata = await db.PredictionImages.AsNoTracking().SingleAsync(item => item.Id == imageId);
-        metadata.DeletedAt.Should().BeNull();
-        metadata.ImagePublicId.Should().Be(imageKey);
-        storage.Objects.Should().ContainKey(imageKey);
-        storage.DeleteRequests.Should().Equal(imageKey);
-
-        storage.FailDelete = false;
+        var journal = scope.ServiceProvider.GetRequiredService<IImageUploadJournal>();
+        var ownerId = Guid.Parse(imageKey.Split('/')[1]);
+        var reserve = () => journal.ReserveAsync(new(ownerId, prediction.Id, imageId), imageKey, default);
+        await reserve.Should().ThrowAsync<InvalidOperationException>().WithMessage("*retired*");
         using var retry = await owner.DeleteAsync(detailPath);
-        retry.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        retry.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var removedDetail = await owner.GetAsync(detailPath);
         using var removedImage = await owner.GetAsync(prediction.ImagePath);
         removedDetail.StatusCode.Should().Be(HttpStatusCode.NotFound);
         removedImage.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await db.Predictions.AnyAsync(item => item.Id == prediction.Id)).Should().BeFalse();
         (await db.PredictionImages.AnyAsync(item => item.Id == imageId)).Should().BeFalse();
-        storage.DeleteRequests.Should().Equal(imageKey, imageKey);
+        (await ImageDeletionWorker.RunAsync(app.Services)).Should().Be(1);
+        storage.DeleteRequests.Should().Contain(imageKey);
+        storage.Objects[imageKey].Should().Equal(originalBytes);
+        storage.FailDelete = false;
+        (await db.Database.ExecuteSqlAsync($"UPDATE pending_image_deletions SET next_attempt = now() WHERE image_id = {imageId}")).Should().Be(1);
+        (await ImageDeletionWorker.RunAsync(app.Services)).Should().Be(0);
+        storage.DeleteRequests.Count(k => k == imageKey).Should().Be(2);
         storage.Objects.Should().BeEmpty();
     }
 
@@ -486,6 +483,76 @@ public class PredictionContractTests(AgriVisionFactory factory) : IClassFixture<
         rejection.GetProperty("message").GetString().Should().Be("Too many requests. Please try again later.");
         rejection.TryGetProperty("token", out _).Should().BeFalse();
         (await db.UserSessions.CountAsync()).Should().Be(sessionCount);
+    }
+
+    [Theory]
+    [InlineData("history")]
+    [InlineData("enqueue")]
+    [InlineData("admin")]
+    [InlineData("expiry")]
+    public async Task DeleteRollback_PreservesObjectAndMetadata(string flow)
+    {
+        var storage = new StorageDouble();
+        using var app = App(new PredictDouble(), storage);
+        using var owner = app.CreateClient();
+        using var admin = app.CreateClient();
+        await ApiTestClient.Register(owner);
+        if (flow == "admin") await ApiTestClient.Admin(admin, factory);
+        var prediction = await Create(owner);
+        var id = prediction.Images.Single().Id;
+        var key = storage.Objects.Keys.Single();
+        var bytes = storage.Objects[key].ToArray();
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (flow == "expiry")
+        {
+            var image = await db.PredictionImages.SingleAsync(i => i.Id == id);
+            image.UploadedAt = DateTime.UtcNow.AddDays(-31);
+            image.ExpiresAt = DateTime.UtcNow.AddDays(-1);
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+        }
+
+        // This class owns a disposable PostgreSQL container. Fail only at commit.
+        var (operation, table) = flow switch
+        {
+            "history" => ("DELETE", "prediction_details"),
+            "enqueue" => ("INSERT", "pending_image_deletions"),
+            "admin" => ("INSERT", "admin_audit_logs"),
+            _ => ("UPDATE", "prediction_images")
+        };
+        var trigger = $"""
+            CREATE FUNCTION reject_write() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN RAISE EXCEPTION 'synthetic denial' USING ERRCODE = '42501'; END $$;
+            CREATE CONSTRAINT TRIGGER reject_write AFTER {operation} ON {table}
+            DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_write();
+            """;
+        await db.Database.ExecuteSqlRawAsync(trigger);
+        try
+        {
+            if (flow == "expiry")
+                (await ImageExpiryCleanup.RunAsync(app.Services)).Should().Be(1);
+            else
+            {
+                using var response = flow == "admin"
+                    ? await admin.DeleteAsync($"/api/admin/images/{id}")
+                    : await owner.DeleteAsync($"/api/predictions/{prediction.Id}");
+                response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+            }
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP FUNCTION reject_write() CASCADE");
+        }
+        var saved = await db.PredictionImages.AsNoTracking().SingleAsync(i => i.Id == id);
+        saved.DeletedAt.Should().BeNull();
+        saved.ImagePublicId.Should().Be(key);
+        (await db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pending_image_deletions WHERE image_id = {id}").SingleAsync()).Should().Be(0);
+        using var read = await owner.GetAsync(prediction.ImagePath);
+        read.StatusCode.Should().Be(flow == "expiry" ? HttpStatusCode.NotFound : HttpStatusCode.OK);
+        (await db.AdminAuditLogs.AnyAsync(a => a.Action == "DeleteImage_" + id)).Should().BeFalse();
+        storage.DeleteRequests.Should().BeEmpty();
+        storage.Objects[key].Should().Equal(bytes);
     }
 
     private WebApplicationFactory<Program> App(PredictDouble predictor, StorageDouble storage, string? setting = null, string? value = null)

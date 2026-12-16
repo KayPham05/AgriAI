@@ -10,7 +10,7 @@ import { useStartupSession } from '@/features/auth/StartupSession';
 import { DiagnosisResultFeature } from '@/features/diagnosis/DiagnosisResultFeature';
 import { useDiagnosisDraft, type DiagnosisEntry, type SelectedLeafImage } from '@/features/diagnosis/diagnosisDraft';
 import { inspectLeafPhoto } from '@/features/diagnosis/inspectLeafPhoto';
-import { qualityMessages } from '@/features/diagnosis/photoQualityMessages';
+import { qualityMessages, unsupportedSpeciesMessage } from '@/features/diagnosis/photoQualityMessages';
 import { requestDiagnosis } from '@/features/diagnosis/requestDiagnosis';
 import { TrialCameraScreen } from '@/features/diagnosis/screens/TrialCameraScreen';
 import { validateLeafImage } from '@/features/diagnosis/validateLeafImage';
@@ -22,7 +22,7 @@ const tg = tomatoGlass.colors;
 type ScanStep =
   | { kind: 'checking' | 'review' | 'submitting'; image: SelectedLeafImage }
   | { kind: 'complete'; image: SelectedLeafImage; photoOrigin: LayoutRectangle | null }
-  | { kind: 'error'; image: SelectedLeafImage; title: string; message: string; retryable: boolean };
+  | { kind: 'error'; image: SelectedLeafImage; title: string; message: string; retryable: boolean; retakeLabel: string };
 
 const stepTitle = {
   checking: 'Đang kiểm tra ảnh',
@@ -86,8 +86,8 @@ export function CameraDiagnosisFlow({ entry, onBack, embedded = false }: {
     clearDraft();
   }, [clearDraft]);
 
-  function showError(image: SelectedLeafImage, title: string, message: string, retryable = false) {
-    setStep({ kind: 'error', image, title, message, retryable });
+  function showError(image: SelectedLeafImage, title: string, message: string, retryable = false, retakeLabel = 'Chụp lại') {
+    setStep({ kind: 'error', image, title, message, retryable, retakeLabel });
   }
 
   async function analyze(image: SelectedLeafImage, controller: AbortController) {
@@ -103,6 +103,8 @@ export function CameraDiagnosisFlow({ entry, onBack, embedded = false }: {
       }
       setLastResult(outcome.result);
       setStep({ kind: 'complete', image, photoOrigin: trialPhotoOrigin.current });
+    } else if (outcome.kind === 'error' && outcome.reason === 'unsupported-species') {
+      showError(image, unsupportedSpeciesMessage.title, unsupportedSpeciesMessage.message, false, 'Chọn ảnh khác');
     } else if (outcome.kind === 'error' && outcome.reason === 'timeout') {
       showError(image, 'Chưa xác nhận được kết quả', session.status === 'user'
         ? 'Hãy kiểm tra lịch sử trước khi gửi ảnh lại để tránh tạo lượt trùng.'
@@ -272,9 +274,9 @@ function ScanWorkPanel({ step, motionEnabled, onConfirm, onRetake, onPhotoPositi
       {step.kind === 'review' && <TomatoPillButton testID="diagnosis-confirm-analyze-button" label="Xác nhận và phân tích" onPress={onConfirm} />}
       {step.kind === 'error' && (
         <StatePanel kind="error" title={step.title} message={step.message}
-          actionLabel={step.retryable ? 'Thử lại' : 'Chụp lại'}
+          actionLabel={step.retryable ? 'Thử lại' : step.retakeLabel}
           onAction={step.retryable ? onConfirm : onRetake}
-          secondaryActionLabel={step.retryable ? 'Chụp lại' : undefined}
+          secondaryActionLabel={step.retryable ? step.retakeLabel : undefined}
           onSecondaryAction={step.retryable ? onRetake : undefined} />
       )}
     </ScrollView>

@@ -1,11 +1,8 @@
 # AGRI-199 — Initial Mobile App
 
-- Created AGRI-199-initial-mobile-app from main at b3b5d31 in an isolated worktree; preserved all original dirty work. No AGRI-195 branch, commit or push.
-- Initialized reactNative with Expo/TypeScript/Router, one native starter screen, theme, feature/shared/test directories and setup docs. Added persistent mobile base-branch instructions.
-- Actual checks: frozen install, typecheck, lint, Expo dependency check, Doctor20/20 and Android+iOS bundle export passed. Doctor needed temporary npm11 because system npm6 could not validate its dependency trees.
-- No feature tests/native-device/API/model/signing acceptance run. Scaffold remains uncommitted; feature implementation follows in separate mobile tasks.
-
-[Verification and limits](../../reports/AGRI-199/README.md).
+- **Branch:** `AGRI-199-initial-mobile-app` | **Pull request:** [#120](https://github.com/KayPham05/AgriAI/pull/120)
+- **Report:** [README.md](../../reports/AGRI-199/README.md) | **Status:** In Progress
+- **Next / Blocker:** Await publication, green PR checks and domain approval. Verify R2 photos and live diagnosis on a device.
 
 ## 2026-11-20 — Project-local runtime
 
@@ -74,6 +71,39 @@
 - **Verified:** `dotnet build backend/AgriVision.sln` (0 warnings, 0 errors), `AgriVision.UnitTests` (299/299 passed), mobile `typecheck` (0 errors), `lint` (0 warnings), `jest` (62/62 suites, 421/421 tests passed); Unrun/Blocked: `AgriVision.ApiTests` & `AgriVision.IntegrationTests` (Docker daemon unavailable locally; delegated to CI).
 - **Remaining:** Push to `origin/AGRI-199-initial-mobile-app`, update PR #120 description, await green CI and `@kats205` approval.
 
+### [2026-12-13 10:18 +07:00] Address PR #120 re-review
+- **Changed:** Await queued prediction deletes before logout or token clearing, cap unknown-email lockout entries, and document renamed migration IDs for dev databases.
+- **Verified:** Jest 423/423 across 62 suites, mobile typecheck and lint passed, backend unit tests 299/299, focused auth API tests 43/43. See the [technical report](../../reports/AGRI-199/README.md).
+- **Remaining:** Commit and push after authorization. Full backend integration and device E2E were not run.
+
+### [2026-12-13 11:09 +07:00] Address PR #120 saturation and session re-review
+- **Changed:** Moved unknown-email tracking to a DI singleton with isolated test instances and a uniform retry response when full. Added a warning for unconfirmed deletes after forced session cleanup.
+- **Verified:** Both new tests reproduced their findings before the fix. Backend unit tests with coverage 300/300, backend API tests 354/354, mobile Jest 424/424 across 62 suites, typecheck and lint passed. See the [technical report](../../reports/AGRI-199/README.md).
+- **Remaining:** Await fresh PR checks. Full backend integration and device E2E were not run locally.
+
+### [2026-12-14 09:02 +07:00] Align mobile diagnosis and references with Tomari
+
+- **Changed:** Handle the unsupported-species response in both analysis flows. Show tomato-only capture guidance, link disease and medicine details from saved results, and remove the document tile from the catalog landing while keeping legacy links.
+- **Verified:** Jest 430/430 across 63 suites, focused rerun 32/32, TypeScript, lint, and the Expo dependency check against its local compatibility map passed.
+- **Remaining:** Device and live inference checks were not run.
+
+### [2026-12-14 09:11 +07:00] Verify mobile release bundles
+
+- **Changed:** Updated the report with export evidence from the mobile checkout.
+- **Verified:** Expo export with two Metro workers completed and produced Android and iOS Hermes bundles.
+- **Remaining:** Device testing and live inference were not run.
+
+### [2026-12-14 10:51 +07:00] Load mobile catalog photos through the R2-backed API
+
+- **Changed:** Catalog lists, detail screens, the tomato shortcut and related rows use versioned same-origin image URLs. Missing or failed images show an empty state. Local catalog text remains available.
+- **Verified:** Full Jest passed 431/431 before the new flow suite, which passed in the 17/17 focused rerun. TypeScript, lint and Android/iOS Hermes exports passed. Docker returned all 11 tomato and 19 medicine photos.
+- **Remaining:** Device and emulator testing were not run. The online Expo compatibility check reported eight newer dependency versions.
+
+### [2026-12-14 10:57 +07:00] Verify the mobile changes for PR delivery
+
+- **Verified:** Complete mobile Jest passed 433/433 across 64 suites. TypeScript, ESLint and diff checks passed.
+- **Remaining:** Review PR #120 and verify catalog images on a device against the R2-enabled catalog backend.
+
 ### [2026-12-14 12:01 +07:00] Add Maestro E2E suite, expand mobile unit/integration tests to 90%+ coverage, and address review findings
 - **Changed:** `reactNative/src/features/catalog/{catalogBookmarks.ts,CatalogBookmarkButton.tsx}`, `reactNative/src/app/catalog/saved.tsx` (live UUID bookmark fix), `reactNative/src/features/profiles/profileMutations.ts`, UI `testID` hooks across `reactNative/src/`, `reactNative/tests/{unit,component,integration,e2e}/`, `reactNative/scripts/{run-maestro,android-emulator,build-maestro-gallery}.mjs`, `reactNative/package.json`, `docs/reports/AGRI-199/README.md` — restored 4 deleted `.agents/` files, added 15 Maestro flows (`MOB-E2E-01`..`15`, removing hardcoded personal name in flow 14), tightened integration/Jest assertions and `afterEach`/env cleanup, and raised Jest coverage past 90% across all metrics.
 - **Verified:** `typecheck` (0 errors), `lint` (0 warnings), `test:coverage` (`90/90` suites, `539/539` tests; Lines `96.96%`, Statements `94.87%`, Functions `94.03%`, Branches `90.12%`), 5 Node unit test groups (`5/5`), `test:integration:local` (`8/8`), `test:e2e:maestro:validate` (`9/9`), `export:android` (`1,696` modules), `git diff --check` (clean); Unrun/Blocked: `test:profiles-history:integration` on an isolated QA DB/R2 instance and live Maestro E2E replay on a physical device/emulator in this final pass.
@@ -83,3 +113,19 @@
 - **Changed:** `reactNative/README.md`, `reactNative/tests/README.md`, `reactNative/tests/e2e/maestro/README.md`, `reactNative/docs/development.md`, `reactNative/docs/operations.md`, `.agents/commands/mobile.md` — aligned project structure, CI status, coverage metrics (`90` Jest suites / `539` tests, `96.96%` lines / `90.12%` branches), single-test run commands, portable Android Emulator commands, Flow 14 env vars (`QA_TEMP_NAME`/`QA_RESTORE_NAME`), and Maestro Studio Desktop recording notes.
 - **Verified:** Relative markdown link audit across all 8 docs (`BROKEN_LINKS=0`), `lint` (0 warnings), `test:e2e:maestro:validate` (`9/9`), `git diff --check` (clean); Unrun: code-only runtime suites unchanged since commit `0c4e9bd`.
 - **Remaining:** Commit the documentation alignment on `AGRI-199-mobile-e2e-and-test-coverage` (excluding untracked `docs/reports/AGRI-203/AGRI-203_postman_collection_report.docx`), push, and open PR into `AGRI-199-initial-mobile-app`.
+
+### [2026-12-15 19:50 +07:00] Address PR #120 re-review (`bfebbcb4`) and merge `origin/main`
+
+- **Changed:** Added `LoginThrottledException` (`429 LOGIN_RATE_LIMITED` without `retryAfterSeconds`) in `AuthService.cs` and `GlobalExceptionMiddleware.cs` so tracker-capacity throttling stays generic and uniform; moved SignalR `backoffMs` and unauthorized-counter resets in `signalrLongPolling.ts` to after a successful poll; merged `origin/main` (resolving 5 conflicts + `SessionEventsHub.cs` duplicate members and updating `ControllerClaimsAndErrorTests.cs` to `ChallengeCooldownException`; `docs/docker_database_guide.md` now matches P3).
+- **Verified:** `dotnet build backend/AgriVision.sln` (0 warnings, 0 errors, `net10.0`), `AgriVision.UnitTests` (395/395), mobile `typecheck` (0 errors), `lint` (0 warnings), `test:login` (34/34), `jest` (64/64 suites, 434/434 tests); Unrun/Blocked: `AgriVision.IntegrationTests` & `AgriVision.ApiTests` (Docker unavailable locally; to be verified by GitHub Actions CI).
+- **Remaining:** Commit and push on authorization, then await green CI and `@kats205` approval on PR #120.
+
+### [2026-12-16 09:42 +07:00] Recheck PR #120 after fast-forward to 12dc1b89
+- **Changed:** Preserved EF IDs, generated SQL for each pending range, checked applied history and replaced the fixed API baseline count with the catalog boundary. Rechecked five GitHub review comments.
+- **Verified:** Local PostgreSQL 16 upgrade 25 to 27 (REVIEW), migration tests 9/9, backend unit 395/395, API 402/402 on retry (first 401/402, [details](../../reports/AGRI-199/README.md)), login 34/34, Jest 434/434 (64 suites). YAML and six Bash steps parsed.
+- **Remaining:** Remote CI and approval pending. Full integration, base API compatibility probes, real R2/checkpoint and device verification were not rerun locally. Revisit the mobile branch rule after merge.
+
+### [2026-12-16 10:16 +07:00] Sync AGRI-199-mobile-e2e-and-test-coverage with origin/AGRI-199-initial-mobile-app (`b25c4a52`)
+- **Changed:** Merged `origin/AGRI-199-initial-mobile-app` (`b25c4a52`) in isolated worktree `d:\AgriAI-wt-agri199`, resolved 4 conflicts (`CatalogScreen.tsx`, `CatalogList.tsx`, `signalrLongPolling.test.ts`, `initial-mobile-app.md`), updated `ProvidersAndPreviewEdges.test.tsx` (`registerBeforeSessionEnd` flush & unmount abort), `diagnosisPredictionApi.test.mjs` (`reason: 'unsupported-species'`), `09_catalog_browse_search.yaml` (removed `catalog-documents-tile`), `15_diagnosis_error_and_logout.yaml` (`Chỉ hỗ trợ lá cà chua` / `Chọn ảnh khác`), and `tests/e2e/maestro/README.md`.
+- **Verified:** `typecheck` (0 errors), `lint` (0 warnings), `test:coverage` (`92/92` suites, `552/552` tests; Lines `96.91%`, Statements `94.79%`, Functions `93.91%`, Branches `90.18%`), 5 Node unit test groups (`77/77`), `test:integration:local` (`8/8`), `test:e2e:maestro:validate` (`9/9`), `export:android` (pass), `git diff --check` (clean); Unrun: live Docker integration suites and on-device Maestro replay in this sync pass.
+- **Remaining:** Commit the resolved merge in `d:\AgriAI-wt-agri199`, push `AGRI-199-mobile-e2e-and-test-coverage`, and refresh PR #131 description once authorized.

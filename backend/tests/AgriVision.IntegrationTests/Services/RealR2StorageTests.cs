@@ -83,6 +83,7 @@ public class RealR2StorageTests(RealR2Factory factory) : IClassFixture<RealR2Fac
                     (await storage.ReadImageAsync(result.ImagePublicId!)).Should().BeNull();
                 }
                 (await client.DeleteAsync($"/api/predictions/{result.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+                (await ImageDeletionWorker.RunAsync(app.Services)).Should().Be(0);
                 (await storage.ReadImageAsync(result.ImagePublicId!)).Should().BeNull();
                 (await storage.DeleteImageAsync(result.ImagePublicId!)).Should().BeTrue();
             }

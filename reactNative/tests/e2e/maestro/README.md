@@ -47,7 +47,7 @@ tests/e2e/maestro/
 | `MOB-E2E-06` | `06_authenticated_home_tabs.yaml` | `authenticated`, `navigation`, `p0` | User đã đăng nhập | Trang chủ + điều hướng qua đủ 5 tab (`Trang chủ`, `Tra cứu`, `Chẩn đoán`, `Lịch sử`, `Tài khoản`) |
 | `MOB-E2E-07` | `07_history_and_detail.yaml` | `authenticated`, `history`, `p1` | User đã đăng nhập | Tab Lịch sử → mở/đóng `FilterSheet` → kiểm trạng thái rỗng/danh sách |
 | `MOB-E2E-08` | `08_agricultural_profiles.yaml` | `authenticated`, `profiles`, `p1` | User đã đăng nhập + API | Hồ sơ nông nghiệp CRUD đầy đủ: validate tên rỗng, cảnh báo `Bỏ thay đổi?`, tạo mới, sửa, và dọn dẹp xóa hồ sơ tổng hợp |
-| `MOB-E2E-09` | `09_catalog_browse_search.yaml` | `authenticated`, `catalog`, `p1` | User đã đăng nhập | Tra cứu: tìm kiếm (`Cà chua`), tìm không có kết quả, mở danh mục Bệnh / Tài liệu / Thuốc / Đã lưu |
+| `MOB-E2E-09` | `09_catalog_browse_search.yaml` | `authenticated`, `catalog`, `p1` | User đã đăng nhập | Tra cứu: tìm kiếm (`Cà chua`), tìm không có kết quả, mở danh mục Bệnh / Thuốc / Đã lưu |
 | `MOB-E2E-10` | `10_account_notifications.yaml` | `authenticated`, `account`, `notifications`, `p1` | User đã đăng nhập | Tài khoản → Thông tin cá nhân / Bảo mật → Hộp thư Thông báo (kèm chế độ chọn nhiều nếu có mục) → nút Đăng xuất |
 | `MOB-E2E-11` | `11_diagnosis_real_ai.yaml` | `authenticated`, `diagnosis`, `ai`, `p1` | User đã đăng nhập + AI API | Đẩy ảnh lá cà chua mẫu (`addMedia`) → chọn thư viện → Xem trước & xác nhận khung → chạy AI DINOv2 thật → kiểm tra kết quả |
 | `MOB-E2E-12` | `12_history_detail_and_delete.yaml` | `authenticated`, `history`, `p1` | User đã đăng nhập + lịch sử từ bài 11 | Mở kết quả chẩn đoán mới nhất trong Lịch sử → xem chi tiết → xóa kết quả → xác nhận hoàn tác |

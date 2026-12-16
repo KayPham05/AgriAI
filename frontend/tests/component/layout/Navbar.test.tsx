@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Navbar } from '@/components/layout/Navbar';
+import { NotificationShortcut } from '@/components/layout/NotificationShortcut';
+import type { NotificationItem } from '@/types';
 import { getAppRoute } from '@/lib/appRoutes';
 
 const profile = {
@@ -25,7 +28,7 @@ describe('Navbar', () => {
         onOpenLogin={vi.fn()}
       />,
     );
-    expect(screen.getByRole('link', { name: 'AgriAI, về trang chủ' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Tomari, về trang chủ' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('link', { name: 'Mẫu đã lưu' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Hồ sơ nông nghiệp' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Thông báo/ })).not.toBeInTheDocument();
@@ -52,10 +55,10 @@ describe('Navbar', () => {
     );
     const navigation = within(screen.getByRole('navigation', { name: 'Điều hướng chính' }));
     const logo = new URL(
-      screen.getByRole('img', { name: 'Logo AgriAI' }).getAttribute('src') ?? '',
+      screen.getByRole('img', { name: 'Logo Tomari' }).getAttribute('src') ?? '',
       window.location.href,
     );
-    expect(logo.searchParams.get('url') ?? logo.pathname).toBe('/images/agriai-leaf-mark.png');
+    expect(logo.searchParams.get('url') ?? logo.pathname).toBe('/images/tomari-mark.png');
     expect(navigation.getByRole('link', { name: 'Cây trồng' })).toHaveAttribute('href', '/plants');
     expect(navigation.getByRole('link', { name: 'Hồ sơ nông nghiệp' })).toHaveAttribute(
       'href',
@@ -80,6 +83,72 @@ describe('Navbar', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Thông báo, 3 chưa đọc' }));
     expect(onOpenNotifications).toHaveBeenCalledOnce();
+  });
+
+  it('reads a notification in the desktop shortcut and opens management', async () => {
+    const openNotifications = vi.fn();
+    const onFallback = vi.fn();
+
+    function NavbarWithShortcut() {
+      const [notifications, setNotifications] = useState<NotificationItem[]>([
+        {
+          id: 'first',
+          title: 'Kiểm tra lá',
+          description: 'Kết quả kiểm tra đã sẵn sàng.',
+          timestamp: 'Hôm nay',
+          type: 'success',
+          read: false,
+        },
+        {
+          id: 'second',
+          title: 'Cập nhật hồ sơ',
+          description: 'Hồ sơ của bạn đã thay đổi.',
+          timestamp: 'Hôm nay',
+          type: 'success',
+          read: false,
+        },
+      ]);
+      return (
+        <Navbar
+          currentTab="home"
+          unreadNotificationsCount={2}
+          onOpenNotifications={onFallback}
+          notificationShortcut={
+            <NotificationShortcut
+              feedback={{
+                notifications,
+                openNotifications,
+                markNotificationRead: async (id) => {
+                  setNotifications((current) =>
+                    current.map((item) => (item.id === id ? { ...item, read: true } : item)),
+                  );
+                  return true;
+                },
+              }}
+            />
+          }
+          userProfile={profile}
+          isAuthenticated
+          onOpenLogin={vi.fn()}
+        />
+      );
+    }
+
+    const user = userEvent.setup();
+    render(<NavbarWithShortcut />);
+    await user.click(screen.getByRole('button', { name: 'Thông báo, 2 chưa đọc' }));
+    const preview = within(screen.getByRole('dialog', { name: 'Thông báo xem nhanh' }));
+    await user.click(preview.getByRole('button', { name: /Kiểm tra lá/ }));
+    expect(preview.getByRole('heading', { name: 'Chi tiết thông báo' })).toBeVisible();
+    expect(preview.getByText('Kết quả kiểm tra đã sẵn sàng.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Thông báo, 1 chưa đọc' })).toBeVisible();
+    await user.click(preview.getByRole('button', { name: 'Quay lại' }));
+    expect(preview.queryByRole('button', { name: /Kiểm tra lá/ })).not.toBeInTheDocument();
+    expect(preview.getByRole('button', { name: /Cập nhật hồ sơ/ })).toBeVisible();
+    await user.click(preview.getByRole('button', { name: 'Quản lý thông báo' }));
+    expect(openNotifications).toHaveBeenCalledOnce();
+    expect(onFallback).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Thông báo xem nhanh' })).not.toBeInTheDocument();
   });
 
   it.each([

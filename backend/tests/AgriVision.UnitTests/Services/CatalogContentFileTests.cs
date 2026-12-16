@@ -60,14 +60,14 @@ public class CatalogContentFileTests
         var content = result.Content!;
         content.Diseases.Should().HaveCount(10);
         content.Diseases.Should().OnlyContain(d => d.HasContent, "every tomato class, including Dom_vi_khuan and Khoe_manh, has its own content");
-        content.Medicines.Should().HaveCount(23);
-        content.Medicines.Sum(m => m.Uses.Count).Should().Be(23);
+        content.Medicines.Should().HaveCount(26);
+        content.Medicines.Sum(m => m.Uses.Count).Should().Be(33);
         content.Documents.Should().HaveCount(10);
-        content.EntryCount.Should().Be(66);
+        content.EntryCount.Should().Be(79);
         var all = content.Diseases.Select(d => d.Review).Concat(content.Medicines.Select(m => m.Review))
             .Concat(content.Medicines.SelectMany(m => m.Uses).Select(u => u.Review)).Concat(content.Documents.Select(d => d.Review)).ToList();
         all.Should().OnlyContain(r => r.Approved && r.PendingReason == null, "every entry is signed by the human reviewer");
-        all.Select(r => r.Hash).Distinct().Should().HaveCount(66, "every entry has its own hash");
+        all.Select(r => r.Hash).Distinct().Should().HaveCount(content.EntryCount, "every entry has its own hash");
     }
 
     [Fact]

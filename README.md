@@ -5,7 +5,7 @@
 
   <p>
     <img src="https://img.shields.io/badge/Next.js-16-black?style=flat-square&amp;logo=nextdotjs" alt="Next.js 16">
-    <img src="https://img.shields.io/badge/ASP.NET_Core-9.0-512BD4?style=flat-square&amp;logo=dotnet" alt="ASP.NET Core 9">
+    <img src="https://img.shields.io/badge/ASP.NET_Core-10.0-512BD4?style=flat-square&amp;logo=dotnet" alt="ASP.NET Core 10">
     <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&amp;logo=postgresql" alt="PostgreSQL 16">
     <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&amp;logo=fastapi&amp;logoColor=white" alt="FastAPI">
     <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&amp;logo=pytorch&amp;logoColor=white" alt="PyTorch">
@@ -61,7 +61,7 @@
 |---|---|---|
 | **Frontend** | Next.js 16.4.5, React 19, Tailwind CSS 4 | App Router, proxy `/api/*`, bản dựng `standalone` cho Docker; giao diện tải ảnh, xem chẩn đoán, tra cứu danh mục và lịch sử. |
 | **Mobile** | Expo 58, React Native 0.88, TypeScript, Expo Router | Ứng dụng di động Guest/User (chụp/chọn ảnh lá, xem kết quả, lịch sử, hồ sơ nông nghiệp, danh mục, thông báo và đồng bộ realtime SignalR). |
-| **Backend** | ASP.NET Core 9, C#, EF Core | Xác thực, hồ sơ nông nghiệp, danh mục bệnh/thuốc, lịch sử và tích hợp dịch vụ AI. |
+| **Backend** | ASP.NET Core 10, C#, EF Core | Xác thực, hồ sơ nông nghiệp, danh mục bệnh/thuốc, lịch sử và tích hợp dịch vụ AI. |
 | **Dữ liệu và ảnh** | PostgreSQL 16 (Alpine), Cloudflare R2 | PostgreSQL lưu dữ liệu nghiệp vụ, 10 lớp cà chua và snapshot chẩn đoán (lịch sử các cây cũ vẫn đọc được từ snapshot). R2 lưu các tệp ảnh riêng tư. |
 | **AI Service** | FastAPI, PyTorch, DINOv2-Base KD | Chẩn đoán ảnh lá cà chua (10 tình trạng, gồm khỏe mạnh) trên CPU trong cấu hình Compose mặc định (có thể rollback sang GSMOCNN v8 qua `AGRIVISION_MODEL_VERSION=gsmocnn-v8`); ảnh cây khác bị từ chối bằng `422 UNSUPPORTED_SPECIES`. |
 
@@ -123,7 +123,7 @@ Lệnh `--migrate` áp dụng migration và nạp dữ liệu khởi tạo. Khi 
 AgriAI/
 ├── frontend/                  # Giao diện Next.js
 ├── reactNative/               # Ứng dụng di động Expo / React Native
-├── backend/                   # ASP.NET Core API (.NET 9)
+├── backend/                   # ASP.NET Core API (.NET 10)
 ├── ai/                        # Huấn luyện, suy luận và dịch vụ FastAPI
 ├── database/                  # Tài liệu cơ sở dữ liệu và script SQL
 ├── docs/                      # Yêu cầu, thiết kế, báo cáo và nhật ký Jira
@@ -143,6 +143,7 @@ AgriAI/
 | **API Hồ sơ nông nghiệp (AGRI-116)** | [Contract, nghiệp vụ và kiểm thử](docs/reports/AGRI-116/agricultural_profiles.md) |
 | **Hướng dẫn chạy Docker toàn diện** | [docs/notes/docker_run_guide.md](docs/notes/docker_run_guide.md) |
 | **Vận hành ứng dụng Mobile** | [reactNative/docs/operations.md](reactNative/docs/operations.md) · [reactNative/README.md](reactNative/README.md) |
+| **Hướng dẫn triển khai `tomari.id.vn` (GCP & Cloudflare Tunnel)** | [docs/notes/tomari_deployment_guide.md](docs/notes/tomari_deployment_guide.md) · [Checklist deploy](docs/vps_deployment.md) |
 | **Quy trình migration** | [docs/docker_database_guide.md](docs/docker_database_guide.md) |
 | **Báo cáo Mô hình AI & Dataset v1.4** | [docs/reports/AGRI-21/README.md](docs/reports/AGRI-21/README.md) |
 | **Sơ đồ thiết kế hệ thống (Architecture)** | [docs/system_design_diagrams.md](docs/system_design_diagrams.md) |

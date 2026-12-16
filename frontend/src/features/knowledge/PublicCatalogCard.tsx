@@ -12,15 +12,10 @@ import {
   CardContent,
   CardFooter,
 } from '@/components/ui/card';
-import { findPlantTemplate } from '@/services/catalogApi';
-import {
-  recordName,
-  type CatalogKind,
-  type CatalogRecord,
-  type PlantDiseasePair,
-} from '@/services/knowledgeApi';
+import { findPlantTemplate, leafConditionAliases } from '@/services/catalogApi';
+import { recordName, type CatalogRecord, type PlantDiseasePair } from '@/services/knowledgeApi';
 import { LEAF_PHOTOS, LEAF_PHOTO_NOTE } from '@/data/leafPhotos';
-import { catalogImageSource } from '@/lib/catalogImages';
+import { catalogImageCandidates, catalogImageSource } from '@/lib/catalogImages';
 import { plantCategory } from '@/lib/plantCategories';
 import { publicPath } from './catalogUi';
 
@@ -43,7 +38,11 @@ export function diseaseIllustration(record: CatalogRecord, pairs: PlantDiseasePa
     if (!crop || !condition) continue;
     const plant = findPlantTemplate({ name: crop, vietnameseName: null });
     const photo = LEAF_PHOTOS.find(
-      (item) => item.plantId === plant?.id && conditionKey(item.name) === conditionKey(condition),
+      (item) =>
+        item.plantId === plant?.id &&
+        [item.name, leafConditionAliases[item.id]].some(
+          (name) => name && conditionKey(name) === conditionKey(condition),
+        ),
     );
     if (photo)
       return {
@@ -60,11 +59,11 @@ export function PublicCatalogCard({
   record,
   pairs,
 }: {
-  kind: Exclude<CatalogKind, 'knowledge-documents'>;
+  kind: 'plants' | 'diseases';
   record: CatalogRecord;
   pairs: PlantDiseasePair[];
 }) {
-  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const [failedImages, setFailedImages] = useState<string[]>([]);
   const plant =
     kind === 'plants'
       ? findPlantTemplate({
@@ -72,48 +71,43 @@ export function PublicCatalogCard({
           vietnameseName: record.vietnameseName ?? null,
         })
       : undefined;
-  const uploaded =
-    kind === 'plants' || kind === 'diseases' ? catalogImageSource(record.imageUrl) : undefined;
-  const illustration =
-    kind === 'diseases' && !uploaded ? diseaseIllustration(record, pairs) : undefined;
-  const image = uploaded
-    ? { src: uploaded, alt: recordName(record) }
-    : plant
-      ? { src: plant.imageUrl, alt: plant.name }
-      : illustration;
-  const showImage = image && failedImage !== image.src;
-  const missingImage =
-    kind === 'plants'
-      ? 'Chưa có ảnh cây trồng'
-      : kind === 'diseases'
-        ? 'Chưa có ảnh đối chiếu'
-        : 'Chưa có ảnh sản phẩm';
+  const storedPath = record.imageUrl;
+  const illustration = kind === 'diseases' ? diseaseIllustration(record, pairs) : undefined;
+  const reference = plant?.imageUrl ?? illustration?.src;
+  const src = catalogImageCandidates(storedPath, reference).find(
+    (candidate) => candidate && !failedImages.includes(candidate),
+  );
+  const showsIllustration = Boolean(src && src === illustration?.src);
+  const missingImage = kind === 'plants' ? 'Chưa có ảnh cây trồng' : 'Chưa có ảnh đối chiếu';
   const subtitle =
     kind === 'plants'
       ? record.scientificName || plant?.scientificName
-      : kind === 'medicines'
-        ? record.activeIngredient
-        : illustration?.plant;
-  const description =
-    record.targetUse ||
-    record.description ||
-    (kind === 'medicines'
-      ? 'Xem đối tượng sử dụng và hướng dẫn đã được công khai.'
-      : 'Thông tin đang được cập nhật.');
+      : showsIllustration
+        ? illustration?.plant
+        : undefined;
+  const description = record.targetUse || record.description || 'Thông tin đang được cập nhật.';
   const href = `${publicPath(kind)}/${record.id}`;
 
   return (
-    <Card className="h-full min-w-0 gap-5 rounded-card border border-border bg-surface pt-0 ring-0">
-      {showImage ? (
+    <Card
+      data-catalog-lift=""
+      className="h-full min-w-0 gap-5 rounded-card border border-border bg-surface pt-0 ring-0"
+    >
+      {src ? (
         <Image
-          src={image.src}
-          unoptimized={Boolean(uploaded)}
-          alt={image.alt}
+          key={src}
+          src={src}
+          unoptimized={src === catalogImageSource(storedPath)}
+          alt={
+            src === reference
+              ? (illustration?.alt ?? plant?.name ?? recordName(record))
+              : recordName(record)
+          }
           width={640}
           height={360}
           sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
           className="aspect-video w-full object-cover"
-          onError={() => setFailedImage(image.src)}
+          onError={() => setFailedImages((failed) => [...failed, src])}
         />
       ) : (
         <div className="flex aspect-video items-center justify-center border-b border-border bg-surface-muted px-5 text-center text-sm text-muted-foreground">
@@ -144,13 +138,15 @@ export function PublicCatalogCard({
           </p>
         )}
         <p className="line-clamp-3 break-words leading-6 text-muted-foreground">{description}</p>
-        {illustration && showImage && (
+        {showsIllustration && (
           <p className="text-xs leading-5 text-muted-foreground">{LEAF_PHOTO_NOTE}</p>
         )}
       </CardContent>
       <CardFooter className="px-5 py-4">
         <Button asChild variant="link" className="min-h-11 px-0">
-          <Link href={href}>Xem chi tiết</Link>
+          <Link data-card-target="" href={href}>
+            Xem chi tiết
+          </Link>
         </Button>
       </CardFooter>
     </Card>
