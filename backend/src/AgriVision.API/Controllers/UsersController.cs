@@ -66,7 +66,7 @@ public class UsersController : ControllerBase
         {
             return Ok(new { challengeId = await _twoFactor.IssueAsync(user, "PasswordChange", cancellationToken) });
         }
-        catch (InvalidOperationException exception) when (exception.Message.Contains("đợi 30 giây", StringComparison.Ordinal))
+        catch (ChallengeCooldownException exception)
         {
             return StatusCode(StatusCodes.Status429TooManyRequests, new { message = exception.Message });
         }
@@ -94,7 +94,7 @@ public class UsersController : ControllerBase
             var challengeId = await _twoFactor.ResendAsync(request.ChallengeId, GetCurrentUserId(), "PasswordChange", cancellationToken);
             return challengeId is null ? BadRequest(new { message = "Mã xác minh không hợp lệ hoặc đã hết hạn." }) : Ok(new { challengeId });
         }
-        catch (InvalidOperationException exception) when (exception.Message.Contains("đợi 30 giây", StringComparison.Ordinal))
+        catch (ChallengeCooldownException exception)
         {
             return StatusCode(StatusCodes.Status429TooManyRequests, new { message = exception.Message });
         }

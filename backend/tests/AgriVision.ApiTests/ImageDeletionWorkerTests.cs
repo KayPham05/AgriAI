@@ -32,7 +32,7 @@ public class ImageDeletionWorkerTests(AgriVisionFactory factory) : IClassFixture
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(catalog);
         var baseline = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
-        baseline.Should().Equal(migrations.Take(20));
+        baseline.Should().Equal(migrations.TakeWhile(id => id != catalog).Append(catalog));
         baseline.Last().Should().Be(catalog);
         await db.Database.ExecuteSqlRawAsync("""
             CREATE ROLE tomari_runtime;

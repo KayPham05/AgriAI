@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using AgriVision.API.Middleware;
+using AgriVision.Application.Common.Interfaces.Authentication;
 using AgriVision.Infrastructure.Persistence;
 using AgriVision.Infrastructure.Services;
 using FluentAssertions;
@@ -116,5 +117,24 @@ public class GlobalExceptionMiddlewareTests
         context.Response.Body.Position = 0;
         using var body = await JsonDocument.ParseAsync(context.Response.Body);
         body.RootElement.GetProperty("message").GetString().Should().Be("AI service cannot process this image.");
+    }
+
+    [Fact]
+    public async Task LoginThrottled_ReturnsGenericRateLimitedWithoutAccountLockCode()
+    {
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+        var middleware = new GlobalExceptionMiddleware(
+            _ => throw new LoginThrottledException(60),
+            NullLogger<GlobalExceptionMiddleware>.Instance);
+
+        await middleware.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        context.Response.Headers.RetryAfter.ToString().Should().Be("60");
+        context.Response.Body.Position = 0;
+        using var body = await JsonDocument.ParseAsync(context.Response.Body);
+        body.RootElement.GetProperty("code").GetString().Should().Be("LOGIN_RATE_LIMITED");
+        body.RootElement.TryGetProperty("retryAfterSeconds", out _).Should().BeFalse();
     }
 }

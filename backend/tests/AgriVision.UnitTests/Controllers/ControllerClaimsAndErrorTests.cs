@@ -409,14 +409,14 @@ public class ControllerClaimsAndErrorTests
 
         var twoFactor = new Mock<IEmailTwoFactor>();
         twoFactor.SetupSequence(t => t.IssueAsync(user, "PasswordChange", It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("Vui lòng đợi 30 giây trước khi gửi lại."))
+            .ThrowsAsync(new ChallengeCooldownException("Vui lòng đợi 30 giây trước khi gửi lại."))
             .ThrowsAsync(new InvalidOperationException("SMTP chưa cấu hình."))
             .ThrowsAsync(new IOException("Connection reset"));
 
         var challengeId = Guid.NewGuid();
         twoFactor.SetupSequence(t => t.ResendAsync(challengeId, user.Id, "PasswordChange", It.IsAny<CancellationToken>()))
             .ReturnsAsync((Guid?)null)
-            .ThrowsAsync(new InvalidOperationException("Vui lòng đợi 30 giây trước khi gửi lại."))
+            .ThrowsAsync(new ChallengeCooldownException("Vui lòng đợi 30 giây trước khi gửi lại."))
             .ThrowsAsync(new InvalidOperationException("SMTP chưa cấu hình."))
             .ThrowsAsync(new IOException("Connection reset"));
 

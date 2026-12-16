@@ -79,6 +79,9 @@ public sealed class PasswordRecovery(
         var updated = await database.Users.Where(user =>
                 user.Id == actionToken.UserId && user.IsActive && user.PasswordHash != null)
             .ExecuteUpdateAsync(update => update.SetProperty(user => user.PasswordHash, passwordHash)
+                .SetProperty(user => user.FailedLoginAttempts, 0)
+                .SetProperty(user => user.LoginLockoutLevel, 0)
+                .SetProperty(user => user.LoginLockedUntil, (DateTime?)null)
                 .SetProperty(user => user.UpdatedAt, now), cancellationToken);
         if (updated != 1)
             return false;

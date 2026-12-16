@@ -22,8 +22,12 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is required.");
 
-        services.AddDbContext<AppDbContext>(options =>
-            options.UseNpgsql(connectionString));
+        services.AddScoped<DataChangeInterceptor>();
+        services.AddDbContext<AppDbContext>((sp, options) =>
+        {
+            options.UseNpgsql(connectionString);
+            options.AddInterceptors(sp.GetRequiredService<DataChangeInterceptor>());
+        });
 
         // Register Authentication Services
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
@@ -40,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminImageService, AdminImageService>();
         services.AddScoped<ICatalogImageService, CatalogImageService>();
         services.AddScoped<ICatalogDeletionService, CatalogDeletionService>();
+        services.AddScoped<IAccountDeletionService, AccountDeletionService>();
         services.AddSingleton<IGuestPredictionStore, GuestPredictionStore>();
         services.AddScoped<IUserSessionRepository, UserSessionRepository>();
         services.AddScoped<IPlantRepository, PlantRepository>();
