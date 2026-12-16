@@ -1,8 +1,8 @@
 # AGRI-228 · Prediction overload recovery
 
-- **Owner** chưa xác nhận · **Branch** `AGRI-228-prediction-overload-recovery` · **Pull request** [#142](https://github.com/KayPham05/AgriAI/pull/142)
-- **Report** [README.md](../../reports/AGRI-228/README.md) · **Status** Draft PR
-- **Next / Blocker** Chờ CI cho C.1 và review. Cấu hình timeout cần duyệt riêng. Bộ fixture DINOv2 đầy đủ vẫn thiếu.
+- **Owner** chưa phân công trên Jira · **Tác giả PR** `@kats205` · **Branch** `AGRI-228-prediction-overload-recovery` · **Pull request** [#142](https://github.com/KayPham05/AgriAI/pull/142)
+- **Report** [README.md](../../reports/AGRI-228/README.md) · **Status** Ready for review
+- **Next / Blocker** CI C.1 đã đạt. Chờ review AI và backend. Cấu hình timeout cần duyệt riêng. Bộ fixture DINOv2 đầy đủ vẫn thiếu.
 
 ## Log
 
@@ -25,3 +25,8 @@
 - **Changed:** Thêm regression test trước khi sửa `predict_locked` trong `ai/service/app.py`. Giữ giới hạn chờ, khóa và timeout HTTP hiện có.
 - **Verified:** Test mới thất bại trên `64067115` và đạt sau sửa. [Report C.1](../../reports/AGRI-228/README.md) ghi 115/115 test AI gồm 10/10 overload, 150 lượt kiểm tra thứ tự callback, B02/B03 và TCP local với DINOv2 thật.
 - **Remaining:** Chờ CI trên HEAD mới và review chuyên môn. C.1 không chạy lại .NET, proxy 25s, bộ 60 fixture riêng hoặc AGRI-221. Chưa merge hay triển khai.
+
+### [2026-12-16 13:48 +07:00] Đồng bộ PR #142 và bằng chứng C.1
+- **Changed:** Bổ sung regression test C01, số liệu C.1, link CI và checklist trên PR. Chuyển link artifact ngoài Git thành đường dẫn local trong report.
+- **Verified:** PR mở, đã thoát Draft. Jira chưa có assignee. [Report](../../reports/AGRI-228/README.md) phân biệt CI đã đạt ở `b8890b63` với các run của `9e09dd12`. C.1 đạt 10/10 overload trong 115/115 test AI local.
+- **Remaining:** Chờ review chuyên môn. Chưa thay đổi timeout Staging hoặc đo lại AGRI-221.
