@@ -1,3 +1,4 @@
+// Keep explicit .ts extension for Node 24 ESM integration tests (verified Metro-compatible via export:android).
 import {
   parseAgriculturalProfile,
   profilesBaseUrl,
