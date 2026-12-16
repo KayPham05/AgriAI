@@ -25,7 +25,7 @@ LOCAL_BASE = "2aa178845069cd52cd4aa9e53e0df1d7a0d671b5"
 MIGRATIONS = "backend/src/AgriVision.Infrastructure/Persistence/Migrations"
 GUARDED = ("docker-compose.yml", MIGRATIONS,
            "database/content/", ".github/scripts/download_dinov2_base_kd.sh")
-TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
+TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 GIB = 1024**3
 
 
@@ -237,7 +237,7 @@ def check_vm(dc, minimum):
             raise RuntimeError(f"Need at least {minimum} GiB free on {path}")
 
 
-def check_images(path, *, running=False):
+def check_images(path, *, running=False, pull_missing=True):
     images = json.loads(path.read_text())
     local = version(images) == "local"
     dc = compose(path)
@@ -248,7 +248,7 @@ def check_images(path, *, running=False):
         try:
             image_id = output(*inspect)
         except RuntimeError as exc:
-            if local or "no such image" not in str(exc).lower():
+            if local or not pull_missing or "no such image" not in str(exc).lower():
                 raise
             check_vm(dc, 6)
             output(*dc, "pull", "--policy", "missing", app, timeout=900)
@@ -339,7 +339,8 @@ def activate(candidate, fallback, event, *, manual=False, no_rollback=False):
            rollback_status="success" if manual else "not_needed")
     if manual:
         save(paused, event)
-    else:
+    elif "tag" not in event:
+        # deploy_tag clears its pause only after persisting the release marker.
         paused.unlink()
 
 
@@ -347,6 +348,8 @@ def prepare(target, *, manual=False, no_rollback=False, repair=False, promote=Fa
     active = STATE / "active.json"
     old = json.loads(active.read_text()) if active.exists() else release("local")
     previous_sha = version(old)
+    if promote and HOST == "tomari-prod-vm" and previous_sha == "local":
+        raise ValueError("Production promote requires a versioned active.json")
     sha = version(target)
     if old == target and not (manual and repair):
         if promote:
@@ -465,11 +468,17 @@ def deploy_tag():
             raise RuntimeError(f"{tag} is not on main")
         target = release(sha)
         active = STATE / "active.json"
-        if not (active.exists() and json.loads(active.read_text()) == target):
+        already_active = active.exists() and json.loads(active.read_text()) == target
+        if already_active:
+            check_images(active, running=True, pull_missing=False)
+            health(compose(active))
+        else:
             if not image_published(target):
                 return
             prepare(target, promote=True, tag=tag)
         save(saved, {"tag": tag, "sha": sha, "timestamp": now()})
+        if not already_active:
+            paused.unlink()
         log(f"Released {tag} at {sha}")
     except (Exception, KeyboardInterrupt) as exc:
         if not paused.exists():

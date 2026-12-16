@@ -280,7 +280,8 @@ class StagingTests(unittest.TestCase):
     def test_deploy_tag_picks_highest_release_once(self):
         self.seed()
         self.fetch_head = MAIN
-        self.tags = {"mobile-v9.0.0": OLD, "v2.0": OLD, "v3.0.0-rc1": OLD}
+        self.tags = {"mobile-v9.0.0": OLD, "v2.0": OLD, "v3.0.0-rc1": OLD,
+                     "v01.0.0": OLD, "v1.00.0": OLD, "v1.0.01": OLD, "v９.0.0": OLD}
         cd.deploy_tag()
         self.assertFalse(self.order())
         self.assertFalse((self.root / "release-tag.json").exists())
@@ -292,6 +293,7 @@ class StagingTests(unittest.TestCase):
         self.assertEqual({k: v for k, v in self.state("release-tag.json").items() if k != "timestamp"},
                          {"tag": "v1.10.0", "sha": SHA})
         self.assertEqual((self.history()[-1]["tag"], self.history()[-1]["promote"]), ("v1.10.0", True))
+        self.assertFalse((self.root / "paused").exists())
         self.assertFalse(self.alerts())
         cd.rollback()
         (self.root / "paused").unlink()
@@ -354,14 +356,72 @@ class StagingTests(unittest.TestCase):
                 else:
                     self.assertEqual((self.root / "release-tag.json").read_text(), saved_before)
 
-    def test_deploy_tag_on_active_sha_only_records_tag(self):
+    def test_deploy_tag_verifies_active_sha_without_redeploying(self):
         self.seed()
         self.tags = {"v1.0.0": OLD}
         cd.deploy_tag()
         self.assertEqual(self.state("release-tag.json")["sha"], OLD)
-        self.assertFalse([a for a, _ in self.calls if a[0] in ("docker", "logger", str(cd.BACKUP))])
+        self.assertFalse([a for a, _ in self.calls if a[0] in ("logger", str(cd.BACKUP))
+                          or any(op in a for op in ("manifest", "pull", "up"))])
         self.assertFalse((self.root / "history.jsonl").exists())
         self.assertFalse((self.root / "paused").exists())
+
+    def test_deploy_tag_rejects_active_sha_with_wrong_running_image(self):
+        self.seed()
+        self.tags = {"v1.0.0": OLD}
+        self.live["backend"] = "wrong-image"
+        with self.assertRaisesRegex(RuntimeError, "Running backend"):
+            cd.deploy_tag()
+        self.assertFalse((self.root / "release-tag.json").exists())
+        self.assertEqual(self.state("paused")["sha"], OLD)
+        self.assertFalse(self.order())
+
+    def test_deploy_tag_does_not_pull_missing_active_image(self):
+        self.seed()
+        self.tags = {"v1.0.0": OLD}
+        self.missing.add(self.live["backend"])
+        with self.assertRaisesRegex(RuntimeError, "No such image"):
+            cd.deploy_tag()
+        self.assertFalse(any("pull" in a for a, _ in self.calls))
+        self.assertFalse((self.root / "release-tag.json").exists())
+
+    def test_deploy_tag_rejects_unhealthy_active_sha(self):
+        self.seed()
+        self.tags = {"v1.0.0": OLD}
+        self.health_failures = 3
+        with self.assertRaisesRegex(RuntimeError, "HTTP 503"):
+            cd.deploy_tag()
+        cd.deploy_tag()
+        self.assertFalse((self.root / "release-tag.json").exists())
+        self.assertEqual(len(self.alerts()), 1)
+        self.assertFalse(self.order())
+
+    def test_deploy_tag_keeps_pause_and_receipt_until_marker_is_saved(self):
+        self.seed()
+        self.tags = {"v1.0.0": SHA}
+        marker = self.root / "release-tag.json"
+        save = cd.save
+
+        def fail_marker(path, data):
+            if path == marker:
+                self.assertTrue((self.root / "paused").exists())
+                raise OSError("marker write failed")
+            save(path, data)
+
+        with patch.object(cd, "save", side_effect=fail_marker), self.assertRaisesRegex(OSError, "marker"):
+            cd.deploy_tag()
+        self.assertEqual(self.state("paused")["backup_ref"], REF)
+        self.assertEqual(self.state("active.json"), cd.release(SHA))
+        self.assertEqual(self.state("previous.json"), cd.release(OLD))
+        self.assertFalse(marker.exists())
+        self.calls.clear()
+        cd.deploy_tag()
+        self.assertFalse(self.calls)
+        (self.root / "paused").unlink()
+        cd.deploy_tag()
+        self.assertEqual(self.state("release-tag.json")["sha"], SHA)
+        self.assertFalse(self.order())
+        self.assertFalse(any(a[0] == str(cd.BACKUP) for a, _ in self.calls))
 
     def test_deploy_tag_waits_for_image_and_keeps_failed_tag_pending(self):
         self.seed()
@@ -417,6 +477,18 @@ class StagingTests(unittest.TestCase):
                     patch.object(cd.signal, "signal"), patch.object(cd.os, "umask"):
                 cd.main()
             run.assert_called_once_with(**expected)
+
+    def test_prod_promote_no_rollback_requires_versioned_active_release(self):
+        cd.HOST = "tomari-prod-vm"
+        self.origin = "https://tomari.id.vn"
+        for state in ("missing", "local"):
+            if state == "local":
+                cd.save(self.root / "active.json", cd.release("local"))
+            with self.subTest(state=state), self.assertRaisesRegex(ValueError, "active.json"):
+                cd.promote(SHA, no_rollback=True)
+        self.assertFalse(any("pre-deploy" in a for a, _ in self.calls))
+        self.assertFalse(self.order())
+        self.assertFalse((self.root / "previous.json").exists())
 
     def test_prod_promote_no_rollback_after_operator_migration(self):
         self.host = "tomari-prod-vm"
@@ -651,6 +723,9 @@ class StagingTests(unittest.TestCase):
             cd.run_locked("update")
             update.assert_not_called()
             self.assertTrue((self.root / ".local/state/tomari-staging/lock").exists())
+            self.host = "tomari-prod-vm"
+            cd.run_locked("deploy-tag")
+            self.assertFalse(any(a[0] == "git" for a, _ in self.calls))
 
 
     def test_backup_timeout_and_change_during_backup(self):
@@ -832,6 +907,7 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(self.state("paused"), last)
 
     def test_cross_environment_origins_stop_before_backup(self):
+        self.seed()
         for host, origin in [("tomari-prod-vm", "https://staging.tomari.id.vn"),
                              ("tomari-staging-vm", "https://tomari.id.vn")]:
             cd.HOST, self.origin = host, origin
