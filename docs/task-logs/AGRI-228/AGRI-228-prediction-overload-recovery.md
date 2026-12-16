@@ -1,8 +1,8 @@
 # AGRI-228 · Prediction overload recovery
 
-- **Owner** chưa xác nhận · **Branch** `AGRI-228-prediction-overload-recovery` · **Pull request** chưa mở
-- **Report** [README.md](../../reports/AGRI-228/README.md) · **Status** Ready for PR
-- **Next / Blocker** Chờ CI và review. Cấu hình timeout cần duyệt riêng. Bộ fixture DINOv2 đầy đủ vẫn thiếu.
+- **Owner** chưa xác nhận · **Branch** `AGRI-228-prediction-overload-recovery` · **Pull request** [#142](https://github.com/KayPham05/AgriAI/pull/142)
+- **Report** [README.md](../../reports/AGRI-228/README.md) · **Status** Draft PR
+- **Next / Blocker** Chờ CI cho C.1 và review. Cấu hình timeout cần duyệt riêng. Bộ fixture DINOv2 đầy đủ vẫn thiếu.
 
 ## Log
 
@@ -20,3 +20,8 @@
 - **Changed:** Chuẩn bị một commit gồm FastAPI, regression test AI và backend, plan, report và task log AGRI-228. Giữ timeout HTTP hiện có.
 - **Verified:** Đối chiếu base main `905539ee`, diff và [bằng chứng B.1](../../reports/AGRI-228/README.md). Không chạy lại test tải trong bước này.
 - **Remaining:** Theo dõi CI trên PR và chờ review chuyên môn. Chưa merge, deploy hoặc đo lại AGRI-221.
+
+### [2026-12-16 13:33 +07:00] Mốc C.1 · Kiểm tra yêu cầu hủy ngay khi cấp quyền inference
+- **Changed:** Thêm regression test trước khi sửa `predict_locked` trong `ai/service/app.py`. Giữ giới hạn chờ, khóa và timeout HTTP hiện có.
+- **Verified:** Test mới thất bại trên `64067115` và đạt sau sửa. [Report C.1](../../reports/AGRI-228/README.md) ghi 115/115 test AI gồm 10/10 overload, 150 lượt kiểm tra thứ tự callback, B02/B03 và TCP local với DINOv2 thật.
+- **Remaining:** Chờ CI trên HEAD mới và review chuyên môn. C.1 không chạy lại .NET, proxy 25s, bộ 60 fixture riêng hoặc AGRI-221. Chưa merge hay triển khai.

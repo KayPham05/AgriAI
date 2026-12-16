@@ -1,8 +1,15 @@
 # AGRI-228 · Predict quá tải
 
-- **Trạng thái triển khai local** · Ready for PR, đã xác minh B.1 local trên base `905539ee`. [Jira](https://phamtan.atlassian.net/browse/AGRI-228) chặn AGRI-221.
+- **Trạng thái triển khai local** · [PR #142](https://github.com/KayPham05/AgriAI/pull/142) đang Draft, đã xác minh C.1 local. [Jira](https://phamtan.atlassian.net/browse/AGRI-228) chặn AGRI-221.
 - [Plan](../../plans/AGRI-228-prediction-overload-recovery-plan.md) · [Task log](../../task-logs/AGRI-228/AGRI-228-prediction-overload-recovery.md)
-- **Tiếp theo** · Mốc C gồm PR và CI. Cần review AI và backend trước khi merge. Timeout 25s chỉ thử local. Staging chưa đổi, chưa đo lại.
+- **Tiếp theo** · Chờ CI trên commit C.1. Cần review AI và backend trước khi merge. Timeout 25s chỉ thử local. Staging chưa đổi, chưa đo lại.
+
+## Mốc C.1 · 16/12/2026
+
+- [app.py](../../../ai/service/app.py) kiểm tra `owner.cancelling()` ngay trước khi cho chạy model. Khi AnyIO gọi lại trên task khác, yêu cầu hủy có thể đã tới trước khi task gốc bắt được `CancelledError`.
+- `test_pending_cancellation_at_admission_skips_model` [thất bại trên 64067115](../../../tmp/agri228/b/c1-red.log) vì model vẫn chạy một lần. Sau sửa, [10/10 test quá tải](../../../tmp/agri228/b/c1-green.log) đạt trong [115/115 AI unit và integration](../../../tmp/agri228/b/c1-ai.log).
+- [Kiểm tra thứ tự callback](../../../tmp/agri228/b/c1-scheduler.log) không mock disconnect. Hủy trước và trong lúc xét nhận cho 0/50 lần gọi model mỗi trường hợp. Hủy sau khi đã nhận cho 50/50 lượt hoàn tất, không sót khóa, lượt chờ hay ảnh tạm.
+- [B02/B03](../../../tmp/agri228/b/c1-edges.log) giữ số lượt gọi model khi hủy trước thread và bảo toàn cancellation khi model lỗi. [TCP local DINOv2 thật](../../../tmp/agri228/b/c1-tcp.log) trả 200 × 2 và 503 × 1 khi gửi đồng thời, lượt sau disconnect trả 200. Không đo lại qua proxy ở C.1.
 
 ## Mốc B.1 · 16/12/2026
 

@@ -113,6 +113,7 @@ def create_app(
     app = FastAPI(title="AgriVision AI Inference", lifespan=lifespan)
 
     async def predict_locked(request: Request, image_path: Path, started: float):
+        owner = asyncio.current_task()
         deadline = started + MAX_QUEUE_SECONDS
         inference_start = None
         cancelled = False
@@ -128,9 +129,11 @@ def create_app(
                     stopped = "expired"
 
         async def admit() -> bool:
-            nonlocal inference_start
-            # Serialize admission with request cancellation on the event loop.
+            nonlocal inference_start, cancelled
             await check_wait()
+            # The owner may not have resumed to catch CancelledError yet.
+            if owner is not None and owner.cancelling():
+                cancelled = True
             if cancelled or stopped:
                 return False
             inference_start = perf_counter()

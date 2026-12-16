@@ -134,6 +134,26 @@ class InferenceOverloadTests(unittest.IsolatedAsyncioTestCase):
     async def test_deadline_before_thread_starts(self):
         await self.check_thread_wait("expired")
 
+    async def test_pending_cancellation_at_admission_skips_model(self):
+        async def cancel_at_admission():
+            # AnyIO calls back on a separate task. Cancel the owner just before
+            # admission returns, without yielding to its CancelledError handler.
+            if asyncio.current_task() is not owner:
+                owner.cancel()
+            return False
+
+        with (
+            patch("fastapi.Request.is_disconnected", side_effect=cancel_at_admission),
+            patch.object(self.model, "predict_image", wraps=self.model.predict_image) as predict,
+        ):
+            owner = asyncio.create_task(self.post())
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.wait_for(owner, 2)
+            predict.assert_not_called()
+        self.assertFalse(self.lock.locked())
+        self.assertFalse(self.app.state.waiting)
+        self.assertEqual((await self.post()).status_code, 200)
+
     async def test_cancellation_survives_model_failure(self):
         entered = asyncio.Event()
         release = threading.Event()
