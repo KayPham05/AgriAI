@@ -2,7 +2,7 @@
 
 **In Progress · DoD chưa đạt.** [PR #140](https://github.com/KayPham05/AgriAI/pull/140) · [Plan](../../plans/AGRI-226-prod-release-tag-plan.md) · [Task log](../../task-logs/AGRI-226/AGRI-226-prod-release-tag.md)
 
-**Hiện tại:** [Kiểm tra Production 2.0](#production-20) đạt về vận hành. Chờ chốt controller và duyệt [bước 2.1](../../plans/AGRI-226-prod-release-tag-plan.md#21-cài-controller).
+**Hiện tại:** Đã nghiệm thu [cron và v1.0.0 cùng SHA](#production-23-và-24). Đã cập nhật [quy trình phát hành](../../plans/ci_cd_plan.md#production) và [vận hành VM](../../vps_deployment.md#lịch-production). Chưa thử deploy SHA mới và rollback bằng controller mới.
 
 ## 2026-12-16 · Kiểm tra cục bộ trên nền `7785c0fd`
 
@@ -49,3 +49,32 @@ Kiểm tra chỉ đọc ngày 16/12/2026, 18:23–18:26 (+07) qua IAP, Git, Dock
 | `~/scripts/staging.py` | Quyền 700, SHA-256 `72927a640fcde2cbc3017572e51096d5fadefaa852633954993d1372202e6844` khớp blob trên main `8f2703cb`. |
 
 Ứng viên `39b76efb6a5d1a05f8e00bbb40fcb6fa4c9200a7` đạt [CI 9/9](https://github.com/KayPham05/AgriAI/actions/runs/49780724646), [Testcase 7 đạt, sheets-sync bỏ qua](https://github.com/KayPham05/AgriAI/actions/runs/49780724643) và [Bug fix PR 1/1](https://github.com/KayPham05/AgriAI/actions/runs/49780724717). PR #140 còn `REVIEW_REQUIRED` lúc kiểm tra.
+
+## Production 2.1 và 2.2
+
+Ngày 16/12/2026 (+07). KayPham05 [duyệt](https://github.com/KayPham05/AgriAI/pull/140#pullrequestreview-6370441906) `3332ca14b1925e5aeb572b7dc288d36e0aa68146`. [CI 9/9](https://github.com/KayPham05/AgriAI/actions/runs/49786733198), [Testcase 7 đạt, sheets-sync bỏ qua](https://github.com/KayPham05/AgriAI/actions/runs/49786733147), [Bug fix PR 1/1](https://github.com/KayPham05/AgriAI/actions/runs/49786733206).
+
+| Giờ | Bằng chứng |
+|---|---|
+| 19:28:27 · 2.1 | Thay nguyên tử `~/scripts/staging.py` dưới lock. Bản sao `~/scripts/staging.py.before-3332ca14-20261216T122827Z` khớp checksum 2.0. Bản mới khớp [blob và SHA-256](../../plans/AGRI-226-prod-release-tag-plan.md#21-cài-controller). Cả hai đúng chủ sở hữu, quyền 700. `py_compile` và `deploy-tag --help` đạt. |
+| 19:28:43 · IAP | Lock đã nhả. Active `cd4d5d33`, previous `71979aa5`, history, cron, ID và StartedAt của 5 container không đổi, 0 restart. Không có pause hoặc marker. Hai API health trả 200 DYNAMIC, DB và AI Healthy. |
+| 19:46:09 · 2.2 | [Policy 913049797352036842](https://console.cloud.google.com/monitoring/alerting/policies/913049797352036842?project=tomari-prod) lọc syslog `jsonPayload.message:"tomari-release"` trên instance `978848321394625433`. Kênh `Tomari Prod Ops Email`, giới hạn 300 giây, tự đóng sau 1.800 giây. Cần cập nhật bộ lọc khi thay VM. |
+| 19:46:40 | Logging nhận `bpjf7df1ip3dg`. Sau hơn 5 phút chưa thấy incident hoặc email tương ứng, chưa rõ nguyên nhân. |
+| 19:52:12 | Log thử `12an2mbfc5tve7` tạo [incident 0.og9zv4kjwn5e](https://console.cloud.google.com/monitoring/alerting/alerts/0.og9zv4kjwn5e?project=tomari-prod) lúc 19:52:23. Gmail có đúng một ALERT khớp policy và incident. Đọc lại lúc 20:55, policy vẫn bật, incident đã đóng lúc 20:26:59. |
+
+**Kiểm tra trước 2.3 lúc 20:54.** [Ruleset 29687574](https://github.com/KayPham05/AgriAI/settings/rules/29687574) vẫn active, chỉ gồm `refs/tags/v*`, không loại trừ, đủ bốn hạn chế như bước 1.2. Remote có 0 tag `v*`. GET bằng `kats205` thiếu trường `bypass_actors`. Ảnh trước khi lưu và lỗi GH013 ở 1.3 chưa chứng minh chỉ admin được bypass sau khi lưu.
+
+## Production 2.3 và 2.4
+
+Ngày 16/12/2026 (+07). Ảnh KayPham05 mở lại ruleset đã lưu, mục **Bypass list → All**, chỉ có **Repository admin → Always allow**. API xác nhận mẫu và bốn hạn chế ở bước 1.2.
+
+| Giờ | Bằng chứng |
+|---|---|
+| 21:50:23 · 2.3 | Sao lưu crontab và logrotate tại `~/.local/state/tomari-prod/before-cron-20261216T144931Z-NUkR/`. Đọc lại đúng một lịch `1-59/5 * * * *` chạy `deploy-tag`. Các lịch cũ giữ nguyên. `release.log` quyền 600, `logrotate -d` nhận một log, xoay hằng ngày, giữ 14 bản. |
+| 21:51:01 | Chưa có tag. `FETCH_HEAD` cập nhật 21:51:05 khớp `main` tại `8f2703cb`. Log trống, chưa có marker hoặc pause. |
+| 21:52 · 2.4 | SHA `cd4d5d3323815293d526acee5d34235e58039b11` thuộc `main`, đã [nghiệm thu Staging](../AGRI-225/README.md), [publish thành công](https://github.com/KayPham05/AgriAI/actions/runs/49521642855). Active khớp chính xác. Ba ID đang chạy khớp image local, ba digest khớp registry. |
+| 22:04:28 | KayPham05 tạo [Tomari Web v1.0.0](https://github.com/KayPham05/AgriAI/releases/tag/v1.0.0). GitHub API, Git remote và tag sau fetch trên VM đều khớp SHA trên. |
+| 22:06:01 | Cron fetch lúc 22:06:03, ghi `release-tag.json` với `v1.0.0`, đúng SHA và timestamp `2026-12-16T15:06:05+00:00`. |
+| 22:11:01 | Fetch mới lúc 22:11:03. Timestamp, thời điểm sửa và SHA-256 marker (`476c74b9…5d1e5eae`) không đổi. `release.log` vẫn chỉ có một dòng ghi nhận phát hành. |
+
+Cả hai lượt giữ nguyên `active.json` (SHA ứng dụng `cd4d5d33`), `previous.json` (`71979aa5`) và `history.jsonl` theo đối chiếu checksum. Cả 5 container giữ nguyên ID, thời điểm khởi động và 0 restart. Danh sách backup R2 `pre-deploy/` không đổi. Không có pause, lock đã nhả, hai API health trả 200 DYNAMIC, DB và AI Healthy.

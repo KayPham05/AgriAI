@@ -2,7 +2,7 @@
 
 - **Owner:** `@kats205` | **Branch:** `AGRI-226-prod-release-tag` | **Pull request:** [#140](https://github.com/KayPham05/AgriAI/pull/140)
 - **Report:** [README.md](../../reports/AGRI-226/README.md) | **Status:** In Progress
-- **Next / Blocker:** Chờ review PR #140, chốt SHA controller và duyệt bước 2.1. Xác nhận bypass đã lưu trước khi bật cron.
+- **Next / Blocker:** Đã nghiệm thu 2.3–2.4 cùng SHA và cập nhật tài liệu giai đoạn 3. Cần quyết định riêng về thử SHA mới và rollback trước khi kết luận DoD.
 
 ## Log
 
@@ -35,3 +35,18 @@
 - **Changed:** Cập nhật [plan](../../plans/AGRI-226-prod-release-tag-plan.md#giai-đoạn-2--checklist-production) và [report 2.0](../../reports/AGRI-226/README.md#production-20) theo kết quả lúc 18:23–18:26 (+07).
 - **Verified:** Active `cd4d5d33`, previous `71979aa5`, 6/6 digest khớp, hai health 200 và có object backup. Ba workflow của ứng viên `39b76efb` đạt, xem run và SHA đầy đủ trong report.
 - **Remaining:** Chờ duyệt controller. Chưa cài script, đổi cron, tạo tag hay deploy. Chưa tính lại checksum backup hoặc thử restore.
+
+### [2026-12-16 20:56 +07:00] Nghiệm thu controller và cảnh báo Production
+- **Changed:** Ghi nhận controller `3332ca14` và policy `tomari-release` trong [report](../../reports/AGRI-226/README.md#production-21-và-22). Chuẩn bị [checklist 2.3](../../plans/AGRI-226-prod-release-tag-plan.md#23-bật-cron).
+- **Verified:** Checksum và kiểm tra script đạt, ứng dụng không đổi. Lần thử đầu chỉ thấy log, lần hai có một incident và một email khớp. Incident đã đóng. Ruleset active, 0 tag `v*`, GET bằng `kats205` không trả `bypass_actors`.
+- **Remaining:** Cần bằng chứng danh sách bypass sau khi lưu và duyệt bật lịch. Chưa bật cron phát hành, tạo tag hay deploy.
+
+### [2026-12-16 22:22 +07:00] Nghiệm thu cron và Tomari Web v1.0.0
+- **Changed:** Ghi nhận xác minh bypass, bật lịch và hai lượt cron trong [plan](../../plans/AGRI-226-prod-release-tag-plan.md#23-bật-cron) và [report](../../reports/AGRI-226/README.md#production-23-và-24). Cập nhật [quy trình phát hành và phục hồi](../../plans/ci_cd_plan.md#production), [lịch và cảnh báo Production](../../vps_deployment.md#lịch-production).
+- **Verified:** Lượt 21:51 chưa có tag. KayPham05 phát hành `v1.0.0` tại `cd4d5d33`. Lượt 22:06 ghi marker, lượt 22:11 giữ nguyên timestamp và checksum. Không đổi active, previous, history, container hoặc danh sách backup R2. Hai API health trả 200, không có pause.
+- **Remaining:** Chưa thử phát hành SHA mới và rollback bằng controller `3332ca14`. Chưa quan sát lần xoay log thực tế. Chờ duyệt các bước tiếp theo.
+
+### [2026-12-16 22:25 +07:00] Rà soát tài liệu trước khi cập nhật PR #140
+- **Changed:** Làm rõ [trường hợp tạo tag vá](../../plans/ci_cd_plan.md#xử-lý-sự-cố-phát-hành) khi bản lỗi chưa ghi marker. Giữ pause trong lúc duyệt và xác minh tag vá.
+- **Verified:** Đối chiếu hướng dẫn với controller tại `3332ca14`. Chạy lại `python -B -m unittest discover -s .github/scripts -p test_staging.py` trên Windows ngoài sandbox sau khi Git Bash bị chặn. 69 test đạt, 2 test POSIX bỏ qua. Commitlint đạt.
+- **Remaining:** Giới hạn nghiệm thu 2.4 giữ nguyên. Chưa triển khai SHA mới hoặc diễn tập rollback bằng controller mới.
