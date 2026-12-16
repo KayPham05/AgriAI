@@ -1,0 +1,22 @@
+# AGRI-228 · Prediction overload recovery
+
+- **Owner** chưa xác nhận · **Branch** `AGRI-228-prediction-overload-recovery` · **Pull request** chưa mở
+- **Report** [README.md](../../reports/AGRI-228/README.md) · **Status** Ready for PR
+- **Next / Blocker** Chờ CI và review. Cấu hình timeout cần duyệt riêng. Bộ fixture DINOv2 đầy đủ vẫn thiếu.
+
+## Log
+
+### [2026-12-16 12:38 +07:00] Mốc A · Kiểm soát quá tải và hủy request
+- **Changed:** Viết regression test trước, giới hạn chờ tại FastAPI, bảo vệ khóa và file tạm khi hủy, thêm số đo riêng và test backend cho 503. Không đổi timeout HTTP.
+- **Verified:** 4 test ban đầu tái hiện lỗi. Sau sửa, AI 110/110, backend unit 396/396, contract 3/3, controller 37/37. [Bằng chứng HTTP local với checkpoint thật](../../reports/AGRI-228/README.md).
+- **Remaining:** Thiếu fixture cho bộ checkpoint đầy đủ. Chưa xác minh qua Next.js hay đo lại AGRI-221. Chưa commit, push hoặc deploy.
+
+### [2026-12-16 13:12 +07:00] Mốc B.1 · Hủy trước khi có thread và bảo toàn cancellation khi model lỗi
+- **Changed:** Thêm 4 test trước sửa. Cập nhật `ai/service/app.py` để kiểm tra hạn chờ và disconnect khi có thread, giữ khóa tới khi model hoàn tất và ưu tiên cancellation. Chỉ thử HttpClient 25s trong Docker local.
+- **Verified:** 4/4 test mới tái hiện lỗi trước sửa. Sau sửa đạt 114/114 AI gồm 9/9 overload. [Report và log](../../reports/AGRI-228/README.md) ghi nhận guest qua proxy trả 503 sau 25,019s khi cố ý làm chậm, lượt kế tiếp 200. Đã dọn stack local.
+- **Remaining:** Chờ duyệt mốc C và quyết định timeout Staging. Chưa chạy lại suite .NET, bộ 60 fixture riêng, luồng đăng nhập hay Staging trong B.1. Chưa commit, push, deploy.
+
+### [2026-12-16 13:14 +07:00] Mốc C · Kiểm tra trước khi mở PR vào main
+- **Changed:** Chuẩn bị một commit gồm FastAPI, regression test AI và backend, plan, report và task log AGRI-228. Giữ timeout HTTP hiện có.
+- **Verified:** Đối chiếu base main `905539ee`, diff và [bằng chứng B.1](../../reports/AGRI-228/README.md). Không chạy lại test tải trong bước này.
+- **Remaining:** Theo dõi CI trên PR và chờ review chuyên môn. Chưa merge, deploy hoặc đo lại AGRI-221.

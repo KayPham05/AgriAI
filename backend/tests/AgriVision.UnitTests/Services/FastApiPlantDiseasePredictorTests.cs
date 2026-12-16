@@ -67,10 +67,12 @@ public class FastApiPlantDiseasePredictorTests
         error.Which.Message.Should().Contain("timed out");
     }
 
-    [Fact]
-    public async Task PredictAsync_ShouldReturnServiceUnavailable_WhenAiReturnsHttpError()
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task PredictAsync_ShouldReturnServiceUnavailable_WhenAiReturnsHttpError(HttpStatusCode status)
     {
-        var predictor = CreatePredictor((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
+        var predictor = CreatePredictor((_, _) => Task.FromResult(new HttpResponseMessage(status)));
 
         var act = () => predictor.PredictAsync(new MemoryStream([1, 2, 3]), "leaf.jpg");
 

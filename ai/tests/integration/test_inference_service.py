@@ -1,11 +1,15 @@
+import asyncio
 import hashlib
 import io
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import anyio
+import httpx
 import torch
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -30,6 +34,158 @@ def make_webp_image() -> bytes:
 class FakePredictor:
     def predict_image(self, image_path):
         return torch.tensor([0.7379, 0.1, 0.0795, *([0.0] * 7), 0.0826])
+
+
+class InferenceOverloadTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.model = FakePredictor()
+        self.app = create_app(lambda **_: self.model)
+        await self.enterAsyncContext(self.app.router.lifespan_context(self.app))
+        self.lock = self.app.state.inference_lock
+        self.client = await self.enterAsyncContext(
+            httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app), base_url="http://test")
+        )
+
+    async def post(self, route="/predict"):
+        field = "file" if route == "/predict" else "image"
+        return await self.client.post(route, files={field: ("leaf.jpg", make_image(), "image/jpeg")})
+
+    async def test_full_queue_rejects_other_endpoint_then_recovers(self):
+        async with self.lock:
+            waiting = asyncio.create_task(self.post())
+            await asyncio.sleep(0)  # Let the first upload reach the held lock.
+            self.assertTrue(self.app.state.waiting)
+            response = await asyncio.wait_for(self.post("/v1/predictions"), 1)
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(response.json()["error"]["code"], "AI_BUSY")
+        self.assertEqual((await waiting).status_code, 200)
+        self.assertEqual((await self.post()).status_code, 200)
+
+    async def test_expired_wait_does_not_invoke_model(self):
+        with patch("ai.service.app.MAX_QUEUE_SECONDS", 0.02):
+            async with self.lock:
+                response = await asyncio.wait_for(self.post(), 1)
+                self.assertEqual(response.status_code, 503)
+        self.assertEqual((await self.post()).status_code, 200)
+
+    async def test_disconnect_at_admission_skips_inference(self):
+        with patch("fastapi.Request.is_disconnected", return_value=True), patch.object(
+            self.model, "predict_image"
+        ) as predict:
+            await self.post()
+            predict.assert_not_called()
+        self.assertEqual((await self.post()).status_code, 200)
+
+    async def test_disconnect_removes_waiter_before_lock_release(self):
+        disconnected = asyncio.Event()
+
+        async def check():
+            return disconnected.is_set()
+
+        with patch("fastapi.Request.is_disconnected", side_effect=check):
+            async with self.lock:
+                waiting = asyncio.create_task(self.post())
+                await asyncio.sleep(0)
+                disconnected.set()
+                await asyncio.wait_for(waiting, 1)
+                disconnected.clear()
+                replacement = asyncio.create_task(self.post())
+                await asyncio.sleep(0)
+            self.assertEqual((await replacement).status_code, 200)
+
+    async def check_thread_wait(self, reason):
+        limiter = anyio.to_thread.current_default_thread_limiter()
+        original = limiter.total_tokens
+        self.addCleanup(setattr, limiter, "total_tokens", original)
+        limiter.total_tokens = 1
+        disconnected = asyncio.Event()
+        with (
+            patch.object(self.model, "predict_image", wraps=self.model.predict_image) as predict,
+            patch("fastapi.Request.is_disconnected", side_effect=disconnected.is_set),
+            patch("ai.service.app.MAX_QUEUE_SECONDS", 0.2 if reason == "expired" else 10),
+        ):
+            async with limiter:
+                task = asyncio.create_task(self.post())
+                async with asyncio.timeout(1):
+                    while not limiter.statistics().tasks_waiting:
+                        await asyncio.sleep(0)
+                if reason == "cancelled":
+                    task.cancel()
+                elif reason == "disconnected":
+                    disconnected.set()
+                done, _ = await asyncio.wait([task], timeout=1)
+            (result,) = await asyncio.gather(task, return_exceptions=True)
+            predict.assert_not_called()
+            self.assertIn(task, done)
+            if reason == "cancelled":
+                self.assertIsInstance(result, asyncio.CancelledError)
+            else:
+                self.assertEqual(result.status_code, 503)
+                self.assertEqual(result.json()["error"]["code"], "AI_BUSY")
+        self.assertFalse(self.lock.locked())
+        self.assertEqual((await self.post()).status_code, 200)
+
+    async def test_cancel_before_thread_starts(self):
+        await self.check_thread_wait("cancelled")
+
+    async def test_disconnect_before_thread_starts(self):
+        await self.check_thread_wait("disconnected")
+
+    async def test_deadline_before_thread_starts(self):
+        await self.check_thread_wait("expired")
+
+    async def test_cancellation_survives_model_failure(self):
+        entered = asyncio.Event()
+        release = threading.Event()
+        loop = asyncio.get_running_loop()
+
+        def fail(path):
+            loop.call_soon_threadsafe(entered.set)
+            release.wait(3)
+            raise RuntimeError("model failed after cancellation")
+
+        with patch.object(self.model, "predict_image", side_effect=fail), self.assertLogs("ai.service.app", "ERROR"):
+            task = asyncio.create_task(self.post())
+            try:
+                await asyncio.wait_for(entered.wait(), 2)
+                task.cancel()
+                await asyncio.sleep(0)
+            finally:
+                release.set()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        self.assertFalse(self.lock.locked())
+        self.assertEqual((await self.post()).status_code, 200)
+
+    async def test_cancelled_request_keeps_lock_and_image_until_thread_finishes(self):
+        entered = asyncio.Event()
+        release = threading.Event()
+        loop = asyncio.get_running_loop()
+        paths = []
+
+        def block(path):
+            paths.append(path)
+            loop.call_soon_threadsafe(entered.set)
+            release.wait(5)
+            return FakePredictor().predict_image(path)
+
+        self.model.predict_image = block
+        running = asyncio.create_task(self.post())
+        try:
+            await asyncio.wait_for(entered.wait(), 2)
+            for _ in range(2):
+                running.cancel()
+                await asyncio.sleep(0)
+                await asyncio.sleep(0)
+            self.assertFalse(running.done())
+            self.assertTrue(self.lock.locked())
+            self.assertTrue(paths[0].exists())
+        finally:
+            release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await running
+        self.assertEqual((await self.post()).status_code, 200)
+        self.assertTrue(all(not path.exists() for path in paths))
 
 
 class InferenceServiceTests(unittest.TestCase):

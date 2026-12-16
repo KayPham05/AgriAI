@@ -11,6 +11,7 @@ from time import perf_counter
 from typing import Callable
 from uuid import uuid4
 
+from anyio import from_thread
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -41,6 +42,8 @@ from ai.service.schemas import (
 )
 
 LOGGER = logging.getLogger(__name__)
+TIMING_LOG = logging.getLogger("uvicorn.error.inference")
+MAX_QUEUE_SECONDS = 10.0
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
 DEFAULT_MODEL_VERSION = DINOV2_MODEL_VERSION
@@ -91,6 +94,7 @@ def create_app(
     async def lifespan(app: FastAPI):
         app.state.model = None
         app.state.inference_lock = asyncio.Lock()
+        app.state.waiting = False
         try:
             if model_factory is None:
                 app.state.model = await run_in_threadpool(load_configured_predictor)
@@ -108,8 +112,64 @@ def create_app(
 
     app = FastAPI(title="AgriVision AI Inference", lifespan=lifespan)
 
+    async def predict_locked(request: Request, image_path: Path, started: float):
+        deadline = started + MAX_QUEUE_SECONDS
+        inference_start = None
+        cancelled = False
+        stopped = None
+
+        async def check_wait() -> None:
+            nonlocal stopped
+            disconnected = await request.is_disconnected()
+            if inference_start is None:
+                if disconnected:
+                    stopped = "disconnected"
+                elif perf_counter() >= deadline:
+                    stopped = "expired"
+
+        async def admit() -> bool:
+            nonlocal inference_start
+            # Serialize admission with request cancellation on the event loop.
+            await check_wait()
+            if cancelled or stopped:
+                return False
+            inference_start = perf_counter()
+            return True
+
+        def predict():
+            if from_thread.run(admit):
+                return app.state.model.predict_image(image_path)
+
+        worker = asyncio.create_task(run_in_threadpool(predict))
+        while not worker.done():
+            try:
+                # asyncio.wait leaves native inference running on caller cancellation.
+                timeout = None if inference_start is not None else max(0, min(0.1, deadline - perf_counter()))
+                await asyncio.wait({worker}, timeout=timeout)
+                if inference_start is None and not worker.done():
+                    await check_wait()
+            except asyncio.CancelledError:
+                cancelled = True
+            if inference_start is None and (cancelled or stopped):
+                worker.cancel()
+
+        if cancelled:
+            if not worker.cancelled() and (error := worker.exception()) is not None:
+                LOGGER.error("Inference failed after cancellation", exc_info=error)
+            raise asyncio.CancelledError
+        if stopped:
+            return None, stopped
+        probabilities = worker.result()
+        TIMING_LOG.info(
+            "prediction outcome=completed queue_wait_ms=%.1f inference_ms=%.1f waiting=%d",
+            (inference_start - started) * 1000,
+            (perf_counter() - inference_start) * 1000,
+            app.state.waiting,
+        )
+        return probabilities, None
+
     async def run_prediction(
-        image: UploadFile, top_k: int, *, allow_untyped_image: bool = False
+        request: Request, image: UploadFile, top_k: int, *, allow_untyped_image: bool = False
     ) -> tuple[TomatoPrediction, float] | JSONResponse:
         if app.state.model is None:
             return error_response(503, "MODEL_UNAVAILABLE", "Model is not ready")
@@ -126,14 +186,43 @@ def create_app(
         if not validate_image(data):
             return error_response(400, "INVALID_IMAGE", "Image is invalid or too large")
 
-        with tempfile.NamedTemporaryFile(suffix=".img", delete=False) as temporary:
-            temporary.write(data)
-            image_path = Path(temporary.name)
+        started = perf_counter()
+        lock = app.state.inference_lock
+
+        def busy(reason: str) -> JSONResponse:
+            TIMING_LOG.info("prediction outcome=%s queue_wait_ms=%.1f", reason, (perf_counter() - started) * 1000)
+            return error_response(503, "AI_BUSY", "Prediction service is busy. Please try again later.")
+
+        # One waiter per process. No await between checking and reserving the slot.
+        if app.state.waiting:
+            return busy("full")
+        app.state.waiting = True
+        try:
+            while True:
+                remaining = MAX_QUEUE_SECONDS - (perf_counter() - started)
+                if remaining <= 0:
+                    return busy("expired")
+                try:
+                    async with asyncio.timeout(min(remaining, 0.1)):
+                        await lock.acquire()
+                    break
+                except TimeoutError:
+                    if await request.is_disconnected():
+                        return busy("disconnected")
+        finally:
+            app.state.waiting = False
 
         try:
-            started = perf_counter()
-            async with app.state.inference_lock:
-                probabilities = await run_in_threadpool(app.state.model.predict_image, image_path)
+            if await request.is_disconnected():
+                return busy("disconnected")
+            if perf_counter() - started >= MAX_QUEUE_SECONDS:
+                return busy("expired")
+            with tempfile.NamedTemporaryFile(suffix=".img", delete_on_close=False) as temporary:
+                temporary.write(data)
+                temporary.close()
+                probabilities, stopped = await predict_locked(request, Path(temporary.name), started)
+                if stopped:
+                    return busy(stopped)
             result = rank_tomato_predictions(probabilities, top_k)
             if result is None:
                 return error_response(422, "UNSUPPORTED_SPECIES", "Only tomato leaves are supported")
@@ -142,7 +231,7 @@ def create_app(
             LOGGER.exception("Inference failed")
             return error_response(500, "INFERENCE_FAILED", "Prediction failed")
         finally:
-            image_path.unlink(missing_ok=True)
+            lock.release()
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, _error: RequestValidationError):
@@ -169,8 +258,8 @@ def create_app(
         response_model=BackendPredictionResponse,
         responses={422: {"model": PredictionErrorResponse, "description": "Invalid fields or unsupported species"}},
     )
-    async def backend_predict(file: UploadFile = File(...)):
-        prediction = await run_prediction(file, top_k=3, allow_untyped_image=True)
+    async def backend_predict(request: Request, file: UploadFile = File(...)):
+        prediction = await run_prediction(request, file, top_k=3, allow_untyped_image=True)
         if isinstance(prediction, JSONResponse):
             return prediction
 
@@ -201,10 +290,11 @@ def create_app(
         responses={422: {"model": PredictionErrorResponse, "description": "Invalid fields or unsupported species"}},
     )
     async def predict(
+        request: Request,
         image: UploadFile = File(...),
         top_k: int = Form(3, alias="topK", ge=1, le=5),
     ):
-        prediction = await run_prediction(image, top_k)
+        prediction = await run_prediction(request, image, top_k)
         if isinstance(prediction, JSONResponse):
             return prediction
         result, elapsed_ms = prediction
