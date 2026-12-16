@@ -1,7 +1,7 @@
 # Triển khai AgriVision AI trên Google Cloud VM (`tomari.id.vn`)
 
 > Cập nhật: 2026-12-15.
-> **Trạng thái:** [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) dùng Cloudflare Access và tunnel tới `http://frontend:3000` (đã bật publish và cron 5 phút). **Production (`AGRI-224`)** đã dựng xong hạ tầng nội bộ (4 service SHA `71979aa5`, SEC-09A, backup `age` lên R2 + restore cô lập, Ops Agent + 7 Alert Policies `[Prod]` + Dashboard `Tomari Prod Overview`), chưa bật `cloudflared` công khai; `tomari-prod-vm` và Policy #4 đang tắt tạm chờ ticket release — xem [báo cáo AGRI-224](reports/AGRI-224/README.md).
+> **Trạng thái ngày 15/12/2026** · [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) dùng Cloudflare Access và cron 5 phút. [Production](reports/AGRI-225/README.md) phục vụ công khai `cd4d5d33` qua tunnel `tomari-prod`. Bản dự phòng là `71979aa5`.
 > Hướng dẫn vận hành chi tiết (lệnh `gcloud`, cấu hình Cloudflare/Access/IAP, xử lý sự cố): [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md).
 > Lịch sử thiết kế R2 và bảo mật: [báo cáo AGRI-129](reports/AGRI-129/README.md).
 
@@ -35,7 +35,7 @@ flowchart TB
 
 | Hạng mục | Production | Staging |
 |---|---|---|
-| Domain | `https://tomari.id.vn` (cần xác minh redirect `www` về root) | `https://staging.tomari.id.vn` |
+| Domain | `https://tomari.id.vn` (www trả 301 về domain gốc) | `https://staging.tomari.id.vn` |
 | Truy cập | Công khai | Chỉ thành viên nhóm qua **Cloudflare Access** (OTP email, policy `team-members`) |
 | GCP Project / VM | `tomari-prod` / `tomari-prod-vm` | `tomari-staging` / `tomari-staging-vm` |
 | Cấu hình VM | `e2-standard-2` (2 vCPU, 8 GB RAM), 40 GB `pd-balanced`, swap 4 GB | `e2-medium` (2 vCPU dùng chung, 4 GB RAM), 40 GB `pd-balanced`, swap 4 GB |
@@ -64,7 +64,8 @@ flowchart TB
 | Cập nhật staging | [Phát hành image và rollback](plans/ci_cd_plan.md#cd-staging). Giữ checkout làm mốc so sánh. Với migration một chiều, dùng `update --no-rollback` sau khi xử lý schema trong cửa sổ bảo trì. |
 | Khởi tạo môi trường mới | [Cấu hình Compose, checkpoint và catalog](notes/tomari_deployment_guide.md#khởi-tạo-môi-trường-mới) |
 | Sao lưu và phục hồi | [Kiểm tra bản mã R2 trên DB cô lập](plans/ci_cd_plan.md#diễn-tập-khôi-phục-từ-r2-qua-iap). Snapshot VM và dump DB không khôi phục được ảnh đã xóa khỏi R2. |
-| Dọn ảnh hết hạn | Lệnh `--expire-images` chạy riêng. Chưa xác nhận lịch tự động. Xem [quy trình R2](reports/AGRI-129/r2_storage.md). |
+| Cập nhật Production | [Promote và rollback thủ công](plans/ci_cd_plan.md#production). Không chạy `update` trên Production. |
+| Dọn ảnh hết hạn | Đã cài `30 20 * * *` UTC trên Production. `~/scripts/expire-images-staging.sh` dùng role `tomari_cleanup`, lock và `active.json` trong `~/.local/state/tomari-prod/`. Xem `cleanup.log` cùng thư mục và [quy trình R2](reports/AGRI-129/r2_storage.md). |
 
 ### Trước khi mở lưu lượng
 
@@ -114,14 +115,14 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 
 ### Giám sát và cảnh báo (Google Cloud Monitoring)
 
-> **Phạm vi hiện tại (AGRI-217 / AGRI-224):** Đã triển khai Ops Agent + 7 Alert Policies + Dashboard cho cả `tomari-staging` ([báo cáo AGRI-217](reports/AGRI-217/README.md)) và `tomari-prod` ([báo cáo AGRI-224](reports/AGRI-224/README.md); Policy #4 tạm tắt khi dừng VM). 2 Uptime Check công khai cho `tomari.id.vn` sẽ tạo khi bật `cloudflared` ở đợt release chính thức.
+> [Staging](reports/AGRI-217/README.md) và [Production](reports/AGRI-224/README.md) đều có Ops Agent, dashboard và 7 policy cơ sở. [AGRI-225](reports/AGRI-225/README.md) bật lại Policy #4 và bổ sung hai policy cho Uptime Check Production.
 
 - **Kênh nhận cảnh báo (Notification Channel):** Email `<ops-alert-email>` trên Google Cloud Monitoring.
 - **Thu thập log & metric (Ops Agent):**
   - Dùng `google-cloud-ops-agent` thu metric CPU, RAM (`state="used"`), Disk (`state="used"`), `syslog` mặc định và Docker `json-file` (`/var/lib/docker/containers/*/*-json.log`).
   - [docker-compose.staging-security.yml](../docker-compose.staging-security.yml) gắn `labels: com.docker.compose.service` cho cả 5 container để Ops Agent sao chép từ `jsonPayload.attrs."com.docker.compose.service"` sang `labels.service`.
   - **Loại bỏ dòng chứa token trước khi gửi khỏi VM (`exclude_logs` đặt trước `parse_json`):** chặn `access_token=`, `eyJ[A-Za-z0-9_-]{8,}[.]`, `CF_Authorization=` và `(?i)Authorization:[[:space:]]*Bearer` (tránh dùng `\\.`/`\\s` trong chuỗi YAML nháy đơn của Ops Agent). Chỉ gỡ processor tạm chặn `cloudflared` sau khi kiểm chứng các dòng log thử không lộ mẫu nào trên Cloud Logging.
-- **Theo dõi container restart:** Script [check-container-restarts.sh](../.github/scripts/check-container-restarts.sh) cài tại `~/scripts/check-container-restarts.sh` (cron `* * * * *`), lưu `<container_id> <restart_count>` theo từng service tại `~/.local/state/tomari-staging/restarts/` và chỉ ghi `logger -t tomari-restart "<service> restarts=N"` khi container hiện tại tăng `RestartCount` (hoặc container mới vừa recreate đã có `RestartCount > 0`), tránh báo nhầm khi deploy hoặc `--force-recreate`. Script giữ khóa không chặn `flock -n` trên `$STATE_DIR/.lock` (thoát `0` nếu lượt trước chưa xong) và bọc `docker ps`/`docker inspect` bằng `timeout 50` (thoát khác `0` khi hết thời gian chờ).
+- **Theo dõi container restart:** Script [check-container-restarts.sh](../.github/scripts/check-container-restarts.sh) cài tại `~/scripts/check-container-restarts.sh` (cron `* * * * *`), lưu `<container_id> <restart_count>` theo từng service tại `~/.local/state/tomari-staging/restarts/` (mặc định) hoặc `~/.local/state/tomari-prod/restarts/` (cron Production đặt `TOMARI_RESTART_STATE_DIR`) và chỉ ghi `logger -t tomari-restart "<service> restarts=N"` khi container hiện tại tăng `RestartCount` (hoặc container mới vừa recreate đã có `RestartCount > 0`), tránh báo nhầm khi deploy hoặc `--force-recreate`. Script giữ khóa không chặn `flock -n` trên `$STATE_DIR/.lock` (thoát `0` nếu lượt trước chưa xong) và bọc `docker ps`/`docker inspect` bằng `timeout 50` (thoát khác `0` khi hết thời gian chờ).
 
 | # | Alert Policy (Staging) | Nguồn / Filter | Ngưỡng & Cửa sổ | Ghi chú vận hành |
 |---|---|---|---|---|
@@ -133,7 +134,7 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 | 6 | Container restart | Log-based Alert trên `syslog` | `≥ 1` dòng khớp `tomari-restart` | Chỉ kích hoạt khi restart bất thường ngoài cửa sổ recreate/deploy. |
 | 7 | Lỗi 5xx / ứng dụng | Counter Metric `tomari_staging_app_errors` (`jsonPayload.log`: `cloudflared` `ERR` trừ `context canceled`; `backend` `fail:`/`crit:`/`An unhandled exception occurred`; `ai-service` `" 500`) | `ALIGN_SUM` (`5 phút`) `> 4` (`≥ 5` lỗi) | Gom 3 nguồn do VM không có GCP Load Balancer và backend đặt `Hosting: Warning`. |
 
-- **Cấu hình Uptime Check Production (chưa bật trên GCP):** HTTPS `GET https://tomari.id.vn/api/health` (DB) và `GET https://tomari.id.vn/api/health/deps` (gồm AI service), cảnh báo về `<ops-alert-email>` khi lỗi liên tiếp (HTTP ≠ 200).
+- **Uptime Check Production** chạy HTTPS GET mỗi phút trên `/api/health` và `/api/health/deps` tại `tomari.id.vn`, xác minh TLS, yêu cầu HTTP 200 trong 10 giây. Mỗi endpoint gửi cảnh báo tới `Tomari Prod Ops Email` khi ít nhất hai điểm đo báo lỗi liên tục 120 giây.
 - **Thông số đo thực tế trên `tomari-staging-vm` (VM, RAM Ops Agent, ổ đĩa, Dashboard và bằng chứng nghiệm thu):** Xem [báo cáo AGRI-217](reports/AGRI-217/README.md).
 - **Xử lý sự cố cơ bản:** CPU/RAM cao → kiểm tra `docker stats` và tải inference AI; Disk cao → kiểm tra log/image cũ (giữ tag trong `active.json`/`previous.json`); OOM/Restart → chạy `docker ps -a`, `docker inspect <c>` (`State.OOMKilled`, `RestartCount`) và `docker compose ... logs --tail=100 <service>`; 5xx → lọc `labels.service` trên Cloud Logging; VM ngừng gửi metric → kiểm tra VM status trên GCP và `systemctl status google-cloud-ops-agent`.
 
@@ -142,9 +143,10 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 - [x] [CI và Testcase](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) đạt trên `main` tại `cde40a2b`. Đã kiểm tra website và API qua domain staging.
 - [ ] Đối chiếu [nhật ký kiểm tra bảo mật](notes/tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend), đặc biệt JWT trong log SignalR và hạn mức từ hai IP độc lập.
 - [ ] Đã backup và chạy `--migrate` thành công (gồm `TomatoOnlyCatalog` và `CatalogReferenceImages`); catalog đủ 10 lớp cà chua + ảnh tham chiếu.
-- [ ] Tunnel `tomari-staging` / `tomari-prod` ở trạng thái **Healthy**, route trỏ `http://frontend:3000`.
+- [x] Tunnel `tomari-prod` healthy, domain gốc trỏ `http://frontend:3000`.
+- [ ] Xác minh lại trạng thái và route của tunnel `tomari-staging`.
 - [ ] Staging (`https://staging.tomari.id.vn`): Cloudflare Access yêu cầu OTP, cho phép email trong `team-members` và chặn email ngoài danh sách.
-- [ ] Production (`https://tomari.id.vn`): `www` redirect `301` về root, HTTPS/TLS ≥ 1.2 hoạt động, `/api/*` không bị cache, Swagger tắt.
+- [x] Production trả 200 qua TLS 1.2, `www` trả 301 về root, hai API health trả 200 DYNAMIC, Swagger trả 404.
 - [ ] Đăng nhập email & Google OAuth, chẩn đoán ảnh cà chua thật (200) và ảnh ngoài phạm vi (422), lưu/xem ảnh R2 và phân quyền chủ sở hữu đạt.
 - [ ] Kiểm tra RAM/swap (`free -h`, `docker stats`) và độ trễ inference trên VM ổn định, không OOM. Xác minh swap và cập nhật bảo mật trên từng VM.
 - [x] Restore bản dump R2 trên PostgreSQL 16 cô lập tại Windows, kiểm tra lịch sử migration và số lượng bản ghi.
@@ -152,6 +154,7 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 - [x] Diễn tập restore qua IAP đạt 12/12 kiểm tra.
 - [x] Xác minh trạng thái staging, lưu bằng chứng và gỡ pause.
 - [x] Website đạt sau khi VM tự triển khai `39236ddd`.
-- [ ] Kiểm tra riêng backup định kỳ và dọn ảnh hết hạn.
+- [x] Production đã xác minh backup pre-deploy và chạy tay cleanup thành công.
+- [ ] Đối chiếu receipt backup định kỳ và log cleanup sau lượt cron tự động.
 
 Tài liệu liên quan: [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md), [Docker local](notes/docker_run_guide.md), [yêu cầu sản phẩm](system_requirements.md), [báo cáo R2](reports/AGRI-129/README.md).

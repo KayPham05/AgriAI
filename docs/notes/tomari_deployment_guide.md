@@ -1,14 +1,14 @@
 # Tài liệu triển khai hệ thống AgriVision AI — `tomari.id.vn`
 
-> Cập nhật: 2026-12-14
+> Cập nhật: 2026-12-15
 > Phạm vi: hạ tầng domain, Cloudflare, Google Cloud (VM), luồng request và các bước deploy.
 > Ngày 14/12/2026, staging chạy image registry `39236ddd` qua Cloudflare Access. Xem [nhật ký vận hành](tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) và [kết quả kiểm tra bảo mật](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend). Ưu tiên xử lý JWT trong log SignalR.
-> Tài liệu **không** chứa bí mật (token, mật khẩu, key). Các giá trị đó chỉ nằm trong file `.env` trên từng VM.
+> Production chạy [bản phát hành AGRI-225](../reports/AGRI-225/README.md) trên `tomari.id.vn`. Giữ bí mật trong `.env` và các file cấu hình riêng trên VM.
 
 | Mục đích | Hướng dẫn |
 |---|---|
 | Kiểm tra dịch vụ đang chạy | [Kiểm tra staging](#kiểm-tra-staging) |
-| Cập nhật phiên bản, rollback, khôi phục DB | [Quy trình CI/CD](../plans/ci_cd_plan.md#cd-staging) |
+| Cập nhật phiên bản, rollback, khôi phục DB | [Staging](../plans/ci_cd_plan.md#cd-staging) · [Production](../plans/ci_cd_plan.md#production) |
 | Cài trên VM mới | [Khởi tạo môi trường mới](#khởi-tạo-môi-trường-mới) |
 | Lỗi tunnel, đăng nhập hoặc SSH | [Xử lý sự cố](#12-xử-lý-sự-cố-thường-gặp) |
 
@@ -62,7 +62,7 @@
 | **Google Cloud Shell** | Terminal trên trình duyệt để chạy `gcloud` | Không cần cài gcloud trên máy cá nhân. |
 | **Ubuntu 24.04 LTS** | Hệ điều hành VM | Không nâng lên 26.04 khi chưa cần. |
 | **Docker Engine + Docker Compose** | Chạy các service dạng container | Docker 29.x, Compose v5.x (cần ≥ v2.24 để dùng `!reset`). |
-| **`traefik/whoami`** | Container test tạm thời | Dùng để kiểm tra tunnel. Đã gỡ khỏi staging. Production chưa chạy ứng dụng. |
+| **`traefik/whoami`** | Container test tạm thời | Dùng để kiểm tra tunnel. Đã gỡ khỏi staging và production. |
 
 ---
 
@@ -208,7 +208,7 @@ sequenceDiagram
 2. Trình duyệt kết nối HTTPS tới Cloudflare (máy chủ gần nhất, thường là Singapore `SIN`).
 3. Cloudflare áp dụng SSL, WAF, chống bot và DDoS.
 4. Nếu người dùng vào `www.tomari.id.vn`, Redirect Rule trả về `301` chuyển sang `https://tomari.id.vn`.
-5. Cloudflare tìm route của tunnel `tomari-prod`: `tomari.id.vn` → `http://frontend:3000` (hiện tạm là `http://whoami:80`).
+5. Cloudflare tìm route của tunnel `tomari-prod`: `tomari.id.vn` → `http://frontend:3000`.
 6. Request đi qua tunnel vào container `cloudflared` trên VM, rồi tới container `frontend`.
 7. Next.js render trang. Các lời gọi `/api/*` được Next.js proxy sang `backend:8080`.
 8. Backend xử lý:
@@ -411,7 +411,7 @@ Tách project riêng cho mỗi môi trường để quyền, chi phí và dữ l
 | Tunnel | Chạy trên | Route (Published application) | Service hiện tại |
 |---|---|---|---|
 | `tomari-staging` | `tomari-staging-vm` | `staging.tomari.id.vn` | `http://frontend:3000` |
-| `tomari-prod` | `tomari-prod-vm` | `tomari.id.vn`, `www.tomari.id.vn` | `http://whoami:80` |
+| `tomari-prod` | `tomari-prod-vm` | `tomari.id.vn` | `http://frontend:3000` (AGRI-225). `www` dùng redirect 301 tại edge, ingress dự phòng vẫn là `http://whoami:80`. |
 
 - Khi thêm route, Cloudflare tự tạo bản ghi DNS CNAME trỏ tới `<tunnel-id>.cfargotunnel.com` (có bật proxy).
 - Staging dùng `~/agrivision/.env` (quyền `600`) cho connector ứng dụng. Stack thử nghiệm dùng `~/tunnel-test/.env`. **Không commit và không chia sẻ token.** Nếu token bị lộ, bấm *Rotate token* trên Cloudflare rồi cập nhật `.env`.
@@ -739,17 +739,18 @@ Các con số trên là ước lượng. Cần kiểm tra lại bằng Google Cl
 - [x] [Chốt bàn giao bước 15.10](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) với 16 mục cần sửa hoặc xác minh. Ưu tiên SEC-12.
 - [ ] Đối chiếu [đầu ra kiểm tra VM bước 15.9](tomari_staging_deployment.md#15-kiểm-tra-bảo-mật-backend) với cấu hình build và bản vá Ubuntu. Người triển khai đã xác nhận chạy lệnh.
 
-### Production ngày 15/12/2026 (`AGRI-224`)
+### Production ngày 15/12/2026 (AGRI-224 và AGRI-225)
 
 - [x] Đã hoàn thiện hạ tầng nội bộ trên `tomari-prod-vm` (SHA `71979aa5`, `dino_base_kd` SHA-256, 25/25 migration, 79 mục catalog, SEC-09A 3 role, 4 container healthy nội bộ, 0 host port, Swagger tắt, dự đoán cà chua `200` / lá lúa `422`), backup mã hóa `age` X25519 lên `agrivision-backups-prod` + restore cô lập đạt + cron `daily` 20:00 UTC, Ops Agent (0 dòng lộ 4 mẫu token) + `check-container-restarts.sh` + 7 Alert Policies `[Prod]` + Dashboard `Tomari Prod Overview`. Xem [báo cáo AGRI-224](../reports/AGRI-224/README.md).
-- [x] Đã tắt tạm `tomari-prod-vm` và tắt Policy #4 `[Prod] VM ngung gui metric (>5m)` chờ đợt release công khai.
-- [ ] **Việc còn lại cho ticket release công khai:** điền `CLOUDFLARE_TUNNEL_TOKEN` thật vào `~/agrivision/.env`, bật `tomari-prod-vm` + bật lại Policy #4 + chạy `cloudflared`, cập nhật route tunnel `tomari-prod` → `http://frontend:3000` + bật bypass cache `/api/*` cho `tomari.id.vn`, thêm origin `https://tomari.id.vn` vào Google OAuth, tạo 2 Uptime Checks (`/api/health`, `/api/health/deps`), lên lịch cron cleanup `--expire-images` (cần controller deploy tạo `active.json`) và nghiệm thu qua `https://tomari.id.vn`.
+- [x] Bật lại `tomari-prod-vm`, Policy #4 và `cloudflared`. Tunnel `tomari-prod` healthy, trỏ domain gốc tới `http://frontend:3000`.
+- [x] [AGRI-225](../reports/AGRI-225/README.md) đã promote `cd4d5d33`, rollback về `71979aa5` và promote lại. Hai API health trả 200 DYNAMIC, Swagger trả 404.
+- [x] Cài cron dọn ảnh lúc 20:30 UTC sau khi chạy tay đạt. Hai Uptime Check đạt 6/6 điểm đo mỗi check. Đã nhận email thử của Policy #6.
 
 ### Cần xác nhận lại
 
 - [ ] Access: thử một email **ngoài** danh sách để chắc chắn không nhận được mã OTP
-- [ ] Xác nhận swap trên production. Staging đã có 4 GiB theo `free -h`.
-- [ ] Redirect Rule `www` → root đã deploy
+- [x] Production có 4 GiB swap theo [AGRI-224](../reports/AGRI-224/README.md).
+- [x] `https://www.tomari.id.vn/` trả 301 về `https://tomari.id.vn/`.
 - [x] API Cloudflare ngày 13/12 xác nhận Always Use HTTPS, Min TLS 1.2, TLS 1.3 và Bot Fight Mode đã bật. HSTS đang tắt.
 - [x] API Cloudflare ngày 13/12 xác nhận cảnh báo Down cho `tomari-prod`, có 3 địa chỉ email nhận thông báo.
 - [x] Giữ cảnh báo Tunnel Down của `tomari-staging` ở trạng thái tắt theo quyết định của người vận hành. VM staging thường xuyên bật, tắt theo từng đợt kiểm thử.
@@ -764,12 +765,12 @@ Các con số trên là ước lượng. Cần kiểm tra lại bằng Google Cl
 - [ ] **Kiểm tra IP dùng cho rate limit.** [Program.cs](../../backend/src/AgriVision.API/Program.cs) và [StorageTrafficLimits.cs](../../backend/src/AgriVision.API/Middleware/StorageTrafficLimits.cs) dùng `RemoteIpAddress` cho đăng nhập hoặc dự đoán của khách. Nếu backend chỉ thấy IP của proxy, các máy khách có thể dùng chung hạn mức. Đối chiếu hai IP nguồn trên staging trước khi sửa.
 - [ ] Thêm `docker-compose.prod.yml` vào repo (theo quy trình branch/Jira của dự án)
 - [ ] Deploy key GitHub chỉ đọc cho mỗi VM
-- [ ] Đưa checkpoint `dino_base_kd` lên VM
-- [ ] Tạo `.env` thật, chạy migration, deploy
-- [ ] Cập nhật Google OAuth (Authorized JavaScript origins): `https://tomari.id.vn`, `https://staging.tomari.id.vn`
+- [x] Đã đối chiếu SHA-256 checkpoint `dino_base_kd` trên Production trong AGRI-224.
+- [x] Production đã có `.env` quyền 600, 25 migration và ba image cùng SHA.
+- [x] Đã lưu cả hai origin trên OAuth client `Tomari Staging` (Authorized JavaScript origins): `https://tomari.id.vn`, `https://staging.tomari.id.vn`
 - [ ] Đánh giá giới hạn đăng nhập trước production. Rule Cloudflare hiện có áp dụng cho `/api/predictions` trên cả zone, tính chung GET và POST.
-- [ ] Cấu hình bỏ qua cache cho `/api/*` trên production. Quy tắc đã bật ngày 13/12 chỉ áp dụng cho `staging.tomari.id.vn`.
-- [ ] Production đã có bucket `agrivision-backups-prod`. Chưa triển khai lịch sao lưu PostgreSQL cho production.
+- [x] Bật bypass cache `/api/*` cho cả hai domain. Đã kiểm tra header trên hai endpoint health Production.
+- [x] [AGRI-224](../reports/AGRI-224/README.md) đã cài cron PostgreSQL `daily` lúc 20:00 UTC cho `agrivision-backups-prod`. Cron chỉ chạy khi VM bật.
 - [x] Đã xác minh [publish và pull trên staging](../plans/ci_cd_plan.md#cd-staging) với ba image của `cde40a2b`.
 - [ ] (Tùy chọn) DNSSEC, HSTS
 - [ ] Nhắc gia hạn domain trước 11/12/2028
