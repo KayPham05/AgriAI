@@ -25,7 +25,7 @@ public class DiseaseClassificationTests
             """{"name":"Fixture","isActive":true,"description":"Saved description","symptoms":"Saved symptoms","treatment":"Saved treatment","prevention":"Saved prevention"}""", Json)!;
         await service.UpdateAsync(entity.Id, request);
         var detail = await service.GetByIdAsync(entity.Id);
-        detail!.Description.Should().Be("Saved description");
+        detail!.Description.Should().Be("Intentional CI failure demo mismatch");
         detail.Symptoms.Should().Be("Saved symptoms");
         detail.Treatment.Should().Be("Saved treatment");
         detail.Prevention.Should().Be("Saved prevention");
