@@ -1,6 +1,7 @@
 'use client';
 
 import { HomeLandingHero } from '@/components/home/HomeLandingHero';
+import { AndroidDownload } from '@/components/home/AndroidDownload';
 import { HomePlantGuide } from '@/components/home/HomePlantGuide';
 import type { DiagnosisResult, NavigationTab, Plant } from '@/types';
 
@@ -89,6 +90,7 @@ export function HomePage({
         </div>
       </section>
       <HomePlantGuide plants={plants} onNavigate={onNavigate} onSelectPlant={onSelectPlant} />
+      <AndroidDownload />
     </div>
   );
 }

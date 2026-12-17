@@ -5,6 +5,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { IntroPage } from '@/views/IntroPage';
 
 describe('IntroPage', () => {
+  it('lets visitors download the Android app without signing in', () => {
+    render(<IntroPage plants={SUPPORTED_PLANTS} onLogin={vi.fn()} onRegister={vi.fn()} />);
+    expect(screen.getByRole('link', { name: 'Tải APK' })).toHaveAttribute(
+      'href',
+      'https://github.com/KayPham05/AgriAI/releases/download/mobile-v0.1.0/Tomari-0.1.0.apk',
+    );
+    expect(screen.getByAltText('Mã QR tải Tomari cho Android')).toBeVisible();
+  });
+
   it('shows only tomato photographs in the regional film strip', () => {
     render(<IntroPage plants={SUPPORTED_PLANTS} onLogin={vi.fn()} onRegister={vi.fn()} />);
     const strip = screen.getByRole('region', { name: 'Dải ảnh cây trồng' });
