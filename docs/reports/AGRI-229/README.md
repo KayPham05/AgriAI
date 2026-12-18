@@ -1,6 +1,6 @@
 # AGRI-229 · Dọn Docker image trên VM
 
-Đã triển khai [controller](../../../.github/scripts/staging.py) và [test](../../../.github/scripts/test_staging.py) theo [kế hoạch](../../plans/AGRI-229-docker-image-cleanup-plan.md). Chờ review và nghiệm thu Staging.
+[PR #152](https://github.com/KayPham05/AgriAI/pull/152) · Đã triển khai [controller](../../../.github/scripts/staging.py) và [test](../../../.github/scripts/test_staging.py) theo [kế hoạch](../../plans/AGRI-229-docker-image-cleanup-plan.md). Chờ review và nghiệm thu Staging.
 
 | Phạm vi | Trạng thái |
 |---|---|

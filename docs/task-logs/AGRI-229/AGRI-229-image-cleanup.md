@@ -2,7 +2,7 @@
 
 Owner: Bảo Khanh Nguyễn Phạm · Branch: AGRI-229-cleanup-app-images
 Report: [AGRI-229](../../reports/AGRI-229/README.md) · Status: Ready for PR
-Pull request: Thay thế [#151 đã đóng](https://github.com/KayPham05/AgriAI/pull/151) trên nhánh mới → main
+Pull request: [#152](https://github.com/KayPham05/AgriAI/pull/152) → main, thay thế [#151 đã đóng](https://github.com/KayPham05/AgriAI/pull/151)
 Next / Blocker: Hai P2 đã qua test local. Chờ CI và nghiệm thu Staging. Giữ Production tắt đến khi Staging ổn định và được duyệt.
 
 ### [2026-12-18 12:29 +07:00] Lập kế hoạch dọn tag sau deploy
@@ -34,3 +34,9 @@ Next / Blocker: Hai P2 đã qua test local. Chờ CI và nghiệm thu Staging. G
 - Changed: Tạo nhánh từ `244493d8`, bỏ hai commit xóa tài liệu và thêm HTML reporter khỏi phạm vi PR. Thống nhất `restart: always` theo mẫu Compose.
 - Verified: 145/145 test script local đạt. Giữ đủ 173 tài liệu, 43 liên kết Markdown đã kiểm tra đều có đích. [Kết quả CI cũ](../../reports/AGRI-229/README.md) chỉ áp dụng cho #151.
 - Remaining: Chờ review độc lập và nghiệm thu Staging. Chưa thao tác VM.
+
+### [2026-12-18 20:07 +07:00] Mở PR #152
+
+- Changed: Đóng #151 và mở [PR #152](https://github.com/KayPham05/AgriAI/pull/152) bằng kats205, mời KayPham05 review.
+- Verified: Diff với main gồm 8 file, không xóa file. Controller và test giống bản đã kiểm tra local.
+- Remaining: Chưa xác minh CI của PR mới. Chưa merge hay triển khai VM.
