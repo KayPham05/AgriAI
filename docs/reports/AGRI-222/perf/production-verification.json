@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-18",
+  "timezone": "+07:00",
+  "sha": "debdc25c4fa315853a35c430589ae75c110c62ad",
+  "backend_image_id": "sha256:3eff19cc1a812944ef92d584bf6b8a780a66aa139a134603180030236c788a14",
+  "prior_timeout_s": 15,
+  "official_timeout_s": 20,
+  "compose_backend_hash_before": "51fe1e4e16b999a7673688e65ffa8fd02614a0075bb63581156c7c025a95e8ab",
+  "compose_backend_hash_after": "f2ac4555e207d17b08f3e2f0bdf6cd2e96eebb71bf3c3188c1d7155e0a3b068f",
+  "verified_equivalent_to_reconstructed_override": true,
+  "load_evidence": "ac3_20s",
+  "load_start": "10:38:54",
+  "temporary_rollback": "10:43:21",
+  "official_backend_started": "10:57:13",
+  "official_verified": "11:00:11",
+  "load_repeated_after_persistence": false,
+  "qa_guest": {
+    "http": 200,
+    "seconds": 8.57564,
+    "expected_class_match": true,
+    "ai_completed": 1
+  },
+  "health": [
+    200,
+    200
+  ],
+  "images_changed": 0,
+  "limits_changed": 0,
+  "other_services_unchanged": 4,
+  "rollback_triggered": false,
+  "timer_active": false,
+  "db": {
+    "users": 16,
+    "predictions": 9,
+    "images": 9,
+    "qa_predictions": 0,
+    "pending_uploads": 0,
+    "pending_deletions": 0
+  },
+  "r2": {
+    "users_objects": 24,
+    "etag_set_unchanged": true,
+    "live_head_200": 9
+  },
+  "open_incidents": 0
+}
