@@ -12,7 +12,7 @@ For the shared Vietnamese migration workflow, see [Docker and database guide](..
 | Next.js development and tests | [Frontend](frontend.md) |
 | Expo / React Native mobile app | [Mobile](mobile.md) |
 | Python unit tests | [AI](ai.md) |
-| Staging performance testing (AGRI-221) | [k6 reports and load tests](performance.md) |
+| Performance testing (AGRI-221, AGRI-222) | [Staging load tests](performance.md) · [Export k6 HTML](performance.md#export-k6-html) |
 | Git diff and commit-message checks | [Change checks](checks.md) |
 
 ## Run one use case

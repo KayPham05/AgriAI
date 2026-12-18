@@ -1,6 +1,6 @@
 # AGRI-222 · Production Performance Test
 - **Owner** Chưa xác nhận | **Branch** `AGRI-222-production-performance-test` | **Pull request** pending
-- **Report** [Production Performance Test](../../reports/AGRI-222/README.md#production-performance-test) | **Status** Ready for PR
+- **Report** [Production Performance Test](../../reports/AGRI-222/README.md#production-performance-test) · [k6 replay](../../reports/AGRI-222/k6-replay.html) | **Status** Ready for PR
 - **Next / Blocker** AC3 đạt theo cấu hình tương đương. RAM PostgreSQL tăng trong Soak, tiếp tục theo dõi. Chưa có hóa đơn GCP.
 
 ### [2026-12-17 19:39 +07:00] Chuẩn bị và Smoke
@@ -82,3 +82,8 @@
 - **Changed** Đã duyệt đưa 13 file tài liệu và bằng chứng AGRI-222 lên nhánh chung. Giữ riêng thay đổi ngoài phạm vi.
 - **Verified** Đối chiếu lại 9 dòng tổng hợp Markdown, 7 CSV, JSON xuất từ HTML, 7.200 mẫu PostgreSQL và cấu hình chính thức. Lịch sử model nguyên vẹn.
 - **Remaining** Chờ CI và người phụ trách review PR. Chưa merge.
+
+### [2026-12-18 11:38 +07:00] Bổ sung k6 replay
+- **Changed** Liên kết hai HTML trong README và ghi [lệnh xuất HTML](../../../.agents/commands/performance.md#export-k6-html) trực tiếp hoặc từ dữ liệu đã lưu.
+- **Verified** Mở offline cả 7 lượt và đối chiếu tổng HTTP với điểm đo. Dashboard tổng hợp giữ nguyên. Không chạy lại tải.
+- **Remaining** Không có replay Smoke riêng hoặc threshold gốc. Dùng bảng theo kịch bản để đối chiếu Predict.

@@ -58,9 +58,16 @@ Cửa sổ riêng trước khi mở cho người dùng thật. Đích `tomari-pr
 
 [Fixture](../../../ai/tests/checkpoint/fixtures/gsmocnn_v8_demo/ca_chua_chay_la_som.jpg) SHA-256 `f84289e08749a6ff35678bbf3a440d9ac9b2948d57cba2a72cafcece4f64e478`. k6 v2.4.0, giờ CSV theo UTC ngày 17/12/2026, riêng `ac3_20s` ngày 18/12/2026.
 
-### Tổng hợp các kịch bản
+### Báo cáo HTML ngoại tuyến
 
-[Dashboard HTML ngoại tuyến](performance-report.html) · [Kết quả tổng hợp và PostgreSQL theo thời gian](perf/summary.json)
+- [Dashboard tổng hợp](performance-report.html) đối chiếu các kịch bản, tài nguyên, chi phí và AC. Xem [số liệu tổng hợp và PostgreSQL theo thời gian](perf/summary.json).
+- [k6 replay](k6-replay.html) cho phép chọn và tải HTML từng lượt do Grafana k6-web-dashboard v0.8.1 xuất. Có 7 lượt gồm Load (chứa Stress), Spike, Cold start, Soak bị ngắt, Soak 2 giờ và hai lượt xác nhận 15s, 20s.
+
+**Cách dựng lại.** Trên bản sao `points.ndjson` đã lọc của từng lượt, bổ sung kiểu và đơn vị của 15 metric cùng mốc kết thúc để ghi hết khoảng cuối. Dùng `aggregate` theo khoảng 5 giây (Cold start 1 giây), bổ sung tên các phép thống kê và căn cột theo metric có mặt trong từng khoảng. Dùng `replay --export` cho từng lượt rồi nhúng 7 HTML vào một file chọn lượt. [Lệnh xuất trực tiếp và replay](../../../.agents/commands/performance.md#export-k6-html).
+
+**Giới hạn.** Đây là bản dựng lại sau kiểm thử. Thiếu dữ liệu để khôi phục threshold gốc và replay Smoke riêng. Tổng HTTP gồm cả setup, teardown và GET, nên không dùng thay cho số Predict hoặc kết luận AC. Các file điểm đo và sự kiện trung gian chỉ lưu cục bộ. Riêng `summary.json` không đủ để dựng lại biểu đồ theo thời gian.
+
+### Tổng hợp các kịch bản
 
 Mỗi dòng tính trực tiếp từ các request của kịch bản, không lấy trung bình các phân vị từng bậc. Stress là phần 3–4 VU trong Load, không phải lượt chạy riêng. 503 và 429 chỉ tính Predict. Timeout k6 gồm cả GET. N/A khi ít hơn 100 mẫu cho p99.
 
