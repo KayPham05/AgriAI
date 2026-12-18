@@ -1,5 +1,6 @@
 """Exercise the staging controller offline, replacing only external command execution."""
 
+import hashlib
 import json
 import os
 import signal
@@ -18,6 +19,10 @@ MAIN = "c" * 40
 LOCAL_BASE = "2aa178845069cd52cd4aa9e53e0df1d7a0d671b5"
 MIGRATIONS = "backend/src/AgriVision.Infrastructure/Persistence/Migrations"
 REF = {"object": f"pre-deploy/{SHA}-20261213T010203Z-abcdef.dump.age", "sha256": "1" * 64}
+
+
+def image_id(ref):
+    return "sha256:" + hashlib.sha256(ref.encode()).hexdigest()
 
 
 class GateTests(unittest.TestCase):
@@ -79,6 +84,12 @@ class StagingTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.calls = []
         self.live = {app: f"agrivision-{app}:latest" for app in cd.APPS}
+        self.images = {ref: image_id(ref) for ref in self.live.values()}
+        for sha in (OLD, SHA):
+            for app in cd.APPS:
+                ref = f"{cd.REGISTRY}/{app}:{sha}"
+                self.images[ref] = image_id(ref)
+        self.containers = {"1" * 64: image_id("running"), "2" * 64: image_id("stopped")}
         self.failures = set()
         self.missing = set()
         self.health_failures = 0
@@ -150,14 +161,23 @@ class StagingTests(unittest.TestCase):
             if self.manifest:
                 raise RuntimeError(self.manifest)
             return "{}"
-        if args[1] == "image":
-            if args[-1] in self.missing:
+        if args[:3] == ["docker", "image", "ls"]:
+            return "\n".join(f"{ref} {value}" for ref, value in self.images.items())
+        if args[:2] == ["docker", "ps"]:
+            return "\n".join(self.containers if "-aq" in args else list(self.containers)[:1])
+        if args[:3] == ["docker", "container", "inspect"]:
+            return "\n".join(self.containers[key] for key in args[5:])
+        if args[:3] == ["docker", "image", "rm"]:
+            return ""
+        if args[:3] == ["docker", "image", "inspect"]:
+            refs = args[5:]
+            if self.missing.intersection(refs):
                 raise RuntimeError("No such image")
-            return "demo" if "Labels" in args[-2] else args[-1]
+            return "demo" if "Labels" in args[4] else "\n".join(image_id(ref) for ref in refs)
         if args[1] == "inspect":
             if args[-1] == "postgres":
                 return self.pg
-            return self.live[args[-1]]
+            return image_id(self.live[args[-1]])
         path = Path(args[args.index("docker-compose.prod.yml") + 2])
         services = json.loads(path.read_text())["services"]
         if "config" in args:
@@ -201,8 +221,219 @@ class StagingTests(unittest.TestCase):
         ((state or self.root) / "active.json").write_text(json.dumps(previous))
         self.live = {name: v["image"] for name, v in previous["services"].items()}
 
+    def removals(self):
+        return [(a[3:], timeout) for a, timeout in self.calls if a[:3] == ["docker", "image", "rm"]]
+
+    def assert_no_cleanup(self):
+        self.assertFalse(any(a[:3] == ["docker", "image", "ls"] for a, _ in self.calls))
+        self.assertFalse(self.removals())
+
+    def test_update_only_removes_unused_app_sha_tags(self):
+        self.seed()
+        repo = f"{cd.REGISTRY}/backend"
+        stale = [f"{cd.REGISTRY}/{app}:{MAIN}" for app in ("ai-service", "backend", "frontend")]
+        for ref in [*stale, f"{repo}:latest", f"{repo}:{MAIN}a", f"{repo}:{MAIN[1:]}",
+                    f"{repo}:{'z' * 40}", f"{repo}-other:{MAIN}", f"other/{repo}:{MAIN}",
+                    f"{cd.REGISTRY}/postgres:{MAIN}", "<none>:<none>"]:
+            self.images[ref] = image_id(ref)
+        for char, kept in zip("def0", [f"{repo}:{SHA}", f"{repo}:{OLD}", "running", "stopped"]):
+            self.images[f"{repo}:{char * 40}"] = image_id(kept)
+        cd.update()
+        self.assertEqual(self.removals(), [(stale, 300)])
+        batches = [a[5:] for a, _ in self.calls
+                   if a[:5] == ["docker", "image", "inspect", "--format", "{{.Id}}"] and len(a) > 6]
+        self.assertEqual(len(batches), 1)
+        self.assertCountEqual(batches[0], [f"{cd.REGISTRY}/{app}:{sha}" for sha in (SHA, OLD) for app in cd.APPS])
+        self.assertIn(["docker", "image", "ls", "--no-trunc", "--format", "{{.Repository}}:{{.Tag}} {{.ID}}"],
+                      [a for a, _ in self.calls])
+        self.assertIn(["docker", "container", "inspect", "--format", "{{.Image}}", *self.containers],
+                      [a for a, _ in self.calls])
+
+    def check_locked_cleanup(self, action, *, interrupt=False):
+        self.host = "tomari-staging-vm" if action == "update" else "tomari-prod-vm"
+        name, self.origin = cd.HOSTS[self.host]
+        state = self.root / ".local/state" / name
+        state.mkdir(parents=True)
+        self.seed(state)
+        self.tags = {"v1.0.0": SHA}
+        stale = f"{cd.REGISTRY}/backend:{MAIN}"
+        self.images[stale] = image_id(stale)
+        lock = Mock(LOCK_EX=2, LOCK_NB=4)
+
+        def command(*args, **kwargs):
+            result = self.command(*args, **kwargs)
+            if args[:3] == ("docker", "image", "rm"):
+                self.assertFalse(lock.flock.call_args.args[0].closed)
+                self.assertEqual(cd.STATE, state)
+                self.assertTrue(any("exec" in a for a, _ in self.calls))
+                self.assertEqual(json.loads((state / "active.json").read_text()), cd.release(SHA))
+                self.assertEqual(json.loads((state / "previous.json").read_text()), cd.release(OLD))
+                self.assertFalse((state / "paused").exists())
+                marker = state / "release-tag.json"
+                if action == "deploy-tag":
+                    self.assertEqual(json.loads(marker.read_text())["sha"], SHA)
+                else:
+                    self.assertFalse(marker.exists())
+                if interrupt:
+                    cd.terminate(signal.SIGTERM, None)
+            return result
+
+        with patch.dict(sys.modules, fcntl=lock), patch.object(cd, "output", side_effect=command):
+            if interrupt:
+                with self.assertRaises(cd.Terminated):
+                    cd.run_locked(action, SHA)
+            else:
+                cd.run_locked(action, SHA)
+        self.assertEqual(self.removals(), [([stale], 300)])
+        self.assertNotIn("cleanup incomplete", str(cd.log.call_args_list))
+        self.assertTrue(lock.flock.call_args.args[0].closed)
+        self.assertFalse((state / "paused").exists())
+        self.assertFalse(self.alerts())
+
+    def test_update_cleans_under_lock(self):
+        self.check_locked_cleanup("update")
+
+    def test_prod_promote_cleans_under_lock(self):
+        self.check_locked_cleanup("promote")
+
+    def test_deploy_tag_cleans_after_marker_under_lock(self):
+        self.check_locked_cleanup("deploy-tag")
+        self.calls.clear()
+        cd.deploy_tag()
+        self.assert_no_cleanup()
+
+    def test_sigterm_during_cleanup_releases_lock_without_pausing_release(self):
+        self.check_locked_cleanup("deploy-tag", interrupt=True)
+
+    def test_cleanup_rejects_valid_but_unexpected_release_files(self):
+        prepare = cd.prepare
+        for app in cd.APPS:
+            ref = f"{cd.REGISTRY}/{app}:{MAIN}"
+            self.images[ref] = image_id(ref)
+        for name, unexpected in (("previous.json", SHA), ("previous.json", MAIN), ("active.json", MAIN)):
+            def replace_state(*args, **kwargs):
+                result = prepare(*args, **kwargs)
+                cd.save(self.root / name, cd.release(unexpected))
+                return result
+
+            with self.subTest(name=name, sha=unexpected), patch.object(cd, "prepare", side_effect=replace_state):
+                self.seed()
+                self.calls.clear()
+                cd.log.reset_mock()
+                cd.update()
+                self.assertFalse(self.removals())
+                self.assertIn("cleanup incomplete", str(cd.log.call_args))
+                self.assertEqual(self.history()[-1]["result"], "success")
+                self.assertFalse((self.root / "paused").exists())
+
+    def test_cleanup_rejects_listed_but_uninspectable_previous_image(self):
+        self.seed()
+        self.images[f"{cd.REGISTRY}/backend:{MAIN}"] = image_id("stale")
+        self.missing.add(f"{cd.REGISTRY}/backend:{OLD}")
+        cd.update(no_rollback=True)
+        self.assertFalse(self.removals())
+        self.assertIn("cleanup incomplete", str(cd.log.call_args))
+        self.assertEqual(self.history()[-1]["result"], "success")
+        self.assertFalse((self.root / "paused").exists())
+
+    def test_cleanup_rejects_swapped_image_ids_even_if_id_set_matches(self):
+        self.seed()
+        self.images[f"{cd.REGISTRY}/backend:{MAIN}"] = image_id("stale")
+        active, previous = (f"{cd.REGISTRY}/backend:{sha}" for sha in (SHA, OLD))
+        self.images[active], self.images[previous] = self.images[previous], self.images[active]
+        cd.update()
+        self.assertFalse(self.removals())
+        self.assertIn("cleanup incomplete", str(cd.log.call_args))
+
+    def test_cleanup_requires_both_valid_versions_and_all_images(self):
+        self.seed()
+        self.images[f"{cd.REGISTRY}/backend:{MAIN}"] = image_id("stale")
+        for name in ("active.json", "previous.json"):
+            for content in (None, "{", '{"services":{}}', json.dumps(cd.release("local"))):
+                with self.subTest(name=name, content=content):
+                    self.seed()
+                    cd.save(self.root / "previous.json", cd.release(SHA))
+                    path = self.root / name
+                    if content is None:
+                        path.unlink()
+                    else:
+                        path.write_text(content)
+                    cd.log.reset_mock()
+                    cd.cleanup_images(OLD, SHA)
+                    self.assertIn("cleanup incomplete", str(cd.log.call_args))
+        cd.save(self.root / "previous.json", cd.release(SHA))
+        del self.images[f"{cd.REGISTRY}/frontend:{SHA}"]
+        cd.log.reset_mock()
+        cd.cleanup_images(OLD, SHA)
+        self.assertIn("cleanup incomplete", str(cd.log.call_args))
+        self.assertFalse(self.removals())
+
+    def test_cleanup_inventory_errors_never_delete_tags(self):
+        self.seed()
+        cd.save(self.root / "previous.json", cd.release(SHA))
+        stale = f"{cd.REGISTRY}/backend:{MAIN}"
+        self.images[stale] = image_id("stale")
+        listing = "\n".join(f"{ref} {value}" for ref, value in self.images.items())
+        for op, value in [("ls", None), ("ps", None), ("container", None), ("ps", ""),
+                          ("container", image_id("running")), ("container", "bad\nbad"),
+                          ("ls", "invalid"), ("ls", listing + f"\n{stale} {image_id('running')}"),
+                          ("ls", listing.replace(image_id("stale"), "abc123"))]:
+            def command(*args, **kwargs):
+                if op in args:
+                    if value is None:
+                        raise RuntimeError("Docker unavailable")
+                    return value
+                return self.command(*args, **kwargs)
+
+            with self.subTest(op=op, value=value), patch.object(cd, "output", side_effect=command):
+                cd.log.reset_mock()
+                cd.cleanup_images(OLD, SHA)
+                self.assertIn("cleanup incomplete", str(cd.log.call_args))
+                self.assertFalse(self.removals())
+
+    def test_cleanup_skips_retagged_local_fallback(self):
+        self.seed()
+        cd.save(self.root / "previous.json", cd.release("local"))
+        cd.save(self.root / "local-images.json", {app: image_id("different") for app in cd.APPS})
+        self.images[f"{cd.REGISTRY}/backend:{MAIN}"] = image_id("stale")
+        cd.cleanup_images(OLD, "local")
+        self.assertIn("cleanup incomplete", str(cd.log.call_args))
+        self.assertFalse(self.removals())
+
+    def test_failed_removal_does_not_fail_or_retry_release(self):
+        self.seed()
+        self.tags = {"v1.0.0": SHA}
+        self.images[f"{cd.REGISTRY}/backend:{MAIN}"] = image_id("stale")
+
+        def command(*args, **kwargs):
+            result = self.command(*args, **kwargs)
+            if "rm" in args:
+                raise RuntimeError("docker image timed out after 300s")
+            return result
+
+        with patch.object(cd, "output", side_effect=command):
+            cd.deploy_tag()
+            cd.deploy_tag()
+        self.assertEqual(len(self.removals()), 1)
+        self.assertIn("cleanup incomplete", str(cd.log.call_args_list))
+        self.assertEqual(self.state("release-tag.json")["sha"], SHA)
+        self.assertEqual(self.history()[-1]["result"], "success")
+        self.assertFalse((self.root / "paused").exists())
+        self.assertFalse(self.alerts())
+
+    def test_deploy_tag_skips_cleanup_if_unpause_fails(self):
+        self.seed()
+        self.tags = {"v1.0.0": SHA}
+        with patch.object(Path, "unlink", side_effect=OSError("unlink failed")), self.assertRaises(OSError):
+            cd.deploy_tag()
+        self.assertEqual(self.state("release-tag.json")["sha"], SHA)
+        self.assertTrue((self.root / "paused").exists())
+        self.assert_no_cleanup()
+
     def test_first_release_and_manual_return_to_local(self):
         original = self.live.copy()
+        for app in cd.APPS:
+            self.images[f"{cd.REGISTRY}/{app}:{OLD}"] = image_id(original[app])
         self.health_failures = 2
         cd.update()
         self.assertEqual(self.order(), ["ai-service", "backend", "frontend"])
@@ -210,7 +441,12 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(self.state("active.json"), cd.release(SHA))
         self.assertFalse((self.root / "paused").exists())
         self.assertEqual(self.state("previous.json"), cd.release("local"))
+        self.assertFalse(self.removals())
+        cd.log.assert_any_call("tomari-staging-vm cleanup selected 0 app tags")
+        self.assertNotIn("cleanup incomplete", str(cd.log.call_args_list))
+        self.calls.clear()
         cd.rollback()
+        self.assert_no_cleanup()
         self.assertEqual(self.live, original)
         self.assertEqual(self.state("paused")["rollback_status"], "success")
         self.assertEqual(self.state("previous.json"), cd.release(SHA))
@@ -232,6 +468,7 @@ class StagingTests(unittest.TestCase):
         with patch.dict(sys.modules, fcntl=Mock(LOCK_EX=2, LOCK_NB=4)):
             cd.run_locked("promote", SHA)
         self.assertEqual(cd.STATE, prod)
+        self.assert_no_cleanup()
         self.assertEqual(self.order(), ["ai-service", "backend", "frontend"])
         self.assertFalse(any("ls-remote" in a for a, _ in self.calls))
         self.assertEqual(json.loads((prod / "active.json").read_text()), cd.release(SHA))
@@ -378,6 +615,7 @@ class StagingTests(unittest.TestCase):
         self.tags = {"v1.0.0": OLD}
         cd.deploy_tag()
         self.assertEqual(self.state("release-tag.json")["sha"], OLD)
+        self.assert_no_cleanup()
         self.assertFalse([a for a, _ in self.calls if a[0] in ("logger", str(cd.BACKUP))
                           or any(op in a for op in ("manifest", "pull", "up"))])
         self.assertFalse((self.root / "history.jsonl").exists())
@@ -435,6 +673,7 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(self.state("active.json"), cd.release(SHA))
         self.assertEqual(self.state("previous.json"), cd.release(OLD))
         self.assertFalse(marker.exists())
+        self.assert_no_cleanup()
         self.calls.clear()
         cd.deploy_tag()
         self.assertFalse(self.calls)
@@ -462,6 +701,7 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(self.state("active.json"), cd.release(OLD))
         self.assertEqual(len(self.alerts()), 1)
         self.assertFalse((self.root / "release-tag.json").exists())
+        self.assert_no_cleanup()
 
     def test_deploy_tag_abort_after_backup_keeps_one_receipt(self):
         self.seed()
@@ -684,6 +924,7 @@ class StagingTests(unittest.TestCase):
     def test_no_mutation_when_paused_or_missing_manifest(self):
         self.manifest = "manifest unknown"
         cd.update()
+        self.assert_no_cleanup()
         self.assertFalse(any("pull" in a for a, _ in self.calls))
         self.manifest = "permission denied"
         with self.assertRaisesRegex(RuntimeError, "permission denied"):
@@ -747,6 +988,7 @@ class StagingTests(unittest.TestCase):
             self.host = "tomari-prod-vm"
             cd.run_locked("deploy-tag")
             self.assertFalse(any(a[0] == "git" for a, _ in self.calls))
+            self.assert_no_cleanup()
 
 
     def test_backup_timeout_and_change_during_backup(self):
@@ -785,6 +1027,7 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(self.state("paused")["rollback_status"], "success")
         self.assertEqual(self.state("active.json"), cd.release(OLD))
         self.assertEqual(self.order(), list(cd.APPS) + list(reversed(cd.APPS)))
+        self.assert_no_cleanup()
 
     def test_active_sha_does_not_pull_again(self):
         cd.update()
@@ -796,6 +1039,7 @@ class StagingTests(unittest.TestCase):
         self.calls.clear()
         cd.update()
         self.assertFalse(any("pull" in a or "manifest" in a for a, _ in self.calls))
+        self.assert_no_cleanup()
 
     def test_manual_rollback_failure_attempts_all_and_remains_paused(self):
         self.seed()
@@ -839,6 +1083,7 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(json.loads(prior)["rollback_status"], "failed")
         self.failures.clear()
         cd.rollback(repair=True)
+        self.assert_no_cleanup()
         history = [json.loads(row) for row in (self.root / "history.jsonl").read_text().splitlines()]
         self.assertIn(prior, [row.get("prior_pause") for row in history])
         self.assertEqual(self.state("previous.json"), cd.release("local"))
@@ -891,7 +1136,7 @@ class StagingTests(unittest.TestCase):
         self.assertFalse(self.order())
 
     def test_no_rollback_without_schema_change_keeps_local_compatible(self):
-        cd.save(self.root / "local-images.json", self.live)
+        cd.save(self.root / "local-images.json", {app: image_id(ref) for app, ref in self.live.items()})
         self.changed[LOCAL_BASE] = {"docker-compose.yml"}
         cd.update(no_rollback=True)
         self.assertFalse((self.root / "local-incompatible").exists())

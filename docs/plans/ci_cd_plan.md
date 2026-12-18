@@ -138,6 +138,16 @@ flowchart TD
 - **Chặn local.** Khi dùng `--no-rollback`, script chỉ tạo `local-incompatible` nếu EF Migrations khác `LOCAL_BASE`. Cờ đã tồn tại tiếp tục chặn image local. Đừng xóa volume hoặc bỏ cờ để ép chạy bản không tương thích.
 - Trước khi tiếp tục, đối chiếu ba container, schema, proxy, Access và SHA mong muốn trên main. Lưu bằng chứng rồi đổi tên `paused` sang tệp có thời gian riêng. Nếu main vẫn là bản lỗi, giữ pause để tránh deploy lại. Tắt biến GitHub chỉ dừng publish mới, không dừng VM pull tag đã có.
 
+#### Dọn tag ứng dụng sau khi đổi SHA (AGRI-229)
+
+Sau khi cài [controller](../../.github/scripts/staging.py) có AGRI-229, mỗi VM dọn tag trên Docker local trong cùng lock triển khai. Staging chạy sau `update` thành công. Production chạy sau `promote` thành công nếu ban đầu không pause. Với `deploy-tag`, chỉ dọn sau khi health đạt, trạng thái và `release-tag.json` đã lưu, `paused` đã gỡ. Bỏ qua khi lock bận, đang pause, thiếu image, triển khai lỗi, SHA không đổi (kể cả chỉ ghi marker), rollback hoặc repair.
+
+Controller đối chiếu `active.json` và `previous.json` với SHA đích và SHA trước triển khai. ID từng tag của hai bản phải khớp giữa `docker image ls` và `docker image inspect`, kể cả khi dùng `--no-rollback`. Nếu thiếu hoặc lệch thì bỏ toàn bộ lượt dọn. Giữ mọi tag cùng ID với hai bản hoặc với bất kỳ container nào, kể cả đã dừng.
+
+Chỉ gỡ tag SHA 40 ký tự hex của ba ứng dụng đúng registry bằng một lệnh `docker image rm` không force, timeout 300 giây. Lỗi dọn chỉ ghi `cleanup incomplete`, không đổi kết quả phát hành. SIGTERM vẫn dừng tiến trình.
+
+Nghiệm thu [trên Staging](AGRI-229-docker-image-cleanup-plan.md) trước. Xác minh một lần đổi SHA, đủ sáu ref khi hai SHA khác nhau, cả hai endpoint health trả 200 và lượt kế tiếp cùng SHA không dọn lại. Chỉ chuyển sang Production khi Staging ổn định và vận hành phê duyệt. Dùng đợt phát hành thật.
+
 #### Production
 
 **Git tag kích hoạt phát hành kể cả khi chưa tạo GitHub Release.** Trên `tomari-prod-vm`, [controller](../../.github/scripts/staging.py) chạy `deploy-tag` theo [lịch Production](../vps_deployment.md#lịch-production). Không chạy thử lệnh này bằng tay. VM từ chối `update`. Khi dựng VM mới, chỉ khởi tạo `active.json` lần đầu theo [AGRI-225 §1.4](AGRI-225-prod-release-plan.md).
