@@ -1,0 +1,20 @@
+flows:
+  - flows/*
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01_startup_welcome_guest
+    - 02_guest_diagnosis_trial
+    - 03_auth_login_validation
+    - 04_auth_forgot_password
+    - 05_auth_guest_catalog_gate
+    - 06_authenticated_home_tabs
+    - 07_history_and_detail
+    - 08_agricultural_profiles
+    - 09_catalog_browse_search
+    - 10_account_notifications
+    - 11_diagnosis_real_ai
+    - 12_history_detail_and_delete
+    - 13_catalog_detail_and_bookmarks
+    - 14_account_help_profile_edit_notifications
+    - 15_diagnosis_error_and_logout

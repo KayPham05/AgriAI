@@ -129,7 +129,7 @@ export function HistoryScreen({
   }
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
+    <SafeAreaView testID="history-screen" edges={['top']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
           <View style={styles.topRow}>
@@ -138,7 +138,7 @@ export function HistoryScreen({
               <Text style={styles.wordmark}>Tomari</Text>
             </View>
             {isAuthenticated && onApplyFilter && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Bộ lọc" onPress={() => setFilterVisible(true)} style={styles.chip}>
+              <Pressable testID="history-filter-button" accessibilityRole="button" accessibilityLabel="Bộ lọc" onPress={() => setFilterVisible(true)} style={styles.chip}>
                 <Text style={[styles.chipText, bold]}>{selectedFilterValues.length ? `Bộ lọc (${selectedFilterValues.length})` : 'Bộ lọc'}</Text>
               </Pressable>
             )}
@@ -177,6 +177,7 @@ export function HistoryScreen({
               </View>
               <Text style={styles.description}>Đăng nhập để xem và lưu lịch sử của bạn.</Text>
               <ActionButton
+                testID="history-login-button"
                 label="Đăng nhập"
                 onPress={onLogin}
                 accessibilityHint={onLogin ? 'Mở màn hình đăng nhập.' : 'Chức năng đang được chuẩn bị.'}
@@ -197,7 +198,7 @@ export function HistoryScreen({
               <Text accessibilityRole="header" style={styles.cardTitle}>Chưa có lịch sử chẩn đoán</Text>
               <Text style={styles.description}>Các lần chẩn đoán đã lưu sẽ hiển thị tại đây.</Text>
               {onDiagnose && (
-                <ActionButton label="Chẩn đoán lá cây" onPress={onDiagnose} />
+                <ActionButton testID="history-diagnose-button" label="Chẩn đoán lá cây" onPress={onDiagnose} />
               )}
             </View>
           ) : (
@@ -212,27 +213,31 @@ export function HistoryScreen({
                 />
               )}
 
-              {sections.filter(section => section.items.length).map(section => (
-                <View key={section.title} style={styles.section}>
-                  <Text accessibilityRole="header" style={[styles.sectionTitle, bold]}>{section.title}</Text>
-                  {section.items.map(item => {
-                    const title = item.plantName ? `${item.diseaseName} · ${item.plantName}` : item.diseaseName;
-                    const profile = item.agriculturalProfileId ? profileNames.get(item.agriculturalProfileId) ?? 'Hồ sơ nông nghiệp' : null;
-                    return (
-                      <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={title} disabled={!onSelectPrediction}
-                        onPress={() => onSelectPrediction?.(item.id)} style={({pressed}) => [styles.row, pressed && styles.pressed]}>
-                        <HistoryThumbnail key={item.imageId ?? item.id} item={item} />
-                        <View style={styles.rowBody}>
-                          <Text style={[styles.rowTitle, bold]}>{title}</Text>
-                          <Text style={[styles.caption, regular]}>{formatDate(item.createdAt)}{profile ? ' · ' + profile : ''}</Text>
-                          {item.isImageExpired && <Text style={styles.caption}>Ảnh gốc đã hết hạn</Text>}
-                        </View>
-                        <Text style={[styles.score, item.confidence <= 0.8 && styles.lowScore, bold]}>{formatConfidencePercent(item.confidence)}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ))}
+              {(() => {
+                let rowIndex = 0;
+                return sections.filter(section => section.items.length).map(section => (
+                  <View key={section.title} style={styles.section}>
+                    <Text accessibilityRole="header" style={[styles.sectionTitle, bold]}>{section.title}</Text>
+                    {section.items.map(item => {
+                      const itemIndex = rowIndex++;
+                      const title = item.plantName ? `${item.diseaseName} · ${item.plantName}` : item.diseaseName;
+                      const profile = item.agriculturalProfileId ? profileNames.get(item.agriculturalProfileId) ?? 'Hồ sơ nông nghiệp' : null;
+                      return (
+                        <Pressable key={item.id} testID={`history-item-${itemIndex}`} accessibilityRole="button" accessibilityLabel={title} disabled={!onSelectPrediction}
+                          onPress={() => onSelectPrediction?.(item.id)} style={({pressed}) => [styles.row, pressed && styles.pressed]}>
+                          <HistoryThumbnail key={item.imageId ?? item.id} item={item} />
+                          <View style={styles.rowBody}>
+                            <Text style={[styles.rowTitle, bold]}>{title}</Text>
+                            <Text style={[styles.caption, regular]}>{formatDate(item.createdAt)}{profile ? ' · ' + profile : ''}</Text>
+                            {item.isImageExpired && <Text style={styles.caption}>Ảnh gốc đã hết hạn</Text>}
+                          </View>
+                          <Text style={[styles.score, item.confidence <= 0.8 && styles.lowScore, bold]}>{formatConfidencePercent(item.confidence)}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ));
+              })()}
               {hasMore && onLoadMore && (
                 <ActionButton
                   label="Tải thêm"

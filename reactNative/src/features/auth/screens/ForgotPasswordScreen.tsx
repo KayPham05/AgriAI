@@ -73,12 +73,12 @@ export function ForgotPasswordScreen({ initialEmail = '', onBack, onRequestReset
   }
 
   return (
-    <SafeAreaView style={styles.screen} {...swipeBack}>
+    <SafeAreaView testID="forgot-password-screen" style={styles.screen} {...swipeBack}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <View style={styles.form}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={back} style={styles.backButton}>
+            <Pressable testID="forgot-password-back-button" accessibilityRole="button" accessibilityLabel="Quay lại" onPress={back} style={styles.backButton}>
               <Image source={require('../../../../assets/login/back.png')} accessible={false} style={styles.icon} />
             </Pressable>
             <Animated.View style={[styles.panel, panelStyle]}>
@@ -99,6 +99,7 @@ export function ForgotPasswordScreen({ initialEmail = '', onBack, onRequestReset
                   <View style={styles.field}>
                     <Text style={styles.label}>Email</Text>
                     <TextInput
+                      testID="forgot-password-email-input"
                       accessibilityLabel="Email"
                       accessibilityHint={fieldError ? fieldErrors[fieldError] : 'Nhập email bạn dùng để đăng nhập.'}
                       autoCapitalize="none"
@@ -121,10 +122,10 @@ export function ForgotPasswordScreen({ initialEmail = '', onBack, onRequestReset
                     </Text>
                   </View>
                   {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{errors[error] ?? serviceError}</Text>}
-                  <TomatoPillButton label="Gửi mã" busy={pending} onPress={() => void submit()} />
+                  <TomatoPillButton testID="forgot-password-submit-button" label="Gửi mã" busy={pending} onPress={() => void submit()} />
                 </Animated.View>
               )}
-              <TomatoPillButton label="Quay lại đăng nhập" variant="secondary" onPress={back} />
+              <TomatoPillButton testID="forgot-password-back-to-login-button" label="Quay lại đăng nhập" variant="secondary" onPress={back} />
             </Animated.View>
           </View>
         </ScrollView>

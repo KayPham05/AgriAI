@@ -216,17 +216,18 @@ export function DiagnosisResultScreen({
 
   const resultActions = (
     <Animated.View style={[styles.actions, revealStyle(actionsStart)]}>
-      {showTrialLogin && <TomatoPillButton tone="result" label="Đăng nhập để lưu" variant="secondary" onPress={onLoginToSave} />}
-      <TomatoPillButton tone="result" label="Chẩn đoán mới" icon={require('../../../../assets/shell/camera.png')} variant="primary"
+      {showTrialLogin && <TomatoPillButton testID="diagnosis-result-login-save-button" tone="result" label="Đăng nhập để lưu" variant="secondary" onPress={onLoginToSave} />}
+      <TomatoPillButton testID="diagnosis-result-new-button" tone="result" label="Chẩn đoán mới" icon={require('../../../../assets/shell/camera.png')} variant="primary"
         onPress={() => requestExit(onNewDiagnosis)} />
     </Animated.View>
   );
 
   return (
-    <SafeAreaView testID={trialPresentation ? 'trial-result-inline' : undefined}
+    <SafeAreaView testID={trialPresentation ? 'trial-result-inline' : 'diagnosis-result-screen'}
       edges={embedded ? ['top'] : ['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
         <Pressable
+          testID="diagnosis-result-back-button"
           accessibilityRole="button"
           accessibilityLabel={embedded ? 'Đóng kết quả' : 'Quay lại'}
           hitSlop={8}

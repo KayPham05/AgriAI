@@ -29,13 +29,15 @@ export default function SavedCatalogRoute() {
 
   const items = (bookmarks ?? []).flatMap(bookmark => {
     const result = localCatalogDetail(bookmark.category, bookmark.id);
-    return result.kind === 'loaded' ? [{ ...bookmark, title: result.detail.title }] : [];
+    if (result.kind === 'loaded') return [{ ...bookmark, title: result.detail.title }];
+    const fallbackTitle = bookmark.title?.trim() || (bookmark.category === 'plants' ? 'Cây trồng đã lưu' : 'Tình trạng đã lưu');
+    return [{ ...bookmark, title: fallbackTitle }];
   });
 
-  return <SafeAreaView style={styles.screen}>
+  return <SafeAreaView testID="catalog-saved-screen" style={styles.screen}>
     <CatalogHeader title="Đã lưu" backLabel="Về Tra cứu" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/catalog')} />
     <FlatList data={failed ? [] : items} keyExtractor={item => `${item.category}:${item.id}`} contentContainerStyle={styles.content}
-      renderItem={({ item }) => <ActionButton label={item.title} variant="secondary"
+      renderItem={({ item, index }) => <ActionButton testID={`catalog-saved-item-${index}`} label={item.title} variant="secondary"
         onPress={() => router.push({ pathname: `/catalog/${item.category}/[id]`, params: { id: item.id } })} />}
       ListEmptyComponent={failed ? <StatePanel kind="error" title="Chưa thể đọc mục đã lưu" message="Vui lòng thử đọc lại dữ liệu trên thiết bị." actionLabel="Thử lại" onAction={refresh} />
         : bookmarks === null ? <StatePanel kind="loading" title="Đang tải mục đã lưu" message="Đang đọc dữ liệu trên thiết bị." />

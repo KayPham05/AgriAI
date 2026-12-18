@@ -59,6 +59,7 @@ const NAV_COLORS = {
 } as const;
 
 interface NavTabItemProps {
+  routeName: string;
   label: string;
   focused: boolean;
   icon?: ImageSourcePropType;
@@ -66,7 +67,7 @@ interface NavTabItemProps {
   onLongPress: () => void;
 }
 
-function NavTabItem({ label, focused, icon, onPress, onLongPress }: NavTabItemProps) {
+function NavTabItem({ routeName, label, focused, icon, onPress, onLongPress }: NavTabItemProps) {
   const [progress] = useState(() => new Animated.Value(focused ? 1 : 0));
   const [pressScale] = useState(() => new Animated.Value(1));
 
@@ -108,6 +109,7 @@ function NavTabItem({ label, focused, icon, onPress, onLongPress }: NavTabItemPr
 
   return (
     <Pressable
+      testID={`tab-${routeName}`}
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: focused }}
@@ -158,7 +160,7 @@ export function ShellTabBar({ state, descriptors, navigation, emitter, navigateT
   const emitTabEvent = navigation?.emit ?? emitter?.emit;
 
   return (
-    <View style={[styles.container, { paddingBottom }]}>
+    <View testID="shell-tab-bar" style={[styles.container, { paddingBottom }]}>
       <View accessibilityRole="tablist" style={styles.bar}>
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
@@ -180,6 +182,7 @@ export function ShellTabBar({ state, descriptors, navigation, emitter, navigateT
           return (
             <NavTabItem
               key={route.key}
+              routeName={route.name}
               label={label}
               focused={focused}
               icon={icon}

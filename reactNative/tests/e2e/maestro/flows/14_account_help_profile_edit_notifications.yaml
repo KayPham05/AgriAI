@@ -1,0 +1,123 @@
+appId: host.exp.exponent
+name: "MOB-E2E-14 - Help FAQ, Profile Name Edit, and Notifications Read"
+tags:
+  - authenticated
+  - account
+  - support
+  - notifications
+  - p1
+---
+- runFlow: ../subflows/launch_authenticated_session.yaml
+
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-account"
+      SCREEN_ID: "account-screen"
+
+# 1. Open Help screen, expand FAQ topic and Terms of Use
+- scrollUntilVisible:
+    element:
+      id: "account-dest-help"
+    direction: DOWN
+    visibilityPercentage: 50
+    timeout: 15000
+- tapOn:
+    id: "account-dest-help"
+- extendedWaitUntil:
+    visible:
+      id: "support-screen"
+    timeout: 10000
+- assertVisible: "Trợ giúp"
+- tapOn:
+    id: "help-topic-0"
+- assertVisible: ".*chụp hoặc chọn một ảnh lá cây.*"
+- takeScreenshot: "14_01_help_faq_expanded"
+
+- scrollUntilVisible:
+    element:
+      id: "help-terms-toggle"
+    direction: DOWN
+    visibilityPercentage: 50
+    timeout: 15000
+- tapOn:
+    id: "help-terms-toggle"
+- takeScreenshot: "14_02_help_terms_expanded"
+- tapOn:
+    id: "support-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 10000
+
+# 2. Edit display name and restore original name cleanly
+- scrollUntilVisible:
+    element:
+      id: "account-dest-edit-account"
+    direction: UP
+    visibilityPercentage: 50
+    timeout: 15000
+- tapOn:
+    id: "account-dest-edit-account"
+- extendedWaitUntil:
+    visible:
+      id: "account-name-input"
+    timeout: 15000
+
+- tapOn:
+    id: "account-name-input"
+- eraseText: 40
+- inputText: "${typeof QA_TEMP_NAME !== 'undefined' && QA_TEMP_NAME ? QA_TEMP_NAME : 'AgriVision QA'}"
+- hideKeyboard
+- tapOn:
+    id: "account-save-name-button"
+- extendedWaitUntil:
+    visible: "Đã lưu tên."
+    timeout: 15000
+- takeScreenshot: "14_03_account_name_updated"
+
+- tapOn:
+    id: "account-name-input"
+- eraseText: 40
+- inputText: "${typeof QA_RESTORE_NAME !== 'undefined' && QA_RESTORE_NAME ? QA_RESTORE_NAME : 'AgriVision User'}"
+- hideKeyboard
+- tapOn:
+    id: "account-save-name-button"
+- extendedWaitUntil:
+    visible: "Đã lưu tên."
+    timeout: 15000
+- tapOn:
+    id: "account-settings-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 10000
+
+# 3. Open Notifications and mark all read when notifications exist
+- scrollUntilVisible:
+    element:
+      id: "account-dest-notifications"
+    direction: DOWN
+    visibilityPercentage: 50
+    timeout: 15000
+- tapOn:
+    id: "account-dest-notifications"
+- extendedWaitUntil:
+    visible:
+      id: "notifications-screen"
+    timeout: 10000
+- assertVisible: "Thông báo"
+- runFlow:
+    when:
+      visible:
+        id: "notifications-mark-all-read-button"
+    commands:
+      - tapOn:
+          id: "notifications-mark-all-read-button"
+- takeScreenshot: "14_04_notifications_checked"
+- tapOn:
+    id: "notifications-back-button"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 10000

@@ -88,7 +88,7 @@ function BrandMark() {
 export function SessionConfirmation({ title, message }: { title: string; message: string }) {
   return (
     <StartupFrame>
-      <View style={styles.welcome} accessibilityViewIsModal>
+      <View testID="session-confirmation" style={styles.welcome} accessibilityViewIsModal>
         <BrandMark />
         <Text accessibilityRole="header" style={styles.welcomeTitle}>{title}</Text>
         <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.successLabel}>{message}</Text>
@@ -137,10 +137,11 @@ export function StartupStatus({ kind, onRetry }: { kind: StatusKind; onRetry?: (
   const loading = kind === 'loading';
 
   return (
-    <View style={loading ? styles.welcome : styles.card}>
+    <View testID={loading ? 'startup-loading' : 'startup-error'} style={loading ? styles.welcome : styles.card}>
       {loading ? <StartupWelcome /> : <StartupError kind={kind} />}
       {onRetry && (
         <Pressable
+          testID="startup-retry-button"
           accessibilityRole="button"
           accessibilityState={{ busy: loading, disabled: loading }}
           disabled={loading}

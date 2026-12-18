@@ -1,0 +1,63 @@
+appId: host.exp.exponent
+name: "MOB-E2E-06 - Authenticated Home and 5-Tab Shell Navigation"
+tags:
+  - authenticated
+  - navigation
+  - p0
+---
+- runFlow: ../subflows/launch_authenticated_session.yaml
+
+# Verify Home screen primary widgets and bottom tab bar
+- assertVisible:
+    id: "home-screen"
+- assertVisible:
+    id: "home-notifications-button"
+- assertVisible:
+    id: "home-scan-button"
+- assertVisible: "Chụp ảnh chẩn đoán"
+- assertVisible:
+    id: "tab-home"
+- assertVisible:
+    id: "tab-catalog"
+- assertVisible:
+    id: "tab-diagnosis"
+- assertVisible:
+    id: "tab-history"
+- assertVisible:
+    id: "tab-account"
+- takeScreenshot: "06_01_home_tab"
+
+# Switch across all 5 tabs and verify each destination renders
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-catalog"
+      SCREEN_ID: "catalog-screen"
+- takeScreenshot: "06_02_catalog_tab"
+
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-diagnosis"
+      SCREEN_ID: "trial-camera-screen"
+- takeScreenshot: "06_03_diagnosis_tab"
+
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-history"
+      SCREEN_ID: "history-screen"
+- takeScreenshot: "06_04_history_tab"
+
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-account"
+      SCREEN_ID: "account-screen"
+- takeScreenshot: "06_05_account_tab"
+
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-home"
+      SCREEN_ID: "home-screen"

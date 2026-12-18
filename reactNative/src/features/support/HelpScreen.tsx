@@ -17,8 +17,8 @@ const supportEmail = process.env.EXPO_PUBLIC_SUPPORT_EMAIL?.trim();
 const hasSupportEmail = Boolean(supportEmail && /^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(supportEmail));
 const feedbackBody = 'Màn hình gặp lỗi:\nThao tác đã thực hiện:\nKết quả mong đợi:\nKết quả thực tế:';
 
-function Disclosure({ title, expanded, onPress }: { title: string; expanded: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded }}
+function Disclosure({ testID, title, expanded, onPress }: { testID?: string; title: string; expanded: boolean; onPress: () => void }) {
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded }}
     style={helpStyles.disclosure} onPress={onPress}>
     <Text style={[styles.heading, helpStyles.label]}>{title}</Text>
     <Image accessible={false} source={require('../../../assets/account/chevron.png')}
@@ -42,8 +42,8 @@ export function HelpScreen() {
   }
   return <SupportScreen title="Trợ giúp">
     <Text style={styles.body}>Hướng dẫn sử dụng AgriAI và điều khoản hiện hành trong ứng dụng.</Text>
-    <View>{topics.map(topic => <View key={topic.title} style={styles.row}>
-      <Disclosure title={topic.title} expanded={expanded === topic.title}
+    <View>{topics.map((topic, index) => <View key={topic.title} style={styles.row}>
+      <Disclosure testID={`help-topic-${index}`} title={topic.title} expanded={expanded === topic.title}
         onPress={() => setExpanded(value => value === topic.title ? null : topic.title)} />
       {expanded === topic.title && <Text style={styles.body}>{topic.body}</Text>}
     </View>)}</View>
@@ -54,7 +54,7 @@ export function HelpScreen() {
       {contactError && <Text accessibilityRole="alert" style={styles.body}>Chưa mở được chức năng phản hồi. Vui lòng thử lại.</Text>}
     </View>
     <Text style={styles.body}>Kết quả chẩn đoán chỉ mang tính hỗ trợ tham khảo, không thay thế ý kiến chuyên gia.</Text>
-    <View style={styles.row}><Disclosure title="Điều khoản sử dụng AgriAI" expanded={terms} onPress={() => setTerms(value => !value)} /></View>
+    <View style={styles.row}><Disclosure testID="help-terms-toggle" title="Điều khoản sử dụng AgriAI" expanded={terms} onPress={() => setTerms(value => !value)} /></View>
     {terms && registrationTerms.map(section => <View key={section.title} style={styles.section}>
       <Text accessibilityRole="header" style={styles.heading}>{section.title}</Text>
       {section.paragraphs.map(paragraph => <Text key={paragraph} style={styles.body}>{paragraph}</Text>)}

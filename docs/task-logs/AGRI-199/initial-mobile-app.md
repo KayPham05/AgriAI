@@ -99,11 +99,20 @@
 - **Verified:** Full Jest passed 431/431 before the new flow suite, which passed in the 17/17 focused rerun. TypeScript, lint and Android/iOS Hermes exports passed. Docker returned all 11 tomato and 19 medicine photos.
 - **Remaining:** Device and emulator testing were not run. The online Expo compatibility check reported eight newer dependency versions.
 
-
 ### [2026-12-14 10:57 +07:00] Verify the mobile changes for PR delivery
 
 - **Verified:** Complete mobile Jest passed 433/433 across 64 suites. TypeScript, ESLint and diff checks passed.
 - **Remaining:** Review PR #120 and verify catalog images on a device against the R2-enabled catalog backend.
+
+### [2026-12-14 12:01 +07:00] Add Maestro E2E suite, expand mobile unit/integration tests to 90%+ coverage, and address review findings
+- **Changed:** `reactNative/src/features/catalog/{catalogBookmarks.ts,CatalogBookmarkButton.tsx}`, `reactNative/src/app/catalog/saved.tsx` (live UUID bookmark fix), `reactNative/src/features/profiles/profileMutations.ts`, UI `testID` hooks across `reactNative/src/`, `reactNative/tests/{unit,component,integration,e2e}/`, `reactNative/scripts/{run-maestro,android-emulator,build-maestro-gallery}.mjs`, `reactNative/package.json`, `docs/reports/AGRI-199/README.md` — restored 4 deleted `.agents/` files, added 15 Maestro flows (`MOB-E2E-01`..`15`, removing hardcoded personal name in flow 14), tightened integration/Jest assertions and `afterEach`/env cleanup, and raised Jest coverage past 90% across all metrics.
+- **Verified:** `typecheck` (0 errors), `lint` (0 warnings), `test:coverage` (`90/90` suites, `539/539` tests; Lines `96.96%`, Statements `94.87%`, Functions `94.03%`, Branches `90.12%`), 5 Node unit test groups (`5/5`), `test:integration:local` (`8/8`), `test:e2e:maestro:validate` (`9/9`), `export:android` (`1,696` modules), `git diff --check` (clean); Unrun/Blocked: `test:profiles-history:integration` on an isolated QA DB/R2 instance and live Maestro E2E replay on a physical device/emulator in this final pass.
+- **Remaining:** Rename/align branch to `AGRI-199-<short-description>`, commit excluding untracked `docs/reports/AGRI-203/AGRI-203_postman_collection_report.docx`, and open PR into `AGRI-199-initial-mobile-app` (separating the live UUID bookmark production fix from `testID` and test additions).
+
+### [2026-12-14 14:02 +07:00] Align mobile READMEs, test docs, operations guide, and command reference
+- **Changed:** `reactNative/README.md`, `reactNative/tests/README.md`, `reactNative/tests/e2e/maestro/README.md`, `reactNative/docs/development.md`, `reactNative/docs/operations.md`, `.agents/commands/mobile.md` — aligned project structure, CI status, coverage metrics (`90` Jest suites / `539` tests, `96.96%` lines / `90.12%` branches), single-test run commands, portable Android Emulator commands, Flow 14 env vars (`QA_TEMP_NAME`/`QA_RESTORE_NAME`), and Maestro Studio Desktop recording notes.
+- **Verified:** Relative markdown link audit across all 8 docs (`BROKEN_LINKS=0`), `lint` (0 warnings), `test:e2e:maestro:validate` (`9/9`), `git diff --check` (clean); Unrun: code-only runtime suites unchanged since commit `0c4e9bd`.
+- **Remaining:** Commit the documentation alignment on `AGRI-199-mobile-e2e-and-test-coverage` (excluding untracked `docs/reports/AGRI-203/AGRI-203_postman_collection_report.docx`), push, and open PR into `AGRI-199-initial-mobile-app`.
 
 ### [2026-12-15 19:50 +07:00] Address PR #120 re-review (`bfebbcb4`) and merge `origin/main`
 
@@ -115,3 +124,13 @@
 - **Changed:** Preserved EF IDs, generated SQL for each pending range, checked applied history and replaced the fixed API baseline count with the catalog boundary. Rechecked five GitHub review comments.
 - **Verified:** Local PostgreSQL 16 upgrade 25 to 27 (REVIEW), migration tests 9/9, backend unit 395/395, API 402/402 on retry (first 401/402, [details](../../reports/AGRI-199/README.md)), login 34/34, Jest 434/434 (64 suites). YAML and six Bash steps parsed.
 - **Remaining:** Remote CI and approval pending. Full integration, base API compatibility probes, real R2/checkpoint and device verification were not rerun locally. Revisit the mobile branch rule after merge.
+
+### [2026-12-16 10:16 +07:00] Sync AGRI-199-mobile-e2e-and-test-coverage with origin/AGRI-199-initial-mobile-app (`b25c4a52`)
+- **Changed:** Merged `origin/AGRI-199-initial-mobile-app` (`b25c4a52`) in an isolated worktree, resolved 4 conflicts (`CatalogScreen.tsx`, `CatalogList.tsx`, `signalrLongPolling.test.ts`, `initial-mobile-app.md`), updated `ProvidersAndPreviewEdges.test.tsx` (`registerBeforeSessionEnd` flush & unmount abort), `diagnosisPredictionApi.test.mjs` (`reason: 'unsupported-species'`), `09_catalog_browse_search.yaml` (removed `catalog-documents-tile`), `15_diagnosis_error_and_logout.yaml` (`Chỉ hỗ trợ lá cà chua` / `Chọn ảnh khác`), and `tests/e2e/maestro/README.md`.
+- **Verified:** `typecheck` (0 errors), `lint` (0 warnings), `test:coverage` (`92/92` suites, `552/552` tests; Lines `96.91%`, Statements `94.79%`, Functions `93.91%`, Branches `90.18%`), 5 Node unit test groups (`77/77`), `test:integration:local` (`8/8`), `test:e2e:maestro:validate` (`9/9`), `export:android` (pass), `git diff --check` (clean); Unrun: live Docker integration suites and on-device Maestro replay in this sync pass.
+- **Remaining:** Commit the resolved merge, push `AGRI-199-mobile-e2e-and-test-coverage`, and refresh PR #131 description once authorized.
+
+### [2026-12-16 10:33 +07:00] Address PR #131 review findings (bookmarks byte budget, scripts, privacy, docs)
+- **Changed:** `catalogBookmarks.ts` & `CatalogBookmarks.test.tsx` (case-insensitive `id` normalization & `matchesBookmark`, title truncation/sanitization, pre-write validation, `<= 2,048`-byte UTF-8 `SecureStore` budget), `android-emulator.mjs` (win32 guard, PowerShell single-quote escaping, `renameSync`), `build-maestro-gallery.mjs` & `maestroSuite.test.mjs` (`<` script JSON escaping + XSS test + synthetic `192.0.2.10:5555`/`MOCK_USB_DEVICE_01`), `run-maestro.mjs`, `profileMutations.ts` (ESM `.ts` comment), `reactNative/README.md`, `reactNative/tests/README.md`, `reactNative/tests/e2e/maestro/README.md`, `docs/reports/AGRI-199/README.md` (removed local `D:\` paths and synced `92` suites / `554` tests metrics).
+- **Verified:** `typecheck` (0 errors), `lint` (0 warnings), `test:coverage` (`92/92` suites, `554/554` tests; Lines `96.89%`, Statements `94.81%`, Functions `93.98%`, Branches `90.14%`), `test:integration:local` (`8/8`), `test:e2e:maestro:validate` (`9/9`), personal-data scan (`0` matches), `git diff --check` (clean); Unrun: live Docker integration suites and on-device Maestro replay in this pass.
+- **Remaining:** Commit and push review fixes to `origin/AGRI-199-mobile-e2e-and-test-coverage` and update PR #131 description once authorized.
