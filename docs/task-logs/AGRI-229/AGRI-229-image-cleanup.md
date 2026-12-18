@@ -40,3 +40,9 @@ Next / Blocker: Hai P2 đã qua test local. Chờ CI và nghiệm thu Staging. G
 - Changed: Đóng #151 và mở [PR #152](https://github.com/KayPham05/AgriAI/pull/152) bằng kats205, mời KayPham05 review.
 - Verified: Diff với main gồm 8 file, không xóa file. Controller và test giống bản đã kiểm tra local.
 - Remaining: Chưa xác minh CI của PR mới. Chưa merge hay triển khai VM.
+
+### [2026-12-18 20:09 +07:00] Giữ hai thay đổi đi kèm trong PR #152
+
+- Changed: Theo xác nhận của chủ dự án, PR gồm cả `f945e731` xóa 173 tài liệu cũ và `d70c5170` bổ sung báo cáo HTML backend/frontend.
+- Verified: Sau khi gộp, 145/145 test script local đạt. So với `4e89dfc6`, chỉ bốn file tài liệu có thay đổi.
+- Remaining: Các liên kết đến tài liệu đã xóa vẫn giữ nguyên. Chưa chạy lại test backend/frontend, chưa merge vào main hay thao tác VM.
