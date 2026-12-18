@@ -1,0 +1,243 @@
+{
+  "overview": [
+    {
+      "id": "smoke",
+      "label": "Smoke",
+      "n": 2,
+      "ok": 2,
+      "busy": 0,
+      "limited": 0,
+      "p50": 8351.201,
+      "p95": 9095.865,
+      "p99": null,
+      "ok95": 9095.865,
+      "gets": 4,
+      "get200": 4,
+      "get95": 59.27,
+      "timeout": 0,
+      "perMinute": null
+    },
+    {
+      "id": "load",
+      "label": "Load",
+      "n": 523,
+      "ok": 104,
+      "busy": 104,
+      "limited": 315,
+      "p50": 21.071,
+      "p95": 13155.195,
+      "p99": 14981.107,
+      "ok95": 14827.689,
+      "gets": 1046,
+      "get200": 1046,
+      "get95": 93.178,
+      "timeout": 0,
+      "perMinute": 6.933
+    },
+    {
+      "id": "stress",
+      "label": "Stress · 3–4 VU",
+      "n": 459,
+      "ok": 42,
+      "busy": 102,
+      "limited": 315,
+      "p50": 17.415,
+      "p95": 13187.012,
+      "p99": 15033.374,
+      "ok95": 15139.624,
+      "gets": 918,
+      "get200": 918,
+      "get95": 86.635,
+      "timeout": 0,
+      "perMinute": 7.0
+    },
+    {
+      "id": "spike",
+      "label": "Spike",
+      "n": 216,
+      "ok": 47,
+      "busy": 25,
+      "limited": 144,
+      "p50": 16.622,
+      "p95": 8830.014,
+      "p99": 14184.485,
+      "ok95": 13785.654,
+      "gets": 432,
+      "get200": 432,
+      "get95": 89.058,
+      "timeout": 0,
+      "perMinute": 6.714
+    },
+    {
+      "id": "cold",
+      "label": "Cold start",
+      "n": 1,
+      "ok": 1,
+      "busy": 0,
+      "limited": 0,
+      "p50": 14094.685,
+      "p95": 14094.685,
+      "p99": null,
+      "ok95": 14094.685,
+      "gets": 2,
+      "get200": 2,
+      "get95": 84.718,
+      "timeout": 0,
+      "perMinute": null
+    },
+    {
+      "id": "soak",
+      "label": "Soak bị ngắt",
+      "n": 429,
+      "ok": 429,
+      "busy": 0,
+      "limited": 0,
+      "p50": 7333.376,
+      "p95": 8000.645,
+      "p99": 10260.255,
+      "ok95": 8000.645,
+      "gets": 858,
+      "get200": 857,
+      "get95": 81.739,
+      "timeout": 1,
+      "perMinute": null
+    },
+    {
+      "id": "soak2",
+      "label": "Soak 2 giờ",
+      "n": 758,
+      "ok": 758,
+      "busy": 0,
+      "limited": 0,
+      "p50": 7622.475,
+      "p95": 8140.595,
+      "p99": 8449.284,
+      "ok95": 8140.595,
+      "gets": 1516,
+      "get200": 1516,
+      "get95": 203.221,
+      "timeout": 0,
+      "perMinute": 6.317
+    },
+    {
+      "id": "confirm",
+      "label": "Xác nhận 15s",
+      "n": 26,
+      "ok": 25,
+      "busy": 1,
+      "limited": 0,
+      "p50": 12733.105,
+      "p95": 14013.762,
+      "p99": null,
+      "ok95": 13743.404,
+      "gets": 52,
+      "get200": 52,
+      "get95": 74.524,
+      "timeout": 0,
+      "perMinute": 8.333
+    },
+    {
+      "id": "ac3",
+      "label": "Thử 20s",
+      "n": 26,
+      "ok": 26,
+      "busy": 0,
+      "limited": 0,
+      "p50": 12686.373,
+      "p95": 13805.163,
+      "p99": null,
+      "ok95": 13805.163,
+      "gets": 52,
+      "get200": 52,
+      "get95": 84.456,
+      "timeout": 0,
+      "perMinute": 8.667
+    }
+  ],
+  "soak_pg": [
+    {
+      "start_min": 0,
+      "n": 600,
+      "clients": 2,
+      "active_ms": 2,
+      "predictions": 62
+    },
+    {
+      "start_min": 10,
+      "n": 600,
+      "clients": 2,
+      "active_ms": 0,
+      "predictions": 125
+    },
+    {
+      "start_min": 20,
+      "n": 600,
+      "clients": 2,
+      "active_ms": 2,
+      "predictions": 188
+    },
+    {
+      "start_min": 30,
+      "n": 600,
+      "clients": 2,
+      "active_ms": 1,
+      "predictions": 251
+    },
+    {
+      "start_min": 40,
+      "n": 600,
+      "clients": 3,
+      "active_ms": 2,
+      "predictions": 314
+    },
+    {
+      "start_min": 50,
+      "n": 600,
+      "clients": 2,
+      "active_ms": 7,
+      "predictions": 377
+    },
+    {
+      "start_min": 60,
+      "n": 600,
+      "clients": 3,
+      "active_ms": 6,
+      "predictions": 441
+    },
+    {
+      "start_min": 70,
+      "n": 600,
+      "clients": 2,
+      "active_ms": 3,
+      "predictions": 504
+    },
+    {
+      "start_min": 80,
+      "n": 600,
+      "clients": 2,
+      "active_ms": 2,
+      "predictions": 567
+    },
+    {
+      "start_min": 90,
+      "n": 600,
+      "clients": 2,
+      "active_ms": 2,
+      "predictions": 630
+    },
+    {
+      "start_min": 100,
+      "n": 600,
+      "clients": 2,
+      "active_ms": 1,
+      "predictions": 694
+    },
+    {
+      "start_min": 110,
+      "n": 600,
+      "clients": 2,
+      "active_ms": 2,
+      "predictions": 757
+    }
+  ]
+}
