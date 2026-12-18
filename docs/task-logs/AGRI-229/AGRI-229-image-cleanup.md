@@ -3,7 +3,7 @@
 Owner: Bảo Khanh Nguyễn Phạm · Branch: AGRI-229-cleanup-app-images
 Report: [AGRI-229](../../reports/AGRI-229/README.md) · Status: Ready for PR
 Pull request: [#152](https://github.com/KayPham05/AgriAI/pull/152) → main, thay thế [#151 đã đóng](https://github.com/KayPham05/AgriAI/pull/151)
-Next / Blocker: Hai P2 đã qua test local. Chờ CI và nghiệm thu Staging. Giữ Production tắt đến khi Staging ổn định và được duyệt.
+Next / Blocker: Chờ kết quả CI của `8cf2b018`, review và nghiệm thu Staging. Giữ Production tắt đến khi Staging ổn định và được duyệt.
 
 ### [2026-12-18 12:29 +07:00] Lập kế hoạch dọn tag sau deploy
 
@@ -46,3 +46,9 @@ Next / Blocker: Hai P2 đã qua test local. Chờ CI và nghiệm thu Staging. G
 - Changed: Theo xác nhận của chủ dự án, PR gồm cả `f945e731` xóa 173 tài liệu cũ và `d70c5170` bổ sung báo cáo HTML backend/frontend.
 - Verified: Sau khi gộp, 145/145 test script local đạt. So với `4e89dfc6`, chỉ bốn file tài liệu có thay đổi.
 - Remaining: Các liên kết đến tài liệu đã xóa vẫn giữ nguyên. Chưa chạy lại test backend/frontend, chưa merge vào main hay thao tác VM.
+
+### [2026-12-18 20:11 +07:00] Kiểm tra hướng dẫn Staging và bằng chứng CI của PR #152
+
+- Changed: Cập nhật [báo cáo](../../reports/AGRI-229/README.md) theo từng SHA của [PR #152](https://github.com/KayPham05/AgriAI/pull/152).
+- Verified: Hai đoạn hướng dẫn và năm service trong [mẫu Compose](../../notes/tomari_deployment_guide.md) cùng dùng `restart: always`. Job `python-tests` đạt trên `ef2b0fe2` trong run 50301547478 bị hủy.
+- Remaining: Job `python-tests` của run 50302015822 trên `8cf2b018` đang chạy khi kiểm tra. Chưa xác minh cấu hình trực tiếp trên VM.
