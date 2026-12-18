@@ -53,6 +53,16 @@ Or run all three ordinary suites with TRX output:
 dotnet test backend/AgriVision.sln --no-restore --filter 'Category!=RealCheckpoint&Category!=RealR2' --verbosity quiet --logger trx --results-directory .cache/database-verification/latest
 ~~~
 
+### HTML test reports
+
+By default (`backend/tests/Directory.Build.props`), any `dotnet test` run without explicit `--logger` / `--results-directory` writes an HTML report to `.cache/test-reports/backend/<ProjectName>/latest.html` (overwriting the previous run for that project). Running multiple tests in one project (e.g. `--filter "FullyQualifiedName~A|FullyQualifiedName~B"` or the full project) combines all results into that project's `latest.html`; running the full `AgriVision.sln` writes one `latest.html` per test project.
+
+~~~powershell
+Start-Process .cache/test-reports/backend/AgriVision.UnitTests/latest.html
+Start-Process .cache/test-reports/backend/AgriVision.IntegrationTests/latest.html
+Start-Process .cache/test-reports/backend/AgriVision.ApiTests/latest.html
+~~~
+
 On 2026-10-06, 33 unit and 13 integration tests passed with none skipped. These counts describe that run. Migration tests upgrade legacy data from InitialCreate, verify backfill/constraints and repeat migration. Test fixture preparation does not change production startup behavior.
 
 ## Running backend image and PostgreSQL
