@@ -42,6 +42,7 @@ flowchart TB
 | Cloudflare Tunnel | `tomari-prod` | `tomari-staging` |
 | SSH / Firewall | Không mở port 80/443; SSH chỉ qua **Google IAP** (`35.235.240.0/20`) + OS Login | Không mở port 80/443; SSH chỉ qua **Google IAP** (`35.235.240.0/20`) + OS Login |
 | Backup VM | Snapshot schedule `daily-backup` (02:00 giờ VN, giữ 7 ngày) | Snapshot schedule `daily-backup` (02:00 giờ VN, giữ 7 ngày) |
+| Lịch bật/tắt VM | Chạy 24/7 | Instance schedule `staging-off-hours` (tắt `00:00`–`08:00` giờ VN, `Asia/Ho_Chi_Minh`) |
 | Ngân sách cảnh báo | 2.000.000 đ/tháng | 1.000.000 đ/tháng |
 
 - **Đăng ký domain:** `tomari.id.vn` tại Mắt Bão (hết hạn **11/12/2028**), đã chuyển nameserver sang Cloudflare (gói Free, Universal SSL).

@@ -446,6 +446,8 @@ Tách project riêng cho mỗi môi trường để quyền, chi phí và dữ l
 
 **Backup:** resource policy `daily-backup` chụp snapshot ổ đĩa lúc 19:00 UTC (02:00 giờ VN), giữ 7 ngày.
 
+**Lịch tắt/bật VM (chỉ staging):** đã bật resource policy `staging-off-hours` trên `tomari-staging-vm` ngày 18/12/2026 (tắt `00:00`, bật `08:00` giờ `Asia/Ho_Chi_Minh`; `docker` `enabled`, 5 service `restart: always`, chỉ có cron liên tục). Xem lệnh quản trị tại [mục 8](#lịch-tự-động-tắtbật-vm-staging-00000800-giờ-vn).
+
 **Trong VM:**
 
 - Docker Engine và Docker Compose plugin, cài bằng `get.docker.com`.
@@ -565,6 +567,78 @@ gcloud compute ssh tomari-prod-vm    --zone=asia-southeast1-a --tunnel-through-i
 ```bash
 gcloud compute scp "${file:?Đặt biến file trỏ tới tệp cần copy}" tomari-staging-vm:~ --zone=asia-southeast1-a --tunnel-through-iap --project=tomari-staging
 ```
+
+### Lịch tự động tắt/bật VM staging (00:00–08:00 giờ VN)
+
+Dùng **Compute Engine Instance Schedule** (miễn phí, không gắn cho production) để tự tắt `tomari-staging-vm` lúc `00:00` và bật lại lúc `08:00` theo giờ Việt Nam (`Asia/Ho_Chi_Minh`). Khi VM ở trạng thái `TERMINATED`, Google Cloud ngừng tính tiền CPU/RAM (chỉ còn tiền đĩa và snapshot).
+
+**Cách 1 — Google Cloud Console:**
+
+1. Chọn project **`tomari-staging`** trên thanh trên cùng.
+2. Mở **IAM & Admin → IAM**, tick **Include Google-provided role grants**, tìm service agent `service-<PROJECT_NUMBER>@compute-system.iam.gserviceaccount.com` và cấp quyền **Compute Instance Admin (v1)** (`roles/compute.instanceAdmin.v1`) *(hoặc custom role chỉ gồm `compute.instances.start` và `compute.instances.stop`)*.
+3. Mở **Compute Engine → VM instances**, chọn tab **Instance schedules → Create schedule**:
+   - **Name:** `staging-off-hours`
+   - **Region:** `asia-southeast1`
+   - **Start time:** `08:00` *(hoặc `07:45` để trừ hao cửa sổ khởi động ~15 phút)*
+   - **Stop time:** `00:00`
+   - **Time zone:** `Indochina Time (UTC+07:00) / Asia/Ho_Chi_Minh`
+   - **Frequency:** `Daily`
+4. Mở schedule `staging-off-hours` vừa tạo → **Add instances to schedule** → chọn **`tomari-staging-vm`** → **Add**.
+
+**Cách 2 — Google Cloud Shell (`gcloud`):**
+
+```bash
+# 1. Lấy Project Number và cấp quyền cho Compute Engine Service Agent
+PROJECT_ID="tomari-staging"
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)")"
+
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:service-${PROJECT_NUMBER}@compute-system.iam.gserviceaccount.com" \
+  --role="roles/compute.instanceAdmin.v1"
+
+# 2. Tạo Instance Schedule (tắt 00:00, bật 08:00 giờ VN; muốn trừ hao 15 phút dùng "45 7 * * *")
+gcloud compute resource-policies create instance-schedule staging-off-hours \
+  --project="$PROJECT_ID" \
+  --region=asia-southeast1 \
+  --description="Stop staging VM 00:00-08:00 Asia/Ho_Chi_Minh" \
+  --vm-stop-schedule="0 0 * * *" \
+  --vm-start-schedule="0 8 * * *" \
+  --timezone="Asia/Ho_Chi_Minh"
+
+# 3. Gắn schedule vào tomari-staging-vm
+gcloud compute instances add-resource-policies tomari-staging-vm \
+  --project="$PROJECT_ID" \
+  --zone=asia-southeast1-a \
+  --resource-policies=staging-off-hours
+
+# 4. Kiểm tra lại
+gcloud compute resource-policies describe staging-off-hours \
+  --project="$PROJECT_ID" \
+  --region=asia-southeast1
+gcloud compute instances describe tomari-staging-vm \
+  --project="$PROJECT_ID" \
+  --zone=asia-southeast1-a \
+  --format="value(resourcePolicies)"
+```
+
+**Gỡ lịch khi không dùng nữa:**
+
+```bash
+gcloud compute instances remove-resource-policies tomari-staging-vm \
+  --project=tomari-staging \
+  --zone=asia-southeast1-a \
+  --resource-policies=staging-off-hours
+
+gcloud compute resource-policies delete staging-off-hours \
+  --project=tomari-staging \
+  --region=asia-southeast1
+```
+
+**Lưu ý vận hành khi bật lịch:**
+
+- Trên VM staging, đảm bảo `systemctl is-enabled docker` trả `enabled` và các service trong `docker-compose.prod.yml` (`cloudflared`, `frontend`, `backend`, `ai-service`, `postgres`) đều có `restart: unless-stopped` để tự chạy lại lúc `08:00`.
+- **Snapshot ổ đĩa `daily-backup` (02:00 giờ VN)** vẫn chạy bình thường khi VM tắt.
+- Các cron chạy **bên trong VM** (`backup-postgres.sh`, `expire-images-staging.sh`) nếu đang đặt trong khung `00:00–08:00` giờ VN sẽ bị bỏ lỡ → dời sang trước `00:00` (vd `23:30` giờ VN = `16:30 UTC`) hoặc sau `08:00` (vd `08:30` giờ VN = `01:30 UTC`).
 
 ---
 
