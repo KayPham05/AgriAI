@@ -35,6 +35,12 @@ For example, run only the catalog normalization test:
 pnpm --dir frontend exec vitest run tests/unit/catalogText.test.ts -t "normalizes spacing"
 ~~~
 
+Every Vitest run (single case, multiple files, group, or full suite) writes an interactive HTML report to `.cache/test-reports/frontend/index.html` (overwriting the previous run). Open it with:
+
+~~~powershell
+pnpm --dir frontend test:report
+~~~
+
 ## Playwright E2E
 
 Start Next.js first. The default base URL is `http://127.0.0.1:3000`. If you use a different isolated server, set `$env:E2E_BASE_URL` in the same PowerShell session to match it. Install Chromium once with `pnpm --dir frontend exec playwright install chromium`.
