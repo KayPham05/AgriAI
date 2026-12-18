@@ -1,5 +1,5 @@
 # AGRI-222 · Production Performance Test
-- **Owner** Chưa xác nhận | **Branch** `AGRI-222-production-performance-test` | **Pull request** pending
+- **Owner** [kats205](https://github.com/kats205) | **Branch** `AGRI-222-production-performance-test` | **Pull request** [#150](https://github.com/KayPham05/AgriAI/pull/150)
 - **Report** [Production Performance Test](../../reports/AGRI-222/README.md#production-performance-test) · [k6 replay](../../reports/AGRI-222/k6-replay.html) | **Status** Ready for PR
 - **Next / Blocker** AC3 đạt theo cấu hình tương đương. RAM PostgreSQL tăng trong Soak, tiếp tục theo dõi. Chưa có hóa đơn GCP.
 
@@ -87,3 +87,8 @@
 - **Changed** Liên kết hai HTML trong README và ghi [lệnh xuất HTML](../../../.agents/commands/performance.md#export-k6-html) trực tiếp hoặc từ dữ liệu đã lưu.
 - **Verified** Mở offline cả 7 lượt và đối chiếu tổng HTTP với điểm đo. Dashboard tổng hợp giữ nguyên. Không chạy lại tải.
 - **Remaining** Không có replay Smoke riêng hoặc threshold gốc. Dùng bảng theo kịch bản để đối chiếu Predict.
+
+### [2026-12-18 12:03 +07:00] Đồng bộ thông tin PR và chi phí
+- **Changed** Cập nhật người phụ trách, liên kết PR #150 và tổng chi phí ước tính của bốn máy phát trong kết luận.
+- **Verified** Đối chiếu 16 file của PR và [bốn dòng chi phí](../../reports/AGRI-222/perf/cost.csv). Tổng trước thuế là 0,2474 + 0,00631 = 0,25371 USD.
+- **Remaining** Chờ CI và review. Chưa có hóa đơn cuối kỳ.
