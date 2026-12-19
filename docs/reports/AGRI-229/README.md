@@ -12,6 +12,16 @@
 | tomari-staging-vm | Cron 20:35 ngày 18/12/2026 (+07:00) triển khai thành công `7331e826a16222f35432b4bf2027aa6ce277c929`, có biên nhận backup, không rollback |
 | tomari-prod-vm | Đã cài cùng controller lúc 21:26 ngày 18/12/2026 (+07:00). Ứng dụng vẫn ở `v1.1.0`, chưa kiểm chứng xóa thực tế |
 
+### Chờ lần phát hành Production đổi SHA để nghiệm thu
+
+**AGRI-229 còn In Progress.** [PR #153](https://github.com/KayPham05/AgriAI/pull/153) chỉ cập nhật tài liệu. Merge PR không đổi SHA ứng dụng đang chạy trên Production. Lượt cron 21:31 ngày 18/12 xác nhận controller bỏ qua khi SHA không đổi. Ngay cả khi có tag phiên bản mới trỏ đến cùng SHA, `deploy-tag` cũng chỉ kiểm tra ứng dụng và ghi marker, không gọi cleanup.
+
+Dùng lần phát hành thật tiếp theo đã được duyệt qua `deploy-tag` hoặc `promote` khi không có pause. Không tạo release riêng để thử. Trước khi chuyển Done, ghi lại kết quả riêng của Production cho ba mốc sau.
+
+1. **Trước phát hành** — Ghi SHA active/previous, tag và ID image, ID được mọi container tham chiếu và dung lượng trống.
+2. **Sau khi đổi SHA thành công** — Đối chiếu tag thực tế đã gỡ và dung lượng. Giữ đủ 3 ref mới và 3 ref của bản vừa thay thế, cùng các ID được bảo vệ. Nếu trước đó vẫn chạy `debdc25c` thì đây là bản previous mới. Xác nhận hai endpoint health trả 200, lock đã nhả, không có pause mới. Kiểm tra marker theo luồng phát hành (`deploy-tag` ghi marker, `promote` không tự ghi).
+3. **Cron kế tiếp cùng SHA** — Xác nhận có lượt fetch mới, không triển khai hay dọn lặp. Nếu không có tag đủ điều kiện xóa, ghi “chưa kiểm chứng xóa thực tế” và giữ phần nghiệm thu này mở.
+
 ### Staging · 18/12/2026 (+07:00)
 
 Controller cũ lưu ở `~/scripts/staging.py.before-20261218T133236Z`. Controller mới khớp Git blob `12d66832871aa588a366a84a50038ea3d340fc51`, quyền 700.

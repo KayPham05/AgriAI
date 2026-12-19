@@ -2,8 +2,8 @@
 
 Owner: Bảo Khanh Nguyễn Phạm · Branch: AGRI-229-deployment-evidence
 Report: [AGRI-229](../../reports/AGRI-229/README.md) · Status: In Progress
-Pull request: [#152 đã merge](https://github.com/KayPham05/AgriAI/pull/152), thay thế [#151 đã đóng](https://github.com/KayPham05/AgriAI/pull/151)
-Next / Blocker: Controller đã cài trên cả hai VM. Chờ đợt phát hành Production đổi SHA để kiểm chứng xóa thực tế và lượt cron kế tiếp.
+Pull request: [#153 báo cáo](https://github.com/KayPham05/AgriAI/pull/153) · [#152 controller đã merge](https://github.com/KayPham05/AgriAI/pull/152)
+Next / Blocker: Chờ lần phát hành Production đổi SHA để nghiệm thu xóa tag và kiểm tra cron kế tiếp. Merge #153 chưa đủ để chuyển Done.
 
 ### [2026-12-18 12:29 +07:00] Lập kế hoạch dọn tag sau deploy
 
@@ -64,3 +64,9 @@ Next / Blocker: Controller đã cài trên cả hai VM. Chờ đợt phát hành
 - Changed: Sao lưu controller và cài nguyên tử bản `7331e826` dưới lock. Giữ ứng dụng ở `v1.1.0`.
 - Verified: [Bằng chứng Production](../../reports/AGRI-229/README.md) xác nhận checksum khớp Staging, cron 21:31 không deploy lại, giữ 12 tag và 5 container, không pause. Hai endpoint qua domain và nội bộ đều HTTP 200.
 - Remaining: Chưa kiểm chứng xóa thực tế trên Production. Chờ đợt phát hành đổi SHA, không tạo release thử.
+
+### [2026-12-19 11:39 +07:00] Làm rõ điều kiện nghiệm thu Production
+
+- Changed: Bổ sung [ba mốc nghiệm thu](../../reports/AGRI-229/README.md) trước và sau phát hành, rồi ở lượt cron kế tiếp.
+- Verified: Đối chiếu controller với bằng chứng ngày 18/12. Cron giữ nguyên SHA và trường hợp chỉ ghi marker đều bỏ qua cleanup.
+- Remaining: Chờ phát hành thật đổi SHA, xác nhận tag đã xóa, đủ image rollback, health, marker, lock, pause và không dọn lặp. Giữ In Progress.
