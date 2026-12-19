@@ -3,11 +3,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { BackHandler } from 'react-native';
 
+import { chooseGoogleAccount, googleSignInAvailable } from '@/features/auth/googleSignIn';
 import { resolveReturnTarget, type AllowedReturnTarget } from '@/features/auth/returnTarget';
 import { LoginScreen } from '@/features/auth/screens/LoginScreen';
 import { SessionConfirmation } from '@/features/auth/screens/StartupStatus';
 import { useStartupSession } from '@/features/auth/StartupSession';
-import { requestPasswordReset, resetPassword, verifyPasswordResetCode, resendLoginOtp, submitLogin, submitRegistration, verifyLoginOtp } from '@/features/auth/submitLogin';
+import { requestPasswordReset, resetPassword, verifyPasswordResetCode, resendLoginOtp, submitGoogleLogin, submitLogin, submitRegistration, verifyLoginOtp } from '@/features/auth/submitLogin';
 import { sessionToken } from '@/lib/storage/sessionToken';
 import { theme } from '@/theme/tokens';
 
@@ -59,6 +60,11 @@ export default function LoginRoute() {
       notice={guestNotice==='password-changed'?'Mật khẩu đã đổi. Vui lòng đăng nhập lại.':undefined}
       onBack={() => router.canGoBack() ? router.back() : router.replace('/')}
       onSubmit={(credentials, signal) => submitLogin(credentials, { ...auth, signal })}
+      onGoogle={googleSignInAvailable ? async signal => {
+        const credential = await chooseGoogleAccount(signal);
+        if (!credential) return { kind: 'cancelled' };
+        return submitGoogleLogin(credential, { ...auth, signal });
+      } : undefined}
       onRegister={(credentials, signal) => submitRegistration(credentials, { ...auth, signal, saveToken: sessionToken.saveToken })}
       onAuthenticated={({ userId, fullName }) => setConfirmedLogin({ userId, fullName, destination })}
       onRequestPasswordReset={(email, signal) => requestPasswordReset(email, {
