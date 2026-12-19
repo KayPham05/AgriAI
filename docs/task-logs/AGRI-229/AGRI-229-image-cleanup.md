@@ -1,9 +1,9 @@
 # AGRI-229 · Docker image cleanup
 
-Owner: Bảo Khanh Nguyễn Phạm · Branch: AGRI-229-cleanup-app-images
-Report: [AGRI-229](../../reports/AGRI-229/README.md) · Status: Ready for PR
-Pull request: [#152](https://github.com/KayPham05/AgriAI/pull/152) → main, thay thế [#151 đã đóng](https://github.com/KayPham05/AgriAI/pull/151)
-Next / Blocker: Chờ kết quả CI của `8cf2b018`, review và nghiệm thu Staging. Giữ Production tắt đến khi Staging ổn định và được duyệt.
+Owner: Bảo Khanh Nguyễn Phạm · Branch: AGRI-229-deployment-evidence
+Report: [AGRI-229](../../reports/AGRI-229/README.md) · Status: In Progress
+Pull request: [#153 báo cáo](https://github.com/KayPham05/AgriAI/pull/153) · [#152 controller đã merge](https://github.com/KayPham05/AgriAI/pull/152)
+Next / Blocker: Chờ lần phát hành Production đổi SHA để nghiệm thu xóa tag và kiểm tra cron kế tiếp. Merge #153 chưa đủ để chuyển Done.
 
 ### [2026-12-18 12:29 +07:00] Lập kế hoạch dọn tag sau deploy
 
@@ -52,3 +52,21 @@ Next / Blocker: Chờ kết quả CI của `8cf2b018`, review và nghiệm thu S
 - Changed: Cập nhật [báo cáo](../../reports/AGRI-229/README.md) theo từng SHA của [PR #152](https://github.com/KayPham05/AgriAI/pull/152).
 - Verified: Hai đoạn hướng dẫn và năm service trong [mẫu Compose](../../notes/tomari_deployment_guide.md) cùng dùng `restart: always`. Job `python-tests` đạt trên `ef2b0fe2` trong run 50301547478 bị hủy.
 - Remaining: Job `python-tests` của run 50302015822 trên `8cf2b018` đang chạy khi kiểm tra. Chưa xác minh cấu hình trực tiếp trên VM.
+
+### [2026-12-18 20:40 +07:00] Nghiệm thu cleanup tự động trên tomari-staging-vm
+
+- Changed: Sao lưu controller, cài bản `7331e826`, kiểm tra active/previous và mọi container dưới lock trước khi gỡ 9 tag cũ nhất. Cron tự deploy và dọn 18 tag.
+- Verified: [Kết quả Staging](../../reports/AGRI-229/README.md) xác nhận đủ 6 ref, 2 endpoint nội bộ HTTP 200, dung lượng trống 4,61 → 22,71 GiB. Cron 20:40 không dọn lặp. Năm service dùng restart policy always.
+- Remaining: Domain chưa đăng nhập trả 302 tới Cloudflare Access. Chưa thao tác Production.
+
+### [2026-12-18 21:31 +07:00] Cài controller trên tomari-prod-vm
+
+- Changed: Sao lưu controller và cài nguyên tử bản `7331e826` dưới lock. Giữ ứng dụng ở `v1.1.0`.
+- Verified: [Bằng chứng Production](../../reports/AGRI-229/README.md) xác nhận checksum khớp Staging, cron 21:31 không deploy lại, giữ 12 tag và 5 container, không pause. Hai endpoint qua domain và nội bộ đều HTTP 200.
+- Remaining: Chưa kiểm chứng xóa thực tế trên Production. Chờ đợt phát hành đổi SHA, không tạo release thử.
+
+### [2026-12-19 11:39 +07:00] Làm rõ điều kiện nghiệm thu Production
+
+- Changed: Bổ sung [ba mốc nghiệm thu](../../reports/AGRI-229/README.md) trước và sau phát hành, rồi ở lượt cron kế tiếp.
+- Verified: Đối chiếu controller với bằng chứng ngày 18/12. Cron giữ nguyên SHA và trường hợp chỉ ghi marker đều bỏ qua cleanup.
+- Remaining: Chờ phát hành thật đổi SHA, xác nhận tag đã xóa, đủ image rollback, health, marker, lock, pause và không dọn lặp. Giữ In Progress.
