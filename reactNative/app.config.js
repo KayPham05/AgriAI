@@ -11,7 +11,7 @@ module.exports = ({ config }) => {
     android: androidPackage ? { ...config.android, package: androidPackage } : config.android,
     ios: bundleIdentifier ? { ...config.ios, bundleIdentifier } : config.ios,
     plugins: iosClientId ? [
-      ...config.plugins,
+      ...(config.plugins ?? []),
       ['@react-native-google-signin/google-signin', {
         iosUrlScheme: iosClientId.split('.').reverse().join('.'),
       }],

@@ -32,6 +32,9 @@ export async function chooseGoogleAccount(signal: AbortSignal): Promise<string |
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   if (signal.aborted) return null;
   GoogleSignin.configure({ webClientId, iosClientId });
+  // A previous login may have been rejected by the API after Google cached the account.
+  await GoogleSignin.signOut().catch(() => undefined);
+  if (signal.aborted) return null;
   const result = await GoogleSignin.signIn();
   if (signal.aborted || result.type === 'cancelled') return null;
   if (!result.data.idToken) throw new Error('Missing Google ID token');

@@ -2,7 +2,7 @@ import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { chooseGoogleAccount, isGoogleSignInAvailable } from '@/features/auth/googleSignIn';
 
 jest.mock('@react-native-google-signin/google-signin', () => ({
-  GoogleSignin: { hasPlayServices: jest.fn(), configure: jest.fn(), signIn: jest.fn() },
+  GoogleSignin: { hasPlayServices: jest.fn(), configure: jest.fn(), signOut: jest.fn().mockResolvedValue(null), signIn: jest.fn() },
 }));
 
 const signIn = jest.mocked(GoogleSignin.signIn);
@@ -40,6 +40,31 @@ it('treats dismissal as cancellation', async () => {
 it('does not launch the picker after leaving the screen', async () => {
   const controller = new AbortController();
   controller.abort();
+  await expect(chooseGoogleAccount(controller.signal)).resolves.toBeNull();
+  expect(signIn).not.toHaveBeenCalled();
+});
+
+it('clears the previous Google session before opening the picker', async () => {
+  signIn.mockResolvedValueOnce({ type: 'success', data: account });
+  await chooseGoogleAccount(new AbortController().signal);
+  const [cleanup] = jest.mocked(GoogleSignin.signOut).mock.invocationCallOrder;
+  expect(cleanup).toBeGreaterThan(jest.mocked(GoogleSignin.configure).mock.invocationCallOrder[0]);
+  expect(cleanup).toBeLessThan(signIn.mock.invocationCallOrder[0]);
+});
+
+it('still allows sign-in if Google session cleanup fails', async () => {
+  jest.mocked(GoogleSignin.signOut).mockRejectedValueOnce(new Error('No session'));
+  signIn.mockResolvedValueOnce({ type: 'success', data: account });
+  await expect(chooseGoogleAccount(new AbortController().signal)).resolves.toBe('google-id');
+});
+
+it('skips the picker when the user leaves during Google session cleanup', async () => {
+  const controller = new AbortController();
+  jest.mocked(GoogleSignin.signOut).mockImplementationOnce(async () => {
+    controller.abort();
+    return null;
+  });
+  signIn.mockResolvedValueOnce({ type: 'success', data: account });
   await expect(chooseGoogleAccount(controller.signal)).resolves.toBeNull();
   expect(signIn).not.toHaveBeenCalled();
 });

@@ -40,3 +40,8 @@
 - **Changed** Pointed the ignored mobile environment file at the staging origin and prepared the review changes for PR #145.
 - **Verified** Git ignores the environment file. The staging health request returned HTTP 302 to Cloudflare Access.
 - **Remaining** Confirm authorized access from the native app before testing sign-in on staging.
+
+### [2026-12-20 14:44 +07:00] Refresh Google account selection
+- **Changed:** Clear the cached Google account before opening the picker, respect cancellation during cleanup and support Expo configs without plugins. Added regression tests in reactNative/tests/unit/googleSignIn.test.ts.
+- **Verified:** Jest 450/450 including 48/48 across four login suites, Node login 36/36, typecheck, ESLint, iOS plugin checks with and without existing plugins, Android and iOS exports passed. Expo dependency check flagged nine existing version mismatches.
+- **Remaining:** Verify account switching after logout and API rejection on native devices with OAuth configured.
