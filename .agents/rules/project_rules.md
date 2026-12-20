@@ -43,6 +43,23 @@ AGRI-XXX-<short-description>
 - Model version: `convnext-tiny-v<major>.<minor>`, for example `convnext-tiny-v1.0`.
 - Dataset version: `v<major>.<minor>`, for example `v1.0` or `v1.1`.
 
+### 1.5. Web and mobile releases
+
+Version web (including the backend and AI service) and mobile independently using [SemVer](https://semver.org/). Use `vX.Y.Z` for web and `mobile-vX.Y.Z` for mobile. Use decimal digits without leading zeros. Reserve production tags for approved releases. A web tag can trigger deployment even without a GitHub Release.
+
+For each product, compare all changes since its last release and apply the highest applicable bump once. Reset lower components to zero.
+
+| Bump | When | Example |
+|---|---|---|
+| MAJOR | Break a supported public contract, such as removing a required API field or dropping support for an existing deep link | `1.4.2` → `2.0.0` |
+| MINOR | Add compatible functionality or deprecate a public feature | `1.4.2` → `1.5.0` |
+| PATCH | Ship a compatible bug fix, security fix or internal improvement | `1.4.2` → `1.4.3` |
+
+- During initial development use `0.Y.Z`. Bump Y for features or breaking changes and Z for compatible fixes. Start each product's stable releases at `1.0.0`. Docs, tests and CI alone require no product release.
+- Never move, delete or reuse a published tag. Choose a version above every existing release tag for that product, including failed releases. Rollback does not reset the sequence.
+- Keep the backend compatible with supported installed mobile versions. Introduce a compatible endpoint or transition path before retiring an old contract, even for a web major release.
+- Match [Expo](https://docs.expo.dev/build-reference/app-versions/) `expo.version` to the numeric part of the mobile tag. Increment Android `versionCode` or iOS `buildNumber` for each new store upload on that platform. A rebuild of the same unreleased version only needs a new build number.
+
 ---
 
 ## 2. Commit Standard

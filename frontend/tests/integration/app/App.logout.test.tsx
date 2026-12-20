@@ -127,7 +127,9 @@ describe('logout farewell', () => {
     await act(async () => screen.getByRole('button', { name: 'Sign out' }).click());
     expect(revokeSession).toHaveBeenCalledWith('isolated');
     expect(clearAuthSession).not.toHaveBeenCalled();
-    expect(screen.getByText('Private workspace')).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Đang đăng xuất Tomari' })).toBeVisible();
+    expect(screen.getByRole('progressbar')).toBeVisible();
+    expect(screen.queryByText(/Tạm biệt/)).toBeNull();
     await act(async () => finishRevocation());
     expect(clearAuthSession).toHaveBeenCalledOnce();
     expect(screen.queryByText('Private workspace')).toBeNull();

@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="AgriVision.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AgriVision.Application\AgriVision.Application.csproj" />
     <ProjectReference Include="..\AgriVision.Domain\AgriVision.Domain.csproj" />
   </ItemGroup>

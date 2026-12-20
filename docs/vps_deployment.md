@@ -1,7 +1,6 @@
 # Triển khai AgriVision AI trên Google Cloud VM (`tomari.id.vn`)
 
-> Cập nhật: 2026-12-15.
-> **Trạng thái ngày 15/12/2026** · [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) dùng Cloudflare Access và cron 5 phút. [Production](reports/AGRI-225/README.md) phục vụ công khai `cd4d5d33` qua tunnel `tomari-prod`. Bản dự phòng là `71979aa5`.
+> Cập nhật ngày 16/12/2026. [Staging](notes/tomari_staging_deployment.md#16-nghiệm-thu-cicd-staging) dùng Cloudflare Access và cron 5 phút. [Production](reports/AGRI-226/README.md#production-23-và-24) đã ghi nhận phiên bản web `v1.0.0` tại `cd4d5d33` qua tunnel `tomari-prod`. Bản dự phòng là `71979aa5`.
 > Hướng dẫn vận hành chi tiết (lệnh `gcloud`, cấu hình Cloudflare/Access/IAP, xử lý sự cố): [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md).
 > Lịch sử thiết kế R2 và bảo mật: [báo cáo AGRI-129](reports/AGRI-129/README.md).
 
@@ -43,6 +42,7 @@ flowchart TB
 | Cloudflare Tunnel | `tomari-prod` | `tomari-staging` |
 | SSH / Firewall | Không mở port 80/443; SSH chỉ qua **Google IAP** (`35.235.240.0/20`) + OS Login | Không mở port 80/443; SSH chỉ qua **Google IAP** (`35.235.240.0/20`) + OS Login |
 | Backup VM | Snapshot schedule `daily-backup` (02:00 giờ VN, giữ 7 ngày) | Snapshot schedule `daily-backup` (02:00 giờ VN, giữ 7 ngày) |
+| Lịch bật/tắt VM | Không áp dụng lịch Staging | Instance schedule `staging-off-hours` (tắt `00:00`–`08:00` giờ VN, `Asia/Ho_Chi_Minh`) |
 | Ngân sách cảnh báo | 2.000.000 đ/tháng | 1.000.000 đ/tháng |
 
 - **Đăng ký domain:** `tomari.id.vn` tại Mắt Bão (hết hạn **11/12/2028**), đã chuyển nameserver sang Cloudflare (gói Free, Universal SSL).
@@ -64,8 +64,20 @@ flowchart TB
 | Cập nhật staging | [Phát hành image và rollback](plans/ci_cd_plan.md#cd-staging). Giữ checkout làm mốc so sánh. Với migration một chiều, dùng `update --no-rollback` sau khi xử lý schema trong cửa sổ bảo trì. |
 | Khởi tạo môi trường mới | [Cấu hình Compose, checkpoint và catalog](notes/tomari_deployment_guide.md#khởi-tạo-môi-trường-mới) |
 | Sao lưu và phục hồi | [Kiểm tra bản mã R2 trên DB cô lập](plans/ci_cd_plan.md#diễn-tập-khôi-phục-từ-r2-qua-iap). Snapshot VM và dump DB không khôi phục được ảnh đã xóa khỏi R2. |
-| Cập nhật Production | [Promote và rollback thủ công](plans/ci_cd_plan.md#production). Không chạy `update` trên Production. |
-| Dọn ảnh hết hạn | Đã cài `30 20 * * *` UTC trên Production. `~/scripts/expire-images-staging.sh` dùng role `tomari_cleanup`, lock và `active.json` trong `~/.local/state/tomari-prod/`. Xem `cleanup.log` cùng thư mục và [quy trình R2](reports/AGRI-129/r2_storage.md). |
+| Cập nhật Production | [Phát hành theo tag và xử lý sự cố](plans/ci_cd_plan.md#production). Dùng `vX.Y.Z` cho web. VM bỏ qua `mobile-vX.Y.Z`. Không chạy `update` trên Production. |
+
+### Lịch Production
+
+Trên `tomari-prod-vm`, kiểm tra bằng `crontab -l` dưới tài khoản vận hành. Nhật ký trong bảng nằm tại `~/.local/state/tomari-prod/`.
+
+| Cron (UTC) | Tác vụ | Kiểm tra |
+|---|---|---|
+| `* * * * *` | `check-container-restarts.sh` | Theo dõi `restarts/` và syslog `tomari-restart`. |
+| `1-59/5 * * * *` | `staging.py deploy-tag` qua HTTPS | Phút 01, 06, …, 56. Đối chiếu `release.log`, `release-tag.json` và `history.jsonl` với [hai lượt cron](plans/ci_cd_plan.md#xác-minh-hai-lượt-cron). |
+| `0 20 * * *` | `backup-postgres.sh daily` | Kiểm tra biên nhận trong `backup-daily.log` và object trên R2. |
+| `30 20 * * *` | `expire-images-staging.sh` | Dùng role `tomari_cleanup` và `active.json` để [dọn ảnh hết hạn trên R2](reports/AGRI-129/r2_storage.md). |
+
+Lịch phát hành và dọn ảnh dùng chung `lock`. Nếu phát hành kéo dài qua 20:30 UTC, kiểm tra `cleanup.log` và xin duyệt chạy bù khi bị bỏ lượt. Khi cần khôi phục lịch, đối chiếu [dòng cron đã nghiệm thu](plans/AGRI-226-prod-release-tag-plan.md#23-bật-cron) để tránh trùng. Giữ `release.log` quyền 600. Kiểm tra bằng `sudo logrotate -d /etc/logrotate.d/tomari-prod-release` (xoay hằng ngày nếu có dữ liệu, giữ 14 bản).
 
 ### Trước khi mở lưu lượng
 
@@ -134,7 +146,21 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 | 6 | Container restart | Log-based Alert trên `syslog` | `≥ 1` dòng khớp `tomari-restart` | Chỉ kích hoạt khi restart bất thường ngoài cửa sổ recreate/deploy. |
 | 7 | Lỗi 5xx / ứng dụng | Counter Metric `tomari_staging_app_errors` (`jsonPayload.log`: `cloudflared` `ERR` trừ `context canceled`; `backend` `fail:`/`crit:`/`An unhandled exception occurred`; `ai-service` `" 500`) | `ALIGN_SUM` (`5 phút`) `> 4` (`≥ 5` lỗi) | Gom 3 nguồn do VM không có GCP Load Balancer và backend đặt `Hosting: Warning`. |
 
-- **Uptime Check Production** chạy HTTPS GET mỗi phút trên `/api/health` và `/api/health/deps` tại `tomari.id.vn`, xác minh TLS, yêu cầu HTTP 200 trong 10 giây. Mỗi endpoint gửi cảnh báo tới `Tomari Prod Ops Email` khi ít nhất hai điểm đo báo lỗi liên tục 120 giây.
+**Khi có cảnh báo ổ đĩa trên một trong hai VM**
+
+1. Kiểm tra `df -h /var/lib/docker "$HOME/.local/state"`, `docker system df`, `docker image ls --no-trunc` và `docker ps -a`. Nếu còn dưới 6 GiB trước pull, controller có thể dừng trước bước dọn. Không ép deploy để giải phóng đĩa.
+2. Với [controller AGRI-229](plans/AGRI-229-docker-image-cleanup-plan.md), tìm `cleanup selected` hoặc `cleanup incomplete` trong log triển khai gần nhất đổi SHA. Đối chiếu tag thực tế với active, previous và ID image của cả container đã dừng. Lệnh lỗi có thể đã gỡ một phần tag. Các layer dùng chung có thể vẫn chiếm chỗ.
+3. Nếu thiếu image bảo vệ hoặc chưa rõ nguyên nhân, dừng thao tác xóa và báo vận hành. Không prune, không xóa container, volume hay backup để xử lý cảnh báo. Không đổi tag thủ công trong lúc controller giữ lock. Cron cùng SHA không thử dọn lại.
+
+**Cảnh báo riêng trên Production** dùng kênh `Tomari Prod Ops Email`.
+
+| Chính sách | Điều kiện | Xử lý |
+|---|---|---|
+| Hai Uptime Check | HTTPS GET mỗi phút đến `/api/health` và `/api/health/deps` trên `tomari.id.vn`, xác minh TLS và HTTP 200 trong 10 giây. Cảnh báo theo endpoint khi ít nhất hai điểm đo lỗi liên tục 120 giây. | Kiểm tra tunnel, proxy, DB và AI. |
+| [tomari-release](https://console.cloud.google.com/monitoring/alerting/policies/913049797352036842?project=tomari-prod) | Syslog GCE có `jsonPayload.message:"tomari-release"` trên instance `978848321394625433`. Giới hạn gửi 300 giây, tự đóng sau 1.800 giây không có sự kiện mới. | Kiểm tra [pause và rollback](plans/ci_cd_plan.md#xử-lý-sự-cố-phát-hành) kể cả khi incident đã đóng. Cập nhật bộ lọc và thử lại email nếu thay VM. |
+
+Không có email vẫn cần kiểm tra `release.log` khi tag chậm được ghi nhận. Lỗi fetch và lượt chờ manifest frontend không phát cảnh báo này.
+
 - **Thông số đo thực tế trên `tomari-staging-vm` (VM, RAM Ops Agent, ổ đĩa, Dashboard và bằng chứng nghiệm thu):** Xem [báo cáo AGRI-217](reports/AGRI-217/README.md).
 - **Xử lý sự cố cơ bản:** CPU/RAM cao → kiểm tra `docker stats` và tải inference AI; Disk cao → kiểm tra log/image cũ (giữ tag trong `active.json`/`previous.json`); OOM/Restart → chạy `docker ps -a`, `docker inspect <c>` (`State.OOMKilled`, `RestartCount`) và `docker compose ... logs --tail=100 <service>`; 5xx → lọc `labels.service` trên Cloud Logging; VM ngừng gửi metric → kiểm tra VM status trên GCP và `systemctl status google-cloud-ops-agent`.
 
@@ -155,6 +181,7 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 - [x] Xác minh trạng thái staging, lưu bằng chứng và gỡ pause.
 - [x] Website đạt sau khi VM tự triển khai `39236ddd`.
 - [x] Production đã xác minh backup pre-deploy và chạy tay cleanup thành công.
+- [x] [AGRI-226](reports/AGRI-226/README.md#production-23-và-24) đã xác minh cron ghi nhận `v1.0.0` cùng SHA và giữ nguyên marker ở lượt sau. Chưa diễn tập deploy SHA mới hoặc rollback bằng controller này.
 - [ ] Đối chiếu receipt backup định kỳ và log cleanup sau lượt cron tự động.
 
 Tài liệu liên quan: [Hướng dẫn triển khai `tomari.id.vn`](notes/tomari_deployment_guide.md), [Docker local](notes/docker_run_guide.md), [yêu cầu sản phẩm](system_requirements.md), [báo cáo R2](reports/AGRI-129/README.md).

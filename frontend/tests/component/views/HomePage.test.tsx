@@ -5,6 +5,15 @@ import { HomePage } from '@/views/HomePage';
 import { SUPPORTED_PLANTS } from '@/data/plantData';
 
 describe('HomePage', () => {
+  it('offers the Android APK and its QR code', () => {
+    render(<HomePage plants={SUPPORTED_PLANTS} onNavigate={vi.fn()} onSelectPlant={vi.fn()} />);
+    expect(screen.getByRole('link', { name: 'Tải APK' })).toHaveAttribute(
+      'href',
+      'https://github.com/KayPham05/AgriAI/releases/download/mobile-v0.1.0/Tomari-0.1.0.apk',
+    );
+    expect(screen.getByAltText('Mã QR tải Tomari cho Android')).toBeVisible();
+  });
+
   it('shows the centered landing hero and keeps the original Home guidance', () => {
     render(<HomePage plants={SUPPORTED_PLANTS} onNavigate={vi.fn()} onSelectPlant={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Kiểm tra lá cây từ ảnh' })).toBeVisible();

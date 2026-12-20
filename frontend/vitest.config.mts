@@ -11,6 +11,7 @@ export default defineConfig({
     include: ['tests/**/*.test.{ts,tsx}'],
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
+    reporters: ['default', ['html', { outputDir: '../.cache/test-reports/frontend' }]],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],

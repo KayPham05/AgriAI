@@ -1,8 +1,8 @@
 # AGRI-217 - Monitoring và cảnh báo (Staging)
 
 - **Owner:** `@kats205` | **Branch:** `AGRI-217-monitoring-alerting` | **Pull request:** [#134](https://github.com/KayPham05/AgriAI/pull/134)
-- **Report:** [README.md](../../reports/AGRI-217/README.md) | **Status:** Ready for PR
-- **Next / Blocker:** Chờ CI xanh, review/merge PR #134 và theo dõi 24h AC #8 (từ `2026-12-15 09:49 +07:00`).
+- **Report:** [README.md](../../reports/AGRI-217/README.md) | **Status:** Done
+- **Next / Blocker:** PR #134 đã merge, 8/8 AC đạt. Còn cập nhật Jira.
 
 ---
 
@@ -42,3 +42,8 @@
 - **Changed:** Cập nhật `~/scripts/check-container-restarts.sh` (`chmod 700`) trên `tomari-staging-vm` khớp bản đã sửa review trong repo; cập nhật trạng thái trong `docs/plans/AGRI-217-staging-monitoring-plan.md`.
 - **Verified:** Chạy thực tế trên Ubuntu 24.04 (`tomari-staging-vm`): `NORMAL_EXIT=0` (tạo `.lock` `0600` và cập nhật 5/5 file state), kiểm thử giữ khóa `flock -x` trả `LOCK_CONTENTION_EXIT=0` không gọi `docker`; `git diff --check` sạch. Unrun/Blocked: theo dõi 24h AC #8.
 - **Remaining:** Commit và push bản sửa review lên PR #134 khi người dùng yêu cầu.
+
+### [2026-12-16 09:51 +07:00] Chốt AC #8 sau 24 giờ trên GCP
+- **Changed:** Cập nhật [báo cáo](../../reports/AGRI-217/README.md) lên 8/8 AC đạt.
+- **Verified:** Đối chiếu Cloud Logging, metric và lịch sử incident từ 09:49 ngày 15/12 đến 09:49 ngày 16/12 (+07:00). Cả 4 dòng `context canceled` bị loại, 0 cảnh báo do chúng. Incident duy nhất của policy #7 có 6 lỗi `connection refused`.
+- **Remaining:** Cập nhật Jira. Kiểm tra riêng cảnh báo đĩa `0.og8wlnbcow6y` trước AGRI-221 (`/dev/sda1` dùng 80,16% lúc 09:51).

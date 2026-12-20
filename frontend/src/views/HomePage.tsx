@@ -1,6 +1,7 @@
 'use client';
 
 import { HomeLandingHero } from '@/components/home/HomeLandingHero';
+import { AndroidDownload } from '@/components/home/AndroidDownload';
 import { HomePlantGuide } from '@/components/home/HomePlantGuide';
 import type { DiagnosisResult, NavigationTab, Plant } from '@/types';
 
@@ -83,12 +84,13 @@ export function HomePage({
               className="rounded-full px-4 font-semibold text-primary hover:bg-surface/70"
               onClick={() => onNavigate('diagnose')}
             >
-              Xem cách chụp
+              Đến trang phân tích
             </Button>
           </div>
         </div>
       </section>
       <HomePlantGuide plants={plants} onNavigate={onNavigate} onSelectPlant={onSelectPlant} />
+      <AndroidDownload />
     </div>
   );
 }
