@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-- Branch: `AGRI-199-initial-mobile-app` | [PR #120](https://github.com/KayPham05/AgriAI/pull/120) | Status: In Review.
+- Branch: `AGRI-199-initial-mobile-app` | [PR #148](https://github.com/KayPham05/AgriAI/pull/148) | Status: In Review.
 - Local PR #120 recheck on 2026-12-16 (base `03c46eb4`, head `12dc1b89` plus local changes). [Migration Check](../../../.github/workflows/migration-check.yml) now scripts pending ranges and verifies the resulting IDs. A disposable PostgreSQL 16 upgrade matched 27/27 IDs from 25, with 7 SQL statements classified for review. Existing IDs and the [dev mapping](../../docker_database_guide.md) are preserved.
 - [API upgrade test](../../../backend/tests/AgriVision.ApiTests/ImageDeletionWorkerTests.cs) now checks through the catalog ID. API rerun 402/402 after one transient failure in `Delete_CommitsBeforeStorageAndRetriesInWorker` (also passed separately). See [task log](../../task-logs/AGRI-199/initial-mobile-app.md) for scope. [Latest review](https://github.com/KayPham05/AgriAI/pull/120#issuecomment-7756989805) still needs remote CI and approval.
 - Local Tomari follow-up: tomato-only photo guidance, dedicated recovery for an unsupported species, and disease and medicine links from saved results. Existing document routes remain available through legacy links.
@@ -182,3 +182,8 @@ Scoped Tomari styling to the register mode in frontend/src/components/modals/Log
 | `git diff --check` | Pass (clean) |
 
 - **Unrun scopes in this final pass:** `test:profiles-history:integration` against an isolated QA database/R2 instance, live Docker integration suites, and live Maestro E2E replay on a physical device/emulator (`MOB-E2E-01`..`15`). Unrelated untracked `docs/reports/AGRI-203/AGRI-203_postman_collection_report.docx` remains excluded from commits.
+
+### [2026-12-21 16:34 +07:00] Resolve the PR #148 task log conflict
+- **Changed:** Synced main (1b915f42) in 0d3f4308. Kept the AGRI-199 log with the #131 test history and refreshed the PR links.
+- **Verified:** Mobile files match 585c351f. Jest 554/554 across 92 suites, local integration 8/8, Maestro validation 9/9, typecheck, lint and Android export passed. Expo flagged nine existing dependency mismatches.
+- **Remaining:** Await CI and review. Live services and on-device Maestro flows were not rerun.

@@ -1,8 +1,8 @@
 # AGRI-199 — Initial Mobile App
 
-- **Branch:** `AGRI-199-initial-mobile-app` | **Pull request:** [#120](https://github.com/KayPham05/AgriAI/pull/120)
+- **PR author:** kats205 | **Branch:** `AGRI-199-initial-mobile-app` | **Pull request:** [#148](https://github.com/KayPham05/AgriAI/pull/148)
 - **Report:** [README.md](../../reports/AGRI-199/README.md) | **Status:** In Progress
-- **Next / Blocker:** Await publication, green PR checks and domain approval. Verify R2 photos and live diagnosis on a device.
+- **Next / Blocker:** Await CI and domain review for #148. Verify R2 photos and live diagnosis on a device.
 
 ## 2026-11-20 — Project-local runtime
 
@@ -134,3 +134,8 @@
 - **Changed:** `catalogBookmarks.ts` & `CatalogBookmarks.test.tsx` (case-insensitive `id` normalization & `matchesBookmark`, title truncation/sanitization, pre-write validation, `<= 2,048`-byte UTF-8 `SecureStore` budget), `android-emulator.mjs` (win32 guard, PowerShell single-quote escaping, `renameSync`), `build-maestro-gallery.mjs` & `maestroSuite.test.mjs` (`<` script JSON escaping + XSS test + synthetic `192.0.2.10:5555`/`MOCK_USB_DEVICE_01`), `run-maestro.mjs`, `profileMutations.ts` (ESM `.ts` comment), `reactNative/README.md`, `reactNative/tests/README.md`, `reactNative/tests/e2e/maestro/README.md`, `docs/reports/AGRI-199/README.md` (removed local `D:\` paths and synced `92` suites / `554` tests metrics).
 - **Verified:** `typecheck` (0 errors), `lint` (0 warnings), `test:coverage` (`92/92` suites, `554/554` tests; Lines `96.89%`, Statements `94.81%`, Functions `93.98%`, Branches `90.14%`), `test:integration:local` (`8/8`), `test:e2e:maestro:validate` (`9/9`), personal-data scan (`0` matches), `git diff --check` (clean); Unrun: live Docker integration suites and on-device Maestro replay in this pass.
 - **Remaining:** Commit and push review fixes to `origin/AGRI-199-mobile-e2e-and-test-coverage` and update PR #131 description once authorized.
+
+### [2026-12-21 16:34 +07:00] Resolve the PR #148 task log conflict
+- **Changed:** Synced main (1b915f42) in 0d3f4308. Kept the AGRI-199 log with the #131 test history and refreshed the PR links.
+- **Verified:** Mobile files match 585c351f. Jest 554/554 across 92 suites, local integration 8/8, Maestro validation 9/9, typecheck, lint and Android export passed. Expo flagged nine existing dependency mismatches.
+- **Remaining:** Await CI and review. Live services and on-device Maestro flows were not rerun.
