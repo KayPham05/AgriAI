@@ -133,7 +133,7 @@ export function HomeScreen({
       : 'Kiểm tra độ ẩm đất trước khi tưới.';
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
+    <SafeAreaView testID="home-screen" edges={['top']} style={styles.screen}>
       <StatusBar style="dark" />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.container}>
@@ -148,6 +148,7 @@ export function HomeScreen({
               <Text accessible={false} style={styles.brandName}>AgriAI</Text>
             </View>
             <Pressable
+              testID="home-notifications-button"
               accessibilityRole="button"
               accessibilityLabel="Thông báo"
               accessibilityState={{ disabled: !onNotifications }}
@@ -221,6 +222,7 @@ export function HomeScreen({
           </View>
 
           <Pressable
+            testID="home-scan-button"
             accessibilityRole="button"
             accessibilityLabel="Chụp ảnh lá"
             onPress={onDiagnose}
@@ -241,6 +243,7 @@ export function HomeScreen({
                 <Text accessibilityRole="header" style={styles.sectionTitle}>Lần chẩn đoán gần đây</Text>
                 {onHistory && (
                   <Pressable
+                    testID="home-see-all-history-button"
                     accessibilityRole="button"
                     accessibilityLabel="Xem tất cả"
                     onPress={onHistory}
@@ -327,6 +330,7 @@ export function HomeScreen({
               <Text accessibilityRole="header" style={styles.guestTitle}>Lưu kết quả của bạn</Text>
               <Text style={styles.guestBody}>Đăng nhập để xem và lưu các lần chẩn đoán.</Text>
               <Pressable
+                testID="home-guest-login-button"
                 accessibilityRole="button"
                 accessibilityLabel="Đăng nhập"
                 accessibilityHint={onLogin ? 'Mở màn hình đăng nhập.' : unavailableHint}
@@ -342,6 +346,7 @@ export function HomeScreen({
 
           <View style={styles.tileRow}>
             <Pressable
+              testID="home-catalog-tile"
               accessibilityRole="button"
               accessibilityLabel="Tra cứu bệnh lá"
               accessibilityHint={onCatalog ? 'Mở danh mục tra cứu công khai.' : unavailableHint}
@@ -363,6 +368,7 @@ export function HomeScreen({
             </Pressable>
 
             <Pressable
+              testID="home-profiles-tile"
               accessibilityRole="button"
               accessibilityLabel={isAuthenticated && onProfiles ? 'Hồ sơ nông nghiệp' : 'Cách chụp lá'}
               accessibilityHint={

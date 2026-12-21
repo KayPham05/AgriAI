@@ -32,7 +32,7 @@ export function ConfirmDialog({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={busy ? undefined : onCancel}>
       <View accessibilityViewIsModal style={styles.backdrop}>
-        <View style={styles.dialog}>
+        <View testID="confirm-dialog" style={styles.dialog}>
           <Text accessibilityRole="header" style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
           {error && (
@@ -42,12 +42,14 @@ export function ConfirmDialog({
           )}
           <View style={styles.actions}>
             <ActionButton
+              testID="confirm-dialog-confirm-button"
               label={confirmLabel}
               variant={destructive ? 'destructive' : 'primary'}
               busy={busy}
               onPress={onConfirm}
             />
             <ActionButton
+              testID="confirm-dialog-cancel-button"
               label={cancelLabel}
               variant="secondary"
               disabled={busy}

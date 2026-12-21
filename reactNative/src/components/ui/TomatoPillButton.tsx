@@ -14,6 +14,7 @@ export interface TomatoPillButtonProps {
   busy?: boolean;
   disabled?: boolean;
   accessibilityHint?: string;
+  testID?: string;
 }
 
 /** Pill CTA button matching Tomato Glass Figma auth & result buttons (height 50-52, radius 26). */
@@ -26,6 +27,7 @@ export function TomatoPillButton({
   busy = false,
   disabled: disabledProp = false,
   accessibilityHint,
+  testID,
 }: TomatoPillButtonProps) {
   const disabled = disabledProp || busy || !onPress;
   const isPrimary = variant === 'primary';
@@ -68,6 +70,7 @@ export function TomatoPillButton({
 
   const button = (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}

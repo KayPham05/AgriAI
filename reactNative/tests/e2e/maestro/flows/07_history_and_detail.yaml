@@ -1,0 +1,56 @@
+appId: host.exp.exponent
+name: "MOB-E2E-07 - History List, Filter Sheet, and Empty or Detail Boundary"
+tags:
+  - authenticated
+  - history
+  - p1
+---
+- runFlow: ../subflows/launch_authenticated_session.yaml
+
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-history"
+      SCREEN_ID: "history-screen"
+
+- assertVisible: "Lịch sử chẩn đoán"
+- takeScreenshot: "07_01_history_screen"
+
+# Open and interact with FilterSheet when available
+- runFlow:
+    when:
+      visible:
+        id: "history-filter-button"
+    commands:
+      - tapOn:
+          id: "history-filter-button"
+      - extendedWaitUntil:
+          visible:
+            id: "filter-sheet"
+          timeout: 8000
+      - assertVisible:
+          id: "filter-sheet-reset-button"
+      - assertVisible:
+          id: "filter-sheet-apply-button"
+      - takeScreenshot: "07_02_history_filter_sheet"
+      - tapOn:
+          id: "filter-sheet-close-button"
+      - extendedWaitUntil:
+          notVisible:
+            id: "filter-sheet"
+          timeout: 6000
+
+# Verify empty CTA when account has no saved predictions
+- runFlow:
+    when:
+      visible: "Chưa có lịch sử chẩn đoán"
+    commands:
+      - assertVisible:
+          id: "history-diagnose-button"
+
+# Return to Home tab
+- runFlow:
+    file: ../subflows/navigate_tab.yaml
+    env:
+      TAB_ID: "tab-home"
+      SCREEN_ID: "home-screen"

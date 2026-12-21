@@ -32,6 +32,7 @@ export interface TextFieldProps {
   maxLength?: number;
   accessibilityHint?: string;
   inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
+  testID?: string;
 }
 
 /** Accessible native text input supporting default, focused, error, disabled, and secure states. */
@@ -55,6 +56,7 @@ export function TextField({
   maxLength,
   accessibilityHint,
   inputRef,
+  testID,
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -73,6 +75,7 @@ export function TextField({
       >
         <InputField
           ref={inputRef}
+          testID={testID}
           accessibilityLabel={label}
           accessibilityHint={error ?? accessibilityHint ?? helperText}
           accessibilityState={{ disabled }}

@@ -153,7 +153,7 @@ export function AccountScreen({
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
+    <SafeAreaView testID="account-screen" edges={['top', 'left', 'right']} style={styles.screen}>
       <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.content}>
@@ -168,9 +168,9 @@ export function AccountScreen({
                   <Text style={styles.guestTitle}>Bạn đang dùng với tư cách khách</Text>
                 </View>
                 <Text style={styles.body}>Đăng nhập để xem tài khoản và quản lý thông tin cá nhân.</Text>
-                <ActionButton label="Đăng nhập" onPress={onLogin} />
+                <ActionButton testID="account-guest-login-button" label="Đăng nhập" onPress={onLogin} />
                 {onDeletionStatus && <ActionButton label="Kiểm tra yêu cầu xóa tài khoản" variant="ghost" onPress={onDeletionStatus} />}
-                <ActionButton label="Đăng ký" variant="secondary" onPress={onRegister} />
+                <ActionButton testID="account-guest-register-button" label="Đăng ký" variant="secondary" onPress={onRegister} />
               </View>
             </>
           ) : (
@@ -197,7 +197,7 @@ export function AccountScreen({
                       const action = destinationAction(item.id);
                       const badge = item.id === 'notifications' ? unreadLabel : undefined;
                       return (
-                        <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.title}
+                        <Pressable key={item.id} testID={`account-dest-${item.id}`} accessibilityRole="button" accessibilityLabel={item.title}
                           accessibilityHint={action ? [item.subtitle, badge].filter(Boolean).join('. ') : 'Chức năng chưa sẵn sàng.'}
                           accessibilityState={{ disabled: !action }} disabled={!action} onPress={action}
                           style={({ pressed }) => [styles.row, index > 0 && styles.separator, pressed && styles.pressed]}>
@@ -216,7 +216,7 @@ export function AccountScreen({
                   </View>
                 </View>
               ))}
-              <Pressable accessibilityRole="button" accessibilityLabel="Đăng xuất"
+              <Pressable testID="account-logout-button" accessibilityRole="button" accessibilityLabel="Đăng xuất"
                 accessibilityState={{ disabled: busy || !onLogout, busy }} disabled={busy || !onLogout}
                 onPress={onLogout} style={({ pressed }) => [styles.logout, pressed && styles.pressed]}>
                 {busy && <ActivityIndicator size="small" color={theme.colors.error} />}

@@ -72,14 +72,14 @@ export function AgriculturalProfileDetailScreen({
   }
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+    <SafeAreaView testID="profile-detail-screen" edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.backBtn}>
+        <Pressable testID="profile-detail-back-button" accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.backBtn}>
           <Text style={styles.backText}>← Quay lại</Text>
         </Pressable>
         <Text accessibilityRole="header" style={styles.headerTitle}>Chi tiết hồ sơ</Text>
         {profile && onEdit && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Sửa" onPress={onEdit} style={styles.editBtn}>
+          <Pressable testID="profile-detail-edit-button" accessibilityRole="button" accessibilityLabel="Sửa" onPress={onEdit} style={styles.editBtn}>
             <Text style={styles.editText}>Sửa</Text>
           </Pressable>
         )}
@@ -174,6 +174,7 @@ export function AgriculturalProfileDetailScreen({
 
               {onDelete && (
                 <ActionButton
+                  testID="profile-detail-delete-button"
                   label="Xóa hồ sơ"
                   variant="destructive"
                   onPress={() => setDeleteVisible(true)}

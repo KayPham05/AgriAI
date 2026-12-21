@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-- Branch: `AGRI-199-initial-mobile-app` | [PR #120](https://github.com/KayPham05/AgriAI/pull/120) | Status: In Review.
+- Branch: `AGRI-199-initial-mobile-app` | [PR #148](https://github.com/KayPham05/AgriAI/pull/148) | Status: In Review.
 - Local PR #120 recheck on 2026-12-16 (base `03c46eb4`, head `12dc1b89` plus local changes). [Migration Check](../../../.github/workflows/migration-check.yml) now scripts pending ranges and verifies the resulting IDs. A disposable PostgreSQL 16 upgrade matched 27/27 IDs from 25, with 7 SQL statements classified for review. Existing IDs and the [dev mapping](../../docker_database_guide.md) are preserved.
 - [API upgrade test](../../../backend/tests/AgriVision.ApiTests/ImageDeletionWorkerTests.cs) now checks through the catalog ID. API rerun 402/402 after one transient failure in `Delete_CommitsBeforeStorageAndRetriesInWorker` (also passed separately). See [task log](../../task-logs/AGRI-199/initial-mobile-app.md) for scope. [Latest review](https://github.com/KayPham05/AgriAI/pull/120#issuecomment-7756989805) still needs remote CI and approval.
 - Local Tomari follow-up: tomato-only photo guidance, dedicated recovery for an unsupported species, and disease and medicine links from saved results. Existing document routes remain available through legacy links.
@@ -163,3 +163,32 @@ Scoped Tomari styling to the register mode in frontend/src/components/modals/Log
 - **Migrations**: Re-timestamped `20261207080640_LoginLockout` and `20261208164702_AccountDeletionReceipts` after `20261206110000_TomatoOnlyCatalog` and restored `Before = 20261107134812_PasswordChangeTokenPurpose` in `TomatoOnlyCatalogMigrationTests.cs` (inserting the pre-migration admin user via raw SQL).
 - **Mobile & CI**: Fixed 401 recovery/reconnect in `signalrLongPolling.ts` and `RealtimeEventsProvider.tsx`, flushed pending deletions on unmount in `PredictionDeletion.tsx`, aligned `AccountNavigation.test.tsx` & `Introduction.test.tsx`, and added the `mobile` job (`typecheck`, `lint`, `test`) to `.github/workflows/ci.yml` (`ci-gate`).
 - **Fresh verification**: `dotnet build backend/AgriVision.sln` (0 errors, 0 warnings); `dotnet test backend/tests/AgriVision.UnitTests` (299/299 passed); `reactNative`: `pnpm run typecheck` (0 errors), `pnpm run lint` (0 warnings), `pnpm test` (62/62 suites, 421/421 tests passed). Unrun locally: `AgriVision.ApiTests` and `AgriVision.IntegrationTests` (Docker daemon unavailable locally; verified via GitHub Actions CI).
+
+### Mobile E2E (Maestro), integration expansion, and 90%+ Jest coverage — 2026-12-14 (updated 2026-12-16)
+
+- **Production fix (live UUID catalog bookmarks):** Updated `reactNative/src/features/catalog/catalogBookmarks.ts`, `CatalogBookmarkButton.tsx`, `CatalogDetail.tsx`, and `src/app/catalog/saved.tsx` so bookmarks normalize IDs case-insensitively (`matchesBookmark` + `toggleCatalogBookmark`), sanitize/truncate titles, validate with `isBookmark` before writing, and enforce the `2,048`-byte UTF-8 `expo-secure-store` budget; aligned relative `.ts` import in `src/features/profiles/profileMutations.ts` for Node 24 ESM integration tests (verified compatible with Metro via `export:android`).
+- **UI `testID` hooks:** Added deterministic `testID` attributes across mobile screens and shared UI primitives (`reactNative/src/components/ui/`, `src/features/`, `src/app/catalog/saved.tsx`) without altering layout or UX behavior.
+- **Automated tests & tooling:** Added 15 Maestro E2E flows (`MOB-E2E-01`..`MOB-E2E-15`) with contract validator (`tests/e2e/maestroSuite.test.mjs`), portable runner/emulator/gallery scripts (`scripts/run-maestro.mjs`, `android-emulator.mjs`, `build-maestro-gallery.mjs`, escaping `<` in embedded `<script>` JSON and guarding PowerShell/platform handling), expanded integration suites (`signalrAndHttpContracts`, `catalogImagesAndRelationsApi`, `diagnosisPredictionApi`, `diagnosisErrorAndEdgeApi`, `profilesAndHistoryApi`, `securityAuthBoundaryApi`), and expanded Jest unit/component suites (`92` suites / `554` tests after syncing with `b25c4a52`).
+
+| Check (run in `reactNative/` via `.\pnpm.ps1`) | Fresh result (`2026-12-16`) |
+|---|---|
+| `typecheck` (`tsc --noEmit`) | Pass (0 errors) |
+| `lint` (`eslint . --max-warnings=0`) | Pass (0 errors, 0 warnings) |
+| `test:coverage` (Jest, all `src/` files) | Pass (`92/92` suites, `554/554` tests) — Lines `96.89%` (`4,835/4,990`), Statements `94.81%` (`5,835/6,154`), Functions `93.98%` (`1,470/1,564`), Branches `90.14%` (`5,343/5,927`) |
+| Node unit tests (`test:login`, `test:session`, `test:password-reset`, `test:account`, `test:account-settings`) | Pass (`5/5` groups, `77/77` tests) |
+| `test:integration:local` (`signalrAndHttpContracts.test.mjs`) | Pass (`8/8`) |
+| `test:e2e:maestro:validate` (`maestroSuite.test.mjs`) | Pass (`9/9`) |
+| `export:android` (`expo export --platform android`) | Pass (Android Hermes bundle -> `dist/android`) |
+| `git diff --check` | Pass (clean) |
+
+- **Unrun scopes in this final pass:** `test:profiles-history:integration` against an isolated QA database/R2 instance, live Docker integration suites, and live Maestro E2E replay on a physical device/emulator (`MOB-E2E-01`..`15`). Unrelated untracked `docs/reports/AGRI-203/AGRI-203_postman_collection_report.docx` remains excluded from commits.
+
+### [2026-12-21 16:34 +07:00] Resolve the PR #148 task log conflict
+- **Changed:** Synced main (1b915f42) in 0d3f4308. Kept the AGRI-199 log with the #131 test history and refreshed the PR links.
+- **Verified:** Mobile files match 585c351f. Jest 554/554 across 92 suites, local integration 8/8, Maestro validation 9/9, typecheck, lint and Android export passed. Expo flagged nine existing dependency mismatches.
+- **Remaining:** Await CI and review. Live services and on-device Maestro flows were not rerun.
+
+### [2026-12-21 16:53 +07:00] Integrate Google login from main into PR #148
+- **Changed:** Resolved LoginScreen.tsx against fcfba64c after #145. Kept login-submit-button on the form and separate busy states for form and Google login.
+- **Verified:** Login Jest 48/48, Node 36/36, Maestro validation 9/9, typecheck, lint, Android export and git diff --check passed. Expo flagged nine existing dependency mismatches.
+- **Remaining:** Check CI and review. Full Jest, device sign-in and live services were not rerun locally for this sync.

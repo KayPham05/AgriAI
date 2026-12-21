@@ -176,6 +176,135 @@ describe('signalrLongPolling', () => {
     expect(request).toHaveBeenCalledTimes(3);
   });
 
+  it('returns immediately for invalid apiOrigin or missing token, and handles malformed frames safely', async () => {
+    const controller = new AbortController();
+    const request = jest.fn();
+
+    await runSignalRLongPolling({
+      apiOrigin: 'not-valid',
+      readToken: async () => 'jwt',
+      request,
+      signal: controller.signal,
+      onDataChanged: jest.fn(),
+    });
+    await runSignalRLongPolling({
+      apiOrigin: 'https://api.example.test',
+      readToken: async () => null,
+      request,
+      signal: controller.signal,
+      onDataChanged: jest.fn(),
+    });
+    expect(request).not.toHaveBeenCalled();
+
+    expect(parseSignalRFrames('not-json\x1e{"type":1,"target":"DataChanged","arguments":[null]}\x1e')).toEqual({
+      scopes: [],
+      sessionRevoked: false,
+      closed: false,
+    });
+  });
+
+  it('handles SessionRevoked, Close frame, 204 renegotiation, negotiate/handshake errors, and defaultDelay abort', async () => {
+    const controller = new AbortController();
+    const onSessionRevoked = jest.fn();
+    let step = 0;
+
+    const request = jest.fn(async (url: string, init: RequestInit) => {
+      step += 1;
+      // 1: negotiate 500 -> backoff
+      if (step === 1) return { status: 500, text: async () => '' };
+      // 2: negotiate missing connectionId -> backoff
+      if (step === 2) return { status: 200, text: async () => JSON.stringify({}) };
+      // 3: negotiate ok -> 4: handshake 401 -> token refreshed -> retry-immediate
+      if (step === 3) return { status: 200, text: async () => JSON.stringify({ connectionId: 'cid-1' }) };
+      if (step === 4) return { status: 401, text: async () => '' };
+      // 5: negotiate ok -> 6: handshake 503 -> backoff
+      if (step === 5) return { status: 200, text: async () => JSON.stringify({ connectionToken: 'cid-2' }) };
+      if (step === 6) return { status: 503, text: async () => '' };
+      // 7: negotiate ok -> 8: handshake ok -> 9: poll 204 (renegotiate)
+      if (step === 7) return { status: 200, text: async () => JSON.stringify({ connectionToken: 'cid-3' }) };
+      if (step === 8) return { status: 200, text: async () => '{}\x1e' };
+      if (step === 9) return { status: 204, text: async () => '' };
+      // 10: negotiate ok -> 11: handshake ok -> 12: poll 500 -> renegotiate
+      if (step === 10) return { status: 200, text: async () => JSON.stringify({ connectionToken: 'cid-4' }) };
+      if (step === 11) return { status: 200, text: async () => '{}\x1e' };
+      if (step === 12) return { status: 500, text: async () => '' };
+      // 13: negotiate ok -> 14: handshake ok -> 15: poll Close frame -> renegotiate
+      if (step === 13) return { status: 200, text: async () => JSON.stringify({ connectionToken: 'cid-5' }) };
+      if (step === 14) return { status: 200, text: async () => '{}\x1e' };
+      if (step === 15) return { status: 200, text: async () => `${JSON.stringify({ type: 7 })}\x1e` };
+      // 16: negotiate ok -> 17: handshake ok -> 18: poll SessionRevoked -> stops loop
+      if (step === 16) return { status: 200, text: async () => JSON.stringify({ connectionToken: 'cid-6' }) };
+      if (step === 17) return { status: 200, text: async () => '{}\x1e' };
+      if (url.includes('cid-6') && init.method === 'GET') {
+        return {
+          status: 200,
+          text: async () => `${JSON.stringify({ type: 1, target: 'SessionRevoked', arguments: [] })}\x1e`,
+        };
+      }
+      return { status: 200, text: async () => '' };
+    });
+
+    let token = 'tok-a';
+    await runSignalRLongPolling({
+      apiOrigin: 'https://api.example.test',
+      readToken: async () => token,
+      request,
+      signal: controller.signal,
+      onDataChanged: jest.fn(),
+      onSessionRevoked,
+      onUnauthorized: () => {
+        token = 'tok-b';
+      },
+      delay: async () => {},
+    });
+
+    expect(onSessionRevoked).toHaveBeenCalledTimes(1);
+
+    // Exercise defaultDelay abort path + network throw
+    const abortCtrl = new AbortController();
+    let pollErrStep = 0;
+    const abortTimer = setTimeout(() => abortCtrl.abort(), 20);
+    await runSignalRLongPolling({
+      apiOrigin: 'https://api.example.test',
+      readToken: async () => 'tok-c',
+      request: async () => {
+        pollErrStep += 1;
+        if (pollErrStep === 1) throw new Error('transient network error');
+        return { status: 500, text: async () => '' };
+      },
+      signal: abortCtrl.signal,
+      onDataChanged: jest.fn(),
+    });
+    clearTimeout(abortTimer);
+    expect(pollErrStep).toBeGreaterThanOrEqual(1);
+
+    // Exercise poll 401 -> token refresh (retry-immediate) and poll 401 -> abort
+    const poll401Ctrl = new AbortController();
+    let pollToken = 'old-jwt';
+    let poll401Step = 0;
+    await runSignalRLongPolling({
+      apiOrigin: 'https://api.example.test',
+      readToken: async () => pollToken,
+      request: async (url, init) => {
+        poll401Step += 1;
+        if (url.endsWith('/negotiate?negotiateVersion=1')) {
+          return { status: 200, text: async () => JSON.stringify({ connectionToken: `c-${poll401Step}` }) };
+        }
+        if (init.method === 'POST') return { status: 200, text: async () => '{}\x1e' };
+        if (pollToken === 'old-jwt') return { status: 401, text: async () => '' };
+        poll401Ctrl.abort();
+        return { status: 401, text: async () => '' };
+      },
+      signal: poll401Ctrl.signal,
+      onDataChanged: jest.fn(),
+      onUnauthorized: () => {
+        pollToken = 'new-jwt';
+      },
+      delay: async () => {},
+    });
+    expect(poll401Step).toBeGreaterThanOrEqual(6);
+  });
+
   it('stops with exponential backoff when poll returns 401 after handshake with an unchanged token', async () => {
     const controller = new AbortController();
     const onUnauthorized = jest.fn();

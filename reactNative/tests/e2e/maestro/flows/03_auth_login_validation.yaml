@@ -1,0 +1,129 @@
+appId: host.exp.exponent
+name: "MOB-E2E-03 - Auth Login and Registration Form Validation (No CAPTCHA Bypass)"
+tags:
+  - smoke
+  - auth
+  - guest
+  - p0
+---
+- runFlow: ../subflows/launch_guest_session.yaml
+- runFlow: ../subflows/open_login_screen.yaml
+
+# Verify Login form controls
+- assertVisible:
+    id: "login-tab-login"
+- assertVisible:
+    id: "login-tab-register"
+- assertVisible:
+    id: "login-email-input"
+- assertVisible:
+    id: "login-password-input"
+- assertVisible:
+    id: "login-password-toggle"
+- assertVisible:
+    id: "login-remember-checkbox"
+- assertVisible:
+    id: "login-forgot-password-button"
+- assertVisible:
+    id: "login-captcha-code"
+- assertVisible:
+    id: "login-captcha-refresh-button"
+- assertVisible:
+    id: "login-captcha-input"
+- takeScreenshot: "03_01_login_screen_initial"
+
+# Exercise interactive controls without bypassing or solving CAPTCHA
+- tapOn:
+    id: "login-remember-checkbox"
+- tapOn:
+    id: "login-password-toggle"
+- tapOn:
+    id: "login-captcha-refresh-button"
+- takeScreenshot: "03_02_login_controls_toggled"
+
+# Submitting without valid CAPTCHA focuses captcha input (opens keyboard) and shows validation error
+- scrollUntilVisible:
+    element:
+      id: "login-submit-button"
+    direction: DOWN
+    timeout: 12000
+- tapOn:
+    id: "login-submit-button"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Mã CAPTCHA chưa chính xác."
+    direction: DOWN
+    timeout: 12000
+- assertVisible: "Mã CAPTCHA chưa chính xác."
+- takeScreenshot: "03_03_login_captcha_error"
+
+# Switch to Registration tab and validate client-side password mismatch + consent guard
+- scrollUntilVisible:
+    element:
+      id: "login-tab-register"
+    direction: UP
+    timeout: 12000
+- tapOn:
+    id: "login-tab-register"
+
+- extendedWaitUntil:
+    visible:
+      id: "login-fullname-input"
+    timeout: 10000
+- assertVisible: "Tạo tài khoản AgriAI"
+- takeScreenshot: "03_04_register_tab_opened"
+
+- scrollUntilVisible:
+    element:
+      id: "login-password-input"
+    direction: DOWN
+    timeout: 12000
+- tapOn:
+    id: "login-password-input"
+- inputText: "ValidPass123"
+
+- scrollUntilVisible:
+    element:
+      id: "login-confirm-password-input"
+    direction: DOWN
+    timeout: 12000
+- tapOn:
+    id: "login-confirm-password-input"
+- inputText: "DifferentPass456"
+
+# Submit via Go/Enter key or submit button without calling Android BACK via hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "login-submit-button"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "login-submit-button"
+
+- scrollUntilVisible:
+    element: "Mật khẩu nhập lại không khớp."
+    direction: UP
+    timeout: 12000
+- assertVisible: "Mật khẩu nhập lại không khớp."
+- takeScreenshot: "03_05_register_password_mismatch"
+- scrollUntilVisible:
+    element: "Bạn cần đồng ý với điều khoản để tạo tài khoản."
+    direction: DOWN
+    timeout: 12000
+- assertVisible: "Bạn cần đồng ý với điều khoản để tạo tài khoản."
+- takeScreenshot: "03_06_register_consent_error"
+
+# Return to Welcome (swipe in upper half so soft keyboard never intercepts scroll gestures)
+- swipe:
+    start: "50%, 20%"
+    end: "50%, 48%"
+- swipe:
+    start: "50%, 20%"
+    end: "50%, 48%"
+- extendedWaitUntil:
+    visible:
+      id: "login-back-button"
+    timeout: 15000
+- tapOn:
+    id: "login-back-button"
+- runFlow: ../subflows/assert_welcome_screen.yaml

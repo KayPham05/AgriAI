@@ -12,6 +12,7 @@ export interface ActionButtonProps {
   busy?: boolean;
   loading?: boolean;
   disabled?: boolean;
+  testID?: string;
 }
 
 const VARIANT_MAP = {
@@ -29,6 +30,7 @@ export function ActionButton({
   busy = false,
   loading = false,
   disabled: disabledProp = false,
+  testID,
 }: ActionButtonProps) {
   const isLoading = busy || loading;
   const disabled = disabledProp || isLoading || !onPress;
@@ -38,6 +40,7 @@ export function ActionButton({
 
   return (
     <GluestackButton
+      testID={testID}
       variant={VARIANT_MAP[variant]}
       size="md"
       isDisabled={disabled}

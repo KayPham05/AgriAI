@@ -72,7 +72,7 @@ export function CatalogDetail({ category, id }: { category: CatalogCategory; id:
   const sections = detail?.sections.filter(section => category !== 'plants' || !['Tên khoa học', 'Nhóm cây'].includes(section.title)) ?? [];
   const hasRelations = detail && (category === 'plants' || category === 'diseases' || detail.pairIds.length > 0 || detail.uses.length > 0);
 
-  return <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.screen}>
+  return <SafeAreaView testID="catalog-detail-screen" edges={['top', 'bottom', 'left', 'right']} style={styles.screen}>
     <CatalogHeader title={titles[category]} backLabel="Quay lại" onBack={() => router.canGoBack() ? router.back() : backToList()} />
     <ScrollView contentContainerStyle={styles.content}>
       {isLive && remoteStatus === 'loading' && (
@@ -92,7 +92,7 @@ export function CatalogDetail({ category, id }: { category: CatalogCategory; id:
           {scientificName ? <Text selectable style={styles.scientificName}>{scientificName}</Text> : null}
           {plantGroup ? <Text style={styles.note}>{plantGroup}</Text> : null}
         </View>
-        {(category === 'plants' || category === 'diseases') && <CatalogBookmarkButton key={`saved:${category}:${id}`} category={category} id={id} />}
+        {(category === 'plants' || category === 'diseases') && <CatalogBookmarkButton key={`saved:${category}:${id}`} category={category} id={id} title={detail.title} />}
         {category === 'diseases' && detail.approved && <Text style={styles.note}>Nội dung đã được duyệt</Text>}
         {category === 'medicines' && <Text style={styles.note}>Thông tin chỉ để tham khảo. Thực hiện theo nhãn sản phẩm và hướng dẫn chuyên môn.</Text>}
         {sections.map((section) => <View key={section.title} style={styles.section}>

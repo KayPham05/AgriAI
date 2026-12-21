@@ -164,6 +164,7 @@ export function TrialCameraScreen({ onBack, onCaptured, onGallerySelected, analy
   const captureDisabled = !ready || busySource !== null;
   const gallery = (
     <Pressable
+      testID="trial-camera-library-button"
       accessibilityRole="button"
       accessibilityLabel="Chọn thư viện"
       accessibilityState={{ disabled: busySource !== null, busy: busySource === 'library' }}
@@ -181,10 +182,10 @@ export function TrialCameraScreen({ onBack, onCaptured, onGallerySelected, analy
   );
 
   return (
-    <SafeAreaView edges={embedded ? ['top'] : ['top', 'bottom', 'left', 'right']} style={styles.screen}>
+    <SafeAreaView testID="trial-camera-screen" edges={embedded ? ['top'] : ['top', 'bottom', 'left', 'right']} style={styles.screen}>
       <StatusBar style="dark" />
       <View style={[styles.container, styles.header]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack}
+        <Pressable testID="trial-camera-back-button" accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack}
           style={({ pressed }) => [styles.utility, pressed && styles.pressed]}>
           <Image source={require('../../../../assets/login/back.png')} accessible={false} style={styles.backIcon} />
         </Pressable>
@@ -248,6 +249,7 @@ export function TrialCameraScreen({ onBack, onCaptured, onGallerySelected, analy
             {gallery}
             <View style={styles.primaryAction}>
               <ActionButton
+                testID="trial-camera-capture-button"
                 label="Phân tích"
                 accessibilityHint="Chụp và kiểm tra ảnh trước khi gửi AI."
                 disabled={captureDisabled}
@@ -256,6 +258,7 @@ export function TrialCameraScreen({ onBack, onCaptured, onGallerySelected, analy
               />
             </View>
             <Pressable
+              testID="trial-camera-torch-button"
               accessibilityRole="button"
               accessibilityLabel={torch ? 'Tắt đèn pin' : 'Bật đèn pin'}
               accessibilityState={{ disabled: captureDisabled, selected: torch }}

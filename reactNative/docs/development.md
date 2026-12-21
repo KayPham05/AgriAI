@@ -6,9 +6,9 @@ Base/target tích hợp: AGRI-199-initial-mobile-app. Nhánh task mới tách t�
 
 Windows dùng `..\pnpm.ps1` từ docs hoặc `reactNative/pnpm.ps1` từ project root; launcher đọc Node24 trong .nvmrc và pnpm trong packageManager, tải vào .tools/ được ignore. Không cài global hoặc thay Node mặc định. Lockfile mobile riêng. EXPO_PUBLIC_* được nhúng vào bundle nên không secrets. Chưa có API URL mặc định hay signing/production ID giả.
 
-Kiểm tối thiểu: typecheck/lint/test/expo install --check/expo-doctor/export Android+iOS. Bundle pass không thay device test; native smoke cần emulator/device/toolchain. Jest Expo/RNTL đã có từ AGRI-159; viết behavior tests theo TESTING.md, đặt tập trung trong tests. Dùng `./pnpm.ps1 test:coverage` khi cần số liệu; không đổi số liệu renderer thành nghiệm thu native layout.
+Kiểm tối thiểu: `typecheck`, `lint`, `test` (`test:coverage`), `test:integration:local`, `test:e2e:maestro:validate`, `expo install --check`, `expo-doctor`, và `export:android`/`export:ios`. Bundle pass không thay device test; native/E2E smoke cần emulator/device/toolchain. Jest Expo/RNTL viết behavior tests đặt tập trung trong `tests/` (xem [tests/README.md](../tests/README.md) và [Maestro E2E](../tests/e2e/maestro/README.md)). Không đổi số liệu renderer thành nghiệm thu native layout.
 
-Chưa cấu hình CI mobile, EAS, signing, camera hoặc query client. Template icon chưa phải brand asset release.
+Job CI `mobile` đã chạy trong `.github/workflows/ci.yml` (`typecheck`, `lint`, `test`), và `expo-camera` đã tích hợp. Chưa cấu hình EAS, signing hoặc store build.
 
 Để thử đăng nhập, đăng ký hoặc khôi phục phiên với backend, đặt `EXPO_PUBLIC_API_URL` trong `.env.local` theo `.env.example` rồi khởi động lại Metro. Dùng địa chỉ LAN của máy chạy backend cho điện thoại thật hoặc `adb reverse` với Android. Emulator Android có thể truy cập máy host qua `10.0.2.2`. Bản phát hành yêu cầu HTTPS. Mở **Đăng nhập** từ Welcome rồi chọn tab tương ứng. Guest mở Welcome mà không cần URL API; đăng nhập và đăng ký chỉ ghi `sessionTokenKey` sau khi xác nhận phản hồi User.
 

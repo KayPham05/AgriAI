@@ -15,7 +15,7 @@ Từ `reactNative/`:
 
 `WelcomeScreen.test.tsx` kiểm các intent Guest diagnosis/login/catalog, trạng thái chưa có navigation owner, lỗi ảnh và không gọi API. `ActionButton.test.tsx` kiểm hai variant khi handler được thêm rồi gỡ: nút chỉ tương tác khi có handler. Safe-area metrics dùng mock của thư viện; các component và Pressable giữ thật. Setup nạp sớm các lazy export React Native để thời gian biên dịch Jest/Babel không nằm trong timeout của ca đầu. Không tăng timeout hoặc nới assertion. Đây là component tests, không chứng minh navigation tới S03/S11/S26 hoặc layout trên thiết bị. Kết quả/giới hạn theo Jira xem [AGRI-159](../../docs/reports/AGRI-159/README.md).
 
-Jest dùng chế độ CI, không tự cập nhật snapshot và không cho zero-test pass. TypeScript kiểm cả source và test; coverage lấy toàn bộ production `src/`, output ở ignored `dist/coverage`. Chưa thêm job CI mobile hoặc thay đổi gate của web/backend/AI.
+Jest dùng chế độ CI, không tự cập nhật snapshot và không cho zero-test pass. TypeScript kiểm cả source và test; coverage lấy toàn bộ 167 file production `src/`, output ở ignored `dist/coverage`. Job `mobile` trong `.github/workflows/ci.yml` (`ci-gate`) chạy `typecheck`, `lint` và `test`.
 
 Khi thêm feature: unit cho validation/transform, component cho native interactions, integration cho API/session, e2e cho device flows; theo root TESTING.md. Không test hằng số/cấu trúc file để giả coverage. API/model/storage thật cần evidence riêng.
 
@@ -107,3 +107,40 @@ Set `AGRI_NATIVE_SERIAL=11046644BW001504` and run `python -X utf8 tests/integrat
 For AGRI-182, build the matching backend image first and select it with process-only `AGRI_RECOVERY_IMAGE`. `deletion-storage` uses the same explicit `AGRI_REAL_AVATAR_STORAGE=1` dev-bucket restriction and owned-object cleanup as `avatar-storage`; it tests real deletion, revocation and anonymous receipt status using a generated account/PNG only. Never point these fixtures at the project database.
 
 `native-deletion` enables deletion only in the disposable API. With the same authorized-phone/isolated-experience guards, `AGRI_NATIVE_CHECK_DELETION=1` adds deletion after the account flow; `AGRI_NATIVE_DELETION_ONLY=1` checks login/deletion only. Both restore the main experience afterward. Do not use a stale Metro file map after a disconnected drive; verify/restart the QA server before testing. See [deletion contract, commands and dated results](../../docs/reports/AGRI-182/account-deletion-implementation.md).
+
+## Unit, Component, Integration & Coverage Tests (AGRI-199)
+
+- **Jest Unit + Component (`.\pnpm.ps1 test` / `.\pnpm.ps1 test:coverage`):**
+  - Toàn bộ **92 suites / 554 tests** phủ toàn bộ `src/` (**Lines 96.89%**, **Statements 94.81%**, **Functions 93.98%**, **Branches 90.14%**).
+  - Các unit suite chính: `authApi.test.ts`, `accountApis.test.ts`, `diagnosisApi.test.ts`, `diagnosisMedia.test.ts`, `historyApi.test.ts`, `profilesApi.test.ts`, `fetchRecentPredictions.test.ts`, `returnTarget.test.ts`, `hooksAndProviders.test.tsx`, `signalrLongPolling.test.ts`, `apiBranchEdges.test.ts`, `branchPrecision.test.ts`.
+  - Các component/route/navigation suite phủ đủ các màn hình, trạng thái lỗi/thử lại, điều hướng cử chỉ (`NavigationPhysics`, `CatalogAndSwipeEdges`), luồng camera/chẩn đoán (`DiagnosisRoutes`, `CameraAndDiagnosisEdges`, `DiagnosisAndDetailEdges`), lịch sử/hồ sơ (`HomeAndHistoryTabRoutes`, `HomeHistoryProfilesEdges`, `PredictionAndProfileRoutes`), thông báo (`NotificationsCoverage`, `NotificationsAndPopoverEdges`), tài khoản/xác thực (`AuthAndAccountEdges`, `ProvidersAndPreviewEdges`, `ScreenBranchPrecision`, `FinalBranchPush`, `RemainingBranches`), và hỗ trợ/bản đồ (`IntroductionMap`, `SupportGalleryAndCatalogEdges`).
+- **Node 24 Unit Suites (5 nhóm adapter độc lập):**
+  - `.\pnpm.ps1 test:login`, `.\pnpm.ps1 test:session`, `.\pnpm.ps1 test:password-reset`, `.\pnpm.ps1 test:account`, `.\pnpm.ps1 test:account-settings`.
+- **Integration tests (chạy thật trên loopback TCP hoặc backend loopback + AI DINOv2-Base KD):**
+  - **Không cần Docker (tự mở loopback HTTP server cục bộ):**
+    - `.\pnpm.ps1 test:integration:local` (`tests/integration/signalrAndHttpContracts.test.mjs`, 8 tests) — kiểm tra SignalR long-polling (`DataChanged`, `SessionRevoked`, tự dừng sau 3 lần `401` liên tiếp), tải ảnh nhị phân `fetchAuthorizedPredictionImage`, query phân trang `fetchHistoryList` / `fetchRecentPredictions`, CRUD hồ sơ + chi tiết/gắn/gỡ/xóa chẩn đoán kèm kiểm tra exact JSON body & header `Authorization`, lưu chẩn đoán khách (`POST /api/predictions/guest/save` với `201`/`410`/`401`), và timeout thật của `submitPrediction`.
+  - **Chỉ đọc / Guest in-memory trên backend loopback thật (`http://127.0.0.1:5080`, không ghi DB):**
+    - `AGRI_INTEGRATION_API_URL=http://127.0.0.1:5080` → `.\pnpm.ps1 test:security:integration` (`tests/integration/securityAuthBoundaryApi.test.mjs`, 10 tests) — kiểm tra `/api/health`, từ chối token giả mạo/thiếu token trên toàn bộ endpoint được bảo vệ (`restoreSession`, `history`, `recent`, `detail/delete`, `profiles`, `notifications`, `prediction image`), từ chối đăng nhập sai, và biên lai xóa tài khoản không tồn tại.
+    - `AGRI_CATALOG_API_URL=http://127.0.0.1:5080` → `.\pnpm.ps1 test:catalog:integration` (`tests/integration/catalogPublicApi.test.mjs`, 3 tests) — chỉ đọc danh mục công khai.
+    - `AGRI_CATALOG_API_URL=http://127.0.0.1:5080` → `.\pnpm.ps1 test:catalog-relations:integration` (`tests/integration/catalogImagesAndRelationsApi.test.mjs`, 6 tests) — kiểm tra danh mục chỉ còn cà chua `v1.4`, danh sách bệnh đang hoạt động, quan hệ `plantId` hợp lệ (kèm `plantName`/`diseaseName`) / UUID không tồn tại, trang vượt biên `page=999`, kiểm tra ảnh trả `200` + `image/*` + body không rỗng và trả `404` sạch cho UUID không tồn tại.
+    - `AGRI_DIAGNOSIS_API_URL=http://127.0.0.1:5080` → `.\pnpm.ps1 test:diagnosis:integration` (`tests/integration/diagnosisPredictionApi.test.mjs`, 3 tests) — chẩn đoán khách in-memory với ảnh lá cà chua `200 OK`, ảnh ngoài phạm vi `422 UNSUPPORTED_SPECIES`, và bảo vệ Bearer cho `saveGuestPrediction`.
+    - `AGRI_DIAGNOSIS_API_URL=http://127.0.0.1:5080` → `.\pnpm.ps1 test:diagnosis-edge:integration` (`tests/integration/diagnosisErrorAndEdgeApi.test.mjs`, 5 tests) — tệp rỗng 0 byte (`400`), tệp text giả `.jpg` (`400`/`422`), 2 lượt chẩn đoán khách liên tiếp độc lập, từ chối Bearer giả mạo (`401`), và hủy trước yêu cầu qua `AbortSignal`.
+  - **Dùng API/PostgreSQL QA dùng một lần (ghi dữ liệu tổng hợp rồi dọn sạch):**
+    - `AGRI_PROFILES_QA_API_URL=http://127.0.0.1:<disposable-port>` → `.\pnpm.ps1 test:profiles-history:integration` (`tests/integration/profilesAndHistoryApi.test.mjs`, 6 subtests) — đăng ký tài khoản QA tổng hợp, CRUD hồ sơ nông nghiệp (xác minh lưu `name` & `description` qua re-fetch), lưu chẩn đoán khách vào tài khoản, xem chi tiết, gắn/gỡ hồ sơ (xác minh bộ lọc rỗng & `agriculturalProfileId === null` sau gỡ), xóa chẩn đoán (xác minh `not-found`), xóa hồ sơ, thu hồi phiên và kiểm tra `restoreSession` sau đăng xuất.
+
+## Chạy riêng 1 test case để kiểm chứng nhanh
+
+```powershell
+# 1 test case trong Jest (Unit / Component)
+.\pnpm.ps1 exec jest --ci --runInBand tests/unit/returnTarget.test.ts -t "rejects open redirects"
+
+# 1 test case trong Node integration / unit
+.\pnpm.ps1 exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-name-pattern="saveGuestPrediction classifies" tests/integration/signalrAndHttpContracts.test.mjs
+
+# 1 flow E2E trong Maestro
+.\pnpm.ps1 test:e2e:maestro -- --flow tests/e2e/maestro/flows/01_startup_welcome_guest.yaml --warm-start
+```
+
+## Standard Mobile E2E (Maestro)
+
+The standard cross-platform mobile E2E suite lives in `tests/e2e/maestro/` (15 flows `MOB-E2E-01`..`MOB-E2E-15` with reusable subflows, `config.yaml`, `scripts/run-maestro.mjs`, `scripts/build-maestro-gallery.mjs`, and `scripts/android-emulator.mjs`). Run `.\pnpm.ps1 test:e2e:maestro:validate` to verify flow contracts and `testID` parity without a device, or `.\pnpm.ps1 test:e2e:maestro:emu:smoke` / `test:e2e:maestro:usb:smoke` / `test:e2e:maestro:guest` / `test:e2e:maestro:auth` on an Android/iOS emulator or device. See [Maestro E2E guide](e2e/maestro/README.md).

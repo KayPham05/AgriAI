@@ -1,0 +1,10 @@
+appId: host.exp.exponent
+---
+- runFlow: ./assert_welcome_screen.yaml
+- tapOn:
+    id: "welcome-login-button"
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 10000
+- assertVisible: "Chào mừng bạn trở lại"

@@ -79,10 +79,10 @@ export function DiagnosisScreen({
   const frameDisabled = !canCapture || busySource !== null;
 
   return (
-    <SafeAreaView edges={trial ? ['top', 'bottom', 'left', 'right'] : ['top']} style={styles.screen}>
+    <SafeAreaView testID="diagnosis-screen" edges={trial ? ['top', 'bottom', 'left', 'right'] : ['top']} style={styles.screen}>
       {trial ? (
         <View style={styles.trialHeader}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={trial.onBack} style={styles.back}>
+          <Pressable testID="diagnosis-back-button" accessibilityRole="button" accessibilityLabel="Quay lại" onPress={trial.onBack} style={styles.back}>
             <Image source={require('../../../../assets/login/back.png')} accessible={false} style={styles.icon} />
           </Pressable>
           <Text accessibilityRole="header" style={styles.trialTitle}>Dùng thử quét AI</Text>
@@ -124,6 +124,7 @@ export function DiagnosisScreen({
                   <Text style={styles.cardTitle}>Một ảnh mỗi lượt</Text>
                 </View>
                 <ActionButton
+                  testID="diagnosis-capture-button"
                   label="Chụp ảnh"
                   busy={busySource === 'camera'}
                   disabled={busySource === 'library'}
@@ -133,6 +134,7 @@ export function DiagnosisScreen({
               </>
             )}
             <ActionButton
+              testID="diagnosis-library-button"
               label="Chọn thư viện"
               variant="secondary"
               busy={busySource === 'library'}
