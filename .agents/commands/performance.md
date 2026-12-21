@@ -1,7 +1,7 @@
-# Staging performance testing with k6 (AGRI-221)
+# Performance testing with k6 (AGRI-221, AGRI-222)
 
-Copy **one complete block** into the indicated terminal. Each block is independent.
-The Windows blocks work offline. Only the last block sends traffic.
+Copy one complete block into the indicated terminal. The Windows blocks work offline.
+Both the Staging run and the direct export example send traffic.
 
 ## Windows PowerShell · Open the E.6 report offline
 
@@ -111,3 +111,44 @@ Check 201, 429, 5xx, timeouts and recovery separately even on exit 0. Follow the
 [cleanup plan](../../docs/plans/AGRI-221-staging-performance-test-plan.md) after
 success or interruption, including verification of remaining predictions, the
 image deletion worker, alert snooze and temporary resources.
+
+## Export k6 HTML
+
+**Direct export during an approved run (Bash).** The Staging command above
+already exports HTML. For another approved profile, set `script` to its path
+and supply the approved environment and options. Use this in place of the
+run command. Running it again generates new traffic.
+
+~~~bash
+(
+  set -eu
+  umask 077
+  : "${script:?Set script to the approved k6 script path}"
+  mkdir -p tmp
+  dir=$(mktemp -d "$PWD/tmp/k6-XXXXXXXX")
+  echo "HTML: $dir/dashboard.html"
+  K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_PORT=-1 \
+    K6_WEB_DASHBOARD_EXPORT="$dir/dashboard.html" \
+    k6 run --out "json=$dir/points.ndjson" "$script"
+)
+~~~
+
+Port `-1` disables the HTTP listener. The optional `--out json=...` saves
+metric definitions and points for later processing. Keep raw files private
+and check tags and URLs for sensitive data before sharing any export.
+
+**Offline export (Bash).** With Grafana's standalone `k6-web-dashboard`
+v0.8.1 on PATH, use an existing dashboard event file with aggregate labels
+and aligned metric columns. Choose a fresh output path for each run.
+
+~~~bash
+k6-web-dashboard replay --port -1 --export replay.html dashboard.events
+~~~
+
+For complete k6 JSON output, start with
+`k6-web-dashboard aggregate --period 5s points.ndjson dashboard.events`.
+Check the event metadata before replay and verify charts and HTTP counts
+after export. Missing aggregate labels can leave the report blank. The filtered
+[AGRI-222 recordings](../../docs/reports/AGRI-222/README.md#báo-cáo-html-ngoại-tuyến)
+required extra metadata and interval alignment before replay. The two commands
+alone cannot reconstruct that bundle from the committed summary.

@@ -1,0 +1,8 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <VSTestResultsDirectory Condition="'$(VSTestResultsDirectory)' == ''">$(MSBuildThisFileDirectory)..\..\.cache\test-reports\backend\$(MSBuildProjectName)</VSTestResultsDirectory>
+    <VSTestLogger Condition="'$(VSTestLogger)' == ''">html%3BLogFileName=latest.html</VSTestLogger>
+  </PropertyGroup>
+</Project>

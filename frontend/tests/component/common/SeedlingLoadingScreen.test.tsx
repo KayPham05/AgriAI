@@ -5,11 +5,11 @@ import { SeedlingLoadingScreen } from '@/components/common/SeedlingLoadingScreen
 afterEach(() => vi.useRealTimers());
 
 describe('reference seedling loading', () => {
-  it('uses a farewell and finished status for logout', () => {
+  it('keeps the loading animation visible during the farewell', () => {
     render(<SeedlingLoadingScreen mode="logout" userName="Nguyễn Văn An" />);
     expect(screen.getByRole('heading', { name: 'Tạm biệt, Nguyễn Văn An.' })).toBeVisible();
-    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'false');
-    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('progressbar')).toBeVisible();
     expect(screen.getByText('HẸN GẶP LẠI')).toBeVisible();
     expect(screen.queryByText('Xin chào, Nguyễn Văn An.')).toBeNull();
   });

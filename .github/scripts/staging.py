@@ -409,6 +409,62 @@ def prepare(target, *, manual=False, no_rollback=False, repair=False, promote=Fa
             save(STATE / "paused", event)
         raise
     activate(candidate, fallback, event, manual=manual, no_rollback=no_rollback)
+    return previous_sha
+
+
+def cleanup_images(sha, previous_sha):
+    """Remove only unused local app tags while the deployment lock is held."""
+    try:
+        protected = []
+        local = {}
+        for name, expected in (("active.json", sha), ("previous.json", previous_sha)):
+            config = json.loads((STATE / name).read_text())
+            if version(config) != expected:
+                raise ValueError(f"{name} does not match the deployment")
+            if expected == "local":
+                local = {app: config["services"][app]["image"] for app in APPS}
+            protected.extend(config["services"][app]["image"] for app in APPS)
+
+        repos = {f"{REGISTRY}/{app}" for app in APPS}
+        images = {}
+        listing = output("docker", "image", "ls", "--no-trunc", "--format", "{{.Repository}}:{{.Tag}} {{.ID}}")
+        for line in listing.splitlines():
+            ref, image_id = line.split()
+            repo, _, tag = ref.rpartition(":")
+            if ref not in protected and not (repo in repos and re.fullmatch("[0-9a-f]{40}", tag)):
+                continue
+            if not re.fullmatch("sha256:[0-9a-f]{64}", image_id):
+                raise ValueError("Invalid image ID")
+            if ref in images and images[ref] != image_id:
+                raise ValueError("Conflicting image IDs")
+            images[ref] = image_id
+
+        # Compare per tag before collapsing aliases into the set of protected IDs.
+        listed = [images[ref] for ref in protected]
+        inspected = output("docker", "image", "inspect", "--format", "{{.Id}}", *protected).splitlines()
+        if inspected != listed:
+            raise ValueError("Protected image IDs differ from the listing")
+        keep = set(inspected)
+        if local:
+            baseline = json.loads((STATE / "local-images.json").read_text())
+            if {app: images[ref] for app, ref in local.items()} != baseline:
+                raise ValueError("Local rollback images are unverified or retagged")
+
+        containers = output("docker", "ps", "-aq", "--no-trunc").splitlines()
+        if not containers or any(not re.fullmatch("[0-9a-f]{64}", cid) for cid in containers):
+            raise ValueError("Incomplete container inventory")
+        used = output("docker", "container", "inspect", "--format", "{{.Image}}", *containers).splitlines()
+        if len(used) != len(containers) or any(not re.fullmatch("sha256:[0-9a-f]{64}", i) for i in used):
+            raise ValueError("Incomplete container image IDs")
+        keep.update(used)
+        tags = sorted(ref for ref, image_id in images.items() if image_id not in keep)
+        log(f"{HOST} cleanup selected {len(tags)} app tags")
+        if tags:
+            output("docker", "image", "rm", *tags, timeout=300)
+    except Terminated:
+        raise
+    except Exception as exc:
+        log(f"{HOST} cleanup incomplete: {exc}")
 
 
 def update(no_rollback=False):
@@ -422,7 +478,9 @@ def update(no_rollback=False):
     if active.exists() and json.loads(active.read_text()) == target:
         return
     if image_published(target):
-        prepare(target, no_rollback=no_rollback)
+        previous_sha = prepare(target, no_rollback=no_rollback)
+        if previous_sha is not None:
+            cleanup_images(sha, previous_sha)
 
 
 def image_published(target):
@@ -475,7 +533,7 @@ def deploy_tag():
         else:
             if not image_published(target):
                 return
-            prepare(target, promote=True, tag=tag)
+            previous_sha = prepare(target, promote=True, tag=tag)
         save(saved, {"tag": tag, "sha": sha, "timestamp": now()})
         if not already_active:
             paused.unlink()
@@ -490,6 +548,8 @@ def deploy_tag():
         except (Exception, KeyboardInterrupt) as alert_error:
             log(f"tomari-release alert failed: {alert_error}")
         raise
+    if not already_active:
+        cleanup_images(sha, previous_sha)
 
 
 def promote(sha, no_rollback=False):
@@ -497,7 +557,10 @@ def promote(sha, no_rollback=False):
         raise ValueError("Cannot promote local images")
     target = release(sha)
     output("git", "fetch", "origin", "refs/heads/main", timeout=120)
-    prepare(target, promote=True, no_rollback=no_rollback)
+    was_paused = (STATE / "paused").exists()
+    previous_sha = prepare(target, promote=True, no_rollback=no_rollback)
+    if HOST == "tomari-prod-vm" and not was_paused:
+        cleanup_images(sha, previous_sha)
 
 
 def rollback(sha=None, *, repair=False):

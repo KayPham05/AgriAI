@@ -1,0 +1,9 @@
+run,predict_201,delete_204,r2_removed,worker_deleted_batches,quota,remaining_perf_predictions,remaining_jobs_after_cleanup
+smoke,2,2,2,2_with_one_separately_approved_admin,100,0,0
+load,104,104,104,50+50+4,100,0,0
+spike,47,47,47,47,100,0,0
+cold,1,1,1,1,100,0,0
+soak_interrupted,429,429,429,7x50+49+30_after_backoff,1300,0,0
+soak,758,758,758,15x50+8,1300,0,0
+confirm,25,25,25,25,100,0,0
+ac3_20s,26,26,26,26,100,0,0

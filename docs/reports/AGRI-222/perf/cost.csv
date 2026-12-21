@@ -1,0 +1,5 @@
+scope,insert_requested_utc,delete_completed_utc,elapsed_s,sent_bytes,estimated_usd
+smoke,01:37:17,02:07:02,1785,396621,0.02401
+load,12:48:00,13:08:43,1243,66953665,0.02417
+spike_to_confirm,13:18:29,16:59:57,13288,186371569,0.19922
+ac3_20s,03:36:24,03:43:45,441,3443547,0.00631

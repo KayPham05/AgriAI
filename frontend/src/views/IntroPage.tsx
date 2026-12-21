@@ -13,6 +13,7 @@ import leafTexture from '@/assets/banner-leaves/tomato-foliage-cutout.png';
 import { CropMap } from '@/components/common/CropMap';
 import { CropFilmStrip } from '@/components/common/CropFilmStrip';
 import { IntroLeafBackdrop } from '@/components/home/IntroLeafBackdrop';
+import { AndroidDownload } from '@/components/home/AndroidDownload';
 import { TomatoHeroPhotos } from '@/components/home/TomatoHeroPhotos';
 import type { Plant } from '@/types';
 import { DiagnosisGuideVideo } from '@/components/home/DiagnosisGuideVideo';
@@ -407,6 +408,7 @@ export function IntroPage({ plants, onLogin, onRegister, onSaveGuestResult }: In
           </div>
         </section>
         <LandingPredictionSection onRequestLogin={onSaveGuestResult ?? onLogin} />
+        <AndroidDownload />
       </main>
 
       <footer className="border-t border-border bg-surface">

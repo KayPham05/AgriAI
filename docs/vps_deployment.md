@@ -42,6 +42,7 @@ flowchart TB
 | Cloudflare Tunnel | `tomari-prod` | `tomari-staging` |
 | SSH / Firewall | Không mở port 80/443; SSH chỉ qua **Google IAP** (`35.235.240.0/20`) + OS Login | Không mở port 80/443; SSH chỉ qua **Google IAP** (`35.235.240.0/20`) + OS Login |
 | Backup VM | Snapshot schedule `daily-backup` (02:00 giờ VN, giữ 7 ngày) | Snapshot schedule `daily-backup` (02:00 giờ VN, giữ 7 ngày) |
+| Lịch bật/tắt VM | Không áp dụng lịch Staging | Instance schedule `staging-off-hours` (tắt `00:00`–`08:00` giờ VN, `Asia/Ho_Chi_Minh`) |
 | Ngân sách cảnh báo | 2.000.000 đ/tháng | 1.000.000 đ/tháng |
 
 - **Đăng ký domain:** `tomari.id.vn` tại Mắt Bão (hết hạn **11/12/2028**), đã chuyển nameserver sang Cloudflare (gói Free, Universal SSL).
@@ -144,6 +145,12 @@ Chạy `--expire-images` theo lịch riêng sau khi xác minh cấu hình bucket
 | 5 | Container OOM | Log-based Alert trên `syslog` | `≥ 1` dòng `"Memory cgroup out of memory" OR "oom-kill" OR "Out of memory: Killed process"` | Khi nổ alert, chạy `docker inspect` / `dmesg` xác định container bị kill. |
 | 6 | Container restart | Log-based Alert trên `syslog` | `≥ 1` dòng khớp `tomari-restart` | Chỉ kích hoạt khi restart bất thường ngoài cửa sổ recreate/deploy. |
 | 7 | Lỗi 5xx / ứng dụng | Counter Metric `tomari_staging_app_errors` (`jsonPayload.log`: `cloudflared` `ERR` trừ `context canceled`; `backend` `fail:`/`crit:`/`An unhandled exception occurred`; `ai-service` `" 500`) | `ALIGN_SUM` (`5 phút`) `> 4` (`≥ 5` lỗi) | Gom 3 nguồn do VM không có GCP Load Balancer và backend đặt `Hosting: Warning`. |
+
+**Khi có cảnh báo ổ đĩa trên một trong hai VM**
+
+1. Kiểm tra `df -h /var/lib/docker "$HOME/.local/state"`, `docker system df`, `docker image ls --no-trunc` và `docker ps -a`. Nếu còn dưới 6 GiB trước pull, controller có thể dừng trước bước dọn. Không ép deploy để giải phóng đĩa.
+2. Với [controller AGRI-229](plans/AGRI-229-docker-image-cleanup-plan.md), tìm `cleanup selected` hoặc `cleanup incomplete` trong log triển khai gần nhất đổi SHA. Đối chiếu tag thực tế với active, previous và ID image của cả container đã dừng. Lệnh lỗi có thể đã gỡ một phần tag. Các layer dùng chung có thể vẫn chiếm chỗ.
+3. Nếu thiếu image bảo vệ hoặc chưa rõ nguyên nhân, dừng thao tác xóa và báo vận hành. Không prune, không xóa container, volume hay backup để xử lý cảnh báo. Không đổi tag thủ công trong lúc controller giữ lock. Cron cùng SHA không thử dọn lại.
 
 **Cảnh báo riêng trên Production** dùng kênh `Tomari Prod Ops Email`.
 
