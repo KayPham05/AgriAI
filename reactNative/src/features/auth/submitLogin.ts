@@ -7,7 +7,7 @@ export type LoginFieldErrors = {
 };
 export type LoginError =
   | 'credentials' | 'login-locked' | 'rate-limited' | 'service' | 'unsupported-account'
-  | 'network' | 'timeout' | 'storage' | 'registration-rejected';
+  | 'network' | 'timeout' | 'storage' | 'registration-rejected' | 'google' | 'google-rejected';
 export type LoginResult =
   | { kind: 'invalid'; fields: LoginFieldErrors }
   | { kind: 'error'; error: LoginError; retryAfterSeconds?: number }
@@ -27,7 +27,7 @@ type LoginDependencies = {
 type Authenticated = Extract<LoginResult, { kind: 'authenticated' }>;
 type AuthFailure = Extract<LoginResult, { kind: 'error' | 'cancelled' }>;
 type AuthRequestDependencies = Omit<LoginDependencies, 'saveToken'>;
-type AuthAction = 'reset-password' | 'reset-password/verify' | 'forgot-password' | 'login' | 'register' | 'two-factor/login' | 'two-factor/login/resend';
+type AuthAction = 'reset-password' | 'reset-password/verify' | 'forgot-password' | 'login' | 'google' | 'register' | 'two-factor/login' | 'two-factor/login/resend';
 type AuthResponse = { kind: 'response'; status: number; body?: unknown } | AuthFailure;
 export type PasswordResetRequestResult = { kind: 'accepted'; email: string }
   | { kind: 'invalid'; fields: Pick<LoginFieldErrors, 'email'> } | AuthFailure;
@@ -150,7 +150,21 @@ async function submitCredentials(
   if (action === 'register' && (response.status === 400 || response.status === 409)) {
     return { kind: 'error', error: 'registration-rejected' };
   }
-  if (response.status === 202 && action === 'login' && isRecord(response.body) && isNonEmpty(response.body.challengeId)) {
+  if (action === 'login') return completeLogin(response, deps);
+  return response.status === 200 ? saveAuthenticatedUser(response.body, deps) : serviceError;
+}
+
+export async function submitGoogleLogin(credential: string, deps: LoginDependencies): Promise<LoginResult> {
+  if (!isNonEmpty(credential) || credential.length > 8192) return { kind: 'error', error: 'google' };
+  const response = await postAuth('google', { credential }, deps);
+  if (response.kind !== 'response') return response;
+  if (response.status === 400) return { kind: 'error', error: 'google-rejected' };
+  if (response.status === 401) return { kind: 'error', error: 'google' };
+  return completeLogin(response, deps);
+}
+
+function completeLogin(response: Extract<AuthResponse, { kind: 'response' }>, deps: LoginDependencies): LoginResult | Promise<LoginResult> {
+  if (response.status === 202 && isRecord(response.body) && isNonEmpty(response.body.challengeId)) {
     return { kind: 'otp-required', challengeId: response.body.challengeId };
   }
   return response.status === 200 ? saveAuthenticatedUser(response.body, deps) : serviceError;
@@ -221,7 +235,8 @@ async function postAuth(
       } catch { if (controller.signal.aborted) return aborted(); }
       return { kind: 'error', error: 'rate-limited' };
     }
-    if (status !== 200 && !(action === 'login' && status === 202)) return { kind: 'response', status };
+    const challenge = status === 202 && (action === 'login' || action === 'google');
+    if (status !== 200 && !challenge) return { kind: 'response', status };
     const body: unknown = await response.json();
     if (controller.signal.aborted) return aborted();
     return { kind: 'response', status, body };

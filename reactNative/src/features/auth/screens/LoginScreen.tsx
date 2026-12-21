@@ -22,6 +22,8 @@ import { tomatoGlass } from '@/theme/tomatoGlass';
 const tg = tomatoGlass.colors;
 
 const errorText: Record<LoginError, string> = {
+  google: 'Không thể đăng nhập bằng Google. Vui lòng thử lại với tài khoản Gmail hoặc Google Workspace đã xác minh.',
+  'google-rejected': 'Không thể hoàn tất đăng nhập Google. Hãy thử lại hoặc chọn tài khoản khác.',
   credentials: 'Email hoặc mật khẩu không đúng, hoặc tài khoản không còn hoạt động.',
   'login-locked': 'Tài khoản tạm khóa do nhập sai mật khẩu nhiều lần.',
   'rate-limited': 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
@@ -58,13 +60,14 @@ type Props = {
   recoveryActions?: PasswordRecoveryActions;
   onRequestPasswordReset?: (email: string, signal: AbortSignal) => Promise<PasswordResetRequestResult>;
   onSubmit: (credentials: LoginCredentials, signal: AbortSignal) => Promise<LoginResult>;
+  onGoogle?: (signal: AbortSignal) => Promise<LoginResult>;
   onRegister?: (credentials: RegistrationCredentials, signal: AbortSignal) => Promise<LoginResult>;
   onAuthenticated?: (session: Extract<LoginResult, { kind: 'authenticated' }>) => void;
   onOtpRequired?: (challengeId: string) => void;
   otp?: LoginOtpActions;
 };
 
-export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack, onSubmit, onRegister, onAuthenticated, onOtpRequired, onRequestPasswordReset, recoveryActions, otp }: Props) {
+export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack, onSubmit, onGoogle, onRegister, onAuthenticated, onOtpRequired, onRequestPasswordReset, recoveryActions, otp }: Props) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [recovering, setRecovering] = useState(false);
   const closeRecovery = useCallback(() => setRecovering(false), []);
@@ -82,7 +85,8 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
   const [captchaError, setCaptchaError] = useState(false);
   const [visible, setVisible] = useState(false);
   const [focus, setFocus] = useState<keyof LoginFieldErrors | 'captcha' | 'confirmPassword' | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'form' | 'google'>();
+  const pending = Boolean(pendingAction);
   const [fields, setFields] = useState<LoginFieldErrors>({});
   const [error, setError] = useState<LoginError>();
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number>();
@@ -140,23 +144,29 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
       captchaInput.current?.focus();
       return;
     }
+    return authenticate('form', signal => registering && onRegister
+      ? onRegister({ fullName, email, password }, signal)
+      : onSubmit({ email, password }, signal));
+  }
+
+  async function authenticate(action: 'form' | 'google', run: (signal: AbortSignal) => Promise<LoginResult>) {
+    if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
     Keyboard.dismiss();
-    setPending(true);
+    setPendingAction(action);
+    setCaptchaError(false);
     setFields({});
     setError(undefined);
     try {
-      const result = await (registering && onRegister
-        ? onRegister({ fullName, email, password }, controller.signal)
-        : onSubmit({ email, password }, controller.signal));
+      const result = await run(controller.signal);
       if (controller.signal.aborted) return;
       switch (result.kind) {
         case 'invalid': setFields(result.fields); break;
         case 'error':
           setError(result.error);
           setRetryAfterSeconds(result.retryAfterSeconds);
-          if (!registering) refreshCaptcha();
+          if (action === 'form' && !registering) refreshCaptcha();
           break;
         case 'authenticated':
           setPassword('');
@@ -177,12 +187,12 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
       }
     } catch {
       if (!controller.signal.aborted) {
-        setError('service');
-        if (!registering) refreshCaptcha();
+        setError(action === 'google' ? 'google' : 'service');
+        if (action === 'form' && !registering) refreshCaptcha();
       }
     } finally {
       if (request.current === controller) request.current = null;
-      if (!controller.signal.aborted) setPending(false);
+      if (!controller.signal.aborted) setPendingAction(undefined);
     }
   }
 
@@ -512,7 +522,13 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                             ? ` Thử lại sau ${Math.ceil(retryAfterSeconds / 60)} phút.` : ''}</Text>
                       </View>
                     )}
-                    <TomatoPillButton testID="login-submit-button" label={registering ? 'Tạo tài khoản' : 'Đăng nhập'} onPress={() => void submit()} busy={pending} />
+                    <TomatoPillButton testID="login-submit-button" label={registering ? 'Tạo tài khoản' : 'Đăng nhập'}
+                      onPress={() => void submit()} busy={pendingAction === 'form'} disabled={pending} />
+                    {!registering && onGoogle && (
+                      <TomatoPillButton label="Đăng nhập bằng Google" variant="secondary"
+                        onPress={() => void authenticate('google', onGoogle)}
+                        busy={pendingAction === 'google'} disabled={pending} />
+                    )}
                   </Animated.View>
                 </>
               )}

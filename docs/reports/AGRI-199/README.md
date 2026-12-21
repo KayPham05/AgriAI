@@ -187,3 +187,8 @@ Scoped Tomari styling to the register mode in frontend/src/components/modals/Log
 - **Changed:** Synced main (1b915f42) in 0d3f4308. Kept the AGRI-199 log with the #131 test history and refreshed the PR links.
 - **Verified:** Mobile files match 585c351f. Jest 554/554 across 92 suites, local integration 8/8, Maestro validation 9/9, typecheck, lint and Android export passed. Expo flagged nine existing dependency mismatches.
 - **Remaining:** Await CI and review. Live services and on-device Maestro flows were not rerun.
+
+### [2026-12-21 16:53 +07:00] Integrate Google login from main into PR #148
+- **Changed:** Resolved LoginScreen.tsx against fcfba64c after #145. Kept login-submit-button on the form and separate busy states for form and Google login.
+- **Verified:** Login Jest 48/48, Node 36/36, Maestro validation 9/9, typecheck, lint, Android export and git diff --check passed. Expo flagged nine existing dependency mismatches.
+- **Remaining:** Check CI and review. Full Jest, device sign-in and live services were not rerun locally for this sync.
