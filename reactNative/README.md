@@ -4,6 +4,22 @@ Thư mục ứng dụng: `reactNative/` trong checkout hiện tại của dự �
 
 React Native trong `reactNative/`, khởi tạo cho **AGRI-199 — Initial Mobile App** từ main tại `b3b5d312d49beb3800c803fecfaeb137f000f2d9`.
 
+## Đăng nhập Google trên Android và iOS
+
+Tạo bản dựng native theo [hướng dẫn Expo](https://docs.expo.dev/guides/google-authentication/). Expo Go và bản chưa cấu hình sẽ ẩn nút Google. Đăng nhập bằng mật khẩu vẫn hoạt động.
+
+1. Trong `reactNative/.env`, đặt `EXPO_PUBLIC_API_URL` trỏ đến API và `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` bằng Web OAuth Client ID mà backend dùng trong `Google__ClientId`. Chỉ dùng ID công khai, không thêm client secret.
+2. Dùng cùng dự án Google Cloud. Với Android, đặt `ANDROID_PACKAGE` theo tên gói đã đăng ký và đăng ký SHA-1 của chứng chỉ ký tương ứng cho từng bản dựng.
+3. Với iOS, đặt `IOS_BUNDLE_IDENTIFIER` và `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` theo OAuth client iOS. `app.config.js` tự tạo URL scheme từ ID này.
+4. Sau khi thêm SDK hoặc đổi cấu hình native, dựng lại bằng `.\pnpm.ps1 run:android` trên Windows hoặc `pnpm run:ios` trên macOS. Nếu đã tạo thư mục native, đồng bộ bằng Expo prebuild trước khi dựng lại.
+
+Kiểm tra trên thiết bị Android và iOS với backend đã có AGRI-212:
+
+- Dùng Gmail hoặc Google Workspace đã xác minh, trùng email của tài khoản User đang hoạt động. Kiểm tra backend liên kết Google với đúng tài khoản cũ và không tạo bản ghi trùng. Nếu email trước đó đã được AgriAI xác minh, mật khẩu cũ vẫn dùng được. Nếu chưa được xác minh, backend xóa mật khẩu cũ khi liên kết.
+- Thử hủy chọn tài khoản, đăng nhập có và không có OTP, gửi lại mã và kiểm tra tùy chọn lưu phiên khi mở lại app.
+- Sau khi đăng xuất khỏi tài khoản A, chọn tài khoản B và kiểm tra đúng hồ sơ B. Lặp lại việc chọn B sau khi A bị từ chối. Đảm bảo không có phiên A còn hoạt động trên ứng dụng.
+- Khi API trả HTTP 400, kiểm tra thông báo cho phép thử lại hoặc chọn tài khoản khác, không suy đoán email đã có mật khẩu.
+
 ## Bắt đầu
 
 Node **24.22.3** và pnpm **10.34.5** được chuẩn bị riêng trong `reactNative/.tools/` bằng launcher Windows. Không cần đổi Node mặc định, chạy nvm use, cài global pnpm hoặc corepack enable. Chạy trong reactNative:
