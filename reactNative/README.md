@@ -4,6 +4,12 @@ Thư mục ứng dụng: `reactNative/` trong checkout hiện tại của dự �
 
 React Native trong `reactNative/`, khởi tạo cho **AGRI-199 — Initial Mobile App** từ main tại `b3b5d312d49beb3800c803fecfaeb137f000f2d9`.
 
+## APK Android staging 1.1.0
+
+Trong checkout dành cho staging, dùng `.env.staging.example` làm mẫu cho `.env` và điền Web OAuth client ID công khai của staging. Chạy `.\pnpm.ps1 exec expo prebuild --platform android --no-install` để đồng bộ cấu hình native, rồi `.\pnpm.ps1 exec .\android\gradlew.bat -p android :app:assembleRelease`. Kiểm tra APK bằng `python tests/integration/verify_staging_apk.py android/app/build/outputs/apk/release/app-release.apk --aapt <đường-dẫn-aapt.exe>`.
+
+Bản **AgriVision Staging** gọi `https://staging.tomari.id.vn`. Thiết bị cần quyền Cloudflare Access cho staging. Không nhúng cookie hoặc token vào APK. Dùng thiết bị QA riêng nếu đã cài cùng tên gói với chữ ký khác.
+
 ## Đăng nhập Google trên Android và iOS
 
 Tạo bản dựng native theo [hướng dẫn Expo](https://docs.expo.dev/guides/google-authentication/). Expo Go và bản chưa cấu hình sẽ ẩn nút Google. Đăng nhập bằng mật khẩu vẫn hoạt động.

@@ -8,6 +8,9 @@ module.exports = ({ config }) => {
 
   return {
     ...config,
+    name: process.env.EXPO_PUBLIC_API_URL === 'https://staging.tomari.id.vn'
+      ? 'AgriVision Staging'
+      : config.name,
     android: androidPackage ? { ...config.android, package: androidPackage } : config.android,
     ios: bundleIdentifier ? { ...config.ios, bundleIdentifier } : config.ios,
     plugins: iosClientId ? [
