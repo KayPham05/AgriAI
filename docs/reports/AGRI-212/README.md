@@ -1,9 +1,9 @@
 # AGRI-212 - Google Login Account Linking
 
-- **Status:** In Review
+- **Status:** Ready for PR
 - **Jira:** `AGRI-212`
-- **Branch:** `AGRI-212-google-login-existing-account`
-- **Re-review:** Google account linking uses a PostgreSQL transaction. Local `GoogleAccountLoginTests` passed (6/6).
+- **Branch:** `AGRI-212-bug-google-login-existing-account`
+- **Current checks:** Google account integration 6/6, web auth 5/5, mobile Jest 35/35 and login transport 29/29. Staging retest pending deployment.
 
 ## Summary
 

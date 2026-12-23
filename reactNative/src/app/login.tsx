@@ -60,10 +60,12 @@ export default function LoginRoute() {
       notice={guestNotice==='password-changed'?'Mật khẩu đã đổi. Vui lòng đăng nhập lại.':undefined}
       onBack={() => router.canGoBack() ? router.back() : router.replace('/')}
       onSubmit={(credentials, signal) => submitLogin(credentials, { ...auth, signal })}
-      onGoogle={googleSignInAvailable ? async signal => {
+      onGoogle={googleSignInAvailable ? async (signal, currentPassword) => {
         const credential = await chooseGoogleAccount(signal);
         if (!credential) return { kind: 'cancelled' };
-        return submitGoogleLogin(credential, { ...auth, signal });
+        return currentPassword
+          ? submitGoogleLogin(credential, { ...auth, signal }, currentPassword)
+          : submitGoogleLogin(credential, { ...auth, signal });
       } : undefined}
       onRegister={(credentials, signal) => submitRegistration(credentials, { ...auth, signal, saveToken: sessionToken.saveToken })}
       onAuthenticated={({ userId, fullName }) => setConfirmedLogin({ userId, fullName, destination })}

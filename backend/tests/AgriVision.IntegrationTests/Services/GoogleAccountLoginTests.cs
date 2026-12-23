@@ -1,4 +1,6 @@
 using AgriVision.Application.Common.Interfaces.Authentication;
+using AgriVision.Application.DTOs.Auth;
+using AgriVision.Application.Services.Interfaces;
 using AgriVision.Domain.Entities;
 using AgriVision.Domain.Enums;
 using AgriVision.Infrastructure.Authentication;
@@ -14,10 +16,12 @@ namespace AgriVision.IntegrationTests.Services;
 
 public class GoogleAccountLoginTests : IClassFixture<AgriVisionFactory>
 {
+    private readonly AgriVisionFactory _factory;
     private readonly string _connectionString;
 
     public GoogleAccountLoginTests(AgriVisionFactory factory)
     {
+        _factory = factory;
         var config = factory.Services.GetRequiredService<IConfiguration>();
         _connectionString = config.GetConnectionString("DefaultConnection")
             ?? config["ConnectionStrings:DefaultConnection"]!;
@@ -102,11 +106,11 @@ public class GoogleAccountLoginTests : IClassFixture<AgriVisionFactory>
     }
 
     [Fact]
-    public async Task AuthenticateAsync_ShouldClearPasswordRevokeSessionsAndConsumeTokens_WhenExistingUserEmailIsUnverified()
+    public async Task AuthenticateAsync_ShouldRequireProofAndPreservePassword_WhenExistingUserEmailIsUnverified()
     {
         var email = $"unverified-manual-{Guid.NewGuid():N}@gmail.com";
         var subject = $"google-sub-{Guid.NewGuid():N}";
-        var passwordHash = BCrypt.Net.BCrypt.HashPassword("AttackerPassword123!");
+        var passwordHash = BCrypt.Net.BCrypt.HashPassword("ExistingPassword123!");
         Guid existingUserId;
 
         await using (var seedDb = CreateDbContext())
@@ -157,10 +161,15 @@ public class GoogleAccountLoginTests : IClassFixture<AgriVisionFactory>
                 (_, _) => Task.FromResult(payload),
                 emailSender);
 
-            var authenticated = await login.AuthenticateAsync("fake-google-jwt", CancellationToken.None);
+            Func<Task> withoutPassword = () => login.AuthenticateAsync("fake-google-jwt", CancellationToken.None);
+            await withoutPassword.Should().ThrowAsync<GoogleLinkPasswordRequiredException>();
+            Func<Task> wrongPassword = () => login.AuthenticateAsync("fake-google-jwt", "WrongPassword!", CancellationToken.None);
+            await wrongPassword.Should().ThrowAsync<GoogleLinkPasswordRequiredException>();
+            (await loginDb.UserIdentities.AnyAsync(i => i.UserId == existingUserId)).Should().BeFalse();
 
+            var authenticated = await login.AuthenticateAsync("fake-google-jwt", "ExistingPassword123!", CancellationToken.None);
             authenticated.Id.Should().Be(existingUserId);
-            authenticated.PasswordHash.Should().BeNull();
+            authenticated.PasswordHash.Should().Be(passwordHash);
             authenticated.EmailVerifiedAt.Should().NotBeNull();
         }
 
@@ -170,7 +179,7 @@ public class GoogleAccountLoginTests : IClassFixture<AgriVisionFactory>
         await using (var verifyDb = CreateDbContext())
         {
             var stored = await verifyDb.Users.SingleAsync(user => user.Id == existingUserId);
-            stored.PasswordHash.Should().BeNull();
+            stored.PasswordHash.Should().Be(passwordHash);
             stored.EmailVerifiedAt.Should().NotBeNull();
 
             var sessions = await verifyDb.UserSessions.Where(s => s.UserId == existingUserId).ToListAsync();
@@ -184,6 +193,13 @@ public class GoogleAccountLoginTests : IClassFixture<AgriVisionFactory>
 
             (await verifyDb.UserIdentities.CountAsync(i => i.UserId == existingUserId && i.ProviderSubject == subject))
                 .Should().Be(1);
+
+            var secondLogin = new GoogleAccountLogin(verifyDb, CreateConfiguration(), (_, _) => Task.FromResult(payload));
+            var linkedUser = await secondLogin.AuthenticateAsync("fake-google-jwt", CancellationToken.None);
+            await using var scope = _factory.Services.CreateAsyncScope();
+            var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
+            (await auth.LoginAccountAsync(linkedUser, CancellationToken.None)).User.Id.Should().Be(existingUserId);
+            (await auth.LoginAsync(new LoginRequest(email, "ExistingPassword123!"))).User.Id.Should().Be(existingUserId);
         }
     }
 

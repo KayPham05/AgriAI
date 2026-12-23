@@ -41,7 +41,13 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
         _logger = logger;
     }
 
-    public async Task<User> AuthenticateAsync(string credential, CancellationToken cancellationToken)
+    public Task<User> AuthenticateAsync(string credential, CancellationToken cancellationToken) =>
+        AuthenticateCoreAsync(credential, null, cancellationToken);
+
+    public Task<User> AuthenticateAsync(string credential, string currentPassword, CancellationToken cancellationToken) =>
+        AuthenticateCoreAsync(credential, currentPassword, cancellationToken);
+
+    private async Task<User> AuthenticateCoreAsync(string credential, string? currentPassword, CancellationToken cancellationToken)
     {
         var clientId = _configuration["Google:ClientId"];
         if (string.IsNullOrWhiteSpace(clientId))
@@ -72,7 +78,7 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
 
         var existingAccount = await FindUserByEmailAsync(email, cancellationToken);
         if (existingAccount is not null)
-            return await LinkExistingAccountAsync(existingAccount, identity.Subject, cancellationToken);
+            return await LinkExistingAccountAsync(existingAccount, identity.Subject, currentPassword, cancellationToken);
 
         var name = string.IsNullOrWhiteSpace(identity.Name) ? email.Split('@')[0] : identity.Name;
         var account = new User
@@ -97,27 +103,41 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
 
             var concurrentAccount = await FindUserByEmailAsync(email, cancellationToken);
             if (concurrentAccount is not null)
-                return await LinkExistingAccountAsync(concurrentAccount, identity.Subject, cancellationToken);
+                return await LinkExistingAccountAsync(concurrentAccount, identity.Subject, currentPassword, cancellationToken);
 
             throw new InvalidOperationException("Không thể hoàn tất đăng nhập Google. Vui lòng thử lại.");
         }
     }
 
-    private async Task<User> LinkExistingAccountAsync(User account, string subject, CancellationToken cancellationToken)
+    private async Task<User> LinkExistingAccountAsync(User account, string subject, string? currentPassword, CancellationToken cancellationToken)
     {
-        if (!account.IsActive)
-            return account;
-
-        if (!string.Equals(account.Role, UserRole.User, StringComparison.Ordinal))
-            throw new UnauthorizedAccessException("Tài khoản quản trị không hỗ trợ liên kết đăng nhập Google.");
-
         var now = DateTime.UtcNow;
-        var clearedUnverifiedPassword = account.EmailVerifiedAt is null;
-
         try
         {
             await using var transaction = await _database.Database.BeginTransactionAsync(cancellationToken);
-            await ApplyLinkChangesAsync(account, subject, now, clearedUnverifiedPassword, cancellationToken);
+            _database.Entry(account).State = EntityState.Detached;
+            var lockedAccount = await _database.Users
+                .FromSqlInterpolated($"SELECT * FROM users WHERE id = {account.Id} FOR UPDATE")
+                .SingleOrDefaultAsync(cancellationToken)
+                ?? throw new InvalidOperationException("Không tìm thấy tài khoản hiện có.");
+            account = lockedAccount;
+
+            if (!account.IsActive)
+                return account;
+            if (!string.Equals(account.Role, UserRole.User, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("Tài khoản quản trị không hỗ trợ liên kết đăng nhập Google.");
+
+            var alreadyLinked = await FindUserAsync(subject, cancellationToken);
+            if (alreadyLinked is not null)
+                return alreadyLinked;
+
+            var verifyEmail = account.EmailVerifiedAt is null;
+            if (verifyEmail && account.PasswordHash is { } hash &&
+                (string.IsNullOrEmpty(currentPassword) || System.Text.Encoding.UTF8.GetByteCount(currentPassword) > 72 ||
+                 account.LoginLockedUntil > now || !BCrypt.Net.BCrypt.Verify(currentPassword, hash)))
+                throw new GoogleLinkPasswordRequiredException();
+
+            await ApplyLinkChangesAsync(account, subject, now, verifyEmail, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
@@ -128,7 +148,7 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
                 ?? throw new InvalidOperationException("Không thể liên kết tài khoản Google với tài khoản hiện có.");
         }
 
-        await SendGoogleLinkedNoticeAsync(account, clearedUnverifiedPassword, cancellationToken);
+        await SendGoogleLinkedNoticeAsync(account, cancellationToken);
         return account;
     }
 
@@ -136,13 +156,12 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
         User account,
         string subject,
         DateTime now,
-        bool clearedUnverifiedPassword,
+        bool verifyEmail,
         CancellationToken cancellationToken)
     {
-        if (clearedUnverifiedPassword)
+        if (verifyEmail)
         {
-            // Prevent pre-registration takeover: invalidate any unverified password, active sessions, and pending tokens.
-            account.PasswordHash = null;
+            // Invalidate sessions and pending tokens issued before proof of email ownership.
             account.EmailVerifiedAt = now;
             account.UpdatedAt = now;
 
@@ -164,7 +183,6 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
 
     private async Task SendGoogleLinkedNoticeAsync(
         User account,
-        bool clearedUnverifiedPassword,
         CancellationToken cancellationToken)
     {
         if (_emailSender is null)
@@ -172,9 +190,7 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
 
         try
         {
-            var intro = clearedUnverifiedPassword
-                ? "Tài khoản Google của bạn vừa được liên kết với AgriAI. Để bảo vệ tài khoản chưa xác minh email trước đó, mật khẩu cũ và các phiên đăng nhập trước đã được vô hiệu hóa."
-                : "Tài khoản Google của bạn vừa được liên kết với tài khoản AgriAI này.";
+            const string intro = "Tài khoản Google của bạn vừa được liên kết với tài khoản AgriAI này.";
             await _emailSender.SendAsync(
                 account.Email,
                 "Đã liên kết tài khoản Google với AgriAI",

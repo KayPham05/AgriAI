@@ -691,6 +691,9 @@ public class EndpointBoundaryAndLimitTests(AgriVisionFactory factory) : IClassFi
     {
         public int Calls;
 
+        public Task<User> AuthenticateAsync(string credential, string currentPassword, CancellationToken cancellationToken) =>
+            AuthenticateAsync(credential, cancellationToken);
+
         public Task<User> AuthenticateAsync(string credential, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref Calls);

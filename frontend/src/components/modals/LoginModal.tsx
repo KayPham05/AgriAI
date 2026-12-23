@@ -24,6 +24,7 @@ import {
   type AuthSession,
   type LoginResult,
   login,
+  GoogleLinkPasswordRequiredError,
   loginWithGoogle,
   register,
   resendEmailLogin,
@@ -70,6 +71,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [googleNeedsPassword, setGoogleNeedsPassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [captchaCode, setCaptchaCode] = useState('LEAF7');
@@ -202,8 +204,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setIsSubmitting(true);
     setServerError('');
     try {
-      completeLogin(await loginWithGoogle(credential));
+      const result =
+        googleNeedsPassword && password
+          ? await loginWithGoogle(credential, password)
+          : await loginWithGoogle(credential);
+      setGoogleNeedsPassword(false);
+      completeLogin(result);
     } catch (error) {
+      if (error instanceof GoogleLinkPasswordRequiredError) setGoogleNeedsPassword(true);
       setServerError(error instanceof Error ? error.message : 'Không thể đăng nhập bằng Google.');
     } finally {
       setIsSubmitting(false);
