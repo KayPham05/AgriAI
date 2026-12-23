@@ -6,7 +6,16 @@ React Native trong `reactNative/`, khởi tạo cho **AGRI-199 — Initial Mobil
 
 ## APK Android staging 1.1.0
 
-Trong checkout dành cho staging, dùng `.env.staging.example` làm mẫu cho `.env` và điền Web OAuth client ID công khai của staging. Chạy `.\pnpm.ps1 exec expo prebuild --platform android --no-install` để đồng bộ cấu hình native, rồi `.\pnpm.ps1 exec .\android\gradlew.bat -p android :app:assembleRelease`. Kiểm tra APK bằng `python tests/integration/verify_staging_apk.py android/app/build/outputs/apk/release/app-release.apk --aapt <đường-dẫn-aapt.exe>`.
+Trong checkout dành cho staging, dùng `.env.staging.example` làm mẫu cho `.env` và điền Web OAuth client ID công khai của staging. Chạy `.\pnpm.ps1 exec expo prebuild --platform android --no-install` để đồng bộ cấu hình native, rồi `.\pnpm.ps1 exec .\android\gradlew.bat -p android :app:assembleRelease`.
+
+**Nếu build trên Windows gặp lỗi như bản 1.1.0**, dùng lại thư mục `android/` đã tạo sau khi kiểm tra nhãn và phiên bản native. Bản này xuất riêng bundle Android bằng Expo, biên dịch bằng `hermesc` thành `index.android.bundle` và đổi đuôi ảnh welcome có nội dung JPEG thành `.jpg` trong tài nguyên tạm. Khi chạy lại `assembleRelease`, bỏ qua bước tạo bundle tự động bằng `-x :app:createBundleReleaseJsAndAssets` chỉ khi đã đặt bundle và tài nguyên vào đúng thư mục đầu ra của bước đó. Giữ nguyên ảnh nguồn.
+
+**Kiểm tra APK** từ thư mục `reactNative/`. Python không tự đọc `.env`. Trong PowerShell, đặt biến bên dưới bằng đúng Web client ID đã dùng khi build và thay đường dẫn đến `aapt.exe`.
+
+```powershell
+$env:EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID = '<Web client ID của staging>'
+python tests/integration/verify_staging_apk.py android/app/build/outputs/apk/release/app-release.apk --aapt '<đường-dẫn-aapt.exe>'
+```
 
 Bản **AgriVision Staging** gọi `https://staging.tomari.id.vn`. Thiết bị cần quyền Cloudflare Access cho staging. Không nhúng cookie hoặc token vào APK. Dùng thiết bị QA riêng nếu đã cài cùng tên gói với chữ ký khác.
 

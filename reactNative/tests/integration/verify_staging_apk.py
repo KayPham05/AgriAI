@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import os
+import re
 import subprocess
 from pathlib import Path
 from zipfile import ZipFile
@@ -20,7 +22,15 @@ def verify(apk: Path, aapt: str) -> None:
     if b"https://staging.tomari.id.vn" not in bundle or b"https://tomari.id.vn" in bundle:
         raise SystemExit("Expected the staging origin and no production origin in the JS bundle")
 
-    manifest = subprocess.check_output([aapt, "dump", "badging", str(apk)], encoding="utf-8")
+    client_id = os.getenv("EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID", "").strip()
+    if not re.fullmatch(r"[\w-]+\.apps\.googleusercontent\.com", client_id, re.ASCII):
+        raise SystemExit("Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID to the staging Web client ID")
+    if client_id.encode() not in bundle:
+        raise SystemExit("Expected EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID not found in the bundle")
+
+    manifest = subprocess.check_output(
+        [aapt, "dump", "badging", str(apk)], encoding="utf-8", errors="replace"
+    )
     expected = [
         "package: name='com.agrivision.mobile.dev'",
         f"versionName='{expo['version']}'",
@@ -30,7 +40,7 @@ def verify(apk: Path, aapt: str) -> None:
     for value in expected:
         if value not in manifest:
             raise SystemExit(f"Missing Android metadata: {value}")
-    print(f"Staging origin and Android metadata verified for {apk.name}")
+    print(f"Staging origin, Google Web client ID and Android metadata verified for {apk.name}")
 
 
 if __name__ == "__main__":
