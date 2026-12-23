@@ -37,6 +37,12 @@ test('validates a saved token with the actual profile endpoint before restoring 
   assert.equal(request.redirect, 'error');
 });
 
+test('restoring a saved Google session keeps the password setup gate pending across restarts', async () => {
+  const deps = fixture('saved-google-token', async () => Response.json({ ...user, requiresPasswordSetup: true }));
+  assert.deepEqual(await restoreSession(deps), { ...restoredUser, requiresPasswordSetup: true });
+  assert.deepEqual(await restoreSession(deps), { ...restoredUser, requiresPasswordSetup: true });
+});
+
 test('401 deletes the saved token before showing Welcome', async () => {
   const deps = fixture('expired-token', async () => new Response(null, { status: 401 }));
   assert.deepEqual(await restoreSession(deps), { status: 'guest' });

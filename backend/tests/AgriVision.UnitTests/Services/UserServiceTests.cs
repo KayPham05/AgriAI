@@ -32,6 +32,32 @@ public class UserServiceTests
     }
 
     [Fact]
+    public async Task SetInitialPasswordAsync_SavesOnceAndNeverOverwritesAnExistingPassword()
+    {
+        var user = new User { Id = Guid.NewGuid(), Role = UserRole.User, IsActive = true, EmailVerifiedAt = DateTime.UtcNow };
+        _userRepositoryMock.Setup(repo => repo.GetByIdForUpdateAsync(user.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        await _userService.SetInitialPasswordAsync(user.Id, new SetInitialPasswordRequest("first-pass", "first-pass"));
+        var originalHash = user.PasswordHash;
+        BCrypt.Net.BCrypt.Verify("first-pass", originalHash).Should().BeTrue();
+
+        await _userService.SetInitialPasswordAsync(user.Id, new SetInitialPasswordRequest("second-pass", "second-pass"));
+        user.PasswordHash.Should().Be(originalHash);
+        _userRepositoryMock.Verify(repo => repo.UpdateAsync(user, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SetInitialPasswordAsync_RejectsDifferentConfirmation()
+    {
+        Func<Task> attempt = () => _userService.SetInitialPasswordAsync(Guid.NewGuid(),
+            new SetInitialPasswordRequest("first-pass", "mistyped-pass"));
+
+        await attempt.Should().ThrowAsync<ArgumentException>();
+        _userRepositoryMock.Verify(repo => repo.UpdateAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task GetProfileAsync_ShouldReturnUserProfile_WhenUserExists()
     {
         // Arrange

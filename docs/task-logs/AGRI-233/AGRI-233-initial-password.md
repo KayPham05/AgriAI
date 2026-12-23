@@ -1,0 +1,14 @@
+# AGRI-233 - Initial password after Google sign-in
+
+- **Owner:** Unassigned in Jira | **Branch:** AGRI-233-bug-google-password-setup
+- **Report:** [README.md](../../reports/AGRI-233/README.md) | **Status:** Ready for PR
+- **Pull request:** Pending
+- **Next / Blocker:** Device test after the API is deployed and the Android app is rebuilt.
+
+## Log
+
+### [2026-12-24 00:40 +07:00] Require a first password on Android
+
+- **Changed:** Added an initial password endpoint and a modal that cannot be dismissed while setup is pending. A fresh login or restored session reads the pending state from the API.
+- **Verified:** Backend unit 36/36, API and route parity 7/7, mobile Jest 26/26, restore-session 14/14, registry contracts 22/22, registry sync dry run, mobile typecheck and lint. Expo dependency check reported ten existing mismatches.
+- **Remaining:** Verify real Google sign-in and app restart on staging after deployment. The current health request redirects to Cloudflare Access.

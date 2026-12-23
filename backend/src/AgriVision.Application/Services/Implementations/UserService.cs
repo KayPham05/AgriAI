@@ -3,6 +3,7 @@ using AgriVision.Application.Common.Interfaces.Authentication;
 using AgriVision.Application.DTOs.User;
 using AgriVision.Application.Services.Interfaces;
 using Microsoft.Extensions.Logging;
+using AgriVision.Domain.Enums;
 
 namespace AgriVision.Application.Services.Implementations;
 
@@ -83,6 +84,31 @@ public class UserService : IUserService
             user.EmailVerifiedAt,
             user.AvatarUrl
         );
+    }
+
+    public async Task SetInitialPasswordAsync(Guid userId, SetInitialPasswordRequest request, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 6
+            || System.Text.Encoding.UTF8.GetByteCount(request.NewPassword) > 72)
+            throw new ArgumentException("Mật khẩu phải có ít nhất 6 ký tự và tối đa 72 byte.");
+
+        if (!string.Equals(request.NewPassword, request.ConfirmPassword, StringComparison.Ordinal))
+            throw new ArgumentException("Mật khẩu xác nhận không khớp.");
+
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var user = await _userRepository.GetByIdForUpdateAsync(userId, cancellationToken);
+            if (user is not { IsActive: true, Role: UserRole.User, EmailVerifiedAt: not null })
+                throw new UnauthorizedAccessException("Tài khoản không thể đặt mật khẩu.");
+
+            // A retry after a successful save leaves the existing password intact.
+            if (user.PasswordHash is not null)
+                return;
+
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+            user.UpdatedAt = DateTime.UtcNow;
+            await _userRepository.UpdateAsync(user, cancellationToken);
+        }, cancellationToken);
     }
 
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken = default)
