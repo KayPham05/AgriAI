@@ -47,6 +47,7 @@ $collectionVariables = @(
     @{ key = 'login_email'; value = 'postman_user@example.com' },
     @{ key = 'login_password'; value = '' },
     @{ key = 'new_password'; value = '' },
+    @{ key = 'initial_password_test_token'; value = '' },
     @{ key = 'reset_password'; value = '' },
     @{ key = 'standaloneCurrentPassword'; value = '' },
     @{ key = 'standaloneRunId'; value = '' },
@@ -225,6 +226,7 @@ function Convert-Route([string]$route, [string]$variant = '') {
 }
 
 function Get-AuthMode([string]$method, [string]$route, [string]$variant = '') {
+    if ($route -eq '/api/users/set-initial-password') { return 'initial-password-test' }
     if ($variant -eq 'guest') { return 'noauth' }
     if ($variant -eq 'auth') { return 'user' }
     if ($variant -in @('verify-inactive-admin', 'verify-deleted-admin', 'verify-deactivated-admin', 'sweep-plants', 'sweep-diseases', 'sweep-medicines', 'sweep-knowledge-docs', 'sweep-images', 'sweep-users')) { return 'admin' }
@@ -383,6 +385,9 @@ function Get-Body([string]$method, [string]$route, [string]$variant = '') {
     }
     if ($route -eq '/api/users/profile') {
         return [ordered]@{ fullName = '{{userUpdatedFullName}}' }
+    }
+    if ($route -eq '/api/users/set-initial-password') {
+        return [ordered]@{ newPassword = '{{new_password}}'; confirmPassword = '{{new_password}}' }
     }
     if ($route -eq '/api/users/change-password/code/resend') {
         return [ordered]@{ challengeId = '{{passwordChangeChallengeId}}' }
@@ -874,6 +879,10 @@ function Get-PreRequestScript([string]$method, [string]$route, [string]$variant 
         $needsHelper = $true
         $guards.Add("if (!String(pm.variables.get('admin_auth_token') || '').trim()) { abortRequest('admin_auth_token is missing (complete Admin login / 2FA first).'); }")
         $guards.Add("requireCurrentRun('adminSessionRunId', 'complete Admin login (and 2FA if 202) in the current run before calling Admin endpoints');")
+    }
+    elseif ($authMode -eq 'initial-password-test') {
+        $needsHelper = $true
+        $guards.Add("if (!String(pm.variables.get('initial_password_test_token') || '').trim() || !String(pm.variables.get('new_password') || '').trim()) { abortRequest('Set initial_password_test_token from a dedicated Google test account and new_password before running this request.'); }")
     }
     elseif ($authMode -eq 'user') {
         $needsHelper = $true
@@ -1595,6 +1604,9 @@ function Get-TestScript([string]$method, [string]$route, [string]$variant = '', 
             $lines.Add("if (pm.response.code === 200 && challengeVerified) { saveVar('standaloneResumeTarget', 'POST /api/users/change-password'); if (pm.execution && typeof pm.execution.setNextRequest === 'function') { pm.execution.setNextRequest('POST /api/users/change-password'); } } else if (pm.response.code === 200) { haltSequence(); }")
         }
     }
+    elseif ($route -eq '/api/users/set-initial-password') {
+        $lines.Add("pm.test('Initial password setup returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
+    }
     elseif ($route -eq '/api/users/change-password') {
         $lines.Add("pm.test('Password change returns 204 No Content', function () { pm.expect(pm.response.code).to.eql(204); });")
         $lines.Add("if (pm.response.code === 204) {")
@@ -2095,6 +2107,7 @@ function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [str
     $authObj = switch ($authMode) {
         'noauth' { [ordered]@{ type = 'noauth' } }
         'admin'  { [ordered]@{ type = 'bearer'; bearer = @([ordered]@{ key = 'token'; value = '{{admin_auth_token}}'; type = 'string' }) } }
+        'initial-password-test' { [ordered]@{ type = 'bearer'; bearer = @([ordered]@{ key = 'token'; value = '{{initial_password_test_token}}'; type = 'string' }) } }
         default  { [ordered]@{ type = 'bearer'; bearer = @([ordered]@{ key = 'token'; value = '{{auth_token}}'; type = 'string' }) } }
     }
 
@@ -2363,6 +2376,7 @@ $orderedSpecs = @(
     @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/two-factor/login'; name='POST /api/auth/two-factor/login (User - After Password Reset)'; helper=$true },
     @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/logout'; name='POST /api/auth/logout (Standalone Scenario User)'; variant='standalone'; helper=$true },
     @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/auth/google' },
+    @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/set-initial-password' },
     @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='GET';  route='/api/users/account-deletion' },
     @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/account-deletion/code' },
     @{ folder='12 - Standalone Scenarios (OAuth, 2FA & Password Recovery)'; method='POST'; route='/api/users/account-deletion/code/resend' },

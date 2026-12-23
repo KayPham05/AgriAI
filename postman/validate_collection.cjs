@@ -142,6 +142,7 @@ function expectedAuthMode(method, normalizedRoute, name) {
       return 'admin';
     }
   }
+  if (method === 'POST' && match.normalized === '/api/users/set-initial-password' && match.auth === 'user') return 'initial-password-test';
   return match.auth;
 }
 
@@ -151,13 +152,14 @@ function actualAuthMode(auth) {
     const tokenEntry = auth.bearer.find((b) => b.key === 'token');
     if (tokenEntry && tokenEntry.value === '{{admin_auth_token}}') return 'admin';
     if (tokenEntry && tokenEntry.value === '{{auth_token}}') return 'user';
+    if (tokenEntry && tokenEntry.value === '{{initial_password_test_token}}') return 'initial-password-test';
   }
   return `invalid(${JSON.stringify(auth)})`;
 }
 
 // Requests that MUST have a prerequest script (register/login resets, conditional 2FA login, ALL authenticated requests, and all write/ID guards).
 function requiresPreRequestGuard(method, normalizedRoute, authMode) {
-  if (authMode === 'user' || authMode === 'admin') return true;
+  if (['user', 'admin', 'initial-password-test'].includes(authMode)) return true;
   if (method === 'POST' && ['/api/auth/register', '/api/auth/login', '/api/auth/two-factor/login'].includes(normalizedRoute)) {
     return true;
   }
@@ -408,6 +410,7 @@ const UUID_9 = '99999999-9999-9999-9999-999999999999';
 for (const entry of flatItems) {
   const route = entry.normalizedPath;
   let keys;
+  if (entry.method === 'POST' && route === '/api/users/set-initial-password') keys = ['confirmPassword', 'newPassword'];
   if (entry.method === 'POST' && route === '/api/admin/plant-diseases') keys = ['diseaseId', 'plantId'];
   if (entry.method === 'PUT' && route === '/api/admin/plant-diseases/{param}/availability') keys = ['isActive'];
   if (entry.method === 'PUT' && route === '/api/admin/medicines/{param}/uses/{param}') keys = ['labelDirections'];
