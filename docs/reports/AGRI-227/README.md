@@ -1,7 +1,8 @@
 # AGRI-227 — Mobile Google sign-in
 
-In Review · [PR #145](https://github.com/KayPham05/AgriAI/pull/145) · [Setup](../../../reactNative/README.md) · [Jira](https://phamtan.atlassian.net/browse/AGRI-227)
-Google sign-in now requests SDK sign-out before account selection. Rejection messages follow AGRI-212. Real device sign-in and switching accounts after logout or rejection remain unverified.
+[Android 1.1.0 staging PR #155](https://github.com/KayPham05/AgriAI/pull/155) · [Previous PR #145](https://github.com/KayPham05/AgriAI/pull/145) · [Setup](../../../reactNative/README.md) · [Jira](https://phamtan.atlassian.net/browse/AGRI-227)
+Review checks passed locally for [staging URL normalization](../../../reactNative/tests/unit/appConfig.test.mjs) and [Web client ID validation](../../../reactNative/tests/integration/test_verify_staging_apk.py). Expo flagged 10 dependency mismatches.
+APK verification passed for versionCode 2 and `https://staging.tomari.id.vn`. This QA build has a different signer from 0.1.0. Cloudflare Access and Google OAuth on Android remain unverified. The table below records previous checks.
 
 | Scope | Local evidence |
 | --- | --- |

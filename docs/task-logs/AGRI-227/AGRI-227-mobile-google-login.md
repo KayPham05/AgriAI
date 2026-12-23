@@ -1,8 +1,8 @@
 # AGRI-227 — Mobile Google sign-in
-- **Owner** KayPham05 (PR author, Jira unassigned) | **Branch** `AGRI-227-mobile-google-login`
-- **Pull request** [#145](https://github.com/KayPham05/AgriAI/pull/145) | **Status** In Review
+- **Owner** KayPham05 (PR author, Jira unassigned) | **Branch** `AGRI-227-android-staging-1-1-0`
+- **Pull request** [Android staging 1.1.0 #155](https://github.com/KayPham05/AgriAI/pull/155) into main | **Status** Review changes tested locally
 - **Report** [README.md](../../reports/AGRI-227/README.md)
-- **Next** Confirm staging access from mobile, then test account switching after logout and rejection on Android and iOS.
+- **Next** Confirm staging access and OAuth registration for the APK signing certificate, then test account switching.
 
 ## Log
 
@@ -45,3 +45,14 @@
 - **Changed:** Clear the cached Google account before opening the picker, respect cancellation during cleanup and support Expo configs without plugins. Added regression tests in reactNative/tests/unit/googleSignIn.test.ts.
 - **Verified:** Jest 450/450 including 48/48 across four login suites, Node login 36/36, typecheck, ESLint, iOS plugin checks with and without existing plugins, Android and iOS exports passed. Expo dependency check flagged nine existing version mismatches.
 - **Remaining:** Verify account switching after logout and API rejection on native devices with OAuth configured.
+
+### [2026-12-22 21:39 +07:00] Android staging 1.1.0
+
+- **Changed:** Set mobile version 1.1.0 and Android versionCode 2. Added a staging environment example, app label and APK verifier linked from the [mobile guide](../../../reactNative/README.md). The local Windows build reused generated native files, compiled the Expo bundle separately with Hermes and corrected the generated welcome image extension to .jpg.
+- **Verified:** TypeScript, ESLint and 35/35 login and Google Jest tests passed. Checked the APK signature, version, staging URL and Google client reference. The verifier rejected 0.1.0. Expo reported nine existing dependency mismatches.
+- **Remaining:** Use a separate Android installation because the QA signature differs from 0.1.0. Confirm Cloudflare Access and signing fingerprint registration before testing Google login and account parity with staging web.
+
+### [2026-12-23 14:51 +07:00] PR #155 staging review
+- **Changed:** Normalized the staging origin for the Expo label, checked the configured Web client ID in the APK, handled invalid UTF-8 from aapt and documented Windows build steps. Kept the published tag intact.
+- **Verified:** TypeScript, ESLint, 35/35 focused Jest tests, one Node test and one Python test passed. The existing 1.1.0 APK passed with the staging ID and failed with a different ID.
+- **Remaining:** Expo reported 10 dependency mismatches. No rebuild, full Jest run or device OAuth test in this pass. Use a higher version for the next release.
