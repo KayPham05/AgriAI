@@ -18,6 +18,7 @@ export interface EmailChallenge {
 }
 
 export type LoginResult = AuthSession | EmailChallenge;
+export class GoogleLinkPasswordRequiredError extends Error {}
 
 export interface LoginCredentials {
   email: string;
@@ -63,6 +64,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   const body = (await response.json().catch(() => null)) as unknown;
   if (!response.ok) {
+    if (
+      path === '/api/auth/google' &&
+      response.status === 409 &&
+      (body as { code?: string } | null)?.code === 'GOOGLE_LINK_PASSWORD_REQUIRED'
+    ) {
+      throw new GoogleLinkPasswordRequiredError(
+        getErrorMessage(body, 'Nhập mật khẩu AgriAI để liên kết Google.'),
+      );
+    }
     throw new Error(getErrorMessage(body, 'Yêu cầu chưa thể hoàn tất. Vui lòng thử lại.'));
   }
 
@@ -76,10 +86,13 @@ export function login(credentials: LoginCredentials): Promise<LoginResult> {
   });
 }
 
-export function loginWithGoogle(credential: string): Promise<LoginResult> {
+export function loginWithGoogle(
+  credential: string,
+  currentPassword?: string,
+): Promise<LoginResult> {
   return request('/api/auth/google', {
     method: 'POST',
-    body: JSON.stringify({ credential }),
+    body: JSON.stringify({ credential, currentPassword }),
   });
 }
 

@@ -165,6 +165,31 @@ describe('LoginModal', () => {
     expect(await screen.findByText('Chào mừng bạn trở lại')).toBeInTheDocument();
   });
 
+  it('forgets Google password proof when the login modal is reopened', async () => {
+    const user = userEvent.setup();
+    const props = { onClose: vi.fn(), onAuthSuccess: vi.fn() };
+    const login = vi
+      .spyOn(authApi, 'loginWithGoogle')
+      .mockRejectedValueOnce(new authApi.GoogleLinkPasswordRequiredError('Nhập mật khẩu hiện tại'))
+      .mockRejectedValueOnce(new authApi.GoogleLinkPasswordRequiredError('Thử lại'))
+      .mockRejectedValueOnce(new Error('Dừng test'));
+    const { rerender } = render(<LoginModal isOpen {...props} />);
+
+    await user.click(screen.getByRole('button', { name: 'Mock Google Sign-In' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nhập mật khẩu hiện tại');
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'first-password' } });
+    await user.click(screen.getByRole('button', { name: 'Mock Google Sign-In' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Thử lại');
+    expect(login.mock.calls[1]).toEqual([expect.any(String), 'first-password']);
+
+    rerender(<LoginModal isOpen={false} {...props} />);
+    rerender(<LoginModal isOpen {...props} />);
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'another-password' } });
+    await user.click(screen.getByRole('button', { name: 'Mock Google Sign-In' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dừng test');
+    expect(login.mock.calls[2]).toEqual([expect.any(String)]);
+  });
+
   it('handles Google login errors, 2FA verify, and password recovery toggle', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
