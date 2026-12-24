@@ -3,7 +3,7 @@
 - **Owner:** Unassigned in Jira | **Branch:** AGRI-233-bug-google-password-setup
 - **Report:** [README.md](../../reports/AGRI-233/README.md) | **Status:** Ready for PR
 - **Pull request:** [#156](https://github.com/KayPham05/AgriAI/pull/156)
-- **Next / Blocker:** Device test after the API is deployed and the Android app is rebuilt.
+- **Next / Blocker:** Promote both fixes to main before staging deployment and device retest.
 
 ## Log
 
@@ -18,3 +18,9 @@
 - **Changed:** Added the initial password request and a separate test session variable to the generated collection and validator.
 - **Verified:** Generator parity for 98 routes and validator passed. Newman mocks passed 127/127. Android Expo export with staging origin passed.
 - **Remaining:** Recheck CI after push. The first compose-smoke run failed at generator parity on abad0d82ea0f3f5a2a534dcaa15326d38a206440. Real staging OAuth and Newman against staging are pending.
+
+### [2026-12-24 10:43 +07:00] Address PR 156 review
+
+- **Changed:** Add sign-out, password visibility and separate HTTP 429 feedback to initial setup. Describe the dedicated test session in Postman.
+- **Verified:** Component tests 5/5, mobile typecheck and lint, Android Expo export with staging origin, Postman parity and validator, and Newman mocks 127/127.
+- **Remaining:** Promote mobile integration to main after both PRs have been reviewed. Deploy the API before rebuilding the staging APK and testing with Google.

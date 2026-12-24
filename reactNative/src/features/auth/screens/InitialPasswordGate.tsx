@@ -1,6 +1,6 @@
 import { fetch } from 'expo/fetch';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { TomatoPillButton } from '@/components/ui/TomatoPillButton';
 import { authorized } from '@/features/account/accountApi';
@@ -15,17 +15,20 @@ export function InitialPasswordGate() {
 }
 
 function PasswordDialog() {
-  const { session, completePasswordSetup, clearSession } = useStartupSession();
+  const { session, completePasswordSetup, clearSession, signOut } = useStartupSession();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const disabled = busy || signingOut;
   const pending = useRef<AbortController | null>(null);
 
   useEffect(() => () => pending.current?.abort(), []);
 
   async function submit() {
-    if (pending.current || session.status !== 'user') return;
+    if (pending.current || signingOut || session.status !== 'user') return;
     if (password.trim().length === 0 || password.length < 6) {
       setError('Mật khẩu phải có ít nhất 6 ký tự.');
       return;
@@ -52,6 +55,7 @@ function PasswordDialog() {
         });
         if (response.status === 204) return { kind: 'saved' } as const;
         if (response.status === 401) return { kind: 'expired' } as const;
+        if (response.status === 429) return { kind: 'rate-limited' } as const;
         if (response.status === 400) {
           const body: unknown = await response.json();
           if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
@@ -64,12 +68,27 @@ function PasswordDialog() {
       if (result.kind === 'saved') completePasswordSetup(session);
       else if (result.kind === 'expired') {
         if (!await clearSession(session.userId, 'expired')) setError('Phiên đăng nhập đã hết hạn. Vui lòng thử lại.');
+      } else if (result.kind === 'rate-limited') {
+        setError('Bạn đã gửi quá nhiều yêu cầu. Vui lòng đợi rồi thử lại.');
       } else {
         setError(result.kind === 'invalid' ? result.message : 'Chưa thể lưu mật khẩu. Vui lòng thử lại.');
       }
     } finally {
       if (pending.current === controller) pending.current = null;
       if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  async function leaveAccount() {
+    if (pending.current || signingOut) return;
+    setSigningOut(true);
+    setError('');
+    try {
+      if (!await signOut()) setError('Chưa thể đăng xuất. Vui lòng thử lại.');
+    } catch {
+      setError('Chưa thể đăng xuất. Vui lòng thử lại.');
+    } finally {
+      setSigningOut(false);
     }
   }
 
@@ -81,13 +100,19 @@ function PasswordDialog() {
             <Text accessibilityRole="header" style={styles.heading}>Đặt mật khẩu</Text>
             <Text style={styles.body}>Đặt mật khẩu để hoàn tất đăng nhập.</Text>
             <TextInput accessibilityLabel="Mật khẩu mới" placeholder="Mật khẩu mới"
-              placeholderTextColor={theme.colors.textMuted} autoComplete="new-password" secureTextEntry
-              editable={!busy} value={password} onChangeText={setPassword} style={styles.input} />
+              placeholderTextColor={theme.colors.textMuted} autoComplete="new-password" secureTextEntry={!showPassword}
+              editable={!disabled} value={password} onChangeText={setPassword} style={styles.input} />
             <TextInput accessibilityLabel="Xác nhận mật khẩu" placeholder="Xác nhận mật khẩu"
-              placeholderTextColor={theme.colors.textMuted} autoComplete="new-password" secureTextEntry
-              editable={!busy} value={confirmation} onChangeText={setConfirmation} style={styles.input} />
+              placeholderTextColor={theme.colors.textMuted} autoComplete="new-password" secureTextEntry={!showPassword}
+              editable={!disabled} value={confirmation} onChangeText={setConfirmation} style={styles.input} />
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: showPassword }} disabled={disabled}
+              onPress={() => setShowPassword((visible) => !visible)} style={styles.visibility}>
+              <Text style={styles.visibilityLabel}>Hiện mật khẩu</Text>
+            </Pressable>
             {!!error && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
-            <TomatoPillButton label="Lưu mật khẩu" onPress={() => void submit()} busy={busy} />
+            <TomatoPillButton label="Lưu mật khẩu" onPress={() => void submit()} busy={busy} disabled={signingOut} />
+            <TomatoPillButton label="Đăng xuất" onPress={() => void leaveAccount()} variant="secondary"
+              busy={signingOut} disabled={busy} />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -108,5 +133,7 @@ const styles = StyleSheet.create({
     minHeight: theme.layout.fieldMinHeight, borderWidth: 1, borderColor: theme.colors.controlOutline,
     borderRadius: theme.radius.input, paddingHorizontal: theme.spacing.control, color: theme.colors.text,
   },
+  visibility: { minHeight: theme.layout.touchMin, justifyContent: 'center' },
+  visibilityLabel: { ...theme.typography.label, color: theme.colors.primary },
   error: { ...theme.typography.caption, color: theme.colors.error },
 });

@@ -20325,7 +20325,7 @@
                                                                                            }
                                                                                }
                                                                },
-                                                      "description":  "Auth: Bearer {{auth_token}} (Authenticated user, current-run session)\n\nMapped API test cases (api_manifest.json):\n- auth.initial_password"
+                                                      "description":  "Auth: Bearer {{initial_password_test_token}} (Dedicated Google test account session)\n\nMapped API test cases (api_manifest.json):\n- auth.initial_password"
                                                   }
                                   },
                                   {

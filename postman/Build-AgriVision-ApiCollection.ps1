@@ -2151,6 +2151,7 @@ function New-RequestItem([string]$method, [string]$route, [string[]]$cases, [str
     $authNote = switch ($authMode) {
         'noauth' { 'Auth: None (Public / Guest)' }
         'admin'  { 'Auth: Bearer {{admin_auth_token}} (Admin role required, current-run session)' }
+        'initial-password-test' { 'Auth: Bearer {{initial_password_test_token}} (Dedicated Google test account session)' }
         default  { 'Auth: Bearer {{auth_token}} (Authenticated user, current-run session)' }
     }
     $caseText = if ($cases.Count -gt 0) { (($cases | ForEach-Object { "- $_" }) -join "`n") } else { '- Helper request' }
