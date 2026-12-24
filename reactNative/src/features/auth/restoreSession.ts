@@ -1,6 +1,6 @@
 export type RestoredSession =
   | { status: 'guest' }
-  | { status: 'user'; userId: string; fullName: string }
+  | { status: 'user'; userId: string; fullName: string; requiresPasswordSetup?: true }
   | { status: 'unsupported-account' }
   | { status: 'retry'; reason: 'network' | 'timeout' | 'unavailable' };
 
@@ -65,7 +65,8 @@ export async function restoreSession(deps: RestoreDependencies): Promise<Restore
           typeof profile.fullName !== 'string' || !profile.fullName.trim()) {
         return unavailable;
       }
-      return { status: 'user', userId: profile.id, fullName: profile.fullName.trim() };
+      return { status: 'user', userId: profile.id, fullName: profile.fullName.trim(),
+        ...('requiresPasswordSetup' in profile && profile.requiresPasswordSetup === true ? { requiresPasswordSetup: true } : {}) };
     } catch {
       return controller.signal.aborted ? timeout : unavailable;
     } finally {

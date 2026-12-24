@@ -27,6 +27,10 @@
                          "value":  ""
                      },
                      {
+                         "key":  "initial_password_test_token",
+                         "value":  ""
+                     },
+                     {
                          "key":  "reset_password",
                          "value":  ""
                      },
@@ -20212,6 +20216,116 @@
                                                                                }
                                                                },
                                                       "description":  "Auth: None (Public / Guest)\n\nMapped API test cases (api_manifest.json):\n- auth.google.invalid"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "POST /api/users/set-initial-password",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                                                                                    "function abortRequest(msg) {",
+                                                                                    "  const fullMsg = \u0027Blocked unsafe request: \u0027 + msg;",
+                                                                                    "  pm.test(\u0027Pre-request safety guard passed\u0027, function () { pm.expect.fail(fullMsg); });",
+                                                                                    "  if (false \u0026\u0026 pm.execution \u0026\u0026 typeof pm.execution.setNextRequest === \u0027function\u0027) { pm.execution.setNextRequest(null); }",
+                                                                                    "  if (pm.execution \u0026\u0026 typeof pm.execution.skipRequest === \u0027function\u0027) { pm.execution.skipRequest(); }",
+                                                                                    "  throw new Error(fullMsg);",
+                                                                                    "}",
+                                                                                    "function requireGuid(varName, hint) {",
+                                                                                    "  const raw = String(pm.variables.get(varName) || \u0027\u0027).trim();",
+                                                                                    "  if (!guidRe.test(raw)) { abortRequest(varName + \u0027 must be set to a valid fixture GUID (\u0027 + hint + \u0027).\u0027); }",
+                                                                                    "  return raw;",
+                                                                                    "}",
+                                                                                    "function requireCurrentRun(runVarName, hint) {",
+                                                                                    "  const currentRunId = String(pm.variables.get(\u0027fixtureRunId\u0027) || \u0027\u0027).trim();",
+                                                                                    "  const createdInRun = String(pm.variables.get(runVarName) || \u0027\u0027).trim();",
+                                                                                    "  if (!currentRunId || !createdInRun || createdInRun !== currentRunId) {",
+                                                                                    "    abortRequest(runVarName + \u0027 does not belong to the current run (\u0027 + hint + \u0027).\u0027);",
+                                                                                    "  }",
+                                                                                    "}",
+                                                                                    "if (!String(pm.variables.get(\u0027initial_password_test_token\u0027) || \u0027\u0027).trim() || !String(pm.variables.get(\u0027new_password\u0027) || \u0027\u0027).trim()) { abortRequest(\u0027Set initial_password_test_token from a dedicated Google test account and new_password before running this request.\u0027); }",
+                                                                                    "// Resolve JSON values before encoding, never substitute raw credentials into JSON text.",
+                                                                                    "if (pm.request.body \u0026\u0026 pm.request.body.mode === \u0027raw\u0027) {",
+                                                                                    "  function resolveJsonValue(value) {",
+                                                                                    "    if (typeof value === \u0027string\u0027) return value.replace(/\\{\\{([a-zA-Z0-9_]+)\\}\\}/g,",
+                                                                                    "      (_, key) =\u003e String(pm.variables.get(key) ?? \u0027\u0027));",
+                                                                                    "    if (Array.isArray(value)) return value.map(resolveJsonValue);",
+                                                                                    "    if (value \u0026\u0026 typeof value === \u0027object\u0027) return Object.fromEntries(",
+                                                                                    "      Object.entries(value).map(([key, item]) =\u003e [key, resolveJsonValue(item)]));",
+                                                                                    "    return value;",
+                                                                                    "  }",
+                                                                                    "  const encoded = JSON.stringify(resolveJsonValue(JSON.parse(pm.request.body.raw)));",
+                                                                                    "  // Prevent the runtime\u0027s later interpolation pass from expanding literal {{...}} in a value.",
+                                                                                    "  pm.request.body.update(encoded.replace(/\\{\\{/g, \u0027\\\\u007b\\\\u007b\u0027));",
+                                                                                    "}"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "function saveVar(key, value) {",
+                                                                                    "  if (value === undefined || value === null || value === \u0027\u0027) return;",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, String(value)); }",
+                                                                                    "  else { pm.collectionVariables.set(key, String(value)); }",
+                                                                                    "}",
+                                                                                    "function clearVar(key) {",
+                                                                                    "  if (pm.environment \u0026\u0026 pm.environment.name) { pm.environment.set(key, \u0027\u0027); }",
+                                                                                    "  else { pm.collectionVariables.set(key, \u0027\u0027); }",
+                                                                                    "}",
+                                                                                    "function safeJson() { try { return pm.response.json(); } catch (e) { return null; } }",
+                                                                                    "function isUsableGuid(value) { return typeof value === \u0027string\u0027 \u0026\u0026 /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) \u0026\u0026 value !== \u002700000000-0000-0000-0000-000000000000\u0027; }",
+                                                                                    "function haltSequence() { if (pm.execution \u0026\u0026 typeof pm.execution.setNextRequest === \u0027function\u0027) pm.execution.setNextRequest(null); }",
+                                                                                    "function markRunAborted(shouldHalt = true) { if (!pm.variables.get(\u0027lastAbortedRunId\u0027)) saveVar(\u0027lastAbortedRunId\u0027, pm.variables.get(\u0027fixtureRunId\u0027)); if (shouldHalt) haltSequence(); }",
+                                                                                    "pm.test(\u0027Initial password setup returns 204 No Content\u0027, function () { pm.expect(pm.response.code).to.eql(204); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{initial_password_test_token}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{base_url}}/api/users/set-initial-password",
+                                                                  "host":  [
+                                                                               "{{base_url}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "users",
+                                                                               "set-initial-password"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"newPassword\": \"{{new_password}}\",\n  \"confirmPassword\": \"{{new_password}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "description":  "Auth: Bearer {{initial_password_test_token}} (Dedicated Google test account session)\n\nMapped API test cases (api_manifest.json):\n- auth.initial_password"
                                                   }
                                   },
                                   {

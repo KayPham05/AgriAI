@@ -8,12 +8,15 @@ import { signOutAccount } from '@/features/account/accountApi';
 
 export type GuestNotice = 'expired' | 'unsupported' | 'signed-out' | 'offline-sign-out' | 'password-changed' | 'account-deleted';
 
+type SignedInSession = Extract<RestoredSession, { status: 'user' }>;
+
 type StartupSession = {
   session: RestoredSession | { status: 'loading' };
   isStartupWelcomePending: boolean;
   canRetry: boolean;
   retry: () => void;
-  startAuthenticatedSession: (user: { userId: string; fullName: string }) => void;
+  startAuthenticatedSession: (user: Omit<SignedInSession, 'status'>) => void;
+  completePasswordSetup: (account: SignedInSession) => void;
   clearSession: (userId: string, notice: GuestNotice) => Promise<boolean>;
   registerBeforeSessionEnd: (flush: () => Promise<boolean>) => () => void;
   signOut: () => Promise<boolean>;
@@ -76,13 +79,18 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
     setAttempt((previous) => previous + 1);
   }
 
-  const startAuthenticatedSession = useCallback(({ userId, fullName }: { userId: string; fullName: string }) => {
+  const startAuthenticatedSession = useCallback((account: Omit<SignedInSession, 'status'>) => {
     if (ending.current) return;
     generation.current++;
     setGuestNotice(null);
     setFarewell(null);
     setSignOutError(false);
-    applySession({ status: 'user', userId, fullName });
+    applySession({ status: 'user', ...account });
+  }, [applySession]);
+
+  const completePasswordSetup = useCallback((account: SignedInSession) => {
+    if (current.current !== account || ending.current) return;
+    applySession({ status: 'user', userId: account.userId, fullName: account.fullName });
   }, [applySession]);
 
   const clearSession = useCallback(async (userId: string, notice: GuestNotice) => {
@@ -130,7 +138,7 @@ export function StartupSessionProvider({ children }: { children: ReactNode }) {
 
   const canRetry = session.status === 'retry' || (session.status === 'loading' && attempt > 0);
   return (
-    <StartupSessionContext.Provider value={{ session, isStartupWelcomePending, canRetry, retry, startAuthenticatedSession,
+    <StartupSessionContext.Provider value={{ session, isStartupWelcomePending, canRetry, retry, startAuthenticatedSession, completePasswordSetup,
       clearSession, registerBeforeSessionEnd, signOut, isEndingSession, signOutError, guestNotice, farewell, dismissFarewell }}>
       {children}
     </StartupSessionContext.Provider>

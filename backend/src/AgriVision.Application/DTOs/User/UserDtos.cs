@@ -14,6 +14,8 @@ public record UserProfileDto(
 
 public record UpdateProfileRequest(string FullName);
 
+public record SetInitialPasswordRequest(string NewPassword, string ConfirmPassword);
+
 public record ChangePasswordRequest(
     string CurrentPassword,
     string NewPassword,

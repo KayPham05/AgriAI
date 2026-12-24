@@ -12,6 +12,25 @@ const snapshot = environment => Object.fromEntries(environment.toJSON().values.m
 const failed = summary => assert.ok(summary.run.failures.length > 0, 'Collection must reject false success');
 const { recoveryServer } = require('./helpers/recovery_server.cjs');
 
+test('initial password request requires and uses a separate Google test session', async () => {
+  const name = 'POST /api/users/set-initial-password';
+  const variables = { auth_token: 'fixture-user-session', new_password: 'FirstPassword1!' };
+  const blocked = await runMock([name], () => ({ status: 204 }), variables);
+  assert.deepEqual(blocked.requests, []);
+  failed(blocked.summary);
+
+  const allowed = await runMock([name], () => ({ status: 204 }), {
+    ...variables, initial_password_test_token: 'google-test-session',
+  });
+  assert.equal(allowed.summary.run.failures.length, 0, failureText(allowed.summary));
+  assert.equal(allowed.requests.length, 1);
+  assert.equal(allowed.requests[0].headers.authorization, 'Bearer google-test-session');
+  assert.deepEqual(allowed.requests[0].body, {
+    newPassword: variables.new_password, confirmPassword: variables.new_password,
+  });
+  assert.equal(allowed.environment.get('auth_token'), variables.auth_token);
+});
+
 for (const noOp of ['', 'medicine', 'profile', 'prediction', 'user status', 'admin logout', 'final admin logout']) {
   test(`whole recovery with owner data: ${noOp || 'success'}`, async () => {
     const server = recoveryServer(noOp);

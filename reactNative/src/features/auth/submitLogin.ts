@@ -12,7 +12,7 @@ export type LoginResult =
   | { kind: 'invalid'; fields: LoginFieldErrors }
   | { kind: 'error'; error: LoginError; retryAfterSeconds?: number }
   | { kind: 'otp-required'; challengeId: string }
-  | { kind: 'authenticated'; userId: string; fullName: string }
+  | { kind: 'authenticated'; userId: string; fullName: string; requiresPasswordSetup?: true }
   | { kind: 'cancelled' };
 
 type LoginDependencies = {
@@ -263,5 +263,6 @@ async function saveAuthenticatedUser(body: unknown, deps: LoginDependencies): Pr
   } catch {
     return { kind: 'error', error: 'storage' };
   }
-  return { kind: 'authenticated', userId: user.id, fullName: user.fullName.trim() };
+  return { kind: 'authenticated', userId: user.id, fullName: user.fullName.trim(),
+    ...(user.requiresPasswordSetup === true ? { requiresPasswordSetup: true } : {}) };
 }

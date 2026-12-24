@@ -9,6 +9,7 @@ import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 
 import { StartupSessionProvider, useStartupSession } from '@/features/auth/StartupSession';
 import { PredictionDeletionProvider } from '@/features/history/PredictionDeletion';
+import { InitialPasswordGate } from '@/features/auth/screens/InitialPasswordGate';
 import { SessionFarewell } from '@/features/auth/screens/SessionFarewell';
 import { DiagnosisDraftProvider } from '@/features/diagnosis/diagnosisDraft';
 import { TabsSwipeLockProvider } from '@/features/notifications/TabsSwipeLockContext';
@@ -105,6 +106,7 @@ export default function RootLayout() {
           <StartupSessionProvider>
             <RealtimeEventsProvider>
               <SessionExperience />
+              <InitialPasswordGate />
               <SessionFarewell />
             </RealtimeEventsProvider>
           </StartupSessionProvider>
