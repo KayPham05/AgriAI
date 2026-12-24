@@ -1,9 +1,9 @@
 # AGRI-233 - Initial password after Google sign-in
 
-- **Owner:** Unassigned in Jira | **Branch:** AGRI-233-bug-google-password-setup
+- **Owner:** Unassigned in Jira | **Branch:** AGRI-233-promote-mobile-password-setup
 - **Report:** [README.md](../../reports/AGRI-233/README.md) | **Status:** Ready for PR
-- **Pull request:** [#156](https://github.com/KayPham05/AgriAI/pull/156)
-- **Next / Blocker:** Promote both fixes to main before staging deployment and device retest.
+- **Pull request:** Main promotion pending | **Mobile integration:** [#156](https://github.com/KayPham05/AgriAI/pull/156)
+- **Next / Blocker:** Deploy the API and rebuild the staging app after the promotion PR merges.
 
 ## Log
 
@@ -24,3 +24,9 @@
 - **Changed:** Add sign-out, password visibility and separate HTTP 429 feedback to initial setup. Describe the dedicated test session in Postman.
 - **Verified:** Component tests 5/5, mobile typecheck and lint, Android Expo export with staging origin, Postman parity and validator, and Newman mocks 127/127.
 - **Remaining:** Promote mobile integration to main after both PRs have been reviewed. Deploy the API before rebuilding the staging APK and testing with Google.
+
+### [2026-12-24 10:59 +07:00] Verify mobile promotion into main
+
+- **Changed:** Pulled mobile integration at 097997ff and merged main at abb81e0b into the promotion branch locally. Both auth changes combined without conflict.
+- **Verified:** Pre-merge API and manifest 7/7, mobile setup and session restore 19/19. Merged tree API and manifest 11/11, Google integration 6/6, backend unit 36/36, mobile Jest 45/45 and Node 44/44, typecheck and lint, Postman parity and mocks 127/127, registry contracts 22/22 and sync dry run.
+- **Remaining:** Review the promotion PR, then deploy staging and verify Google/password sign-in on an updated Android build.
