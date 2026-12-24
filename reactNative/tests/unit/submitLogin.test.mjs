@@ -29,6 +29,21 @@ test('Google exchanges only the ID token and stores only the application session
   assert.deepEqual(deps.saved, [token]);
 });
 
+test('existing account link requests the current password and retries with both proofs', async () => {
+  const challenge = fixture(() => Response.json({ code: 'GOOGLE_LINK_PASSWORD_REQUIRED' }, { status: 409 }));
+  assert.deepEqual(await auth.submitGoogleLogin('google-id', challenge),
+    { kind: 'error', error: 'google-link-password-required' });
+  assert.deepEqual(challenge.saved, []);
+
+  const success = fixture(() => Response.json({ token, user }));
+  const result = await auth.submitGoogleLogin('google-id', success, credentials.password);
+  assert.equal(result.kind, 'authenticated');
+  assert.deepEqual(JSON.parse(success.calls[0].init.body), {
+    credential: 'google-id', currentPassword: credentials.password,
+  });
+  assert.deepEqual(success.saved, [token]);
+});
+
 test('Google defers storage for OTP and rejects malformed challenges, admins and invalid tokens', async () => {
   for (const [status, body, expected] of [
     [202, { challengeId: 'challenge' }, { kind: 'otp-required', challengeId: 'challenge' }],

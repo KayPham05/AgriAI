@@ -7,7 +7,7 @@ export type LoginFieldErrors = {
 };
 export type LoginError =
   | 'credentials' | 'login-locked' | 'rate-limited' | 'service' | 'unsupported-account'
-  | 'network' | 'timeout' | 'storage' | 'registration-rejected' | 'google' | 'google-rejected';
+  | 'network' | 'timeout' | 'storage' | 'registration-rejected' | 'google' | 'google-rejected' | 'google-link-password-required';
 export type LoginResult =
   | { kind: 'invalid'; fields: LoginFieldErrors }
   | { kind: 'error'; error: LoginError; retryAfterSeconds?: number }
@@ -154,10 +154,13 @@ async function submitCredentials(
   return response.status === 200 ? saveAuthenticatedUser(response.body, deps) : serviceError;
 }
 
-export async function submitGoogleLogin(credential: string, deps: LoginDependencies): Promise<LoginResult> {
+export async function submitGoogleLogin(credential: string, deps: LoginDependencies, currentPassword?: string): Promise<LoginResult> {
   if (!isNonEmpty(credential) || credential.length > 8192) return { kind: 'error', error: 'google' };
-  const response = await postAuth('google', { credential }, deps);
+  const response = await postAuth('google', { credential, currentPassword }, deps);
   if (response.kind !== 'response') return response;
+  if (response.status === 409 && isRecord(response.body) && response.body.code === 'GOOGLE_LINK_PASSWORD_REQUIRED') {
+    return { kind: 'error', error: 'google-link-password-required' };
+  }
   if (response.status === 400) return { kind: 'error', error: 'google-rejected' };
   if (response.status === 401) return { kind: 'error', error: 'google' };
   return completeLogin(response, deps);
@@ -236,7 +239,8 @@ async function postAuth(
       return { kind: 'error', error: 'rate-limited' };
     }
     const challenge = status === 202 && (action === 'login' || action === 'google');
-    if (status !== 200 && !challenge) return { kind: 'response', status };
+    const googleLink = status === 409 && action === 'google';
+    if (status !== 200 && !challenge && !googleLink) return { kind: 'response', status };
     const body: unknown = await response.json();
     if (controller.signal.aborted) return aborted();
     return { kind: 'response', status, body };

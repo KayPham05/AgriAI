@@ -23,6 +23,7 @@ const tg = tomatoGlass.colors;
 
 const errorText: Record<LoginError, string> = {
   google: 'Không thể đăng nhập bằng Google. Vui lòng thử lại với tài khoản Gmail hoặc Google Workspace đã xác minh.',
+  'google-link-password-required': 'Nhập đúng mật khẩu AgriAI rồi chọn lại Đăng nhập bằng Google để liên kết tài khoản.',
   'google-rejected': 'Không thể hoàn tất đăng nhập Google. Hãy thử lại hoặc chọn tài khoản khác.',
   credentials: 'Email hoặc mật khẩu không đúng, hoặc tài khoản không còn hoạt động.',
   'login-locked': 'Tài khoản tạm khóa do nhập sai mật khẩu nhiều lần.',
@@ -60,7 +61,7 @@ type Props = {
   recoveryActions?: PasswordRecoveryActions;
   onRequestPasswordReset?: (email: string, signal: AbortSignal) => Promise<PasswordResetRequestResult>;
   onSubmit: (credentials: LoginCredentials, signal: AbortSignal) => Promise<LoginResult>;
-  onGoogle?: (signal: AbortSignal) => Promise<LoginResult>;
+  onGoogle?: (signal: AbortSignal, currentPassword?: string) => Promise<LoginResult>;
   onRegister?: (credentials: RegistrationCredentials, signal: AbortSignal) => Promise<LoginResult>;
   onAuthenticated?: (session: Extract<LoginResult, { kind: 'authenticated' }>) => void;
   onOtpRequired?: (challengeId: string) => void;
@@ -75,6 +76,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [googleNeedsPassword, setGoogleNeedsPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -121,6 +123,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
   }, [cancelOtp, showingOtp]);
 
   function finishAuthentication(result: Extract<LoginResult, { kind: 'authenticated' }>) {
+    setGoogleNeedsPassword(false);
     if (onAuthenticated) onAuthenticated(result);
     else setCompletion(result);
   }
@@ -164,6 +167,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
       switch (result.kind) {
         case 'invalid': setFields(result.fields); break;
         case 'error':
+          if (result.error === 'google-link-password-required') setGoogleNeedsPassword(true);
           setError(result.error);
           setRetryAfterSeconds(result.retryAfterSeconds);
           if (action === 'form' && !registering) refreshCaptcha();
@@ -176,6 +180,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
           finishAuthentication(result);
           break;
         case 'otp-required':
+          setGoogleNeedsPassword(false);
           setPassword('');
           setConfirmPassword('');
           setConfirmVisible(false);
@@ -202,6 +207,8 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
       return;
     }
     request.current?.abort();
+    setGoogleNeedsPassword(false);
+    setPassword('');
     onBack();
   }
   const swipeBack = useNavigationSwipe('back', back, !recovering);
@@ -210,6 +217,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
     if (next === mode || request.current) return;
     Keyboard.dismiss();
     setMode(next);
+    setGoogleNeedsPassword(false);
     setConfirmPassword('');
     setConfirmVisible(false);
     setAcceptedTerms(false);
@@ -526,7 +534,8 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
                       onPress={() => void submit()} busy={pendingAction === 'form'} disabled={pending} />
                     {!registering && onGoogle && (
                       <TomatoPillButton label="Đăng nhập bằng Google" variant="secondary"
-                        onPress={() => void authenticate('google', onGoogle)}
+                        onPress={() => void authenticate('google', signal =>
+                          googleNeedsPassword && password ? onGoogle(signal, password) : onGoogle(signal))}
                         busy={pendingAction === 'google'} disabled={pending} />
                     )}
                   </Animated.View>

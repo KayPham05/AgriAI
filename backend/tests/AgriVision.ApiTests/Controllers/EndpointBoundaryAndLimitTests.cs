@@ -229,6 +229,27 @@ public class EndpointBoundaryAndLimitTests(AgriVisionFactory factory) : IClassFi
         googleDouble.Calls.Should().Be(1);
     }
 
+    [Theory]
+    [InlineData(false, HttpStatusCode.Conflict, "GOOGLE_LINK_PASSWORD_REQUIRED")]
+    [InlineData(true, HttpStatusCode.TooManyRequests, "LOGIN_LOCKED")]
+    public async Task GoogleLogin_ReportsPasswordProofAndLockoutSeparately(bool locked, HttpStatusCode status, string code)
+    {
+        var authenticator = new GoogleAccountLoginDouble(locked
+            ? new LoginLockedException(30)
+            : new GoogleLinkPasswordRequiredException());
+        using var app = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IGoogleAccountLogin>();
+            services.AddSingleton<IGoogleAccountLogin>(authenticator);
+        }));
+        using var client = app.CreateClient();
+        using var response = await client.PostAsJsonAsync("/api/auth/google", new { credential = "synthetic-google-token" });
+
+        response.StatusCode.Should().Be(status);
+        (await ApiTestClient.Json(response)).GetProperty("code").GetString().Should().Be(code);
+        if (locked) response.Headers.RetryAfter?.Delta.Should().Be(TimeSpan.FromSeconds(30));
+    }
+
     [Fact]
     public async Task PasswordRecovery_EnforcesEmailCodeAndPasswordLengthAndUtf8ByteBoundaries()
     {
@@ -687,14 +708,17 @@ public class EndpointBoundaryAndLimitTests(AgriVisionFactory factory) : IClassFi
             .Match(type => type == "application/json" || type == "application/problem+json");
     }
 
-    private sealed class GoogleAccountLoginDouble : IGoogleAccountLogin
+    private sealed class GoogleAccountLoginDouble(Exception? failure = null) : IGoogleAccountLogin
     {
         public int Calls;
+
+        public Task<User> AuthenticateAsync(string credential, string currentPassword, CancellationToken cancellationToken) =>
+            AuthenticateAsync(credential, cancellationToken);
 
         public Task<User> AuthenticateAsync(string credential, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref Calls);
-            throw new UnauthorizedAccessException("Synthetic invalid Google token.");
+            throw failure ?? new UnauthorizedAccessException("Synthetic invalid Google token.");
         }
     }
 

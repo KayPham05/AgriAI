@@ -1,8 +1,8 @@
 # AGRI-212 - Fix Google login for existing password accounts
 
-- **Owner:** phamtan606 | **Branch:** `AGRI-212-google-login-existing-account` | **Pull request:** [#121](https://github.com/KayPham05/AgriAI/pull/121)
-- **Report:** [README.md](../../reports/AGRI-212/README.md) | **Status:** In Review
-- **Next / Blocker:** Await fresh PR checks and reviewer feedback.
+- **Owner:** phamtan606 | **Branch:** `AGRI-212-bug-google-login-existing-account` | **Pull request:** [#157](https://github.com/KayPham05/AgriAI/pull/157)
+- **Report:** [README.md](../../reports/AGRI-212/README.md) | **Status:** Ready for PR
+- **Next / Blocker:** Verify web and Android OAuth on staging after deployment.
 
 ---
 
@@ -27,3 +27,15 @@
 - **Changed:** Removed the non-relational branch in `GoogleAccountLogin.cs`. Session and token revocation and identity linking share a PostgreSQL transaction.
 - **Verified:** `GoogleAccountLoginTests` passed (6/6) using PostgreSQL via Testcontainers. Full API and integration suites were not run.
 - **Remaining:** Commit and push after authorization, then await fresh PR checks.
+
+### [2026-12-24 00:40 +07:00] Preserve existing passwords on Google linking
+
+- **Changed:** Ask for the existing password on the first link for an unverified manual account. Verify both credentials and keep the same account and password. Web and mobile show the retry instructions.
+- **Verified:** Docker PostgreSQL Google link tests 6/6, web auth tests 5/5, mobile Jest 35/35 and login transport tests 29/29. Web and mobile type checks and scoped lint passed.
+- **Remaining:** Stage the merged changes and use Google OAuth on staging with a test account. The current health request redirects to Cloudflare Access.
+
+### [2026-12-24 10:44 +07:00] Address PR 157 review
+
+- **Changed:** Return HTTP 429 for lockout independently of the Google password-link prompt. Clear password proof when the login flow closes, changes mode, or moves into or finishes OTP.
+- **Verified:** Google API 4/4 including 409 and 429, PostgreSQL integration 6/6, web auth 6/6, mobile Jest 36/36, web and mobile typecheck and lint.
+- **Remaining:** Verify real OAuth on staging after both fixes reach main and the staging app is rebuilt.

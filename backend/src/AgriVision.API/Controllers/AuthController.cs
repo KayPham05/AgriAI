@@ -47,10 +47,20 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<AuthResponse>> Google(
         GoogleLoginRequest request, [FromServices] IGoogleAccountLogin google, CancellationToken cancellationToken)
     {
-        var user = await google.AuthenticateAsync(request.Credential, cancellationToken);
         try
         {
+            var user = request.CurrentPassword is null
+                ? await google.AuthenticateAsync(request.Credential, cancellationToken)
+                : await google.AuthenticateAsync(request.Credential, request.CurrentPassword, cancellationToken);
             return Ok(await _authService.LoginAccountAsync(user, cancellationToken));
+        }
+        catch (GoogleLinkPasswordRequiredException)
+        {
+            return Conflict(new
+            {
+                code = "GOOGLE_LINK_PASSWORD_REQUIRED",
+                message = "Nhập đúng mật khẩu AgriAI rồi chọn lại Đăng nhập bằng Google để liên kết tài khoản."
+            });
         }
         catch (TwoFactorRequiredException challenge)
         {
@@ -93,4 +103,6 @@ public class AuthController : ControllerBase
     }
 }
 
-public sealed record GoogleLoginRequest([Required, StringLength(8192)] string Credential);
+public sealed record GoogleLoginRequest(
+    [Required, StringLength(8192)] string Credential,
+    [StringLength(72)] string? CurrentPassword = null);
