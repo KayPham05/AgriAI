@@ -123,6 +123,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
   }, [cancelOtp, showingOtp]);
 
   function finishAuthentication(result: Extract<LoginResult, { kind: 'authenticated' }>) {
+    setGoogleNeedsPassword(false);
     if (onAuthenticated) onAuthenticated(result);
     else setCompletion(result);
   }
@@ -179,6 +180,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
           finishAuthentication(result);
           break;
         case 'otp-required':
+          setGoogleNeedsPassword(false);
           setPassword('');
           setConfirmPassword('');
           setConfirmVisible(false);
@@ -205,6 +207,8 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
       return;
     }
     request.current?.abort();
+    setGoogleNeedsPassword(false);
+    setPassword('');
     onBack();
   }
   const swipeBack = useNavigationSwipe('back', back, !recovering);
@@ -213,6 +217,7 @@ export function LoginScreen({ initialMode='login', notice, rememberLogin, onBack
     if (next === mode || request.current) return;
     Keyboard.dismiss();
     setMode(next);
+    setGoogleNeedsPassword(false);
     setConfirmPassword('');
     setConfirmVisible(false);
     setAcceptedTerms(false);

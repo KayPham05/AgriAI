@@ -137,6 +137,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   );
 
   useEffect(() => {
+    setGoogleNeedsPassword(false);
+    setPassword('');
     if (isOpen) {
       setMode(initialMode);
       setRecoveringPassword(false);
@@ -153,6 +155,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
+    setGoogleNeedsPassword(false);
+    setPassword('');
     setRecoveringPassword(false);
     setCaptchaAnswer('');
     setHasAcceptedTerms(false);
@@ -189,9 +193,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   };
 
   const completeLogin = (result: LoginResult) => {
+    setGoogleNeedsPassword(false);
+    setPassword('');
     if ('challengeId' in result) {
       setChallengeId(result.challengeId);
-      setPassword('');
       return;
     }
     saveAuthSession(result, remember);
@@ -208,7 +213,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         googleNeedsPassword && password
           ? await loginWithGoogle(credential, password)
           : await loginWithGoogle(credential);
-      setGoogleNeedsPassword(false);
       completeLogin(result);
     } catch (error) {
       if (error instanceof GoogleLinkPasswordRequiredError) setGoogleNeedsPassword(true);

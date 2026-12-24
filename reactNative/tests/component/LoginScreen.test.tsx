@@ -366,6 +366,27 @@ it('shows field validation from the adapter and clears only the edited field err
 });
 
 
+it('forgets Google password proof when switching login tabs', async () => {
+  const onGoogle = jest.fn()
+    .mockResolvedValueOnce({ kind: 'error', error: 'google-link-password-required' })
+    .mockResolvedValue({ kind: 'error', error: 'google' });
+  await render(<LoginScreen onBack={jest.fn()} onSubmit={jest.fn()} onGoogle={onGoogle} onRegister={jest.fn()} />);
+  const user = userEvent.setup();
+  const google = () => screen.getByRole('button', { name: 'Đăng nhập bằng Google' });
+
+  await user.press(google());
+  await screen.findByText(/Nhập đúng mật khẩu AgriAI/);
+  await fireEvent.changeText(screen.getByLabelText('Mật khẩu'), 'first-password');
+  await user.press(google());
+  expect(onGoogle.mock.calls[1]).toEqual([expect.anything(), 'first-password']);
+
+  await user.press(screen.getByRole('tab', { name: 'Đăng ký' }));
+  await user.press(screen.getByRole('tab', { name: 'Đăng nhập' }));
+  await fireEvent.changeText(screen.getByLabelText('Mật khẩu'), 'another-password');
+  await user.press(google());
+  expect(onGoogle.mock.calls[2]).toEqual([expect.anything()]);
+});
+
 it('opens password recovery with the typed email and returns with the password cleared', async () => {
   const onRequestPasswordReset = jest.fn().mockResolvedValue({kind:'accepted',email:'user@example.test'});
   await render(<LoginScreen onBack={jest.fn()} onSubmit={jest.fn()} onRequestPasswordReset={onRequestPasswordReset} />);

@@ -131,10 +131,13 @@ public sealed class GoogleAccountLogin : IGoogleAccountLogin
             if (alreadyLinked is not null)
                 return alreadyLinked;
 
+            if (account.LoginLockedUntil is { } until && until > now)
+                throw new LoginLockedException((long)Math.Ceiling((until - now).TotalSeconds));
+
             var verifyEmail = account.EmailVerifiedAt is null;
             if (verifyEmail && account.PasswordHash is { } hash &&
                 (string.IsNullOrEmpty(currentPassword) || System.Text.Encoding.UTF8.GetByteCount(currentPassword) > 72 ||
-                 account.LoginLockedUntil > now || !BCrypt.Net.BCrypt.Verify(currentPassword, hash)))
+                 !BCrypt.Net.BCrypt.Verify(currentPassword, hash)))
                 throw new GoogleLinkPasswordRequiredException();
 
             await ApplyLinkChangesAsync(account, subject, now, verifyEmail, cancellationToken);

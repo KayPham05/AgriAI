@@ -165,7 +165,13 @@ public class GoogleAccountLoginTests : IClassFixture<AgriVisionFactory>
             await withoutPassword.Should().ThrowAsync<GoogleLinkPasswordRequiredException>();
             Func<Task> wrongPassword = () => login.AuthenticateAsync("fake-google-jwt", "WrongPassword!", CancellationToken.None);
             await wrongPassword.Should().ThrowAsync<GoogleLinkPasswordRequiredException>();
+            var matchingAccount = loginDb.Users.Where(user => user.Id == existingUserId);
+            var lockedUntil = DateTime.UtcNow.AddMinutes(2);
+            await matchingAccount.ExecuteUpdateAsync(update => update.SetProperty(user => user.LoginLockedUntil, lockedUntil));
+            Func<Task> correctPasswordWhileLocked = () => login.AuthenticateAsync("fake-google-jwt", "ExistingPassword123!", CancellationToken.None);
+            await correctPasswordWhileLocked.Should().ThrowAsync<LoginLockedException>();
             (await loginDb.UserIdentities.AnyAsync(i => i.UserId == existingUserId)).Should().BeFalse();
+            await matchingAccount.ExecuteUpdateAsync(update => update.SetProperty(user => user.LoginLockedUntil, (DateTime?)null));
 
             var authenticated = await login.AuthenticateAsync("fake-google-jwt", "ExistingPassword123!", CancellationToken.None);
             authenticated.Id.Should().Be(existingUserId);

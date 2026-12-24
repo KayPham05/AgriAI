@@ -3,7 +3,7 @@
 - **Status:** Ready for PR
 - **Jira:** `AGRI-212`
 - **Branch:** `AGRI-212-bug-google-login-existing-account`
-- **Current checks:** Google account integration 6/6, web auth 5/5, mobile Jest 35/35 and login transport 29/29. Staging retest pending deployment.
+- **Current checks:** Google API 4/4, PostgreSQL integration 6/6, web auth 6/6 and mobile Jest 36/36. Staging retest pending deployment.
 
 ## Summary
 
