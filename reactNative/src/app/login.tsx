@@ -16,6 +16,7 @@ interface ConfirmedLogin {
   userId: string;
   fullName: string;
   destination: AllowedReturnTarget;
+  requiresPasswordSetup?: true;
 }
 
 export default function LoginRoute() {
@@ -26,8 +27,8 @@ export default function LoginRoute() {
   const { startAuthenticatedSession, guestNotice } = useStartupSession();
   const [confirmedLogin, setConfirmedLogin] = useState<ConfirmedLogin>();
   const [rememberLogin, setRememberLogin] = useState(false);
-  const continueAfterLogin = useEffectEvent(({ userId, fullName, destination }: ConfirmedLogin) => {
-    startAuthenticatedSession({ userId, fullName });
+  const continueAfterLogin = useEffectEvent(({ destination, ...account }: ConfirmedLogin) => {
+    startAuthenticatedSession(account);
     router.replace(destination);
   });
 
@@ -68,7 +69,8 @@ export default function LoginRoute() {
           : submitGoogleLogin(credential, { ...auth, signal });
       } : undefined}
       onRegister={(credentials, signal) => submitRegistration(credentials, { ...auth, signal, saveToken: sessionToken.saveToken })}
-      onAuthenticated={({ userId, fullName }) => setConfirmedLogin({ userId, fullName, destination })}
+      onAuthenticated={({ userId, fullName, requiresPasswordSetup }) => setConfirmedLogin({ userId, fullName, destination,
+        ...(requiresPasswordSetup ? { requiresPasswordSetup } : {}) })}
       onRequestPasswordReset={(email, signal) => requestPasswordReset(email, {
         request: fetch, apiOrigin: auth.apiOrigin, allowHttp: auth.allowHttp, signal,
       })}

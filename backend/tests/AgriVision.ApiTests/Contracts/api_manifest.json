@@ -118,6 +118,11 @@
   },
   {
     "method": "POST",
+    "route": "/api/users/set-initial-password",
+    "cases": ["auth.initial_password"]
+  },
+  {
+    "method": "POST",
     "route": "/api/users/change-password",
     "cases": [
       "users.password.invalid",

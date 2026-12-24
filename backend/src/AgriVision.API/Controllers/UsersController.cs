@@ -44,6 +44,14 @@ public class UsersController : ControllerBase
         return Ok(updated);
     }
 
+    [HttpPost("set-initial-password")]
+    [EnableRateLimiting("account-challenges")]
+    public async Task<IActionResult> SetInitialPassword([FromBody] SetInitialPasswordRequest request, CancellationToken cancellationToken)
+    {
+        await _userService.SetInitialPasswordAsync(GetCurrentUserId(), request, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken)
     {

@@ -4,6 +4,8 @@ using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
 using AgriVision.ApiTests.Helpers;
 using AgriVision.Application.DTOs.Auth;
+using AgriVision.Application.Services.Interfaces;
+using AgriVision.Domain.Entities;
 using AgriVision.Infrastructure.Persistence;
 using AgriVision.TestSupport;
 using FluentAssertions;
@@ -336,6 +338,50 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
         (await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email }))
             .StatusCode.Should().Be(HttpStatusCode.Accepted);
         _inbox.Read(email, "Mã đặt lại mật khẩu AgriAI").Should().ContainSingle();
+    }
+
+    [Fact]
+    [Trait("ApiCase", "auth.initial_password")]
+    public async Task InitialPassword_ShouldPersistSetupAndPreserveTheFirstPassword()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = new User
+        {
+            Email = $"initial-password-{Guid.NewGuid():N}@example.com",
+            FullName = "Verified Google User",
+            EmailVerifiedAt = DateTime.UtcNow
+        };
+        db.Users.Add(user);
+        db.UserIdentities.Add(new UserIdentity { User = user, ProviderSubject = Guid.NewGuid().ToString() });
+        await db.SaveChangesAsync();
+
+        var authService = scope.ServiceProvider.GetRequiredService<IAuthService>();
+        var session = await authService.LoginAccountAsync(user, CancellationToken.None);
+        session.User.RequiresPasswordSetup.Should().BeTrue();
+
+        const string route = "/api/users/set-initial-password";
+        var first = new { newPassword = "FirstPass123!", confirmPassword = "FirstPass123!" };
+        using var anonymous = await _client.PostAsJsonAsync(route, first);
+        anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+        var before = await _client.GetFromJsonAsync<UserDto>("/api/auth/me");
+        before!.RequiresPasswordSetup.Should().BeTrue();
+        using var mismatch = await _client.PostAsJsonAsync(route, new { first.newPassword, confirmPassword = "wrong-password" });
+        mismatch.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        using var saved = await _client.PostAsJsonAsync(route, first);
+        saved.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var retry = await _client.PostAsJsonAsync(route, new { newPassword = "AnotherPass123!", confirmPassword = "AnotherPass123!" });
+        retry.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var after = await _client.GetFromJsonAsync<UserDto>("/api/auth/me");
+        after!.RequiresPasswordSetup.Should().BeFalse();
+
+        using var login = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(user.Email, first.newPassword));
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var authenticated = await login.Content.ReadFromJsonAsync<AuthResponse>();
+        authenticated!.User.Id.Should().Be(user.Id);
     }
 
     [Fact]
