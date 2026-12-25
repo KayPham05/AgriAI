@@ -24,8 +24,8 @@ public sealed class PasswordRecovery(
         var now = DateTime.UtcNow;
         var cutoff = now.AddSeconds(-60);
         var normalizedEmail = email.Trim().ToLowerInvariant();
-        var user = await database.Users.FirstOrDefaultAsync(
-            user => user.Email.ToLower() == normalizedEmail && user.IsActive && user.PasswordHash != null,
+        var user = await RecoverableUsers().FirstOrDefaultAsync(
+            user => user.Email.ToLower() == normalizedEmail,
             cancellationToken);
         if (user is null || await database.UserActionTokens.AnyAsync(token =>
                 token.UserId == user.Id && token.Purpose == Purpose && token.CreatedAt > cutoff,
@@ -76,9 +76,9 @@ public sealed class PasswordRecovery(
 
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(password);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var updated = await database.Users.Where(user =>
-                user.Id == actionToken.UserId && user.IsActive && user.PasswordHash != null)
+        var updated = await RecoverableUsers().Where(user => user.Id == actionToken.UserId)
             .ExecuteUpdateAsync(update => update.SetProperty(user => user.PasswordHash, passwordHash)
+                .SetProperty(user => user.EmailVerifiedAt, user => user.EmailVerifiedAt ?? now)
                 .SetProperty(user => user.FailedLoginAttempts, 0)
                 .SetProperty(user => user.LoginLockoutLevel, 0)
                 .SetProperty(user => user.LoginLockedUntil, (DateTime?)null)
@@ -116,6 +116,12 @@ public sealed class PasswordRecovery(
         }
         return true;
     }
+
+    private IQueryable<User> RecoverableUsers() =>
+        database.Users.Where(user => user.IsActive &&
+            (user.PasswordHash != null ||
+             (user.EmailVerifiedAt != null && database.UserIdentities.Any(identity =>
+                 identity.UserId == user.Id && identity.Provider == "Google"))));
 
     private static bool Matches(UserActionToken token, string code) =>
         token.TokenHash == Hash(token.Id, code.Trim()) || token.TokenHash == LegacyHash(code.Trim());

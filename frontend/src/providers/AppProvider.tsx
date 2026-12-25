@@ -27,6 +27,7 @@ import {
   deletePrediction,
   getPredictionById,
 } from '@/services/predictionApi';
+import { InitialPasswordScreen } from '@/components/modals/InitialPasswordScreen';
 import { LoginModal } from '@/components/modals/LoginModal';
 import { NotificationsModal } from '@/components/modals/NotificationsModal';
 import { HistoryDetailModal } from '@/components/modals/HistoryDetailModal';
@@ -83,7 +84,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // User Profile
   const [userProfile, setUserProfile] = useState<UserProfile>(guestProfile);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
-  const profileToken = (authSession ?? loginPendingSession)?.token;
+  const currentSession = authSession ?? loginPendingSession;
+  const passwordSetupPending = currentSession?.user.requiresPasswordSetup === true;
+  const profileToken = passwordSetupPending ? undefined : currentSession?.token;
   const diagnosisToken = pathname === '/diagnose' ? profileToken : undefined;
   const profileTokenRef = useRef(profileToken);
   profileTokenRef.current = sessionIssue ? undefined : profileToken;
@@ -197,7 +200,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [loginPendingSession]);
 
   useEffect(() => {
-    if (sessionIssue || !loginPendingSession || publicPage) return;
+    if (
+      sessionIssue ||
+      !loginPendingSession ||
+      loginPendingSession.user.requiresPasswordSetup ||
+      publicPage
+    )
+      return;
     if (loginPendingSession.user.role === 'Admin' && pathname === '/') {
       return;
     }
@@ -246,6 +255,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (
       sessionIssue ||
       !loginPendingSession ||
+      loginPendingSession.user.requiresPasswordSetup ||
       !startupData ||
       !noticeReady ||
       (loginPendingSession.user.role === 'Admin' && !entranceReady)
@@ -418,12 +428,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       if (session) await revokeSession(session.token);
     } catch {
-      addToast({
-        type: 'error',
-        title: 'Chưa thể đăng xuất',
-        message: 'Không thể thu hồi phiên. Vui lòng kiểm tra kết nối và thử lại.',
-      });
-      return;
+      if (!session?.user.requiresPasswordSetup) {
+        addToast({
+          type: 'error',
+          title: 'Chưa thể đăng xuất',
+          message: 'Không thể thu hồi phiên. Vui lòng kiểm tra kết nối và thử lại.',
+        });
+      }
+      return false;
     } finally {
       logoutPending.current = false;
       setIsLoggingOut(false);
@@ -440,6 +452,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     returnPathRef.current = null;
     router.replace('/');
     setHasEnteredApp(false);
+    return true;
   }, [router, authSession, loginPendingSession, addToast]);
   const updateProfile = useCallback(
     (updated: UserProfile) => {
@@ -674,6 +687,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }}
       />
     );
+  if (passwordSetupPending && currentSession) {
+    return (
+      <InitialPasswordScreen
+        key={currentSession.token}
+        token={currentSession.token}
+        onSignOut={logout}
+        onSaved={() => {
+          const user = { ...currentSession.user, requiresPasswordSetup: false };
+          updateStoredAuthUser(user);
+          setLoginPendingSession((session) =>
+            session?.token === currentSession.token ? { ...session, user } : session,
+          );
+          setAuthSession((session) =>
+            session?.token === currentSession.token ? { ...session, user } : session,
+          );
+        }}
+      />
+    );
+  }
   if (isLoggingOut) return <SeedlingLoadingScreen mode="logging-out" />;
   if (logoutName !== null) return <SeedlingLoadingScreen mode="logout" userName={logoutName} />;
   if (isRestoringSession && !publicPage) return <AppSplashScreen />;
