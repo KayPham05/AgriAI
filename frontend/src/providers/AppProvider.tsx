@@ -428,11 +428,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       if (session) await revokeSession(session.token);
     } catch {
-      addToast({
-        type: 'error',
-        title: 'Chưa thể đăng xuất',
-        message: 'Không thể thu hồi phiên. Vui lòng kiểm tra kết nối và thử lại.',
-      });
+      if (!session?.user.requiresPasswordSetup) {
+        addToast({
+          type: 'error',
+          title: 'Chưa thể đăng xuất',
+          message: 'Không thể thu hồi phiên. Vui lòng kiểm tra kết nối và thử lại.',
+        });
+      }
       return false;
     } finally {
       logoutPending.current = false;

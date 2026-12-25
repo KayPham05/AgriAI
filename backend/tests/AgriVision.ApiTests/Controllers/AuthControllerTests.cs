@@ -91,6 +91,34 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
         session!.User.RequiresPasswordSetup.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ForgotPassword_ShouldStaySilent_ForUnverifiedOrInactiveGoogleUser(bool isActive, bool emailVerified)
+    {
+        var email = $"google-recovery-ineligible-{Guid.NewGuid():N}@example.com";
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = new User
+        {
+            Email = email,
+            FullName = "Google User",
+            IsActive = isActive,
+            EmailVerifiedAt = emailVerified ? DateTime.UtcNow : null
+        };
+        db.Users.Add(user);
+        db.UserIdentities.Add(new UserIdentity { User = user, ProviderSubject = Guid.NewGuid().ToString() });
+        await db.SaveChangesAsync();
+
+        using var response = await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
+        _inbox.Read(email, "Mã đặt lại mật khẩu AgriAI").Should().BeEmpty();
+        (await db.UserActionTokens.AnyAsync(token => token.UserId == user.Id && token.Purpose == "PasswordReset"))
+            .Should().BeFalse();
+    }
+
     [Fact]
     [Trait("ApiCase", "auth.password_reset.revokes_sessions")]
     public async Task ResetPassword_ShouldRevokeExistingSessions()

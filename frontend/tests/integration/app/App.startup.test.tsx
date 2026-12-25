@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import App from '../../helpers/AppHarness';
 import {
+  clearAuthSession,
   login,
   restoreAuthSession,
+  revokeSession,
   setInitialPassword,
   updateStoredAuthUser,
 } from '@/services/authApi';
@@ -14,6 +16,7 @@ import { getPredictionHistory } from '@/services/predictionApi';
 vi.mock('@/services/authApi', () => ({
   restoreAuthSession: vi.fn(),
   clearAuthSession: vi.fn(),
+  revokeSession: vi.fn(),
   login: vi.fn(),
   saveAuthSession: vi.fn(),
   setInitialPassword: vi.fn(),
@@ -73,6 +76,50 @@ describe('authenticated app startup', () => {
     });
     expect(await screen.findByRole('button', { name: 'Mở menu' })).toBeVisible();
   });
+  it('signs out from the initial password screen', async () => {
+    vi.mocked(restoreAuthSession).mockResolvedValue({
+      ...session,
+      user: { ...session.user, requiresPasswordSetup: true },
+    });
+    vi.mocked(revokeSession).mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
+
+    expect(revokeSession).toHaveBeenCalledWith(session.token);
+    expect(clearAuthSession).toHaveBeenCalled();
+    expect(screen.queryByRole('heading', { name: 'Đặt mật khẩu' })).toBeNull();
+    expect(await screen.findByRole('heading', { name: /Tạm biệt/ })).toBeVisible();
+  });
+
+  it('keeps revocation errors inline and does not show a stale toast after setup', async () => {
+    vi.mocked(restoreAuthSession).mockResolvedValue({
+      ...session,
+      user: { ...session.user, requiresPasswordSetup: true },
+    });
+    vi.mocked(revokeSession).mockRejectedValueOnce(new Error('Network failed'));
+    vi.mocked(getPlants).mockResolvedValue([]);
+    vi.mocked(getDiseases).mockResolvedValue([]);
+    vi.mocked(getPredictionHistory).mockResolvedValue([]);
+    vi.mocked(setInitialPassword).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa thể đăng xuất. Vui lòng thử lại.',
+    );
+    expect(screen.getByRole('heading', { name: 'Đặt mật khẩu' })).toBeVisible();
+
+    await user.type(screen.getByLabelText('Mật khẩu mới'), 'new-password');
+    await user.type(screen.getByLabelText('Xác nhận mật khẩu'), 'new-password');
+    await user.click(screen.getByRole('button', { name: 'Lưu mật khẩu' }));
+
+    expect(await screen.findByRole('button', { name: 'Mở menu' })).toBeVisible();
+    expect(screen.queryByText('Chưa thể đăng xuất')).toBeNull();
+  });
+
   it('keeps the reload animation through session restoration and essential data loading', async () => {
     let resolveSession!: (value: typeof session) => void;
     let resolveHistory!: (value: []) => void;

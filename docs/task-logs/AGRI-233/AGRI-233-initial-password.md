@@ -2,7 +2,7 @@
 
 - **Owner:** Unassigned in Jira | **Branch:** AGRI-233-fix-web-password-setup
 - **Report:** [README.md](../../reports/AGRI-233/README.md) | **Status:** Ready for PR
-- **Pull request:** Follow-up pending | **Main promotion:** [#159](https://github.com/KayPham05/AgriAI/pull/159)
+- **Pull request:** [#160](https://github.com/KayPham05/AgriAI/pull/160) | **Main promotion:** [#159](https://github.com/KayPham05/AgriAI/pull/159)
 - **Next / Blocker:** Review the follow-up and retest with a new staging build.
 
 ## Log
@@ -42,3 +42,9 @@
 - **Changed:** Scoped the logout cleanup assertion to the farewell timer so unrelated runtime timers do not affect it.
 - **Verified:** Google integration 6/6, auth API and manifest 18/18. The old logout assertion passed in isolation but intermittently counted a separate pending timer when the web tests ran together.
 - **Remaining:** Merge through review and confirm staging publication before rebuilding the Android test APK.
+
+### [2026-12-25 14:06 +07:00] Address PR 160 review
+
+- **Changed:** Kept sign-out errors inline on the initial password screen. Added tests for leaving the screen, recovering from a revocation error and withholding reset mail from unverified or inactive Google accounts.
+- **Verified:** Reproduced the stale toast in the new test before fixing it. Web 20/20, API and manifest 20/20, TypeScript and scoped Biome checks passed.
+- **Remaining:** Wait for review, merge and staging publication before rebuilding the staging APK.
