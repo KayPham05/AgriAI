@@ -6,6 +6,7 @@ export interface AuthUser {
   role: string;
   createdAt: string;
   avatarUrl?: string | null;
+  requiresPasswordSetup?: boolean;
 }
 
 export interface AuthSession {
@@ -153,6 +154,19 @@ export function register(credentials: RegisterCredentials): Promise<AuthSession>
   return request<AuthSession>('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify(credentials),
+  });
+}
+
+export async function setInitialPassword(
+  token: string,
+  newPassword: string,
+  confirmPassword: string,
+): Promise<void> {
+  await request('/api/users/set-initial-password', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ newPassword, confirmPassword }),
+    signal: AbortSignal.timeout(10000),
   });
 }
 

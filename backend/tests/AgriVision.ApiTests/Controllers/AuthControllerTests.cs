@@ -62,6 +62,33 @@ public class AuthControllerTests : IClassFixture<AgriVisionFactory>
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var token = await db.UserActionTokens.SingleAsync(item => item.UserId == auth.User.Id && item.Purpose == "PasswordReset");
         token.ConsumedAt.Should().NotBeNull();
+        var user = await db.Users.SingleAsync(item => item.Id == auth.User.Id);
+        user.EmailVerifiedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ResetPassword_ShouldSendCodeAndSetPassword_ForVerifiedGoogleUser()
+    {
+        var email = $"google-recovery-{Guid.NewGuid():N}@example.com";
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = new User { Email = email, FullName = "Google User", EmailVerifiedAt = DateTime.UtcNow };
+            db.Users.Add(user);
+            db.UserIdentities.Add(new UserIdentity { User = user, ProviderSubject = Guid.NewGuid().ToString() });
+            await db.SaveChangesAsync();
+        }
+
+        using var request = await _client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+        request.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var message = _inbox.Read(email, "Mã đặt lại mật khẩu AgriAI").Should().ContainSingle().Which;
+        var code = Regex.Match(message, @"\b[0-9]{8}\b").Value;
+        using var reset = await _client.PostAsJsonAsync("/api/auth/reset-password", new { code, password = "NewPassword123!" });
+        reset.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var login = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "NewPassword123!"));
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var session = await login.Content.ReadFromJsonAsync<AuthResponse>();
+        session!.User.RequiresPasswordSetup.Should().BeFalse();
     }
 
     [Fact]

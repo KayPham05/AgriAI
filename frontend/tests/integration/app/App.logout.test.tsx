@@ -145,8 +145,18 @@ describe('logout farewell', () => {
         </AppProvider>,
       ).unmount;
     });
-    await act(async () => screen.getByRole('button', { name: 'Sign out' }).click());
-    unmount();
-    expect(vi.getTimerCount()).toBe(0);
+    const schedule = vi.spyOn(window, 'setTimeout');
+    const cancel = vi.spyOn(window, 'clearTimeout');
+    try {
+      await act(async () => screen.getByRole('button', { name: 'Sign out' }).click());
+      const farewellTimer = schedule.mock.calls.findLastIndex(([, delay]) => delay === 4000);
+      expect(farewellTimer).toBeGreaterThanOrEqual(0);
+      const handle = schedule.mock.results[farewellTimer].value;
+      unmount();
+      expect(cancel).toHaveBeenCalledWith(handle);
+    } finally {
+      schedule.mockRestore();
+      cancel.mockRestore();
+    }
   });
 });

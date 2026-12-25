@@ -2,7 +2,12 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import App from '../../helpers/AppHarness';
-import { login, restoreAuthSession } from '@/services/authApi';
+import {
+  login,
+  restoreAuthSession,
+  setInitialPassword,
+  updateStoredAuthUser,
+} from '@/services/authApi';
 import { getPlants, getDiseases } from '@/services/catalogApi';
 import { getPredictionHistory } from '@/services/predictionApi';
 
@@ -11,6 +16,8 @@ vi.mock('@/services/authApi', () => ({
   clearAuthSession: vi.fn(),
   login: vi.fn(),
   saveAuthSession: vi.fn(),
+  setInitialPassword: vi.fn(),
+  updateStoredAuthUser: vi.fn(),
 }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => router }));
@@ -41,6 +48,31 @@ const session = {
 afterEach(() => vi.useRealTimers());
 
 describe('authenticated app startup', () => {
+  it('blocks restored Google-only sessions until an initial password is saved', async () => {
+    vi.mocked(restoreAuthSession).mockResolvedValue({
+      ...session,
+      user: { ...session.user, requiresPasswordSetup: true },
+    });
+    vi.mocked(getPlants).mockResolvedValue([]);
+    vi.mocked(getDiseases).mockResolvedValue([]);
+    vi.mocked(getPredictionHistory).mockResolvedValue([]);
+    vi.mocked(setInitialPassword).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Đặt mật khẩu' })).toBeVisible();
+    expect(getPredictionHistory).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText('Mật khẩu mới'), 'new-password');
+    await user.type(screen.getByLabelText('Xác nhận mật khẩu'), 'new-password');
+    await user.click(screen.getByRole('button', { name: 'Lưu mật khẩu' }));
+
+    expect(setInitialPassword).toHaveBeenCalledWith(session.token, 'new-password', 'new-password');
+    expect(updateStoredAuthUser).toHaveBeenCalledWith({
+      ...session.user,
+      requiresPasswordSetup: false,
+    });
+    expect(await screen.findByRole('button', { name: 'Mở menu' })).toBeVisible();
+  });
   it('keeps the reload animation through session restoration and essential data loading', async () => {
     let resolveSession!: (value: typeof session) => void;
     let resolveHistory!: (value: []) => void;
