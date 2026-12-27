@@ -15,13 +15,14 @@ public sealed class SmtpAccountEmailSender(IConfiguration configuration) : IAcco
             throw new InvalidOperationException("SMTP is not configured.");
 
         var sender = settings["Sender"] ?? throw new InvalidOperationException("Smtp:Sender is required.");
+        var username = settings["Username"]?.Trim();
         var password = settings["Password"] ?? throw new InvalidOperationException("Smtp:Password is required.");
         using var message = new MailMessage(sender, recipient, subject, body);
         message.IsBodyHtml = true;
         using var client = new SmtpClient(host, settings.GetValue("Port", 587))
         {
             EnableSsl = settings.GetValue("EnableSsl", true),
-            Credentials = new NetworkCredential(sender, password)
+            Credentials = new NetworkCredential(string.IsNullOrEmpty(username) ? sender : username, password)
         };
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(settings.GetValue("TimeoutSeconds", 30)));
