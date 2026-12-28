@@ -416,6 +416,17 @@ export function IntroPage({ plants, onLogin, onRegister, onSaveGuestResult }: In
           <span className="shrink-0 font-semibold text-foreground">
             Tomari · Nhật ký vườn cà chua
           </span>
+          <nav aria-label="Thông tin Tomari" className="flex flex-wrap gap-4">
+            <a className="underline" href="/about.html">
+              Giới thiệu
+            </a>
+            <a className="underline" href="/privacy.html">
+              Chính sách quyền riêng tư
+            </a>
+            <a className="underline" href="/terms.html">
+              Điều khoản sử dụng
+            </a>
+          </nav>
         </div>
       </footer>
     </div>

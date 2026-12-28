@@ -5,6 +5,21 @@ import { describe, expect, it, vi } from 'vitest';
 import { IntroPage } from '@/views/IntroPage';
 
 describe('IntroPage', () => {
+  it('links to the public OAuth pages in the footer', () => {
+    render(<IntroPage plants={SUPPORTED_PLANTS} onLogin={vi.fn()} onRegister={vi.fn()} />);
+    const footer = within(screen.getByRole('contentinfo'));
+    const links = within(footer.getByRole('navigation', { name: 'Thông tin Tomari' }));
+    expect(links.getByRole('link', { name: 'Giới thiệu' })).toHaveAttribute('href', '/about.html');
+    expect(links.getByRole('link', { name: 'Chính sách quyền riêng tư' })).toHaveAttribute(
+      'href',
+      '/privacy.html',
+    );
+    expect(links.getByRole('link', { name: 'Điều khoản sử dụng' })).toHaveAttribute(
+      'href',
+      '/terms.html',
+    );
+  });
+
   it('lets visitors download the Android app without signing in', () => {
     render(<IntroPage plants={SUPPORTED_PLANTS} onLogin={vi.fn()} onRegister={vi.fn()} />);
     expect(screen.getByRole('link', { name: 'Tải APK' })).toHaveAttribute(
