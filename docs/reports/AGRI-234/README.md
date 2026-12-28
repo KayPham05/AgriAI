@@ -1,8 +1,8 @@
 # AGRI-234 · SMTP Resend cho Staging
 
-**In Progress** · [Jira](https://phamtan.atlassian.net/browse/AGRI-234) · [Nhật ký](../../task-logs/AGRI-234/AGRI-234-staging-resend-smtp.md)
+**Done** · [Jira](https://phamtan.atlassian.net/browse/AGRI-234) · [Nhật ký](../../task-logs/AGRI-234/AGRI-234-staging-resend-smtp.md)
 
-Staging vẫn dùng Gmail. [Backend](../../../backend/src/AgriVision.Infrastructure/Authentication/SmtpAccountEmailSender.cs) hỗ trợ tên đăng nhập SMTP riêng. Khi thiếu hoặc để trống, backend dùng địa chỉ gửi như trước.
+Staging dùng Resend Free qua STARTTLS cổng 587 với khóa chỉ gửi cho `stg-mail.tomari.id.vn`. [PR #161](https://github.com/KayPham05/AgriAI/pull/161) đã triển khai tại `f6d9d1a22c3607784244a0605bf19321e16b375e`. [Backend](../../../backend/src/AgriVision.Infrastructure/Authentication/SmtpAccountEmailSender.cs) dùng địa chỉ gửi khi thiếu tên đăng nhập riêng.
 
 | Kiểm tra ngày 27/12/2026 | Kết quả |
 |---|---|
@@ -12,7 +12,17 @@ Staging vẫn dùng Gmail. [Backend](../../../backend/src/AgriVision.Infrastruct
 | VM Staging | STARTTLS tới smtp.resend.com:587 đạt, chứng chỉ hợp lệ |
 | Resend Free, Tokyo | [Usage](https://resend.com/settings/usage) trước khi chuyển ghi 0/100 thư ngày, 0/3.000 thư tháng, 10 yêu cầu/giây |
 | DNS của `stg-mail.tomari.id.vn` | [Resend](https://resend.com/domains/a551bd4d-72b0-48a5-b83e-ff42976efa8a) xác nhận Verified lúc 21:42 +07:00 cho tên miền và 3/3 bản ghi (TXT DKIM, hai CNAME). Chỉ bật gửi. |
-| Nghiệm thu Gmail | Chưa chạy với Resend |
+
+## Nghiệm thu ngày 28/12/2026
+
+| Lượt | Kết quả trên Gmail QA |
+|---|---|
+| Trước khi chuyển | OTP Gmail vào Inbox, bật 2FA thành công |
+| Resend lần đầu | Mã khôi phục và OTP đăng nhập vào Inbox, dùng được trong 60 giây. SPF và DKIM đạt, Gmail không báo kết quả DMARC. Khóa bị xóa trong lúc thử, thông báo đăng nhập lỗi SMTP 535 khi kiểm tra lại. |
+| Khôi phục Gmail | Hai mã dùng được trong 60 giây, cả ba thư vào Inbox, SPF/DKIM/DMARC đạt. Hai API health trả 200. |
+| Resend với khóa có sẵn, 11:47 +07:00 | 3/3 tự vào Inbox. Mã khôi phục lúc 11:47:07, reset 204 lúc 11:47:20. OTP lúc 11:47:24, xác minh 200 lúc 11:47:37. Thông báo đăng nhập lúc 11:47:36. SPF và DKIM đạt cả ba, Gmail không báo DMARC. |
+
+Giờ nhận theo Gmail, giờ xác minh theo phản hồi API. [Resend](https://resend.com/emails) ghi Delivered cho cả ba và thư xác nhận đổi mật khẩu. Không đổi Production.
 
 ## Chuyển và hoàn tác trên Staging
 
