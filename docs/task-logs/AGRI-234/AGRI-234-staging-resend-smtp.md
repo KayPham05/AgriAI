@@ -1,8 +1,8 @@
 # AGRI-234 - Chuyển email Staging sang Resend Free qua SMTP
 
-- **Owner:** Unassigned | **Branch:** `AGRI-234-staging-resend-smtp` | **Pull request:** Pending
-- **Report:** [README.md](../../reports/AGRI-234/README.md) | **Status:** In Progress
-- **Next / Blocker:** Chờ review và image mới trên Staging. Kiểm tra OTP qua Gmail trước khi chuyển SMTP.
+- **Owner:** Unassigned | **Branch:** `AGRI-234-docs-staging-resend` | **Pull request:** [#161](https://github.com/KayPham05/AgriAI/pull/161) đã merge, [PR tài liệu](https://github.com/KayPham05/AgriAI/pulls?q=is%3Apr+head%3AAGRI-234-docs-staging-resend)
+- **Report:** [README.md](../../reports/AGRI-234/README.md) | **Status:** Done
+- **Next / Blocker:** Không còn vướng mắc trên Staging.
 
 ---
 
@@ -27,3 +27,18 @@
 - **Changed:** Cập nhật kết quả xác minh vào báo cáo.
 - **Verified:** Resend ghi nhận Domain verified lúc 21:42. Thẻ Records xác nhận cả ba bản ghi đạt, gửi bật và nhận tắt.
 - **Remaining:** Chưa merge. Cấp khóa chỉ gửi khi có thể lưu trực tiếp vào cấu hình riêng Staging sau kiểm tra SMTP cũ. Chưa có bằng chứng giao thư qua Resend.
+
+### [2026-12-28 11:45 +07:00] Chuyển thử Resend và khôi phục Gmail
+- **Changed:** Sau khi xác nhận OTP Gmail, sao lưu cấu hình trên VM Staging, chuyển SMTP dưới khóa triển khai và chỉ tạo lại backend. Khôi phục Gmail theo cùng quy trình khi khóa mới bị xóa giữa lượt thử. Không đổi Production.
+- **Verified:** SHA `f6d9d1a22c3607784244a0605bf19321e16b375e` đạt [CI](https://github.com/KayPham05/AgriAI/actions/runs/52144411414), [Testcase](https://github.com/KayPham05/AgriAI/actions/runs/52144411396) và [Staging CD](https://github.com/KayPham05/AgriAI/actions/runs/52145144342). Backend giữ digest `sha256:7bcb88a5e6d3b566c14b45aa7d33c3f500183f0dc19ac8a55b2c6567753897c7`, hai API health 200 sau mỗi lần tạo lại. Resend đạt 2/3 loại thư, xác thực lại trả 535. Sau rollback Gmail đạt 3/3, reset 204 và xác minh 2FA 200. Xem [báo cáo](../../reports/AGRI-234/README.md).
+- **Remaining:** Dùng khóa có sẵn theo chỉ định của chủ tài khoản. Chỉ Done sau khi cả ba thư Resend tự vào Inbox và hai mã dùng được trong hạn.
+
+### [2026-12-28 11:48 +07:00] Nghiệm thu Resend bằng khóa có sẵn
+- **Changed:** Xác nhận khóa Tomari Staging SMTP chỉ gửi cho tên miền Staging và đăng nhập SMTP thành công. Sao lưu Gmail tại `~/.local/state/tomari-staging/agri234-gmail-20261228-044642`, chuyển lại dưới khóa triển khai, chỉ tạo lại backend.
+- **Verified:** Cùng SHA và digest như lượt trước. Hai API health 200, backend healthy, 0 restart, hai tệp cấu hình quyền 600. Log backend hiện tại không chứa khóa hoặc lỗi SMTP. [Kết quả](../../reports/AGRI-234/README.md) qua proxy Next.js và Gmail QA đạt 3/3 Inbox, hai mã dùng trong 60 giây. Resend ghi Delivered. SPF/DKIM đạt, Gmail không báo DMARC.
+- **Remaining:** Không còn bước nghiệm thu Staging. Không thay đổi Production.
+
+### [2026-12-28 11:51 +07:00] Chuẩn bị PR tài liệu sau nghiệm thu
+- **Changed:** Đồng bộ báo cáo và nhật ký nghiệm thu trên nhánh tài liệu từ `main` tại `f6d9d1a2`.
+- **Verified:** Kiểm tra 7 liên kết nội bộ và `git diff --check` đều đạt. Kết quả gửi thư thuộc lượt nghiệm thu lúc 11:47, không chạy lại trong PR này.
+- **Remaining:** Chờ review PR tài liệu.
