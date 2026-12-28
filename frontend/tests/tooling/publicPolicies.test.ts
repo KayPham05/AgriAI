@@ -2,6 +2,16 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
+it.each([
+  ['about', 'Tomari giúp bạn kiểm tra lá cà chua'],
+  ['privacy', 'Chính sách quyền riêng tư'],
+  ['terms', 'Điều khoản sử dụng'],
+])('identifies the correct document at /%s.html', (page, heading) => {
+  const html = readFileSync(new URL(`../../public/${page}.html`, import.meta.url), 'utf8');
+  expect(html).toContain(`<title>${heading} | Tomari</title>`);
+  expect(html).toContain(`<h1>${heading}</h1>`);
+});
+
 it.each(['about', 'privacy', 'terms'])('publishes %s without requiring JavaScript', (page) => {
   const html = readFileSync(new URL(`../../public/${page}.html`, import.meta.url), 'utf8');
   expect(html).toContain('<html lang="vi">');

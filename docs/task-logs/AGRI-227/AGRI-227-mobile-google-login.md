@@ -1,6 +1,6 @@
 # AGRI-227 — Mobile Google sign-in
 - **Branch** `AGRI-227-oauth-policy-pages` from `origin/main` at `ea9456a6`
-- **Status** Public OAuth pages and landing footer ready for review against main.
+- **Status** [PR #164](https://github.com/KayPham05/AgriAI/pull/164) open with page identity tests. Local checks passed.
 - **Report** [README.md](../../reports/AGRI-227/README.md)
 - **Next** Verify footer navigation after the web release and test Google sign-in on a device.
 
@@ -61,3 +61,8 @@
 - **Changed:** Add [about](../../../frontend/public/about.html), [privacy](../../../frontend/public/privacy.html) and [terms](../../../frontend/public/terms.html) pages and link them from the public landing footer.
 - **Verified:** Local Vitest passed 12/12 across [IntroPage](../../../frontend/tests/component/views/IntroPage.test.tsx) and [publicPolicies](../../../frontend/tests/tooling/publicPolicies.test.ts). TypeScript and Biome checks passed for this change.
 - **Remaining:** Review and deploy the footer. The Cloudflare Worker `tomari-public-policies` serves these paths independently of the repository. Verify origin parity before retiring the routes. No device sign-in or full CI run in this check.
+
+### [2026-12-29 03:10 +07:00] Check the identity of each public OAuth page
+- **Changed:** Check the document title and main heading for each path in [publicPolicies.test.ts](../../../frontend/tests/tooling/publicPolicies.test.ts).
+- **Verified:** Local Vitest passed 15/15 across publicPolicies and IntroPage, including three new cases. TypeScript and Biome passed.
+- **Remaining:** Check CI and independent approval on [PR #164](https://github.com/KayPham05/AgriAI/pull/164).
