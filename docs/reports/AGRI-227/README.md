@@ -1,8 +1,8 @@
 # AGRI-227 — Mobile Google sign-in
 
 [Android 1.1.0 staging PR #155](https://github.com/KayPham05/AgriAI/pull/155) · [Previous PR #145](https://github.com/KayPham05/AgriAI/pull/145) · [Setup](../../../reactNative/README.md) · [Jira](https://phamtan.atlassian.net/browse/AGRI-227)
-Review checks passed locally for [staging URL normalization](../../../reactNative/tests/unit/appConfig.test.mjs) and [Web client ID validation](../../../reactNative/tests/integration/test_verify_staging_apk.py). Expo flagged 10 dependency mismatches.
-APK verification passed for versionCode 2 and `https://staging.tomari.id.vn`. This QA build has a different signer from 0.1.0. Cloudflare Access and Google OAuth on Android remain unverified. The table below records previous checks.
+Public Google sign-in pages and [landing footer](../../../frontend/src/views/IntroPage.tsx) ready for review. Cloudflare currently serves the three exact HTML paths.
+Check the origin before removing the Worker routes. Device sign-in still needs verification. The table below records previous checks.
 
 | Scope | Local evidence |
 | --- | --- |
@@ -19,3 +19,8 @@ APK verification passed for versionCode 2 and `https://staging.tomari.id.vn`. Th
 - **Changed:** Clear the cached Google account before opening the picker, respect cancellation during cleanup and support Expo configs without plugins. Added regression tests in reactNative/tests/unit/googleSignIn.test.ts.
 - **Verified:** Jest 450/450 including 48/48 across four login suites, Node login 36/36, typecheck, ESLint, iOS plugin checks with and without existing plugins, Android and iOS exports passed. Expo dependency check flagged nine existing version mismatches.
 - **Remaining:** Verify account switching after logout and API rejection on native devices with OAuth configured.
+
+### [2026-12-29 02:33 +07:00] Publish Tomari OAuth information and policy links
+- **Changed:** Add [about](../../../frontend/public/about.html), [privacy](../../../frontend/public/privacy.html) and [terms](../../../frontend/public/terms.html) pages and link them from the public landing footer.
+- **Verified:** Local Vitest passed 12/12 across [IntroPage](../../../frontend/tests/component/views/IntroPage.test.tsx) and [publicPolicies](../../../frontend/tests/tooling/publicPolicies.test.ts). TypeScript and Biome checks passed for this change.
+- **Remaining:** Review and deploy the footer. The Cloudflare Worker `tomari-public-policies` serves these paths independently of the repository. Verify origin parity before retiring the routes. No device sign-in or full CI run in this check.

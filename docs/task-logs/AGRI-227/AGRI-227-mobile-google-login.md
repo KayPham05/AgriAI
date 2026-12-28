@@ -1,8 +1,8 @@
 # AGRI-227 — Mobile Google sign-in
-- **Owner** KayPham05 (PR author, Jira unassigned) | **Branch** `AGRI-227-android-staging-1-1-0`
-- **Pull request** [Android staging 1.1.0 #155](https://github.com/KayPham05/AgriAI/pull/155) into main | **Status** Review changes tested locally
+- **Branch** `AGRI-227-oauth-policy-pages` from `origin/main` at `ea9456a6`
+- **Status** Public OAuth pages and landing footer ready for review against main.
 - **Report** [README.md](../../reports/AGRI-227/README.md)
-- **Next** Confirm staging access and OAuth registration for the APK signing certificate, then test account switching.
+- **Next** Verify footer navigation after the web release and test Google sign-in on a device.
 
 ## Log
 
@@ -56,3 +56,8 @@
 - **Changed:** Normalized the staging origin for the Expo label, checked the configured Web client ID in the APK, handled invalid UTF-8 from aapt and documented Windows build steps. Kept the published tag intact.
 - **Verified:** TypeScript, ESLint, 35/35 focused Jest tests, one Node test and one Python test passed. The existing 1.1.0 APK passed with the staging ID and failed with a different ID.
 - **Remaining:** Expo reported 10 dependency mismatches. No rebuild, full Jest run or device OAuth test in this pass. Use a higher version for the next release.
+
+### [2026-12-29 02:33 +07:00] Publish Tomari OAuth information and policy links
+- **Changed:** Add [about](../../../frontend/public/about.html), [privacy](../../../frontend/public/privacy.html) and [terms](../../../frontend/public/terms.html) pages and link them from the public landing footer.
+- **Verified:** Local Vitest passed 12/12 across [IntroPage](../../../frontend/tests/component/views/IntroPage.test.tsx) and [publicPolicies](../../../frontend/tests/tooling/publicPolicies.test.ts). TypeScript and Biome checks passed for this change.
+- **Remaining:** Review and deploy the footer. The Cloudflare Worker `tomari-public-policies` serves these paths independently of the repository. Verify origin parity before retiring the routes. No device sign-in or full CI run in this check.
