@@ -9,9 +9,12 @@ describe('HomePage', () => {
     render(<HomePage plants={SUPPORTED_PLANTS} onNavigate={vi.fn()} onSelectPlant={vi.fn()} />);
     expect(screen.getByRole('link', { name: 'Tải APK' })).toHaveAttribute(
       'href',
-      'https://github.com/KayPham05/AgriAI/releases/download/mobile-v0.1.0/Tomari-0.1.0.apk',
+      'https://github.com/KayPham05/AgriAI/releases/download/mobile-v1.2.1/Tomari-1.2.1.apk',
     );
-    expect(screen.getByAltText('Mã QR tải Tomari cho Android')).toBeVisible();
+    const qr = screen.getByAltText('Mã QR tải Tomari cho Android');
+    expect(qr).toBeVisible();
+    expect(qr).toHaveAttribute('src', '/images/tomari-android-1.2.1.png');
+    expect(screen.getByText(/bản chính thức 1\.2\.1/)).toBeVisible();
   });
 
   it('shows the centered landing hero and keeps the original Home guidance', () => {
