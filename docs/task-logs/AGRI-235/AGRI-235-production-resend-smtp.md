@@ -1,6 +1,6 @@
 # AGRI-235 - Chuyển email Production sang Resend Free qua SMTP
 
-- **Owner:** Unassigned | **Branch:** `AGRI-235-docs-production-resend` | **Pull request:** [PR tài liệu](https://github.com/KayPham05/AgriAI/pulls?q=is%3Apr+head%3AAGRI-235-docs-production-resend)
+- **Owner:** Unassigned | **Branch:** `AGRI-235-docs-production-resend` | **Pull request:** [#166](https://github.com/KayPham05/AgriAI/pull/166)
 - **Report:** [README.md](../../reports/AGRI-235/README.md) | **Status:** Done
 - **Next / Blocker:** Đã nghiệm thu vận hành. PR tài liệu chờ review.
 
@@ -27,3 +27,8 @@
 - **Changed:** Tổng hợp kết quả chuyển SMTP, khôi phục Gmail và theo dõi 24 giờ trên nhánh tài liệu từ main tại 279189a7.
 - **Verified:** 6/6 liên kết nội bộ hợp lệ. Đã rà soát thông tin nhạy cảm trong hai tệp. Không chạy lại ứng dụng hoặc gửi thư trong PR này.
 - **Remaining:** Chờ review PR tài liệu.
+
+### [2026-12-29 18:10 +07:00] Liên kết trực tiếp đến PR #166
+- **Changed:** Thay liên kết tìm theo tên nhánh bằng liên kết trực tiếp đến PR tài liệu.
+- **Verified:** GitHub xác nhận PR #166 đang mở từ `AGRI-235-docs-production-resend` vào `main` tại thời điểm đối chiếu. Không chạy lại ứng dụng hoặc gửi thư.
+- **Remaining:** Chờ các kiểm tra bắt buộc và phê duyệt cho commit mới.
