@@ -28,16 +28,14 @@ AgriAI/
 │       ├── tcworkflow/          # registry/, runners/, sheets/ runtime packages
 │       ├── config/cases/        # Tracked API and Screen registries
 │       └── tests/               # Centralized suites and helpers/
-├── docs/
-│   ├── task-logs/         # Mandatory Jira completion reports
-│   ├── reports/
-│   │   └── <AGRI-XXX>/   # Technical evidence per task
-│   ├── plans/
-│   ├── notes/
-│   ├── journals/
-│   └── notebooks/
-└── experiments/
-    └── EXP-XXX/
+└── docs/
+    ├── task-logs/         # Mandatory Jira completion reports
+    ├── reports/
+    │   └── <AGRI-XXX>/   # Technical evidence per task
+    ├── plans/
+    ├── notes/
+    ├── journals/
+    └── notebooks/
 ```
 
 ---
@@ -54,7 +52,6 @@ User-approved layout on 2026-10-17 supersedes task-local test directories.
   `image_preprocessing.py`; do not place scripts or tests there.
 - Task-specific offline dataset scripts remain in `ai/tasks/<agri_xx>/scripts/`,
   with package markers in the task and scripts directories. Scripts use a main guard.
-- Experiment scripts belong in `experiments/EXP-XXX/`.
 
 ### 2.2. All AI tests in `ai/tests/`
 
