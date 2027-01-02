@@ -19,7 +19,7 @@ export default defineConfig({
       reportsDirectory: '../.cache/coverage/frontend',
       reporter: ['text', 'html', 'cobertura', 'json-summary'],
       reportOnFailure: true,
-      thresholds: { branches: 65 },
+      thresholds: { branches: 90 },
     },
   },
 });

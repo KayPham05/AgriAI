@@ -39,7 +39,7 @@ AGRI-XXX-<short-description>
 
 ### 1.4. Experiments, Models, and Datasets
 
-- Experiment ID: `EXP-XXX`, incremented and matched to `experiments/EXP-XXX/`.
+- Experiment ID: `EXP-XXX`, incremented sequentially and recorded in the corresponding `docs/reports/AGRI-XXX/README.md`.
 - Model version: `convnext-tiny-v<major>.<minor>`, for example `convnext-tiny-v1.0`.
 - Dataset version: `v<major>.<minor>`, for example `v1.0` or `v1.1`.
 

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmailCodeForm } from '@/components/modals/EmailCodeForm';
+import { InitialPasswordScreen } from '@/components/modals/InitialPasswordScreen';
 import { LoginModal } from '@/components/modals/LoginModal';
 import { PasswordRecoveryForm } from '@/components/modals/PasswordRecoveryForm';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -26,6 +27,53 @@ const sampleSession: authApi.AuthSession = {
     createdAt: '2026-01-01T00:00:00Z',
   },
 };
+
+describe('InitialPasswordScreen', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['secret', 'different', 'Mật khẩu xác nhận không khớp.'],
+    ['      ', '      ', 'Mật khẩu phải có ít nhất 6 ký tự và tối đa 72 byte.'],
+    ['short', 'short', 'Mật khẩu phải có ít nhất 6 ký tự và tối đa 72 byte.'],
+    ['á'.repeat(37), 'á'.repeat(37), 'Mật khẩu phải có ít nhất 6 ký tự và tối đa 72 byte.'],
+  ])('rejects invalid passwords before sending a request (case %#)', (password, confirm, error) => {
+    const save = vi.spyOn(authApi, 'setInitialPassword').mockResolvedValue(undefined);
+    const onSaved = vi.fn();
+    render(<InitialPasswordScreen token="token" onSaved={onSaved} onSignOut={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Mật khẩu mới'), { target: { value: password } });
+    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), { target: { value: confirm } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu mật khẩu' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(error);
+    expect(save).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('allows retry at the 72-byte limit and unlocks only after a successful save', async () => {
+    const onSaved = vi.fn();
+    const save = vi
+      .spyOn(authApi, 'setInitialPassword')
+      .mockRejectedValueOnce(new Error('Mật khẩu không hợp lệ.'))
+      .mockRejectedValueOnce(null)
+      .mockResolvedValueOnce(undefined);
+    render(<InitialPasswordScreen token="token" onSaved={onSaved} onSignOut={vi.fn()} />);
+    const password = 'á'.repeat(36);
+    for (const label of ['Mật khẩu mới', 'Xác nhận mật khẩu']) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: password } });
+    }
+    const submit = screen.getByRole('button', { name: 'Lưu mật khẩu' });
+    for (const message of ['Mật khẩu không hợp lệ.', 'Chưa thể lưu mật khẩu. Vui lòng thử lại.']) {
+      fireEvent.click(submit);
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(onSaved).not.toHaveBeenCalled();
+    }
+    fireEvent.click(submit);
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(save).toHaveBeenLastCalledWith('token', password, password);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
 
 describe('LoginModal', () => {
   beforeEach(() => {
@@ -163,6 +211,27 @@ describe('LoginModal', () => {
     // Go back from 2FA dialog to login
     await user.click(screen.getByRole('button', { name: 'Quay lại đăng nhập' }));
     expect(await screen.findByText('Chào mừng bạn trở lại')).toBeInTheDocument();
+  });
+
+  it('blocks Escape during Google sign-in and allows dismissal after failure', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onAuthSuccess = vi.fn();
+    let rejectLogin!: (error: Error) => void;
+    vi.spyOn(authApi, 'loginWithGoogle').mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectLogin = reject;
+      }),
+    );
+    render(<LoginModal isOpen onClose={onClose} onAuthSuccess={onAuthSuccess} />);
+    await user.click(screen.getByRole('button', { name: 'Mock Google Sign-In' }));
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => rejectLogin(new Error('Google bị từ chối')));
+    expect(screen.getByRole('alert')).toHaveTextContent('Google bị từ chối');
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onAuthSuccess).not.toHaveBeenCalled();
   });
 
   it('forgets Google password proof when the login modal is reopened', async () => {

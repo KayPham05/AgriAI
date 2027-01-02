@@ -113,5 +113,5 @@ docs/
 - Plan ghi rõ mục tiêu, phạm vi, đầu ra và tiêu chí hoàn thành; plan không thay thế quyết định đã được duyệt.
 - Journal ghi những gì đã thử, kết quả thực tế, lỗi gặp phải và bước tiếp theo.
 - User Story và ghi chú phỏng vấn được giữ local theo `.gitignore`, không đưa lên Git hoặc liên kết trong mục lục dùng chung.
-- Nếu bổ sung notebook thực thi (`.ipynb`), notebook phải chạy lại được; kết quả thực nghiệm được chốt tại `experiments/EXP-XXX/`.
+- Nếu bổ sung notebook thực thi (`.ipynb`), notebook phải chạy lại được; kết quả thực nghiệm được ghi nhận tại `docs/reports/AGRI-XXX/`.
 - Không dùng tên mơ hồ như `final.md`, `new_plan.md`, `test.ipynb` hoặc `note1.md`.

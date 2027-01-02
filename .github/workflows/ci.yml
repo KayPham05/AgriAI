@@ -285,7 +285,7 @@ jobs:
         run: |
           python -m coverage xml
           python -m coverage html
-          python .github/scripts/check_coverage.py .cache/coverage/python/coverage.xml --minimum-branches 40 --label Python
+          python .github/scripts/check_coverage.py .cache/coverage/python/coverage.xml --minimum-branches 65 --label Python
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -395,7 +395,7 @@ jobs:
           python3 .github/scripts/check_dotnet_test_results.py .cache/coverage/backend/api
           dotnet tool install dotnet-reportgenerator-globaltool --tool-path .cache/dotnet-tools --version 5.5.4
           .cache/dotnet-tools/reportgenerator '-reports:.cache/coverage/backend/**/coverage.cobertura.xml' '-targetdir:.cache/coverage/backend/merged' '-reporttypes:Html;Cobertura'
-          python3 .github/scripts/check_coverage.py .cache/coverage/backend/merged/Cobertura.xml --minimum-branches 70 --label Backend
+          python3 .github/scripts/check_coverage.py .cache/coverage/backend/merged/Cobertura.xml --minimum-branches 90 --label Backend
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -437,7 +437,7 @@ jobs:
         run: pnpm run build
       - name: Summarize frontend branch coverage
         if: ${{ !cancelled() }}
-        run: python3 ../.github/scripts/check_coverage.py ../.cache/coverage/frontend/cobertura-coverage.xml --minimum-branches 65 --label Frontend
+        run: python3 ../.github/scripts/check_coverage.py ../.cache/coverage/frontend/cobertura-coverage.xml --minimum-branches 90 --label Frontend
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -464,7 +464,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run lint
-      - run: pnpm run test
+      - name: Run mobile tests and enforce branch coverage
+        run: pnpm run test:coverage
 
   ci-gate:
     if: always()
