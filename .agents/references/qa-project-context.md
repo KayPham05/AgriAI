@@ -56,7 +56,7 @@ Items above include target behavior, not blanket acceptance. See docs/reports/AG
 
 ## Quality Goals
 
-- Branch coverage target: 80% for each component. Current CI floors: backend 60%, frontend 60%, Python 40%; source is CI config and docs/reports/AGRI-75/ci_branch_coverage.md. Do not replace these with example thresholds or confuse line and branch coverage.
+- CI branch coverage floors in .github/workflows/ci.yml and reactNative/jest.config.cjs are 90% for backend, frontend and mobile and 65% for Python. The Python target is 80%. Do not replace these with example thresholds or confuse line and branch coverage.
 - Flake-rate and suite-duration budgets are not confirmed; no numeric SLA is invented here. Report actual duration/retries when measured; do not hide failing tests by increasing retries or deleting tests.
 - Verify trust boundaries, ownership/roles, negative/edge cases and meaningful output assertions. Tests that only mirror implementation text/constants are not evidence of behavior.
 - Claims require fresh evidence: command, environment, result and limitations. Installing skills and validating their files is not a test run of AgriVision.

@@ -34,6 +34,6 @@ python -m coverage xml
 ~~~
 
 Preserve dataset v1.4, the 59-class mapping, fixed splits and metric semantics.
-Python branch target remains 80%, existing CI floor 40%; do not confuse passing
+Python branch target remains 80%, CI floor 65%; do not confuse passing
 smoke/contract checks with measured accuracy. Base Compose uses real CPU FastAPI;
 follow [Docker startup](docker.md) and explicit migration rules.

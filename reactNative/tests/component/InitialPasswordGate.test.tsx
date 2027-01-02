@@ -52,11 +52,46 @@ test('only unlocks after the server saves the initial password', async () => {
 
 test.each([
   [400, { message: 'Mật khẩu không hợp lệ.' }, 'Mật khẩu không hợp lệ.'],
+  [400, { message: 42 }, 'Chưa thể lưu mật khẩu. Vui lòng thử lại.'],
+  [503, undefined, 'Chưa thể lưu mật khẩu. Vui lòng thử lại.'],
   [429, undefined, 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng đợi rồi thử lại.'],
 ] as const)('keeps the dialog open with feedback after HTTP %i', async (status, body, message) => {
   await submitPassword(status, body);
   expect(await screen.findByText(message)).toBeTruthy();
   expect(completePasswordSetup).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['      ', '      ', 'Mật khẩu phải có ít nhất 6 ký tự.'],
+  ['short', 'short', 'Mật khẩu phải có ít nhất 6 ký tự.'],
+  ['long-enough', 'different', 'Mật khẩu xác nhận không khớp.'],
+])('blocks invalid input before sending a password (case %#)', async (password, confirmation, message) => {
+  await render(<InitialPasswordGate />);
+  await fireEvent.changeText(screen.getByLabelText('Mật khẩu mới'), password);
+  await fireEvent.changeText(screen.getByLabelText('Xác nhận mật khẩu'), confirmation);
+  await fireEvent.press(screen.getByRole('button', { name: 'Lưu mật khẩu' }));
+  expect(screen.getByText(message)).toBeTruthy();
+  expect(mockFetch).not.toHaveBeenCalled();
+  expect(completePasswordSetup).not.toHaveBeenCalled();
+});
+
+test('keeps the gate locked when an expired session cannot be cleared', async () => {
+  clearSession.mockResolvedValue(false);
+  await submitPassword(401);
+  expect(await screen.findByText('Phiên đăng nhập đã hết hạn. Vui lòng thử lại.')).toBeTruthy();
+  expect(completePasswordSetup).not.toHaveBeenCalled();
+});
+
+test('allows another sign-out attempt after a failed sign-out', async () => {
+  signOut.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  await render(<InitialPasswordGate />);
+  const button = screen.getByRole('button', { name: 'Đăng xuất' });
+  await fireEvent.press(button);
+  expect(await screen.findByText('Chưa thể đăng xuất. Vui lòng thử lại.')).toBeTruthy();
+  await fireEvent.press(button);
+  expect(signOut).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText('Chưa thể đăng xuất. Vui lòng thử lại.')).toBeNull();
+  expect(mockFetch).not.toHaveBeenCalled();
 });
 
 test('clears an expired session without marking password setup complete', async () => {

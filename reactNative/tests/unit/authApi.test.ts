@@ -3,6 +3,7 @@ import {
   requestPasswordReset,
   resendLoginOtp,
   resetPassword,
+  submitGoogleLogin,
   submitLogin,
   submitRegistration,
   verifyLoginOtp,
@@ -14,6 +15,73 @@ const ORIGIN = 'https://api.example.test';
 function jsonRes(status: number, body?: unknown) {
   return { status, json: async () => body };
 }
+
+describe('Google sign-in and account linking', () => {
+  const request = jest.fn();
+  const saveToken = jest.fn();
+  const deps = { apiOrigin: ORIGIN, request, saveToken };
+
+  it.each([200, 429])('discards HTTP %i when sign-in is cancelled while reading JSON', async status => {
+    const controller = new AbortController();
+    request.mockResolvedValueOnce({
+      status,
+      json: async () => {
+        controller.abort();
+        return { token: 'stale', user: { role: 'User', id: 'u1', fullName: 'An' } };
+      },
+    });
+    expect(await submitGoogleLogin('google-token', { ...deps, signal: controller.signal }))
+      .toEqual({ kind: 'cancelled' });
+    expect(saveToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing server origin before sending a credential', async () => {
+    expect(await submitGoogleLogin('google-token', { request, saveToken }))
+      .toEqual({ kind: 'error', error: 'service' });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each(['   ', 'a'.repeat(8193)])('rejects invalid credentials locally (case %#)', async credential => {
+    expect(await submitGoogleLogin(credential, deps)).toEqual({ kind: 'error', error: 'google' });
+    expect(request).not.toHaveBeenCalled();
+    expect(saveToken).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [400, undefined, 'google-rejected'],
+    [401, undefined, 'google'],
+    [409, { code: 'GOOGLE_LINK_PASSWORD_REQUIRED' }, 'google-link-password-required'],
+    [409, { code: 'UNKNOWN' }, 'service'],
+    [409, null, 'service'],
+    [429, undefined, 'rate-limited'],
+    [200, null, 'service'],
+  ] as const)('handles HTTP %i without saving a session (case %#)', async (status, body, error) => {
+    request.mockResolvedValueOnce(jsonRes(status, body));
+    expect(await submitGoogleLogin('google-token', deps)).toEqual({ kind: 'error', error });
+    expect(saveToken).not.toHaveBeenCalled();
+  });
+
+  it('sends the linking password but waits for the OTP before persisting a session', async () => {
+    request.mockResolvedValueOnce(jsonRes(202, { challengeId: 'challenge' }));
+    expect(await submitGoogleLogin('google-token', deps, 'current-password')).toEqual({
+      kind: 'otp-required', challengeId: 'challenge',
+    });
+    expect(request).toHaveBeenCalledWith(ORIGIN + '/api/auth/google', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ credential: 'google-token', currentPassword: 'current-password' }),
+    }));
+    expect(saveToken).not.toHaveBeenCalled();
+  });
+
+  it('preserves the initial password requirement after Google sign-in', async () => {
+    request.mockResolvedValueOnce(jsonRes(200, {
+      token: 'session', user: { role: 'User', id: 'u1', fullName: 'An', requiresPasswordSetup: true },
+    }));
+    expect(await submitGoogleLogin('google-token', deps)).toEqual({
+      kind: 'authenticated', userId: 'u1', fullName: 'An', requiresPasswordSetup: true,
+    });
+    expect(saveToken).toHaveBeenCalledWith('session');
+  });
+});
 
 describe('authApi — submitLogin, registration, OTP, and password recovery', () => {
   describe('submitLogin & submitRegistration validation and responses', () => {

@@ -174,9 +174,10 @@ Collection API ở [postman/](postman/) là lớp kiểm thử HTTP bổ sung tr
 
 | Thành phần | Branch floor CI hiện hành | Mục tiêu | Nguồn |
 |---|---|---|---|
-| Backend | 70% sau gộp Unit + Integration + API | 80% | [CI](.github/workflows/ci.yml), [runsettings](backend/coverage.runsettings) |
-| Frontend | 65% toàn bộ production source được cấu hình | 80% | [Vitest](frontend/vitest.config.mts) |
-| Python | 40% gộp Unit + Integration | 80% | [CI](.github/workflows/ci.yml), [.coveragerc](.coveragerc) |
+| Backend | 90% sau gộp Unit + Integration + API | 90% | [CI](.github/workflows/ci.yml), [runsettings](backend/coverage.runsettings) |
+| Frontend | 90% toàn bộ production source được cấu hình | 90% | [Vitest](frontend/vitest.config.mts) |
+| Mobile | 90% toàn bộ mã TypeScript trong src, trừ tệp khai báo | 90% | [Jest](reactNative/jest.config.cjs) |
+| Python | 65% gộp Unit + Integration | 80% | [CI](.github/workflows/ci.yml), [.coveragerc](.coveragerc) |
 
 - Coverage đo production code; backend giữ exclusion migration và test assemblies, frontend giữ `src/**`, Python theo `.coveragerc`. Không bỏ module/nhánh khó hoặc hạ gate để xanh.
 - Backend không có gate riêng tùy ý cho API project. Không lấy coverage một suite hoặc trung bình các tỷ lệ để đại diện tổng backend.
@@ -184,7 +185,8 @@ Collection API ở [postman/](postman/) là lớp kiểm thử HTTP bổ sung tr
 - So baseline cùng scope/exclusion khi task yêu cầu non-regression; giải thích thay đổi mẫu số. Chỉ thêm test chạy qua code nhưng không assert hành vi không đáp ứng quy chuẩn.
 - Mỗi suite bắt buộc được discover và có test thực thi; exit0 chỉ build hoặc zero tests không phải pass. Skip/exclusion phải công bố. Real-service opt-in excluded không được tính pass.
 - CI backend chạy ba suite riêng sau build (Unit, API, Integration), suite khác vẫn được chạy khi một suite fail nếu môi trường cho phép; job/gate cuối chỉ xanh khi mọi suite bắt buộc và coverage đều đạt. Giữ TRX/coverage artifacts để chẩn đoán.
-- [CI](.github/workflows/ci.yml) gồm các job `commitlint`, `secret-scan`, `compose-smoke`, `python-tests`, `ai-checkpoint-tests`, `backend-tests`, `frontend` và `ci-gate`; `ci-gate` chỉ xanh khi mọi job thành công.
+- [CI](.github/workflows/ci.yml) gồm các job `commitlint`, `secret-scan`, `compose-smoke`, `python-tests`, `ai-checkpoint-tests`, `backend-tests`, `frontend`, `mobile` và `ci-gate`. Job `ci-gate` chỉ xanh khi mọi job bắt buộc thành công.
+  - `mobile` chạy `typecheck`, `lint` và `test:coverage`. Jest kiểm tra độ phủ nhánh toàn bộ mã trong phạm vi đo. Trên Windows, chạy `.\pnpm.ps1 run test:coverage` từ `reactNative/`.
   - `compose-smoke` dựng Compose thật với checkpoint DINOv2-Base KD đã xác minh SHA-256, chạy Postman/Newman (§6.1), kiểm health, suy luận FastAPI và proxy Next.js (chấp nhận ảnh cà chua, trả `422 UNSUPPORTED_SPECIES` cho ảnh ngoài phạm vi, `modelVersion == "dinov2-base-kd"`), ảnh private cần xác thực và `503` ở health dependency khi AI dừng.
   - `ai-checkpoint-tests` chỉ chạy khi `ai/**` hoặc script tải checkpoint thay đổi, hoặc khi chạy tay (`workflow_dispatch`); khi bị bỏ qua thì không tính là bằng chứng checkpoint cho thay đổi khác.
   - `python-tests` còn chạy unittest của `.github/scripts`; frontend CI chạy `lint`, `test:coverage` và `build`.
